@@ -1,27 +1,35 @@
 // app/boutique/page.tsx
 'use client';
 
+import { useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import FilterSidebar from '@/src/components/shop/FilterSidebar';
 import ProductGrid from '@/src/components/shop/ProductGrid';
-import { useCategoryData } from '@/src/hooks/useCategoryData';
+import { useCategories } from '@/src/hooks/useCategoryData';
 import Link from 'next/link';
 import CategoryCards from '@/src/components/shop/CategoryCard';
-import { useFilteredProducts } from '@/src/hooks/useFilteredProducts';
-import { useAppSelector } from '@/src/store/hook';
+import { useProducts, Filters } from '@/src/hooks/useFilteredProducts';
+
+const defaultFilters: Filters = {
+  search: '',
+  page: 1,
+  categories: [],
+  subcategories: [],
+  minPrice: 0,
+  maxPrice: 200,
+  sortBy: 'featured',
+};
 
 export default function BoutiquePage() {
-  const { 
-    isLoadingCategories,
+  const {
+    isLoading: isLoadingCategories,
     activeCategoryDetails,
-    availableCategories 
-  } = useCategoryData();
-  
-  // Hook 2: Handle filter changes and pagination
-  useFilteredProducts();
-  
-  // Get products from Redux (updated by useFilteredProducts)
-  const { firstProduct } = useAppSelector((state) => state.shop);
+    availableCategories
+  } = useCategories(null);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const { products, totalPages, isLoading: isLoadingProducts } = useProducts(null, { ...defaultFilters, page: currentPage });
+  const firstProduct = products?.[0];
   
   return (
     <div className="min-h-screen bg-background">
@@ -116,7 +124,13 @@ export default function BoutiquePage() {
             )}
 
             {/* Product Grid - Now handles its own loading skeleton */}
-            <ProductGrid />
+            <ProductGrid
+              products={products}
+              isLoading={isLoadingProducts}
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+            />
 
             {/* No products message */}
             {/* {!isLoadingProducts && products?.length === 0 && (

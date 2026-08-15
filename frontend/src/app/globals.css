@@ -4,6 +4,14 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* Cosmika template palette */
+  --color-brand-primary: #8054b3;
+  --color-brand-primary-dark: #6a3f99;
+  --color-body-text: #666666;
+  --color-body-bg: #f8f8f8;
+  --color-star: #ffab00;
+  --color-discount: #da3f3f;
 }
 @layer utilities {
   .animate-marquee {
@@ -23,6 +31,12 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  --color-primary: var(--color-brand-primary);
+  --color-primary-dark: var(--color-brand-primary-dark);
+  --color-body: var(--color-body-text);
+  --color-star: var(--color-star);
+  --color-discount: var(--color-discount);
 }
 
 @media (prefers-color-scheme: dark) {
