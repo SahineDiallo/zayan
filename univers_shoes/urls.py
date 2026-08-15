@@ -11,6 +11,7 @@ urlpatterns = [
     path('zayan-administrateur/', admin.site.urls),
     path("api/", include("catalog.urls")),
     path("api/accounts/", include("accounts.urls")),
+    path("api/vendors/", include("vendors.urls")),
     path("api/cart/", include("cart.urls")),
     path("cart/", include("cart.urls")),
     path("orders/", include("orders.urls")),

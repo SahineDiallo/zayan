@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     'django_filters',
 
     'accounts',
+    'vendors',
     'catalog',
     'cart',
     'orders',
