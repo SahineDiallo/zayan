@@ -16,11 +16,11 @@ interface VideoResult {
 }
 
 const mockVideos: VideoResult[] = [
-  { id: '1', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4', posterUrl: '/placeholder.svg', userName: '@marie_skincare', productName: 'Sérum Soja Fermenté', rating: 5, discount: '-15%' },
-  { id: '2', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4', posterUrl: '/placeholder.svg', userName: '@beauty_claire', productName: 'Crème Centella', rating: 5, discount: '-20%' },
-  { id: '3', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4', posterUrl: '/placeholder.svg', userName: '@sophie_glow', productName: 'Essence Galactomyces', rating: 4, discount: '-10%' },
-  { id: '4', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4', posterUrl: '/placeholder.svg', userName: '@k_skin', productName: 'Tonique Bifida', rating: 5, discount: '-5%' },
-  { id: '5', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4', posterUrl: '/placeholder.svg', userName: '@aiko_beauty', productName: 'Huile Nettoyante', rating: 4, discount: '-12%' },
+  { id: '1', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4', posterUrl: '/placeholder-product.jpg', userName: '@marie_skincare', productName: 'Sérum Soja Fermenté', rating: 5, discount: '-15%' },
+  { id: '2', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4', posterUrl: '/placeholder-product.jpg', userName: '@beauty_claire', productName: 'Crème Centella', rating: 5, discount: '-20%' },
+  { id: '3', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4', posterUrl: '/placeholder-product.jpg', userName: '@sophie_glow', productName: 'Essence Galactomyces', rating: 4, discount: '-10%' },
+  { id: '4', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4', posterUrl: '/placeholder-product.jpg', userName: '@k_skin', productName: 'Tonique Bifida', rating: 5, discount: '-5%' },
+  { id: '5', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4', posterUrl: '/placeholder-product.jpg', userName: '@aiko_beauty', productName: 'Huile Nettoyante', rating: 4, discount: '-12%' },
 ];
 
 const RealResultsSection = () => {
@@ -139,7 +139,7 @@ const RealResultsSection = () => {
                 ref={(el) => {
                   videoRefs.current[video.id] = el;
                   if (el) {
-                    if (activeId === video.id) el.play();
+                    if (activeId === video.id) el.play().catch(() => {});
                     else el.pause();
                   }
                 }}
@@ -203,7 +203,7 @@ const RealResultsSection = () => {
                   ref={(el) => {
                     videoRefs.current[video.id] = el;
                     if (el) {
-                      if (currentIndex === index) el.play();
+                      if (currentIndex === index) el.play().catch(() => {});
                       else el.pause();
                     }
                   }}
