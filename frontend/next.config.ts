@@ -1,6 +1,13 @@
-/** @type {import('next').NextConfig} */
-const nextConfig = {
+import type { NextConfig } from 'next';
+
+const nextConfig: NextConfig = {
   images: {
+    // Next's image optimizer refuses to fetch from private/loopback IPs
+    // (127.0.0.1/localhost) as an SSRF guard, independent of remotePatterns.
+    // The local Django dev backend serves media from exactly such a host, so
+    // optimization is skipped in dev; production images come from the public
+    // zayan-sn.com domain and go through the normal optimizer.
+    unoptimized: process.env.NODE_ENV !== 'production',
     remotePatterns: [
       // Développement local
       {
@@ -51,17 +58,13 @@ const nextConfig = {
         pathname: '/static/**',
       },
     ],
-    // Optionnel: domaine pour l'optimisation des images
-    domains: ['zayan-sn.com', 'www.zayan-sn.com'],
   },
   // Configuration de l'URL de base pour les assets
   assetPrefix: process.env.NODE_ENV === 'production' ? 'https://zayan-sn.com' : '',
-  
-  // Autres configurations utiles pour la production
-  swcMinify: true, // Minification plus rapide
+
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production', // Supprime les console.log en production
   },
-}
+};
 
-module.exports = nextConfig
+export default nextConfig;
