@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ category.name }} — Univers Shoes{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-6 py-12">
+
+  <h1 class="text-4xl font-extrabold mb-8 text-center">
+    {{ category.name }}
+  </h1>
+
+  <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+
+    {% for product in products %}
+    <a href="/product/{{ product.slug }}/"
+       class="bg-white rounded-xl shadow hover:shadow-xl transition overflow-hidden">
+
+      {% with product.variants.first as v %}
+        {% if v and v.image %}
+          <img src="{{ v.image.url }}" class="h-48 w-full object-cover">
+        {% endif %}
+      {% endwith %}
+
+      <div class="p-4">
+        <h3 class="font-semibold">{{ product.name }}</h3>
+        <p class="text-green-600 font-bold mt-1">{{ product.min_price }} FCFA</p>
+      </div>
+    </a>
+    {% empty %}
+      <p>Aucun produit dans cette catégorie.</p>
+    {% endfor %}
+
+  </div>
+
+  <div class="flex justify-center mt-12">
+
+  <div class="flex items-center gap-2">
+
+    {% if products.has_previous %}
+      <a href="?page={{ products.previous_page_number }}"
+         class="px-4 py-2 border rounded hover:bg-black hover:text-white transition">
+        ← Précédent
+      </a>
+    {% endif %}
+
+    {% for num in products.paginator.page_range %}
+      {% if products.number == num %}
+        <span class="px-4 py-2 bg-black text-white rounded">
+          {{ num }}
+        </span>
+      {% else %}
+        <a href="?page={{ num }}"
+           class="px-4 py-2 border rounded hover:bg-black hover:text-white transition">
+          {{ num }}
+        </a>
+      {% endif %}
+    {% endfor %}
+
+    {% if products.has_next %}
+      <a href="?page={{ products.next_page_number }}"
+         class="px-4 py-2 border rounded hover:bg-black hover:text-white transition">
+        Suivant →
+      </a>
+    {% endif %}
+
+  </div>
+
+</div>
+
+
+</div>
+{% endblock %}

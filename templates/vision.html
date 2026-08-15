@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Notre vision — Univers Shoes{% endblock %}
+
+{% block content %}
+
+<section class="max-w-6xl mx-auto px-6 py-20">
+
+  <div class="text-center mb-16">
+    <h1 class="text-4xl md:text-5xl font-extrabold mb-4">
+      Notre vision
+    </h1>
+    <p class="text-gray-500 max-w-2xl mx-auto">
+      Univers Shoes n’est pas seulement une marque de chaussures.
+      C’est une manière de marcher avec confiance dans le monde.
+    </p>
+  </div>
+
+  <div class="grid md:grid-cols-2 gap-12 items-center mb-24">
+
+    <div>
+      <h2 class="text-2xl font-bold mb-4">Une identité avant tout</h2>
+      <p class="text-gray-600 leading-relaxed">
+        Chez Univers Shoes, chaque modèle est conçu pour exprimer
+        la personnalité de celui qui le porte. Nous croyons que
+        le style commence par les détails et se termine par la confiance.
+      </p>
+    </div>
+
+    <img src="{% static 'images/home/univers-shoes-lifestyle.jpg' %}"
+         class="rounded-2xl shadow-lg object-cover">
+  </div>
+
+  <div class="grid md:grid-cols-3 gap-10 text-center">
+
+    <div class="bg-white p-8 rounded-2xl shadow">
+      <h3 class="font-bold text-lg mb-2">Qualité</h3>
+      <p class="text-gray-500 text-sm">
+        Des matériaux durables, une finition premium, et un confort réel.
+      </p>
+    </div>
+
+    <div class="bg-white p-8 rounded-2xl shadow">
+      <h3 class="font-bold text-lg mb-2">Style</h3>
+      <p class="text-gray-500 text-sm">
+        Des designs sobres, élégants et intemporels.
+      </p>
+    </div>
+
+    <div class="bg-white p-8 rounded-2xl shadow">
+      <h3 class="font-bold text-lg mb-2">Confiance</h3>
+      <p class="text-gray-500 text-sm">
+        Marcher avec assurance dans chaque situation.
+      </p>
+    </div>
+
+  </div>
+
+  <div class="text-center mt-24">
+    <a href="/shop/"
+       class="bg-black text-white px-10 py-4 rounded-full font-semibold hover:bg-gray-800 transition">
+      Découvrir nos produits
+    </a>
+  </div>
+
+</section>
+
+{% endblock %}

@@ -1,0 +1,345 @@
+from pathlib import Path
+import os
+from dotenv import load_dotenv
+from django.urls import reverse_lazy
+from datetime import timedelta
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+load_dotenv(os.path.join(BASE_DIR, ".env"))
+
+
+# Quick-start development settings - unsuitable for production
+# See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
+
+SECRET_KEY = os.getenv("SECRET_KEY")
+DEBUG = os.getenv("DEBUG", "False").lower() == "true"
+
+
+ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "").split(",") if h.strip()]
+SITE_URL = os.getenv("SITE_URL")
+
+# Application definition
+
+INSTALLED_APPS = [
+    'unfold', 
+    'unfold.contrib.filters', 
+    'unfold.contrib.forms', 
+    'django.contrib.admin',
+    'django.contrib.auth',
+    'django.contrib.contenttypes',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.staticfiles',
+    
+    'corsheaders',
+    'rest_framework',
+    'django_filters',
+
+    'catalog',
+    'cart',
+    'orders',
+    'payments',
+    'dashboard',
+    "pages",
+]
+
+MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',
+    'django.middleware.security.SecurityMiddleware',
+    'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.common.CommonMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',
+    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'django.contrib.messages.middleware.MessageMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+]
+
+ROOT_URLCONF = 'univers_shoes.urls'
+
+TEMPLATES = [
+    {
+        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        'DIRS': [BASE_DIR / "templates"],
+        'APP_DIRS': True,
+        'OPTIONS': {
+            'context_processors': [
+                'django.template.context_processors.request',
+                'django.contrib.auth.context_processors.auth',
+                'django.contrib.messages.context_processors.messages',
+                'catalog.context_processors.pending_orders_count',
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = 'univers_shoes.wsgi.application'
+
+
+# Database
+# https://docs.djangoproject.com/en/6.0/ref/settings/#databases
+
+DB_ENGINE = os.getenv("DB_ENGINE", "postgres")
+
+if DB_ENGINE == "sqlite":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.getenv("DB_NAME"),
+            "USER": os.getenv("DB_USER"),
+            "PASSWORD": os.getenv("DB_PASSWORD"),
+            "HOST": os.getenv("DB_HOST"),
+            "PORT": os.getenv("DB_PORT"),
+        }
+    }
+
+SESSION_ENGINE = "django.contrib.sessions.backends.db"
+SESSION_COOKIE_NAME = "sessionid"
+SESSION_COOKIE_AGE = 86400 * 7  # 7 days (not 30 min!)
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False  # ← CRITICAL: Must be False for persistence
+SESSION_SAVE_EVERY_REQUEST = True  # ← Refresh session on every request
+
+if DEBUG:
+    # ⚠️ For local dev (http://localhost:3000 → http://localhost:8000)
+    # We CANNOT use SameSite=None without HTTPS, so we use Lax + domain trick
+    SESSION_COOKIE_SAMESITE = None  # ← Set to None (not 'None' string!)
+    SESSION_COOKIE_SECURE = False   # ← False because we're on HTTP
+    SESSION_COOKIE_HTTPONLY = False  # ← False to allow JS to see it (for debugging)
+    SESSION_COOKIE_DOMAIN = None    # ← Let Django auto-detect
+    
+    CSRF_COOKIE_SAMESITE = None
+    CSRF_COOKIE_SECURE = False
+    CSRF_COOKIE_HTTPONLY = False
+else:
+    # Production settings (with HTTPS)
+    SESSION_COOKIE_SAMESITE = 'None'
+    SESSION_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
+    
+    CSRF_COOKIE_SAMESITE = 'None'
+    CSRF_COOKIE_SECURE = True
+    CSRF_COOKIE_HTTPONLY = False
+
+
+CORS_ALLOW_CREDENTIALS = True
+CORS_EXPOSE_HEADERS = ['Set-Cookie']
+
+PRODUCTION_DOMAIN = "zayan-sn.com"
+PRODUCTION_URL = f"https://{PRODUCTION_DOMAIN}"
+# Add CORS headers
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'accept-encoding',
+    'authorization',
+    'content-type',
+    'dnt',
+    'origin',
+    'user-agent',
+    'x-csrftoken',
+    'x-requested-with',
+]
+# CORS settings - UPDATE THESE
+CORS_ALLOWED_ORIGINS = [
+    # Développement
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    
+    # Production
+    f"https://{PRODUCTION_DOMAIN}",
+    "https://www.zayan-sn.com",
+]
+
+# Si vous utilisez CORS_ALLOW_ALL_ORIGINS pendant le développement uniquement
+# CORS_ALLOW_ALL_ORIGINS = False  # Mettre à False en production
+
+# CSRF settings
+CSRF_TRUSTED_ORIGINS = [
+    # Développement
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    
+    # Production
+    f"https://{PRODUCTION_DOMAIN}",
+    "https://www.zayan-sn.com",
+]
+
+
+# Password validation
+# https://docs.djangoproject.com/en/6.0/ref/settings/#auth-password-validators
+
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+    },
+]
+
+REST_FRAMEWORK = {
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.AllowAny',
+    ],
+    'DEFAULT_RENDERER_CLASSES': [
+        'rest_framework.renderers.JSONRenderer',
+    ],
+    
+    # ✅ PAGINATION SETTINGS
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 20, 
+    'DEFAULT_FILTER_BACKENDS': [
+        'django_filters.rest_framework.DjangoFilterBackend',
+        'rest_framework.filters.SearchFilter',
+        'rest_framework.filters.OrderingFilter',
+    ],
+}
+
+
+
+
+LANGUAGE_CODE = 'fr'
+
+TIME_ZONE = 'Africa/Dakar'
+
+USE_I18N = True
+
+USE_TZ = True
+
+
+# Static files (CSS, JavaScript, Images)
+# https://docs.djangoproject.com/en/6.0/howto/static-files/
+
+STATIC_URL = "/static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+LOGIN_URL = "/admin/login/"
+LOGIN_REDIRECT_URL = "/dashboard/"
+LOGOUT_REDIRECT_URL = "/admin/login/"
+
+
+
+PAYDUNYA_MODE = os.getenv("PAYDUNYA_MODE", "test")
+
+PAYDUNYA_MASTER_KEY = os.getenv("PAYDUNYA_MASTER_KEY")
+PAYDUNYA_PRIVATE_KEY = os.getenv("PAYDUNYA_PRIVATE_KEY")
+PAYDUNYA_PUBLIC_KEY = os.getenv("PAYDUNYA_PUBLIC_KEY")
+PAYDUNYA_TOKEN = os.getenv("PAYDUNYA_TOKEN")
+
+# Dictionnaire EXACT attendu par la lib PayDunya
+PAYDUNYA_KEYS = {
+    "PAYDUNYA-MASTER-KEY": PAYDUNYA_MASTER_KEY,
+    "PAYDUNYA-PRIVATE-KEY": PAYDUNYA_PRIVATE_KEY,
+    "PAYDUNYA-PUBLIC-KEY": PAYDUNYA_PUBLIC_KEY,
+    "PAYDUNYA-TOKEN": PAYDUNYA_TOKEN,
+}
+
+def get_pending_orders_count(request):
+    """Get count of pending orders for the badge."""
+    try:
+        from catalog.models import Order
+        from django.db.models import Q
+        
+        count = Order.objects.filter(
+            Q(status='PENDING') | Q(status='CONFIRMED'),
+            payment_status='PENDING'
+        ).count()
+        
+        return count if count > 0 else ""
+    except Exception:
+        return ""
+
+
+UNFOLD = {
+    "SITE_TITLE": "Univers Cosmetics Admin",
+    "SITE_HEADER": "Univers Cosmetics",
+    "SITE_SYMBOL": "🧴",
+    "SITE_ICON": {
+        "light": lambda request: "/static/logo-light.svg",
+        "dark": lambda request: "/static/logo-dark.svg",
+    },
+    "SITE_LOGO": {
+        "light": lambda request: "/static/logo-full-light.svg",
+        "dark": lambda request: "/static/logo-full-dark.svg",
+    },
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": True,
+    "COLORS": {
+        "primary": {
+            "50": "250 245 255",
+            "100": "243 232 255",
+            "200": "233 213 255",
+            "300": "216 180 254",
+            "400": "192 132 252",
+            "500": "168 85 247",
+            "600": "147 51 234",
+            "700": "126 34 206",
+            "800": "107 33 168",
+            "900": "88 28 135",
+        },
+    },
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": True,
+        "navigation": [
+            {
+                "title": "Navigation",
+                "items": [
+                    {
+                        "title": "Dashboard",
+                        "icon": "dashboard",
+                        "link": reverse_lazy("admin:index"),
+                    },
+                    {
+                        "title": "Commandes",
+                        "icon": "shopping_cart",
+                        "link": reverse_lazy("admin:catalog_order_changelist"),
+                        "badge": lambda request: get_pending_orders_count(request),
+                    },
+                    {
+                        "title": "Products",
+                        "icon": "inventory_2",
+                        "link": reverse_lazy("admin:catalog_product_changelist"),
+                    },
+                    {
+                        "title": "Categories",
+                        "icon": "category",
+                        "link": reverse_lazy("admin:catalog_category_changelist"),
+                    },
+                    {
+                        "title": "Variants",
+                        "icon": "layers",
+                        "link": reverse_lazy("admin:catalog_productvariant_changelist"),
+                    },
+                ],
+            },
+        ],
+    },
+}
+
+
+TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID")
+TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN")
+TWILIO_WHATSAPP_FROM = os.getenv("TWILIO_WHATSAPP_FROM")
+OWNER_WHATSAPP_NUMBER = os.getenv("OWNER_WHATSAPP_NUMBER")

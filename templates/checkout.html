@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Paiement — Univers Shoes{% endblock %}
+
+{% block content %}
+
+<div class="max-w-7xl mx-auto px-4 py-6">
+
+<h2 class="text-2xl font-bold mb-6 text-center">
+  Finaliser la commande
+</h2>
+
+<div class="max-w-md mx-auto bg-white shadow rounded-xl p-6 space-y-6">
+
+  <!-- BOUTONS PAIEMENT -->
+  <div class="space-y-2">
+
+    <div class="flex gap-3">
+
+      <button id="codBtn" type="button"
+        class="flex-1 py-3 rounded-lg font-semibold bg-black text-white transition">
+        🚚 Paiement à la livraison
+      </button>
+
+      <!-- Paiement en ligne bloqué -->
+      <button type="button"
+        class="flex-1 py-3 rounded-lg font-semibold border opacity-40 cursor-not-allowed"
+        disabled
+        aria-disabled="true"
+        title="Paiement en ligne temporairement indisponible"
+      >
+        Paiement en ligne <br>(Wave / OM)
+      </button>
+
+    </div>
+
+    <p class="text-xs text-center text-red-500">
+      Paiement en ligne temporairement indisponible
+    </p>
+
+  </div>
+
+  <!-- FORMULAIRE -->
+  <div id="codForm" class="space-y-4">
+
+    <div>
+      <input
+        id="fullName"
+        name="full_name"
+        placeholder="Nom complet"
+        required
+        autocomplete="name"
+        class="w-full border p-3 rounded-lg focus:ring-1 focus:ring-black outline-none"
+      />
+      <p id="errFullName" class="text-red-500 text-sm mt-1"></p>
+    </div>
+
+    <div>
+      <input
+        id="phone"
+        name="phone"
+        placeholder="Téléphone (ex: 77xxxxxxx)"
+        required
+        type="tel"
+        inputmode="numeric"
+        autocomplete="tel"
+        pattern="^(70|75|76|77|78)[0-9]{7}$"
+        title="Entrez un numéro valide (70, 75, 76, 77 ou 78 suivi de 7 chiffres)"
+        class="w-full border p-3 rounded-lg focus:ring-1 focus:ring-black outline-none"
+      />
+
+      <p id="errPhone" class="text-red-500 text-sm mt-1"></p>
+    </div>
+
+  </div>
+
+  <button id="checkoutBtn" type="button"
+    class="w-full bg-black text-white py-3 rounded-lg font-semibold hover:bg-gray-800 transition">
+    Confirmer la commande →
+  </button>
+
+</div>
+
+</div>
+
+<script>
+const ORDER_ID = "{{ order_id|escapejs }}";
+const csrftoken = "{{ csrf_token }}";
+</script>
+
+<script src="{% static 'js/checkout.js' %}"></script>
+
+{% endblock %}

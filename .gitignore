@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual environment
+venv/
+
+# Env secrets
+.env
+env.local
+
+# Database
+db.sqlite3
+
+# Django
+/staticfiles/
+/media/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Frontend (has its own .gitignore too, but belt and suspenders)
+frontend/node_modules/
+frontend/.next/
+frontend/.env*.local

@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Contact — Univers Shoes{% endblock %}
+{% block content %}
+
+<div class="max-w-7xl mx-auto px-4 py-6">
+
+<div class="mb-6 text-center">
+  <h2 class="text-xl font-semibold">Contactez-nous</h2>
+  <p class="text-sm text-gray-500">
+    Restez connectés avec Univers Shoes
+  </p>
+</div>
+
+<!-- ===== INFOS CONTACT ===== -->
+<div class="bg-white rounded-xl shadow p-5 mb-6 space-y-3 text-sm">
+
+  <div class="flex justify-between">
+    <span class="text-gray-500">Téléphone</span>
+    <span class="font-semibold">+221 77 337 23 81</span>
+  </div>
+
+  <div class="flex justify-between">
+    <span class="text-gray-500">WhatsApp</span>
+    <span class="font-semibold">+221 77 337 23 81</span>
+  </div>
+
+  <div class="flex justify-between">
+    <span class="text-gray-500">Email</span>
+    <span class="font-semibold">univers@univers-shoes.com</span>
+  </div>
+
+  <div class="flex justify-between">
+    <span class="text-gray-500">Adresse</span>
+    <span class="font-semibold text-right">
+      Dakar, Sénégal
+    </span>
+  </div>
+
+</div>
+
+<!-- ===== SOCIAL MEDIA ===== -->
+<div class="bg-white rounded-xl shadow p-5">
+
+  <h3 class="font-semibold mb-4 text-center">
+    Suivez-nous sur nos réseaux
+  </h3>
+
+  <div class="grid grid-cols-2 gap-4 text-sm">
+
+    <!-- Instagram -->
+    <a href="https://www.instagram.com/univers_shoes.sn?igsh=MWhoamo4ZHFodnFuNw%3D%3D&utm_source=qr"
+       target="_blank"
+       class="flex items-center justify-center gap-3 border rounded-lg py-3 hover:bg-gray-50 transition">
+
+      <img src="{% static 'images/social/instagram.png' %}"
+           alt="Instagram"
+           class="w-5 h-5">
+      <span class="font-semibold">Instagram</span>
+    </a>
+
+    <!-- Facebook -->
+    <a href="#"
+       target="_blank"
+       class="flex items-center justify-center gap-3 border rounded-lg py-3 hover:bg-gray-50 transition">
+
+      <img src="{% static 'images/social/facebook.png' %}"
+           alt="Facebook"
+           class="w-5 h-5">
+      <span class="font-semibold">Facebook</span>
+    </a>
+
+    <!-- TikTok -->
+    <a href="https://www.tiktok.com/@univers_shoes.sn?_r=1&_t=ZS-93INtS05G9C"
+       target="_blank"
+       class="flex items-center justify-center gap-3 border rounded-lg py-3 hover:bg-gray-50 transition">
+
+      <img src="{% static 'images/social/tiktok.png' %}"
+           alt="TikTok"
+           class="w-5 h-5">
+      <span class="font-semibold">TikTok</span>
+    </a>
+
+    <!-- WhatsApp -->
+    <a href="https://wa.me/221773372381"
+       target="_blank"
+       class="flex items-center justify-center gap-3 border rounded-lg py-3 hover:bg-gray-50 transition">
+
+      <img src="{% static 'images/social/whatsapp.png' %}"
+           alt="WhatsApp"
+           class="w-5 h-5">
+      <span class="font-semibold">WhatsApp</span>
+    </a>
+
+    <!-- Twitter / X -->
+    <a href="https://x.com/universshoes?s=11"
+       target="_blank"
+       class="col-span-2 flex items-center justify-center gap-3 border rounded-lg py-3 hover:bg-gray-50 transition">
+
+      <img src="{% static 'images/social/x.png' %}"
+           alt="Twitter X"
+           class="w-5 h-5">
+      <span class="font-semibold">Twitter (X)</span>
+    </a>
+
+  </div>
+
+</div>
+
+
+</div>
+
+{% endblock %}

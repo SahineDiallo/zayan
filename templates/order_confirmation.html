@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="max-w-7xl mx-auto px-4 py-6">
+
+<div class="bg-white p-6 rounded-xl shadow max-w-lg mx-auto text-center">
+
+  <h2 class="text-2xl font-bold text-green-600">
+    ✅ Commande confirmée
+  </h2>
+  <p>Numéro de commande : <strong>{{ order.order_number }}</strong></p>
+
+
+  <p class="mt-2 text-gray-600">
+    Merci pour votre achat chez <strong>Univers Shoes</strong>.
+  </p>
+
+  <div class="mt-6 text-left space-y-2">
+
+    <p>
+      <strong>Numéro de commande :</strong>
+      <span class="text-gray-700">{{ order.order_number }}</span>
+    </p>
+
+    <p>
+      <strong>Montant total :</strong>
+      <span class="text-gray-700">{{ order.total }} FCFA</span>
+    </p>
+
+    <p>
+      <strong>Statut :</strong>
+      <span class="text-gray-700">
+        {% if order.status == "paid" %}
+          Payée
+        {% elif order.status == "cod_pending" %}
+          Paiement à la livraison
+        {% elif order.status == "pending" %}
+          En attente de paiement
+        {% elif order.status == "failed" %}
+          Paiement échoué
+        {% else %}
+          {{ order.status }}
+        {% endif %}
+      </span>
+    </p>
+
+    <p>
+      <strong>Date :</strong>
+      <span class="text-gray-700">
+        {{ order.created_at|date:"d/m/Y H:i" }}
+      </span>
+    </p>
+
+  </div>
+
+  <a href="/shop/"
+     class="mt-6 inline-block bg-black text-white px-6 py-2 rounded-lg hover:bg-gray-800 transition">
+    Retour à la boutique
+  </a>
+
+</div>
+
+</div>
+
+{% endblock %}

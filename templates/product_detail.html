@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Produit — Univers Shoes{% endblock %}
+{% block content %}
+
+<div class="max-w-7xl mx-auto px-4 py-6">
+
+<div id="productContainer"
+     class="grid grid-cols-1 md:grid-cols-2 gap-10">
+
+  <!-- ===== IMAGES ===== -->
+  <div class="bg-white rounded-2xl shadow p-4 flex items-center justify-center">
+
+    <img id="mainImage"
+         src="{% static 'images/ui/no-image.jpg' %}"
+         class="rounded-xl w-full h-80 md:h-[28rem] object-cover transition">
+
+  </div>
+
+  <!-- ===== INFOS ===== -->
+  <div class="bg-white rounded-2xl shadow p-6 flex flex-col">
+
+    <h1 id="productName"
+        class="text-2xl md:text-3xl font-bold mb-2"></h1>
+
+    <p id="productDescription"
+       class="text-sm text-gray-600 mb-5 leading-relaxed"></p>
+
+    <!-- PRICE -->
+    <div class="mb-5">
+      <span id="priceBox"
+            class="text-3xl font-extrabold"></span>
+    </div>
+
+    <!-- COLORS -->
+    <div id="colorSection" class="mb-5">
+      <p class="font-semibold text-sm mb-2">Couleur</p>
+      <div id="colorOptions" class="flex gap-2 flex-wrap"></div>
+    </div>
+
+    <!-- SIZES -->
+    <div id="sizeSection" class="mb-5">
+      <p class="font-semibold text-sm mb-2">Taille</p>
+      <div id="sizeOptions" class="flex gap-2 flex-wrap"></div>
+    </div>
+
+    <!-- STOCK -->
+    <p id="stockBox"
+       class="text-sm mb-5"></p>
+
+    <!-- ADD BUTTON -->
+    <button id="addBtn" disabled
+      class="mt-auto w-full bg-black text-white py-3 rounded-xl opacity-50
+             text-sm font-semibold transition hover:bg-gray-800">
+      Ajouter au panier
+    </button>
+
+  </div>
+
+</div>
+
+<script>
+const PRODUCT_SLUG = "{{ slug }}";
+</script>
+
+<script src="{% static 'js/product.js' %}"></script>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "admin/change_list.html" %}
+
+{% block content %}
+
+<div style="background:white;padding:20px;border-radius:10px;margin-bottom:20px;">
+  <h2>📊 Tableau de bord des ventes</h2>
+
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:15px;">
+
+    <div><b>Total ventes:</b><br>{{ dashboard.total_sales }} FCFA</div>
+    <div><b>Ventes aujourd’hui:</b><br>{{ dashboard.today_sales }} FCFA</div>
+    <div><b>Ventes du mois:</b><br>{{ dashboard.month_sales }} FCFA</div>
+
+    <div><b>Total commandes:</b><br>{{ dashboard.total_orders }}</div>
+    <div><b>Commandes payées:</b><br>{{ dashboard.paid_orders }}</div>
+    <div><b>Commandes en attente:</b><br>{{ dashboard.pending_orders }}</div>
+
+    <div><b>Panier moyen:</b><br>{{ dashboard.average_cart|floatformat:0 }} FCFA</div>
+
+  </div>
+</div>
+
+{{ block.super }}
+
+{% endblock %}

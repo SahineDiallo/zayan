@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Univers Shoes — Chaussures et Accessoires en cuir africain premium{% endblock %}
+
+{% block content %}
+
+<!-- ================= HERO ================= -->
+<section class="relative w-screen h-[65vh] md:h-[85vh] overflow-hidden mb-6">
+
+  <!-- Image responsive -->
+  <picture>
+    <source srcset="{% static 'images/home/image-hero-mobile.jpg' %}"
+            media="(max-width: 768px)">
+    <img src="{% static 'images/home/image-hero2.jpg' %}"
+         class="absolute inset-0 w-full h-full object-cover scale-110"
+         alt="Univers Shoes hero"
+         loading="eager">
+  </picture>
+
+  <!-- Overlay -->
+  <div class="absolute inset-0 bg-gradient-to-r
+              from-black/50 via-black/30 to-black/1"></div>
+
+  <!-- Grain -->
+  <div class="absolute inset-0 bg-[url('{% static "images/ui/noise.png" %}')] opacity-10"></div>
+
+  <!-- Content -->
+  <div class="relative z-10 h-full flex items-center w-full">
+
+    <div class="w-full px-6 sm:px-10 md:px-16 lg:px-24">
+
+      <span class="inline-flex items-center gap-2
+                   bg-red-700/80 backdrop-blur
+                   text-white px-5 py-2 rounded-full
+                   text-xs sm:text-sm font-semibold mb-6 tracking-wide shadow-lg">
+        Nouvelle collection 2026
+      </span>
+
+      <h1 class="text-4xl sm:text-5xl md:text-6xl xl:text-7xl
+                       font-extrabold text-white leading-tight mb-6">
+                L’élégance commence<br>
+                <span class="text-green-500">par les détails,</span> <br>et se vit à chaque pas.
+      </h1>
+
+      <p class="text-gray-300 text-base sm:text-lg md:text-xl max-w-xl mb-10">
+          Chaussures et accessoires en cuir local,
+            pour femmes, hommes et enfants.
+      </p>
+
+      <div class="flex flex-col sm:flex-row gap-5">
+
+        <a href="/shop/"
+           class="inline-flex items-center justify-center gap-2
+                  bg-green-600 hover:bg-green-700
+                  text-white px-10 py-4
+                  rounded-full
+                  text-base sm:text-lg
+                  font-semibold
+                  shadow-lg
+                  hover:shadow-green-600/40
+                  transition-all">
+          Découvrir la boutique 
+        </a>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</section>
+
+
+
+<div class="max-w-7xl mx-auto px-4">
+
+
+
+<!-- ================= CATÉGORIES PREMIUM ================= -->
+<section class="mb-20">
+
+  <div class="text-center mb-12">
+    <h2 class="text-4xl font-extrabold">Nos catégories</h2>
+    <p class="text-gray-500 mt-3">Explore selon ton univers</p>
+  </div>
+
+  <!-- MOBILE : pile verticale -->
+  <div class="flex flex-col gap-6 px-4 md:hidden">
+
+    {% for category in categories %}
+    <a href="/categorie/{{ category.slug }}/"
+       class="relative w-full h-[180px] rounded-3xl overflow-hidden shadow-lg group">
+
+      {% if category.image %}
+      <img src="{{ category.image.url }}"
+           class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition duration-700">
+      {% endif %}
+
+      <div class="absolute inset-0 bg-black/45"></div>
+
+      <div class="absolute inset-0 flex items-center justify-center text-center px-4">
+        <span class="text-white text-xl font-extrabold drop-shadow-lg">
+          {{ category.name }}
+        </span>
+      </div>
+
+    </a>
+    {% endfor %}
+
+  </div>
+
+  <!-- DESKTOP : grid -->
+  <div class="hidden md:grid grid-cols-3 gap-8 px-6 max-w-7xl mx-auto">
+
+    {% for category in categories %}
+    <a href="/categorie/{{ category.slug }}/"
+       class="relative h-[450px] rounded-2xl overflow-hidden shadow hover:shadow-2xl transition group">
+
+      {% if category.image %}
+      <img src="{{ category.image.url }}"
+           class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition duration-700">
+      {% endif %}
+
+      <div class="absolute inset-0 bg-black/40"></div>
+
+      <div class="absolute inset-0 flex items-center justify-center">
+        <span class="text-white text-2xl font-extrabold tracking-wide">
+          {{ category.name }}
+        </span>
+      </div>
+
+    </a>
+    {% endfor %}
+
+  </div>
+
+</section>
+
+
+
+
+
+
+<!-- ================= PRODUITS PHARES ================= -->
+<section id="products" class="mb-16">
+
+  <!-- TITRE -->
+  <div class="text-center mb-14 px-4">
+    <h2 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
+      Nos produits phares
+    </h2>
+    <p class="text-gray-500 mt-4 text-sm sm:text-base max-w-xl mx-auto">
+      Une sélection premium pensée pour affirmer ton style.
+    </p>
+  </div>
+
+  <!-- GRID -->
+  <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 md:gap-8">
+
+    {% for product in featured_products|slice:":12" %}
+    <a href="/product/{{ product.slug }}/"
+       class="group relative bg-white rounded-xl overflow-hidden
+              border border-gray-100
+              shadow-sm hover:shadow-2xl
+              transition-all duration-500">
+
+      <!-- IMAGE -->
+      <div class="relative h-52 sm:h-60 flex items-center justify-center bg-gray-50 overflow-hidden">
+
+        {% with product.variants.first as v %}
+          {% if v and v.image %}
+            <img src="{{ v.image.url }}"
+                 alt="{{ product.name }}"
+                 class="w-full h-full object-cover
+                        transition-transform duration-500
+                        group-hover:scale-110">
+          {% else %}
+            <div class="w-full h-full flex items-center justify-center text-gray-400 text-sm">
+              Image indisponible
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        <!-- OVERLAY HOVER -->
+        <div class="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition"></div>
+
+        
+
+        {% with product.variants.first as v %}
+
+          {% if v and v.promo_price %}
+            <span class="absolute top-3 right-3
+                        bg-red-600 text-white text-[10px] font-bold
+                        px-3 py-1 rounded-full uppercase">
+              Promo
+            </span>
+
+          {% else %}
+            <span class="absolute top-3 right-3
+                        bg-green-600 text-white text-[10px] font-bold
+                        px-3 py-1 rounded-full uppercase">
+              Nouveau
+            </span>
+          {% endif %}
+
+        {% endwith %}
+
+
+      </div>
+
+      <!-- CONTENU -->
+      <div class="p-5 space-y-2">
+
+        <h3 class="text-sm sm:text-base font-semibold leading-snug line-clamp-2">
+          {{ product.name }}
+        </h3>
+
+        <p class="text-green-600 font-bold text-sm sm:text-base">
+          {{ product.min_price }} <span class="text-gray-400">FCFA</span>
+        </p>
+
+        <!-- CTA -->
+        <div class="flex items-center justify-between pt-2 text-sm">
+
+          <span class="text-gray-500 text-xs group-hover:text-black transition">
+            Voir détails
+          </span>
+
+          <span class="text-black font-semibold text-lg
+                       group-hover:translate-x-1 transition-transform">
+            →
+          </span>
+
+        </div>
+
+      </div>
+
+    </a>
+    {% endfor %}
+
+  </div>
+
+</section>
+
+
+
+<!-- ================= LIFESTYLE ================= -->
+<section class="relative mb-12">
+
+  <div class="text-center mb-14 px-4">
+    <h2 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
+          Univers Shoes Experience
+  </h2>
+  </div>
+
+  <div class="relative h-[70vh] rounded-[2.5rem] overflow-hidden ">
+
+    <img src="{% static 'images/home/univers-shoes-lifestyle.jpg' %}"
+         class="absolute inset-0 w-full h-full object-cover scale-105">
+    
+    <div class="absolute inset-0 bg-gradient-to-r
+              from-black/50 via-black/30 to-black/50"></div>
+
+    <div class="absolute inset-0 bg-gradient-to-t
+                from-black/80 via-black/50 to-black/20"></div>
+
+    <div class="relative z-10 h-full flex items-end sm:items-center justify-center">
+      <div class="max-w-3xl px-8 pb-10 text-center">
+
+        <h2 class="text-white text-3xl sm:text-4xl md:text-5xl
+                   font-extrabold leading-tight mb-4">
+          Plus qu’une chaussure,<br>
+          <span class="text-green-400">une identité</span>
+        </h2>
+
+        <p class="text-gray-200 max-w-xl mb-8">
+          Chaque paire est pensée pour accompagner ton rythme,
+          ton style et ta personnalité - du quotidien aux grands moments.
+        </p>
+
+        <div class="flex flex-col sm:flex-row gap-4 justify-center">
+
+          <a href="/shop/"
+            class="bg-green-600 hover:bg-green-700
+                    text-white px-8 py-4
+                    rounded-full font-semibold transition">
+            Explorer la collection
+          </a>
+
+          <a href="/vision/"
+            class="border border-white/60 text-white
+                    hover:bg-white hover:text-black
+                    px-8 py-4 rounded-full
+                    font-semibold transition backdrop-blur">
+            Notre vision
+          </a>
+
+        </div>
+
+
+      </div>
+    </div>
+
+  </div>
+
+</section>
+
+</div>
+
+{% endblock %}

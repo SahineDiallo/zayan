@@ -1,0 +1,750 @@
+from django.contrib import admin
+from django.urls import reverse
+from django.utils.html import format_html
+from django.contrib.admin import display, SimpleListFilter
+from django.db.models import Count
+from django.utils import timezone
+
+from .models import (
+    Category,
+    Product,
+    ProductVariant,
+    Fournisseur,
+    GammeDeProduit,
+    Cart,
+    Order, OrderItem
+)
+
+# -------------------------------------------------------------------
+# SAFE ADMIN LINK HELPER
+# -------------------------------------------------------------------
+def admin_link(url_name, obj_id, label):
+    if not obj_id:
+        return "—"
+    try:
+        url = reverse(url_name, args=[str(obj_id)])
+        return format_html('<a href="{}">{}</a>', url, label)
+    except Exception:
+        return "—"
+
+
+def admin_changelist_link(model, filters=None, label=None):
+    """Helper to create admin changelist links with filters."""
+    try:
+        opts = model._meta
+        url = reverse(f"admin:{opts.app_label}_{opts.model_name}_changelist")
+        if filters:
+            filter_params = "&".join([f"{k}={v}" for k, v in filters.items()])
+            url = f"{url}?{filter_params}"
+        return format_html('<a href="{}">{}</a>', url, label or f"View {opts.verbose_name_plural}")
+    except Exception:
+        return "—"
+
+
+# -------------------------------------------------------------------
+# CUSTOM FILTERS FOR STANDARD DJANGO ADMIN
+# -------------------------------------------------------------------
+class LowStockFilter(SimpleListFilter):
+    title = 'Stock Status'
+    parameter_name = 'stock_status'
+
+    def lookups(self, request, model_admin):
+        return (
+            ('low', 'Low Stock (< 10)'),
+            ('medium', 'Medium Stock (10-50)'),
+            ('high', 'High Stock (> 50)'),
+            ('out', 'Out of Stock (0)'),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() == 'low':
+            return queryset.filter(stock__lt=10, stock__gt=0)
+        elif self.value() == 'medium':
+            return queryset.filter(stock__range=(10, 50))
+        elif self.value() == 'high':
+            return queryset.filter(stock__gt=50)
+        elif self.value() == 'out':
+            return queryset.filter(stock=0)
+        return queryset
+
+
+class OnPromotionFilter(SimpleListFilter):
+    title = 'Promotion Status'
+    parameter_name = 'promotion'
+
+    def lookups(self, request, model_admin):
+        return (
+            ('yes', 'On Promotion'),
+            ('no', 'Not on Promotion'),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() == 'yes':
+            return queryset.filter(promo_price__isnull=False)
+        elif self.value() == 'no':
+            return queryset.filter(promo_price__isnull=True)
+        return queryset
+
+
+class HasVariantsFilter(SimpleListFilter):
+    title = 'Has Variants'
+    parameter_name = 'has_variants'
+
+    def lookups(self, request, model_admin):
+        return (
+            ('yes', 'Has Variants'),
+            ('no', 'No Variants (Simple Product)'),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() == 'yes':
+            return queryset.annotate(variant_count=Count('variants')).filter(variant_count__gt=1)
+        elif self.value() == 'no':
+            return queryset.annotate(variant_count=Count('variants')).filter(variant_count=1)
+        return queryset
+
+
+class CategoryLevelFilter(SimpleListFilter):
+    title = 'Category Level'
+    parameter_name = 'level'
+
+    def lookups(self, request, model_admin):
+        return (
+            ('1', 'Level 1 (Root)'),
+            ('2', 'Level 2'),
+            ('3', 'Level 3 (Leaf)'),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() == '1':
+            return queryset.filter(parent__isnull=True)
+        elif self.value() == '2':
+            return queryset.filter(parent__isnull=False, parent__parent__isnull=True)
+        elif self.value() == '3':
+            return queryset.filter(children__isnull=True)
+        return queryset
+
+
+# -------------------------------------------------------------------
+# CATEGORY ADMIN
+# -------------------------------------------------------------------
+@admin.register(Category)
+class CategoryAdmin(admin.ModelAdmin):
+    list_display = ("name", "parent_display", "product_count", "is_active")
+    list_display_links = ("name",)
+    search_fields = ("name", "description")
+    list_filter = ("is_active", CategoryLevelFilter, "parent")
+    actions = ["activate_categories", "deactivate_categories"]
+
+    @display(description="Parent")
+    def parent_display(self, obj):
+        if obj.parent:
+            return admin_link(
+                "admin:catalog_category_change",
+                obj.parent_id,
+                f"← {obj.parent.name}"
+            )
+        return "—"
+
+    @display(description="Products")
+    def product_count(self, obj):
+        count = obj.products.count()
+        return admin_changelist_link(
+            Product,
+            filters={"category__id__exact": str(obj.id)},
+            label=f"{count} products"
+        )
+
+    @admin.action(description="Activate selected categories")
+    def activate_categories(self, request, queryset):
+        updated = queryset.update(is_active=True)
+        self.message_user(request, f"{updated} categories activated.")
+
+    @admin.action(description="Deactivate selected categories")
+    def deactivate_categories(self, request, queryset):
+        updated = queryset.update(is_active=False)
+        self.message_user(request, f"{updated} categories deactivated.")
+
+
+# -------------------------------------------------------------------
+# FOURNISSEUR ADMIN
+# -------------------------------------------------------------------
+@admin.register(Fournisseur)
+class FournisseurAdmin(admin.ModelAdmin):
+    list_display = ("name", "country", "product_count", "is_active")
+    list_display_links = ("name",)
+    search_fields = ("name", "email", "phone", "address")
+    list_filter = ("is_active", "country")
+    list_per_page = 50
+
+    @display(description="Products")
+    def product_count(self, obj):
+        count = obj.products.count()
+        return admin_changelist_link(
+            Product,
+            filters={"fournisseur__id__exact": str(obj.id)},
+            label=f"{count} products"
+        )
+
+
+# -------------------------------------------------------------------
+# PRODUCT ADMIN
+# -------------------------------------------------------------------
+@admin.register(Product)
+class ProductAdmin(admin.ModelAdmin):
+    list_display = (
+        "name",
+        "category_display",
+        "fournisseur_display",
+        "variant_count",
+        "product_type",
+        "is_active",
+    )
+    list_display_links = ("name",)
+    search_fields = ("name", "description", "slug")
+    list_filter = (
+        "is_active",
+        "product_type",
+        HasVariantsFilter,
+        "category",
+        "fournisseur",
+    )
+    list_select_related = ("category", "fournisseur")
+    list_per_page = 50
+    save_on_top = True
+
+    @display(description="Category")
+    def category_display(self, obj):
+        return admin_link(
+            "admin:catalog_category_change",
+            obj.category_id,
+            obj.category.name if obj.category else "—",
+        )
+
+    @display(description="Fournisseur")
+    def fournisseur_display(self, obj):
+        return admin_link(
+            "admin:catalog_fournisseur_change",
+            obj.fournisseur_id,
+            obj.fournisseur.name if obj.fournisseur else "—",
+        )
+
+    @display(description="Variants")
+    def variant_count(self, obj):
+        count = obj.variants.count()
+        if count > 0:
+            return admin_changelist_link(
+                ProductVariant,
+                filters={"product__id__exact": str(obj.id)},
+                label=f"{count} variants"
+            )
+        return "—"
+
+
+# -------------------------------------------------------------------
+# PRODUCT VARIANT ADMIN
+# -------------------------------------------------------------------
+@admin.register(ProductVariant)
+class ProductVariantAdmin(admin.ModelAdmin):
+    list_display = (
+        "sku",
+        "variant_name",
+        "product_display",
+        "price_display",
+        "promo_price_display",
+        "stock_display",
+        "on_promotion",
+        "is_active",
+    )
+    list_display_links = ("sku", "variant_name")
+    search_fields = ("sku", "product__name")
+    list_filter = (
+        "is_active",
+        OnPromotionFilter,
+        LowStockFilter,
+        "product__category",
+    )
+    list_select_related = ("product", "product__category")
+    list_per_page = 50
+    ordering = ("-created_at",)
+
+    # -------------------------
+    # DISPLAY HELPERS
+    # -------------------------
+
+    @display(description="Variant")
+    def variant_name(self, obj):
+        return obj.product.name
+
+    @display(description="Product")
+    def product_display(self, obj):
+        return admin_link(
+            "admin:catalog_product_change",
+            obj.product_id,
+            obj.product.name[:50] + "..." if len(obj.product.name) > 50 else obj.product.name,
+        )
+
+    @display(description="Price", ordering="price")
+    def price_display(self, obj):
+        return f"{obj.price:,.0f} CFA"
+
+    @display(description="Promo Price", ordering="promo_price")
+    def promo_price_display(self, obj):
+        if obj.promo_price:
+            return format_html(
+                '<span style="color:#dc3545;font-weight:bold;">{:,.0f} CFA</span>',
+                obj.promo_price
+            )
+        return "—"
+
+    @display(description="Stock", ordering="stock")
+    def stock_display(self, obj):
+        if obj.stock == 0:
+            return format_html('<span style="color:#dc3545;">0</span>')
+        if obj.stock < 10:
+            return format_html('<span style="color:#ffc107;">{}</span>', obj.stock)
+        return obj.stock
+
+    @display(description="On Promotion", boolean=True)
+    def on_promotion(self, obj):
+        return obj.promo_price is not None
+
+
+# -------------------------------------------------------------------
+# GAMME DE PRODUIT (BUNDLES)
+# -------------------------------------------------------------------
+@admin.register(GammeDeProduit)
+class GammeDeProduitAdmin(admin.ModelAdmin):
+    list_display = (
+        "name",
+        "fournisseur_display",
+        "variant_count",
+        "price_display",
+        "is_active",
+    )
+    list_display_links = ("name",)
+    search_fields = ("name", "description")
+    list_filter = (
+        "is_active",
+        "fournisseur",
+    )
+    filter_horizontal = ("variants",)
+    list_per_page = 50
+
+    @display(description="Fournisseur")
+    def fournisseur_display(self, obj):
+        return admin_link(
+            "admin:catalog_fournisseur_change",
+            obj.fournisseur_id,
+            obj.fournisseur.name if obj.fournisseur else "—",
+        )
+
+    @display(description="Variants")
+    def variant_count(self, obj):
+        count = obj.variants.count()
+        if count > 0:
+            return admin_changelist_link(
+                ProductVariant,
+                filters={"gammes__id__exact": str(obj.id)},
+                label=f"{count} variants"
+            )
+        return "—"
+
+    @display(description="Price")
+    def price_display(self, obj):
+        return f"{obj.price:,.0f} CFA"
+    
+# admin.py
+
+@admin.register(Cart)
+class CartAdmin(admin.ModelAdmin):
+    list_display = ['id', 'user', 'session_key', 'total_items', 'subtotal', 'created_at']
+    list_filter = ['created_at']
+    search_fields = ['user__email', 'session_key']
+
+class OrderItemInline(admin.TabularInline):
+    model = OrderItem
+    extra = 0
+    readonly_fields = ['line_total']
+
+# admin.py (continued)
+
+@admin.register(Order)
+class OrderAdmin(admin.ModelAdmin):
+    list_display = [
+        'order_number', 
+        'customer_name_display', 
+        'customer_phone',
+        'status_badge', 
+        'payment_status_badge',
+        'total_display',
+        'items_count',
+        'created_at_display'
+    ]
+    list_display_links = ('order_number', 'customer_name_display')
+    list_filter = [
+        'status', 
+        'payment_status', 
+        'payment_method',
+        'created_at',
+        'shipping_region'
+    ]
+    search_fields = [
+        'order_number', 
+        'customer_name', 
+        'customer_email', 
+        'customer_phone',
+        'shipping_address'
+    ]
+    readonly_fields = [
+        'order_number', 'subtotal', 'total', 
+        'created_at', 'updated_at', 'paid_at', 
+        'shipped_at', 'delivered_at'
+    ]
+    inlines = [OrderItemInline]
+    list_per_page = 25
+    date_hierarchy = 'created_at'
+    actions = ['mark_as_paid', 'mark_as_shipped', 'mark_as_delivered', 'mark_as_cancelled']
+    
+    fieldsets = (
+        ('🔢 INFORMATIONS DE COMMANDE', {
+            'fields': ('order_number', 'user', 'status', 'payment_status', 'payment_method'),
+            'classes': ('wide',)
+        }),
+        ('👤 INFORMATIONS CLIENT', {
+            'fields': ('customer_name', 'customer_email', 'customer_phone'),
+            'classes': ('wide',)
+        }),
+        ('📍 ADRESSE DE LIVRAISON', {
+            'fields': ('shipping_address', ('shipping_city', 'shipping_region'), 'shipping_postal_code'),
+            'classes': ('wide',)
+        }),
+        ('💰 TARIFICATION', {
+            'fields': (('subtotal', 'shipping_cost'), ('tax', 'discount'), 'total'),
+            'classes': ('wide',)
+        }),
+        ('📝 INFORMATIONS SUPPLÉMENTAIRES', {
+            'fields': ('notes', 'tracking_number'),
+            'classes': ('wide',)
+        }),
+        ('📅 DATES', {
+            'fields': (('created_at', 'updated_at'), ('paid_at', 'shipped_at', 'delivered_at')),
+            'classes': ('wide',)
+        }),
+    )
+
+    # ------------------------- DISPLAY METHODS -------------------------
+
+    @display(description='Client', ordering='customer_name')
+    def customer_name_display(self, obj):
+        """Display customer name with email tooltip"""
+        if obj.customer_email:
+            return format_html(
+                '<span title="{}">{}</span>',
+                obj.customer_email,
+                obj.customer_name
+            )
+        return obj.customer_name
+
+    @display(description='Statut')
+    def status_badge(self, obj):
+        """Display status as colored badge"""
+        colors = {
+            'pending': ('warning', '#f39c12'),  # Orange
+            'confirmed': ('info', '#3498db'),    # Blue
+            'processing': ('info', '#9b59b6'),   # Purple
+            'shipped': ('primary', '#27ae60'),    # Green
+            'delivered': ('success', '#2ecc71'),  # Light Green
+            'cancelled': ('error', '#e74c3c'),    # Red
+            'refunded': ('error', '#c0392b'),     # Dark Red
+        }
+        color = colors.get(obj.status, ('default', '#95a5a6'))  # Gray default
+        
+        icons = {
+            'pending': '⏳',
+            'confirmed': '✅',
+            'processing': '⚙️',
+            'shipped': '🚚',
+            'delivered': '📦',
+            'cancelled': '❌',
+            'refunded': '💰',
+        }
+        
+        return format_html(
+            '<span style="background-color: {}; color: white; padding: 4px 8px; '
+            'border-radius: 12px; font-size: 0.8rem; font-weight: 600; '
+            'display: inline-block;">{} {}</span>',
+            color[1],
+            icons.get(obj.status, '•'),
+            obj.get_status_display()
+        )
+
+    @display(description='Paiement')
+    def payment_status_badge(self, obj):
+        """Display payment status as colored badge"""
+        colors = {
+            'pending': ('warning', '#f39c12'),  # Orange
+            'paid': ('success', '#27ae60'),      # Green
+            'failed': ('error', '#e74c3c'),      # Red
+            'refunded': ('error', '#c0392b'),    # Dark Red
+        }
+        color = colors.get(obj.payment_status, ('default', '#95a5a6'))
+        
+        icons = {
+            'pending': '⏳',
+            'paid': '💳',
+            'failed': '❌',
+            'refunded': '↩️',
+        }
+        
+        return format_html(
+            '<span style="background-color: {}; color: white; padding: 4px 8px; '
+            'border-radius: 12px; font-size: 0.8rem; font-weight: 600;">{} {}</span>',
+            color[1],
+            icons.get(obj.payment_status, '•'),
+            obj.get_payment_status_display()
+        )
+
+    @display(description='Total', ordering='total')
+    def total_display(self, obj):
+        """Display total with CFA formatting - FIXED"""
+        # Convert to float first, then format
+        total_value = float(obj.total)
+        return format_html(
+            '<span style="font-weight: 600; color: #2c3e50;">{:,} CFA</span>',
+            total_value
+        )
+
+    @display(description='Articles')
+    def items_count(self, obj):
+        """Display number of items with link to filter"""
+        count = obj.items.count()
+        if count > 0:
+            url = reverse('admin:catalog_orderitem_changelist') + f'?order__id__exact={obj.id}'
+            return format_html(
+                '<a href="{}">{} article{}</a>',
+                url,
+                count,
+                's' if count > 1 else ''
+            )
+        return "0 article"
+
+    @display(description='Créé le', ordering='created_at')
+    def created_at_display(self, obj):
+        """Display created date with time"""
+        return format_html(
+            '<span title="{}">{}</span>',
+            obj.created_at.strftime('%Y-%m-%d %H:%M:%S'),
+            obj.created_at.strftime('%d/%m/%Y %H:%M')
+        )
+
+    # ------------------------- ACTIONS -------------------------
+
+    @admin.action(description='✅ Marquer comme payé')
+    def mark_as_paid(self, request, queryset):
+        from django.utils import timezone
+        updated = queryset.update(
+            payment_status='paid',
+            paid_at=timezone.now()
+        )
+        self.message_user(request, f"{updated} commande(s) marquée(s) comme payée(s).")
+
+    @admin.action(description='🚚 Marquer comme expédié')
+    def mark_as_shipped(self, request, queryset):
+        from django.utils import timezone
+        updated = queryset.update(
+            status='shipped',
+            shipped_at=timezone.now()
+        )
+        self.message_user(request, f"{updated} commande(s) marquée(s) comme expédiée(s).")
+
+    @admin.action(description='📦 Marquer comme livré')
+    def mark_as_delivered(self, request, queryset):
+        from django.utils import timezone
+        updated = queryset.update(
+            status='delivered',
+            delivered_at=timezone.now()
+        )
+        self.message_user(request, f"{updated} commande(s) marquée(s) comme livrée(s).")
+
+    @admin.action(description='❌ Annuler les commandes')
+    def mark_as_cancelled(self, request, queryset):
+        updated = queryset.update(status='cancelled')
+        self.message_user(request, f"{updated} commande(s) annulée(s).")
+
+    # ------------------------- CUSTOMIZATIONS -------------------------
+
+    def get_readonly_fields(self, request, obj=None):
+        """Make certain fields readonly based on object state"""
+        readonly = list(self.readonly_fields)
+        
+        if obj and obj.status in ['shipped', 'delivered', 'cancelled']:
+            # Cannot edit orders that are shipped/delivered/cancelled
+            readonly.extend(['status', 'payment_status', 'payment_method'])
+        
+        return readonly
+
+    def has_delete_permission(self, request, obj=None):
+        """Prevent deletion of non-pending orders"""
+        if obj and obj.status != 'pending':
+            return False
+        return super().has_delete_permission(request, obj)
+    
+    @display(description='Total', ordering='total')
+
+    @display(description='Total', ordering='total')
+
+    def total_display(self, obj):
+        """Display total with CFA formatting - FIXED"""
+        # Format the number manually
+        total_value = float(obj.total)
+        # Format with thousand separators
+        formatted_total = f"{total_value:,.0f}".replace(',', ' ')
+        return format_html(
+            '<span style="font-weight: 600; color: #2c3e50;">{} CFA</span>',
+            formatted_total
+        )
+
+def get_pending_orders_count():
+    """Get count of pending orders for badge, returns 0 if none"""
+    from .models import Order
+    try:
+        return Order.objects.filter(status='pending').count()
+    except:
+        return 0
+    
+
+@admin.register(OrderItem)
+class OrderItemAdmin(admin.ModelAdmin):
+    list_display = [
+        'id',
+        'order_link',
+        'product_link',
+        'variant_info',
+        'pending_badge',
+        'quantity',
+        'unit_price_display',
+        'line_total_display'
+    ]
+    list_display_links = ('id', 'order_link')
+    list_filter = ['order__status', 'order__created_at']
+    search_fields = [
+        'order__order_number',
+        'product__name',
+        'product__sku',
+        'variant__sku'
+    ]
+    list_per_page = 50
+    readonly_fields = ['line_total']
+
+    @display(description='Commande', ordering='order__order_number')
+    def order_link(self, obj):
+        """Link to parent order"""
+        return admin_link(
+            "admin:catalog_order_change",
+            obj.order_id,
+            f"#{obj.order.order_number}"
+        )
+
+    @display(description='Produit', ordering='product__name')
+    def product_link(self, obj):
+        """Link to product"""
+        return admin_link(
+            "admin:catalog_product_change",
+            obj.product_id,
+            obj.product.name[:50]
+        )
+
+    @display(description='Variante')
+    def variant_info(self, obj):
+        """Display variant information if exists"""
+        if obj.variant:
+            details = []
+            if obj.variant.size:
+                details.append(f"Taille: {obj.variant.size}")
+            if obj.variant.color:
+                details.append(f"Couleur: {obj.variant.color}")
+            if obj.variant.sku:
+                details.append(f"SKU: {obj.variant.sku}")
+            
+            if details:
+                return format_html(
+                    '<span style="color: #666; font-size: 0.9rem;">{}</span>',
+                    ' | '.join(details)
+                )
+        return '—'
+
+    @display(description='Prix unitaire')
+    def unit_price_display(self, obj):
+        """Display unit price with CFA"""
+        return format_html(
+            '<span style="color: #2c3e50;">{:,.0f} CFA</span>',
+            obj.unit_price
+        )
+
+    @display(description='Total ligne')
+    def line_total_display(self, obj):
+        """Display line total with CFA and bold"""
+        return format_html(
+            '<span style="font-weight: 600; color: #27ae60;">{:,.0f} CFA</span>',
+            obj.line_total
+        )
+    
+    @display(description='Nouvelles')
+    def pending_badge(self, obj):
+        """Show badge only for pending orders in the list"""
+        if obj.status == 'pending':
+            return format_html(
+                '<span style="background-color: #e74c3c; color: white; '
+                'padding: 2px 8px; border-radius: 12px; font-size: 0.7rem; '
+                'font-weight: 600;">NOUVEAU</span>'
+            )
+        return ''
+
+    def get_queryset(self, request):
+        """Optimize queryset with select_related"""
+        return super().get_queryset(request).select_related(
+            'order', 'product', 'variant'
+        )
+
+
+# Add a custom filter for order status
+class OrderStatusFilter(SimpleListFilter):
+    title = 'Statut avancé'
+    parameter_name = 'advanced_status'
+
+    def lookups(self, request, model_admin):
+        return (
+            ('pending_payment', 'En attente de paiement'),
+            ('paid_not_shipped', 'Payé non expédié'),
+            ('shipped_not_delivered', 'Expédié non livré'),
+            ('late_delivery', 'Livraison en retard (>5 jours)'),
+        )
+
+    def queryset(self, request, queryset):
+        from django.utils import timezone
+        from datetime import timedelta
+        
+        if self.value() == 'pending_payment':
+            return queryset.filter(
+                status='pending',
+                payment_status='pending'
+            )
+        elif self.value() == 'paid_not_shipped':
+            return queryset.filter(
+                payment_status='paid',
+                status__in=['pending', 'confirmed']
+            )
+        elif self.value() == 'shipped_not_delivered':
+            return queryset.filter(
+                status='shipped',
+                delivered_at__isnull=True
+            )
+        elif self.value() == 'late_delivery':
+            five_days_ago = timezone.now() - timedelta(days=5)
+            return queryset.filter(
+                status='shipped',
+                shipped_at__lt=five_days_ago,
+                delivered_at__isnull=True
+            )
+        return queryset

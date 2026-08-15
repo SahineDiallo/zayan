@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Boutique — Univers Shoes{% endblock %}
+{% block content %}
+
+<div class="max-w-7xl mx-auto px-4 py-8 mb-32">
+
+  <!-- TITRE -->
+  <div class="mb-6 text-center sm:text-left">
+    <h2 class="text-2xl font-bold tracking-tight">Boutique</h2>
+    <p class="text-sm text-gray-500">
+      Chaussures et accessoires en cuir africain
+    </p>
+  </div>
+
+  <!-- TEXTE RECHERCHE -->
+  {% if query %}
+  <p class="mb-5 text-sm text-gray-600">
+    Résultats pour "<strong>{{ query }}</strong>"
+  </p>
+  {% endif %}
+
+  <!-- ===== FILTER BAR ===== -->
+  <div id="filterBar"
+       class="flex gap-3 mb-6 overflow-x-auto pb-1">
+
+    <button onclick="filterCategory('all', this)"
+            class="filter-btn active">
+      Tous
+    </button>
+
+    <button onclick="filterCategory('Chaussures', this)"
+            class="filter-btn">
+      Chaussures
+    </button>
+
+    <button onclick="filterCategory('Accessoires', this)"
+            class="filter-btn">
+      Accessoires
+    </button>
+  </div>
+
+  <!-- ===== GRID ===== -->
+  <div id="productGrid"
+       class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6"></div>
+  
+  <div id="pagination" class="flex justify-center gap-2 mt-8"></div>
+
+  <!-- EMPTY -->
+  <div id="emptyShop"
+       class="hidden text-center text-gray-500 mt-12 text-sm">
+    Aucun produit disponible.
+  </div>
+
+</div>
+
+<script src="{% static 'js/shop.js' %}"></script>
+
+<style>
+.filter-btn{
+  border:1px solid #e5e7eb;
+  padding:6px 18px;
+  border-radius:9999px;
+  font-size:14px;
+  white-space:nowrap;
+  background:white;
+  color:#333;
+  transition:.25s;
+}
+
+.filter-btn:hover{
+  background:#f3f4f6;
+}
+
+.filter-btn.active{
+  background:black;
+  color:white;
+  border-color:black;
+}
+</style>
+
+{% endblock %}

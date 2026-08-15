@@ -1,0 +1,12 @@
+#header {
+  background: #000 !important;
+}
+
+#header h1 {
+  color: white !important;
+}
+
+.module caption {
+  background: #111;
+  color: white;
+}

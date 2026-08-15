@@ -1,0 +1,352 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>{% block title %}Univers Shoes{% endblock %}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <link rel="icon" href="{% static 'images/favicon.png' %}" type="image/png">
+    <link rel="apple-touch-icon" href="{% static 'images/favicon.png' %}">
+    
+    <link rel="canonical" href="https://www.zayan-sn.com{{ request.path }}">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{% static 'js/cart_badge.js' %}" defer></script>
+  </head>
+
+  <body class="bg-[#f6f6f6] text-gray-900 min-h-screen flex flex-col">
+    {% csrf_token %}
+
+    <!-- ================= DESKTOP NAVBAR ================= -->
+    <header class="hidden md:block bg-white border-b sticky top-0 z-50">
+      <div class="max-w-7xl mx-auto py-3 flex items-center justify-between">
+        <a href="/" class="flex items-center gap-2 group">
+          <img
+            src="{% static 'images/US.png' %}"
+            alt="Univers Shoes"
+            class="h-12 object-contain transition group-hover:scale-105"
+          />
+        </a>
+
+        <form action="/shop/" method="get" class="w-1/3">
+          <input
+            type="text"
+            name="q"
+            placeholder="Rechercher un produit..."
+            class="w-full border rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-black"
+          />
+        </form>
+
+        <div class="flex items-center gap-6 text-sm font-medium text-gray-700">
+
+          <a href="/"
+            class="relative transition hover:text-black after:absolute after:-bottom-1 after:left-0 after:h-[2px] after:w-0 after:bg-black after:transition-all hover:after:w-full">
+            Accueil
+          </a>
+
+          <a href="/shop/"
+            class="relative transition hover:text-black after:absolute after:-bottom-1 after:left-0 after:h-[2px] after:w-0 after:bg-black after:transition-all hover:after:w-full">
+            Boutique
+          </a>
+
+          <a href="/faq/"
+            class="relative transition hover:text-black after:absolute after:-bottom-1 after:left-0 after:h-[2px] after:w-0 after:bg-black after:transition-all hover:after:w-full">
+            FAQ
+          </a>
+
+          <a href="/contact/"
+            class="relative transition hover:text-black after:absolute after:-bottom-1 after:left-0 after:h-[2px] after:w-0 after:bg-black after:transition-all hover:after:w-full">
+            Contact
+          </a>
+
+          <a href="/cart/"
+            class="relative flex items-center gap-2 px-3 py-1 rounded-lg transition hover:bg-gray-100">
+
+            <span class="font-semibold">Panier</span>
+
+            <span
+              id="cartCount"
+              class="flex items-center justify-center min-w-[20px] h-[20px] bg-black text-white text-xs rounded-full px-1">
+              0
+            </span>
+
+          </a>
+
+        </div>
+
+      </div>
+    </header>
+
+    <!-- ================= MOBILE TOP ================= -->
+    <header class="md:hidden bg-white border-b z-50">
+      <div class="px-4 pt-3 pb-2">
+        <!-- LOGO -->
+        <div class="flex justify-center mb-2">
+          <img
+            src="{% static 'images/US.png' %}"
+            alt="Univers Shoes"
+            class="h-11 object-contain drop-shadow-sm"
+          />
+        </div>
+
+        <!-- SEARCH + CART -->
+        <div class="flex items-center gap-2">
+          <form action="/shop/" method="get" class="flex-1">
+            <input
+              type="text"
+              name="q"
+              placeholder="Rechercher..."
+              class="w-full border rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-black"
+            />
+          </form>
+
+          <a href="/cart/" class="relative">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="w-6 h-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.5"
+                d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2 9m12-9l2 9M10 21a1 1 0 100-2 1 1 0 000 2zm6 0a1 1 0 100-2 1 1 0 000 2z"
+              />
+            </svg>
+
+            <span
+              id="mobileCartCount"
+              class="absolute -top-2 -right-2 bg-black text-white text-xs px-1.5 rounded-full"
+            >
+              0
+            </span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- ================= MAIN CONTENT ================= -->
+    <main class="flex-1 w-full pb-24">{% block content %}{% endblock %}</main>
+
+    <!-- ================= MOBILE NAVBOTTOM ================= -->
+    <nav
+      class="md:hidden bg-white border-t shadow flex justify-around items-center py-2 z-50 fixed bottom-0 left-0 right-0"
+    >
+      <a
+        href="/contact/"
+        class="flex flex-col items-center text-xs text-gray-600"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          class="w-6 h-6 mb-1"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.5"
+            d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h12a2 2 0 012 2z"
+          />
+        </svg>
+        Contact
+      </a>
+
+      <a
+        href="/"
+        class="flex flex-col items-center text-xs font-semibold text-black"
+      >
+        <div class="bg-black p-3 rounded-full -mt-8 shadow-lg">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            class="w-6 h-6 text-white"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.5"
+              d="M3 12l9-9 9 9M4 10v10a1 1 0 001 1h5m4 0h5a1 1 0 001-1V10"
+            />
+          </svg>
+        </div>
+        Accueil
+      </a>
+
+      <a href="/shop/" class="flex flex-col items-center text-xs text-gray-600">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          class="w-6 h-6 mb-1"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.5"
+            d="M5 6h14l1 7H4l1-7zM5 13v6a1 1 0 001 1h12a1 1 0 001-1v-6"
+          />
+        </svg>
+        Boutique
+      </a>
+
+      <a
+        href="/faq/"
+        class="flex flex-col items-center text-xs text-gray-600 hover:text-black transition"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          class="w-6 h-6 mb-1"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.5"
+            d="M8.228 9.293a3 3 0 115.543 1.707c-.654.655-1.771 1.208-1.771 2.5m.01 3h.01M12 2a10 10 0 100 20 10 10 0 000-20z"
+          />
+        </svg>
+
+        FAQ
+      </a>
+    </nav>
+
+    <footer class="bg-black text-gray-300 mt-2 relative z-10">
+      <div
+        class="max-w-7xl mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-4 gap-12"
+      >
+        <!-- BRAND -->
+        <div>
+          <img
+            src="{% static 'images/US.png' %}"
+            alt="Univers Shoes"
+            class="h-9 mb-4 opacity-90 hover:opacity-100 transition"
+          />
+
+          <p class="text-sm text-gray-400 leading-relaxed">
+            Plus qu’une chaussure, une identité. Des créations pensées pour
+            sublimer ton style et ton quotidien.
+          </p>
+
+          <div class="flex gap-4 mt-6">
+
+            <a href="https://www.instagram.com/univers_shoes.sn?igsh=MWhoamo4ZHFodnFuNw%3D%3D&utm_source=qr" target="_blank">
+              <img src="{% static 'images/social/instagram.png' %}" class="w-5 h-5 opacity-70 hover:opacity-100 transition">
+            </a>
+
+            <a href="https://wa.me/221773372381" target="_blank">
+              <img src="{% static 'images/social/whatsapp.png' %}" class="w-5 h-5 opacity-70 hover:opacity-100 transition">
+            </a>
+
+            <a href="https://x.com/universshoes?s=11" target="_blank">
+              <img src="{% static 'images/social/x.png' %}" class="w-5 h-5 opacity-70 hover:opacity-100 transition">
+            </a>
+
+            <a href="https://www.tiktok.com/@univers_shoes.sn?_r=1&_t=ZS-93INtS05G9C" target="_blank">
+              <img src="{% static 'images/social/tiktok.png' %}" class="w-5 h-5 opacity-70 hover:opacity-100 transition">
+            </a>
+
+          </div>
+
+
+
+        </div>
+
+        <!-- NAVIGATION -->
+        <div>
+          <h4
+            class="text-white font-semibold mb-4 uppercase text-sm tracking-wider"
+          >
+            Navigation
+          </h4>
+          <ul class="space-y-2 text-sm">
+            <li><a href="/" class="hover:text-white transition">Accueil</a></li>
+            <li>
+              <a href="/shop/" class="hover:text-white transition">Boutique</a>
+            </li>
+            <li>
+              <a href="/vision/" class="hover:text-white transition"
+                >Notre vision</a
+              >
+            </li>
+            <li><a href="/faq/" class="hover:text-white transition">FAQ</a></li>
+            <li>
+              <a href="/contact/" class="hover:text-white transition"
+                >Contact</a
+              >
+            </li>
+          </ul>
+        </div>
+
+        <!-- SERVICES -->
+        <div>
+          <h4
+            class="text-white font-semibold mb-4 uppercase text-sm tracking-wider"
+          >
+            Nos services
+          </h4>
+          <ul class="space-y-2 text-sm text-gray-400">
+            <li>Livraison rapide</li>
+            <li>Paiement sécurisé</li>
+            <li>Support client 7j/7</li>
+            <li>Retours simplifiés</li>
+          </ul>
+        </div>
+
+        <!-- CONTACT -->
+        <div>
+          <h4
+            class="text-white font-semibold mb-4 uppercase text-sm tracking-wider"
+          >
+            Contact
+          </h4>
+          <p class="text-sm text-gray-400">Dakar, Sénégal</p>
+          <p class="text-sm text-gray-400">+221 77 337 23 81</p>
+          <p class="text-sm text-gray-400">univers@univers-shoes.com</p>
+        </div>
+      </div>
+
+      <!-- BOTTOM -->
+      <div
+        class="border-t border-white/10 py-6 text-center text-sm text-gray-500"
+      >
+        © {{ now|date:"Y" }} Univers Shoes — Tous droits réservés
+        <br />
+        <span class="text-gray-400">
+          Développé par
+          <span class="text-white font-semibold">Halal Techno</span>
+        </span>
+      </div>
+    </footer>
+
+    <script>
+      function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== "") {
+          const cookies = document.cookie.split(";");
+          for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === name + "=") {
+              cookieValue = decodeURIComponent(
+                cookie.substring(name.length + 1),
+              );
+              break;
+            }
+          }
+        }
+        return cookieValue;
+      }
+      const csrftoken = getCookie("csrftoken");
+      
+    </script>
+  </body>
+</html>

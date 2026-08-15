@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+
+<div class="max-w-7xl mx-auto px-4 py-6">
+
+<h2 class="text-2xl font-bold mb-6">Dashboard — Univers Shoes</h2>
+
+<div class="bg-white p-4 rounded-xl shadow mb-6 flex flex-col md:flex-row gap-4 items-end">
+
+  <div>
+    <label class="text-sm text-gray-600">Date début</label>
+    <input type="date" id="startDate" class="border p-2 rounded w-full">
+  </div>
+
+  <div>
+    <label class="text-sm text-gray-600">Date fin</label>
+    <input type="date" id="endDate" class="border p-2 rounded w-full">
+  </div>
+
+  <button id="filterBtn"
+    class="bg-black text-white px-6 py-2 rounded-lg">
+    Filtrer
+  </button>
+
+</div>
+
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+
+  <div class="bg-white p-4 rounded-xl shadow">
+    <p class="text-gray-500 text-sm">Chiffre d’affaires</p>
+    <p id="totalSales" class="text-xl font-bold">—</p>
+  </div>
+
+  <div class="bg-white p-4 rounded-xl shadow">
+    <p class="text-gray-500 text-sm">Commandes</p>
+    <p id="totalOrders" class="text-xl font-bold">—</p>
+  </div>
+
+  <div class="bg-white p-4 rounded-xl shadow">
+    <p class="text-gray-500 text-sm">Aujourd’hui</p>
+    <p id="todayOrders" class="text-xl font-bold">—</p>
+  </div>
+
+  <div class="bg-white p-4 rounded-xl shadow">
+    <p class="text-gray-500 text-sm">Ventes aujourd’hui</p>
+    <p id="todaySales" class="text-xl font-bold">—</p>
+  </div>
+
+</div>
+
+<div class="bg-white p-6 rounded-xl shadow mb-6">
+  <h3 class="font-semibold mb-3">Commandes par statut</h3>
+  <p id="statusEmpty" class="text-gray-500 text-sm">Aucune donnée pour le moment.</p>
+  <canvas id="statusChart" class="hidden"></canvas>
+</div>
+
+<div class="bg-white p-6 rounded-xl shadow">
+  <h3 class="font-semibold mb-3">Ventes 7 derniers jours</h3>
+  <p id="salesEmpty" class="text-gray-500 text-sm">Aucune vente enregistrée.</p>
+  <canvas id="salesChart" class="hidden"></canvas>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{% static 'js/dashboard.js' %}"></script>
+
+</div>
+
+{% endblock %}

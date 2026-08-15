@@ -1,0 +1,115 @@
+// src/hooks/useFilteredProducts.tsx - UPDATED
+
+import useSWR from 'swr';
+import { getProducts, ProductFilters, Product } from '@/src/lib/api';
+
+export interface Filters {
+  search: string;
+  page: number;
+  categories: string[];
+  subcategories: string[];
+  minPrice: number;
+  maxPrice: number;
+  sortBy: 'featured' | 'price-asc' | 'price-desc' | 'newest' | 'rating';
+}
+
+interface ProductsResponse {
+  results: Product[];
+  count: number;
+  total_pages: number;
+  next: string | null;
+  previous: string | null;
+}
+
+interface UseProductsReturn {
+  products: Product[];
+  totalPages: number;
+  totalCount: number;
+  isLoading: boolean;
+  error: Error | undefined;
+}
+
+const getOrderingParam = (sortBy: Filters['sortBy']): string => {
+  switch (sortBy) {
+    case 'price-asc': return 'price';
+    case 'price-desc': return '-price';
+    case 'newest': return '-created_at';
+    case 'rating': return '-rating';
+    default: return '';
+  }
+};
+
+export function useProducts(
+  category?: string | null,  // ✅ Optional category
+  filters?: Filters
+): UseProductsReturn {
+  
+  // Default filters if none provided
+  const defaultFilters: Filters = {
+    search: '',
+    page: 1,
+    categories: [],
+    subcategories: [],
+    minPrice: 0,
+    maxPrice: 200,
+    sortBy: 'featured',
+  };
+  
+  const activeFilters = filters || defaultFilters;
+  
+  // Build API filters
+  const apiFilters: ProductFilters = {
+    page: activeFilters.page,
+    page_size: 24,
+  };
+
+  if (activeFilters.search) {
+    apiFilters.search = activeFilters.search;
+  }
+
+  if (activeFilters.categories.length > 0) {
+    apiFilters.categories = activeFilters.categories;
+  }
+
+  if (activeFilters.subcategories.length > 0) {
+    apiFilters.subcategories = activeFilters.subcategories;
+  }
+
+  if (activeFilters.minPrice > 0) {
+    apiFilters.min_price = activeFilters.minPrice;
+  }
+
+  if (activeFilters.maxPrice < 200) {
+    apiFilters.max_price = activeFilters.maxPrice;
+  }
+
+  if (activeFilters.sortBy !== 'featured') {
+    apiFilters.ordering = getOrderingParam(activeFilters.sortBy);
+  }
+
+  // ✅ Always create a valid cache key
+  const cacheKey = [
+    '/api/products',
+    category || 'all',
+    JSON.stringify(apiFilters)
+  ];
+
+  const { data, error, isLoading } = useSWR<ProductsResponse>(
+    cacheKey,
+    () => getProducts(category || undefined, apiFilters),
+    {
+      keepPreviousData: true,
+      revalidateOnFocus: false,
+      dedupingInterval: 2000,
+    }
+  );
+
+
+  return {
+    products: data?.results || [],
+    totalPages: data?.total_pages || 1,
+    totalCount: data?.count || 0,
+    isLoading,
+    error,
+  };
+}

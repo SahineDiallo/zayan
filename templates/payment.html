@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Paiement — Univers Shoes{% endblock %}
+
+{% block content %}
+
+<div class="max-w-7xl mx-auto px-4 py-10">
+
+  <div class="bg-white p-8 rounded-2xl shadow-xl max-w-md mx-auto">
+
+    <!-- TITRE -->
+    <h2 class="text-2xl font-extrabold text-center mb-2">
+      Finaliser le paiement
+    </h2>
+
+    <p class="text-center text-gray-500 text-sm mb-8">
+      Commande n° <span class="font-semibold">#{{ order_id }}</span>
+    </p>
+
+    <!-- MÉTHODES DE PAIEMENT -->
+    <div class="space-y-4">
+
+      <!-- Paiement en ligne -->
+      <button id="payOnlineBtn"
+        class="
+          w-full bg-green-600 hover:bg-green-700
+          text-white py-4 rounded-xl
+          text-sm font-semibold
+          shadow-lg hover:shadow-green-600/40
+          transition flex items-center justify-center gap-2
+        ">
+        💳 Payer en ligne (Mobile Money / Carte)
+      </button>
+
+      <!-- Paiement à la livraison -->
+      <button id="codBtn"
+        class="
+          w-full bg-yellow-500 hover:bg-yellow-600
+          text-white py-4 rounded-xl
+          text-sm font-semibold
+          shadow-lg hover:shadow-yellow-500/40
+          transition flex items-center justify-center gap-2
+        ">
+        🚚 Paiement à la livraison
+      </button>
+
+    </div>
+
+    <!-- INFO -->
+    <p class="text-xs text-gray-500 text-center mt-6 leading-relaxed">
+      Vos informations sont sécurisées. Vous pourrez confirmer votre commande
+      avant toute facturation.
+    </p>
+
+  </div>
+
+</div>
+
+<script>
+const ORDER_ID = "{{ order_id }}";
+</script>
+
+<script>
+const csrftoken = "{{ csrf_token }}";
+</script>
+
+
+<script src="{% static 'js/payment.js' %}"></script>
+
+{% endblock %}

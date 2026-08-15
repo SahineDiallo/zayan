@@ -1,0 +1,304 @@
+// frontend/src/lib/api.ts
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
+const FRONTEND_URL = process.env.NEXT_PUBLIC_URL || 'http://localhost:8000';
+
+// ==========================================
+// 1. INTERFACES
+// ==========================================
+
+// Recursive Category Structure (Matches Django Backend)
+export interface CategoryNode {
+  pkId: string;
+  name: string;
+  slug: string;
+  description?: string;
+  image?: string;
+  children?: CategoryNode[];
+}
+
+
+export interface Category {
+  pkId: string;
+  name: string;
+  slug: string;
+  description: string;
+  image: string;
+  children?: Category[];
+}
+
+
+// Product Structure (Matches Django Backend)
+export interface Product {
+  pkId: string;
+  name: string;
+  slug: string;
+  description: string;
+  ingredients?: string;
+  fournisseur: Supplier | null;
+  category: CategoryNode;
+  variants: ProductVariant[];
+  min_price: number | string;
+  image: string | null;
+  created_at: string;
+  is_new?: boolean;
+  is_best_seller?: boolean;
+  is_gamme?: boolean;
+}
+
+export interface ProductVariant {
+  pkId: string;
+  sku: string;
+  price: number;
+  promo_price: number | null;
+  stock: number;
+  size: string | null;
+  color: string | null;
+  image: string | null;
+}
+
+export interface Supplier {
+  pkId: string;
+  name: string;
+  logo: string | null;
+  website: string | null;
+  description: string | null;
+}
+// API Response Wrapper (Django Pagination)
+export interface PaginatedResponse {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: Product[];
+}
+
+// ==========================================
+// 2. FETCH FUNCTIONS
+// ==========================================
+
+/**
+ * Fetches the full Category Tree (Root Categories with nested Children)
+ * Endpoint: /api/categories/tree/
+ */
+export async function getCategoryTree(): Promise<CategoryNode[]> {
+  const res = await fetch(`${FRONTEND_URL}/categories/tree/`);
+  if (!res.ok) throw new Error('Failed to fetch category tree');
+  return res.json();
+}
+
+
+export const getSubCategories = async (slug?: string): Promise<any> => {
+  const url = slug 
+    ? `${FRONTEND_URL}/categories/${slug}/subtree/`
+    : `${FRONTEND_URL}/categories/tree/`;
+  
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Failed to fetch categories');
+  return response.json();
+};
+
+// Current: Only gets products from direct category
+export interface ProductFilters {
+  page?: number;
+  page_size?: number;
+  categories?: string[];
+  subcategories?: string[];
+  search?: string;
+  min_price?: number;
+  max_price?: number;
+  ordering?: string;
+  // Don't include category here - it's separate
+}
+
+// frontend/src/lib/api.ts - UPDATE getProducts
+
+export const getProducts = async (
+  level1Category?: string | undefined,   // ✅ Make it optional
+  filters: ProductFilters = {}
+): Promise<any> => {
+  console.log('📡 getProducts called with:', {
+    level1Category,
+    filters
+  });
+  
+  // Build query string
+  const queryParams = new URLSearchParams();
+  
+  // ✅ Only add category if provided
+  if (level1Category) {
+    queryParams.append('category', level1Category);
+  }
+  
+  // ✅ Page and page size
+  if (filters.page) {
+    queryParams.append('page', filters.page.toString());
+  }
+  
+  const pageSize = filters.page_size || 24;
+  queryParams.append('page_size', pageSize.toString());
+  
+  // ✅ Additional categories filter
+  if (filters.categories && filters.categories.length > 0) {
+    const categoriesString = filters.categories.join(',');
+    queryParams.append('categories', categoriesString);
+  }
+  
+  // ✅ Subcategories filter
+  if (filters.subcategories && filters.subcategories.length > 0) {
+    const subcategoriesString = filters.subcategories.join(',');
+    queryParams.append('subcategories', subcategoriesString);
+  }
+  
+  // ✅ Search
+  if (filters.search) {
+    queryParams.append('search', filters.search);
+  }
+  
+  // ✅ Price range
+  if (filters.min_price !== undefined) {
+    queryParams.append('min_price', filters.min_price.toString());
+  }
+  if (filters.max_price !== undefined) {
+    queryParams.append('max_price', filters.max_price.toString());
+  }
+  
+  // ✅ Ordering
+  if (filters.ordering) {
+    queryParams.append('ordering', filters.ordering);
+  }
+  
+  const url = `${API_URL}/products/?${queryParams.toString()}`;
+  
+  const response = await fetch(url);
+  
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error('❌ API Error:', errorText);
+    throw new Error(`Failed to fetch products: ${response.status}`);
+  }
+  
+  const data = await response.json();
+  console.log('✅ Fetched products:', data.results?.length || 0);
+  
+  return data;
+};
+
+/**
+ * Helper to fetch initial home products (Best Sellers)
+ */
+export async function getHomeProducts(): Promise<PaginatedResponse> {
+  // Assuming your backend has a query param for best sellers
+  // If not, we filter manually on frontend, but it's better if backend does it.
+  // Let's assume backend supports: ?is_best_seller=true
+  return await getProducts({ search: '' }); 
+}
+
+// src/lib/api.ts - ADD THIS
+
+export interface ProductDetail extends Product {
+  variants: ProductVariant[];
+  fournisseur: Supplier | null;
+  category: CategoryNode;
+  description: string;
+  ingredients?: string;
+}
+
+export async function getProductBySlug(slug: string): Promise<ProductDetail> {
+  const url = `${API_URL}/products/${slug}/`;
+  
+  console.log('📡 Fetching product:', url);
+  
+  const response = await fetch(url);
+  
+  if (!response.ok) {
+    throw new Error(`Failed to fetch product: ${response.status}`);
+  }
+  
+  const data = await response.json();
+  console.log('✅ Product data:', data);
+  
+  return data;
+}
+
+export interface CartItem {
+  pkId: string;
+  product: {
+    pkId: string;
+    name: string;
+    slug: string;
+    min_price: number;
+    image: string | null;
+  };
+  variant: {
+    pkId: string;
+    sku: string;
+    size: string | null;
+    color: string | null;
+  } | null;
+  quantity: number;
+  unit_price: number;
+  line_total: number;
+  variant_display: string;
+  created_at: string;
+}
+
+export interface CartData {
+  pkId: string;
+  items: CartItem[];
+  total_items: number;
+  subtotal: number;
+  shipping_cost: number;
+  total: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function getCurrentCart(): Promise<CartData> {
+  // We use the 'current' endpoint defined in your ViewSet
+  const url = `${process.env.NEXT_PUBLIC_API_URL}/cart/current/`;
+  
+  console.log('🛒 Fetching current cart:', url);
+  
+  const response = await fetch(url, {
+    // Note: If you have authentication cookies, they are sent automatically.
+    // If using anonymous sessions, the browser handles the session cookie.
+    credentials: 'include', 
+    cache: 'no-store', // Always get fresh cart data
+  });
+  
+  if (!response.ok) {
+    // If the cart doesn't exist yet (404), return an empty cart structure
+    if (response.status === 404) {
+      return {
+        pkId: '',
+        items: [],
+        total_items: 0,
+        subtotal: 0,
+        shipping_cost: 0,
+        total: 0,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+    }
+    throw new Error(`Failed to fetch cart: ${response.status}`);
+  }
+  
+  const data = await response.json();
+  console.log('✅ Cart data:', data);
+  
+  return data;
+}
+
+export const getCookie = (name: string): string | null => {
+  // This only works in the browser
+  if (typeof document === 'undefined') return null;
+  
+  const cookies = document.cookie.split(';');
+  for (const cookie of cookies) {
+    const [cookieName, cookieValue] = cookie.trim().split('=');
+    if (cookieName === name) {
+      return decodeURIComponent(cookieValue);
+    }
+  }
+  return null;
+};

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}FAQ — Univers Shoes{% endblock %}
+
+{% block content %}
+
+<section class="max-w-5xl mx-auto px-6 py-20">
+
+  <div class="text-center mb-16">
+    <h1 class="text-4xl md:text-5xl font-extrabold mb-4">
+      Foire aux questions
+    </h1>
+    <p class="text-gray-500 max-w-2xl mx-auto">
+      Trouve rapidement les réponses aux questions les plus fréquentes.
+    </p>
+  </div>
+
+  <div class="space-y-6">
+
+    <details class="bg-white rounded-xl shadow p-6">
+      <summary class="font-semibold cursor-pointer">
+        Comment passer une commande ?
+      </summary>
+      <p class="mt-3 text-gray-600">
+        Sélectionnez votre produit, choisissez la variante, ajoutez au panier
+        puis suivez les étapes de validation.
+      </p>
+    </details>
+
+    <details class="bg-white rounded-xl shadow p-6">
+      <summary class="font-semibold cursor-pointer">
+        Quels sont les moyens de paiement ?
+      </summary>
+      <p class="mt-3 text-gray-600">
+        Vous pouvez payer à la livraison ou via paiement en ligne sécurisé.
+      </p>
+    </details>
+
+    <details class="bg-white rounded-xl shadow p-6">
+      <summary class="font-semibold cursor-pointer">
+        Livrez-vous partout ?
+      </summary>
+      <p class="mt-3 text-gray-600">
+        Oui, nous livrons dans toutes les régions du pays.
+      </p>
+    </details>
+
+    <details class="bg-white rounded-xl shadow p-6">
+      <summary class="font-semibold cursor-pointer">
+        Puis-je retourner un produit ?
+      </summary>
+      <p class="mt-3 text-gray-600">
+        Oui, sous 48h si le produit est dans son état d'origine.
+      </p>
+    </details>
+
+    <details class="bg-white rounded-xl shadow p-6">
+      <summary class="font-semibold cursor-pointer">
+        Comment contacter le support ?
+      </summary>
+      <p class="mt-3 text-gray-600">
+        Via la page contact ou par WhatsApp.
+      </p>
+    </details>
+
+  </div>
+
+  <div class="text-center mt-20">
+    <a href="/contact/"
+       class="bg-black text-white px-10 py-4 rounded-full font-semibold hover:bg-gray-800 transition">
+      Contacter le support
+    </a>
+  </div>
+
+</section>
+
+{% endblock %}
