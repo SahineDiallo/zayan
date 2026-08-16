@@ -1,12 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronDown, Percent } from 'lucide-react';
 
 interface DropdownColumn {
   heading: string;
-  links: { label: string; href: string }[];
+  links?: { label: string; href: string }[];
+  categoryItems?: { label: string; href: string; image: string }[];
+  productItems?: { label: string; href: string; image: string; price: string }[];
 }
 
 interface NavLink {
@@ -97,12 +100,27 @@ const navLinks: NavLink[] = [
     href: '/boutique',
     dropdown: [
       {
-        heading: 'Bons plans',
-        links: [
-          { label: 'Bons plans du jour', href: '/boutique?promo=1' },
-          { label: 'Ventes flash', href: '/boutique?promo=1&sort=flash' },
-          { label: 'Codes promo', href: '/boutique?promo=1' },
-          { label: 'Coffrets à prix réduit', href: '/creer-ensemble' },
+        heading: 'Shop By',
+        categoryItems: [
+          { label: 'Concealer', href: '/boutique?categories=concealer', image: '/template/categories/cat-01.jpg' },
+          { label: 'Creams', href: '/boutique?categories=creams', image: '/template/categories/cat-02.jpg' },
+          { label: 'Serum', href: '/boutique?categories=serum', image: '/template/categories/cat-03.jpg' },
+          { label: 'Moisturiser', href: '/boutique?categories=moisturiser', image: '/template/categories/cat-04.jpg' },
+          { label: 'Exfoliating', href: '/boutique?categories=exfoliating', image: '/template/categories/cat-05.jpg' },
+          { label: 'Foundation', href: '/boutique?categories=foundation', image: '/template/categories/cat-06.jpg' },
+          { label: 'Cosmeceutical', href: '/boutique?categories=cosmeceutical', image: '/template/categories/cat-07.jpg' },
+          { label: 'Night Creams', href: '/boutique?categories=night-creams', image: '/template/categories/cat-08.jpg' },
+        ],
+      },
+      {
+        heading: 'Top Rated',
+        productItems: [
+          { label: 'Ren Hyaluronic Acid 2% + B5 30ml', href: '/boutique', image: '/template/products/09-600x600.jpg', price: '$390' },
+          { label: 'Super C Smart Nutrient Beauty Capsules', href: '/boutique', image: '/template/products/14-600x600.jpg', price: '$50 – $390' },
+          { label: "Paula's Resist Hydrating Fluid Spf50 60ml", href: '/boutique', image: '/template/products/01-600x600.jpg', price: '$29 – $33' },
+          { label: 'Eve Lom Renewal Treatment Oil 30ml', href: '/boutique', image: '/template/products/16-600x600.jpg', price: '$99 – $119' },
+          { label: 'Mz Skin Reviving Antioxidant Glow Oil 30ml', href: '/boutique', image: '/template/products/20-600x600.jpg', price: '$50' },
+          { label: 'Charlotte Tilbury Magic Skin Duo', href: '/boutique', image: '/template/products/18-600x600.jpg', price: '$68' },
         ],
       },
     ],
@@ -222,21 +240,65 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
           className="absolute top-full z-50 flex gap-8 bg-white border border-[#eee] rounded-b-md shadow-lg p-6 min-w-[280px]"
         >
           {activeDropdown.map((column) => (
-            <div key={column.heading} className="min-w-[160px]">
+            <div key={column.heading} className={column.links ? 'min-w-[160px]' : 'min-w-[220px]'}>
               <h4 className="text-xs font-bold uppercase tracking-wide text-primary mb-3">{column.heading}</h4>
-              <ul className="space-y-2">
-                {column.links.map((item) => (
-                  <li key={item.label}>
-                    <Link
-                      href={item.href}
-                      onClick={() => setOpenItem(null)}
-                      className="text-sm text-body hover:text-primary transition-colors whitespace-nowrap block"
-                    >
-                      {item.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+
+              {column.links && (
+                <ul className="space-y-2">
+                  {column.links.map((item) => (
+                    <li key={item.label}>
+                      <Link
+                        href={item.href}
+                        onClick={() => setOpenItem(null)}
+                        className="text-sm text-body hover:text-primary transition-colors whitespace-nowrap block"
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {column.categoryItems && (
+                <ul className="grid grid-cols-2 gap-3">
+                  {column.categoryItems.map((item) => (
+                    <li key={item.label}>
+                      <Link
+                        href={item.href}
+                        onClick={() => setOpenItem(null)}
+                        className="flex items-center gap-2 group"
+                      >
+                        <span className="relative w-9 h-9 rounded-full overflow-hidden shrink-0 bg-[#f8f8f8]">
+                          <Image src={item.image} alt={item.label} fill sizes="36px" className="object-cover" />
+                        </span>
+                        <span className="text-sm text-body group-hover:text-primary transition-colors whitespace-nowrap">{item.label}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {column.productItems && (
+                <ul className="space-y-3">
+                  {column.productItems.map((item) => (
+                    <li key={item.label}>
+                      <Link
+                        href={item.href}
+                        onClick={() => setOpenItem(null)}
+                        className="flex items-center gap-3 group"
+                      >
+                        <span className="relative w-10 h-10 rounded overflow-hidden shrink-0 bg-[#f8f8f8]">
+                          <Image src={item.image} alt={item.label} fill sizes="40px" className="object-cover" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm text-body group-hover:text-primary transition-colors line-clamp-1">{item.label}</span>
+                          <span className="block text-xs font-semibold text-discount">{item.price}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           ))}
         </div>
