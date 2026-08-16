@@ -68,10 +68,10 @@ const HeroSection = () => {
           ))}
         </Swiper>
 
-        <div className="grid grid-cols-2 grid-rows-2 gap-4 h-[300px] md:h-[404px]">
+        <div className="grid grid-cols-2 gap-4 md:grid-rows-2 md:h-[404px]">
           <Link
             href="/boutique"
-            className="relative row-span-2 rounded-lg overflow-hidden flex items-start p-5 group"
+            className="relative col-span-2 md:col-span-1 md:row-span-2 h-[180px] md:h-auto rounded-lg overflow-hidden flex items-start p-5 group"
           >
             <Image src={tallCard.image} alt={tallCard.title} fill className="object-cover group-hover:scale-105 transition-transform duration-500" />
             <div className="relative z-10">
@@ -86,7 +86,7 @@ const HeroSection = () => {
             <Link
               key={card.id}
               href="/boutique"
-              className="relative rounded-lg overflow-hidden flex items-start p-5 group"
+              className="relative h-[140px] md:h-auto rounded-lg overflow-hidden flex items-start p-5 group"
             >
               <Image src={card.image} alt={card.title} fill className="object-cover group-hover:scale-105 transition-transform duration-500" />
               <div className="relative z-10">

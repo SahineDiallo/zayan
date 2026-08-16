@@ -27,7 +27,7 @@ const ShopByDiscounts = () => {
                 <Link
                   key={product.id + product.name}
                   href="/boutique"
-                  className="flex gap-3 border border-[#eee] rounded-md p-3 hover:shadow-md transition-shadow"
+                  className="group flex gap-3 border border-[#eee] rounded-md p-3 hover:shadow-md transition-shadow"
                 >
                   <div className="relative w-20 h-20 shrink-0 bg-[#f8f8f8] rounded overflow-hidden">
                     <Image src={product.image} alt={product.name} fill sizes="80px" className="object-cover" />
@@ -44,6 +44,9 @@ const ShopByDiscounts = () => {
                       <span className="text-discount text-sm font-bold">${product.price}</span>
                     </p>
                     <CountdownTimer targetDate={product.targetDate} />
+                    <span className="mt-2 inline-block bg-primary group-hover:bg-primary-dark transition-colors text-white text-xs font-semibold px-4 py-2 rounded-md">
+                      Add To Cart
+                    </span>
                   </div>
                 </Link>
               );

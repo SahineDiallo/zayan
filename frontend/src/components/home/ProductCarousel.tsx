@@ -1,8 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Star } from 'lucide-react';
+import { Eye, Heart, Star } from 'lucide-react';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation } from 'swiper/modules';
 import 'swiper/css';
@@ -18,6 +19,19 @@ interface ProductCarouselProps {
 }
 
 const ProductCarousel = ({ title, products, eyebrow }: ProductCarouselProps) => {
+  const [wishlisted, setWishlisted] = useState<Set<string>>(new Set());
+
+  const toggleWishlist = (e: React.MouseEvent, key: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setWishlisted((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
   return (
     <section className="py-10 md:py-14">
       <div className="container mx-auto px-4">
@@ -34,19 +48,21 @@ const ProductCarousel = ({ title, products, eyebrow }: ProductCarouselProps) => 
         <Swiper
           modules={[Navigation]}
           navigation
-          spaceBetween={20}
-          slidesPerView={1.3}
+          spaceBetween={16}
+          slidesPerView={2}
           breakpoints={{
-            480: { slidesPerView: 2.2 },
+            480: { slidesPerView: 2.2, spaceBetween: 20 },
             768: { slidesPerView: 3.2 },
             1024: { slidesPerView: 4 },
             1280: { slidesPerView: 5 },
           }}
         >
           {products.map((product) => {
+            const key = `${title}-${product.id}-${product.name}`;
             const discountPct = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
+            const isWishlisted = wishlisted.has(key);
             return (
-              <SwiperSlide key={`${title}-${product.id}-${product.name}`}>
+              <SwiperSlide key={key}>
                 <Link href="/boutique" className="group block border border-[#eee] rounded-md overflow-hidden hover:shadow-md transition-shadow">
                   <div className="relative aspect-square bg-[#f8f8f8] overflow-hidden">
                     {discountPct > 0 && (
@@ -54,6 +70,21 @@ const ProductCarousel = ({ title, products, eyebrow }: ProductCarouselProps) => 
                         -{discountPct}%
                       </span>
                     )}
+                    <button
+                      type="button"
+                      onClick={(e) => toggleWishlist(e, key)}
+                      aria-label="Ajouter aux favoris"
+                      aria-pressed={isWishlisted}
+                      className="absolute top-2 right-2 z-10 w-7 h-7 rounded-full bg-white shadow flex items-center justify-center hover:scale-105 transition-transform"
+                    >
+                      <Heart className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-discount text-discount' : 'text-foreground'}`} />
+                    </button>
+                    <span
+                      className="absolute top-11 right-2 z-10 w-7 h-7 rounded-full bg-white shadow flex items-center justify-center"
+                      aria-hidden="true"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-foreground" />
+                    </span>
                     <Image
                       src={product.image}
                       alt={product.name}
@@ -70,7 +101,8 @@ const ProductCarousel = ({ title, products, eyebrow }: ProductCarouselProps) => 
                     />
                   </div>
                   <div className="p-3">
-                    <h3 className="text-sm font-medium text-foreground line-clamp-2 min-h-10 group-hover:text-primary transition-colors">
+                    <CountdownTimer targetDate={product.targetDate} />
+                    <h3 className="text-sm font-medium text-foreground line-clamp-2 min-h-10 mt-2 group-hover:text-primary transition-colors">
                       {product.name}
                     </h3>
                     <div className="flex items-center gap-0.5 mt-1.5">
@@ -87,7 +119,9 @@ const ProductCarousel = ({ title, products, eyebrow }: ProductCarouselProps) => 
                       )}
                       <span className="text-discount text-base font-bold">${product.price}</span>
                     </div>
-                    <CountdownTimer targetDate={product.targetDate} />
+                    <span className="block w-full text-center bg-primary group-hover:bg-primary-dark transition-colors text-white text-sm font-semibold py-2.5 rounded-md">
+                      Add To Cart
+                    </span>
                   </div>
                 </Link>
               </SwiperSlide>

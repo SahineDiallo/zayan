@@ -8,6 +8,7 @@ import { Phone, Search, ShoppingCart, User } from 'lucide-react';
 import { useCart } from '@/src/hooks/useCart';
 import TopUtilityBar from './TopUtilityBar';
 import MainNav from './MainNav';
+import MobileMenu from './MobileMenu';
 
 const CONTACT_PHONE = '+221 78 821 02 21';
 
@@ -38,10 +39,13 @@ const Header = () => {
       <TopUtilityBar />
 
       <div className="bg-white">
-        <div className="container mx-auto px-4 h-20 flex items-center justify-between gap-4 md:gap-8">
-          <Link href="/" className="shrink-0">
-            <Image src="/zayan_logo.png" alt="Zayan" width={140} height={37} className="object-contain h-8 w-auto md:h-9" priority />
-          </Link>
+        <div className="container mx-auto px-4 h-16 md:h-20 flex items-center justify-between gap-4 md:gap-8">
+          <div className="flex items-center gap-3 md:gap-8 min-w-0">
+            <MobileMenu />
+            <Link href="/" className="shrink-0">
+              <Image src="/zayan_logo.png" alt="Zayan" width={140} height={37} className="object-contain h-7 w-auto md:h-9" priority />
+            </Link>
+          </div>
 
           <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-2xl items-center border border-primary rounded-md overflow-hidden">
             <select
