@@ -14,7 +14,11 @@ class VendorStatus(models.TextChoices):
 
 
 class Vendor(TimeStampedModel):
-    name = models.CharField(max_length=150)
+    name = models.CharField(
+        max_length=150,
+        unique=True,
+        error_messages={"unique": "Ce nom de boutique est déjà utilisé, veuillez en choisir un autre."},
+    )
     slug = models.SlugField(unique=True, blank=True)
     logo = models.ImageField(upload_to="vendors/logos/", blank=True, null=True)
     banner = models.ImageField(upload_to="vendors/banners/", blank=True, null=True)
