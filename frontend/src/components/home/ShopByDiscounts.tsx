@@ -56,8 +56,8 @@ const ShopByDiscounts = () => {
                     const discountPct = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
                     return (
                       <Link key={product.id + product.name} href="/boutique" className="group flex gap-3">
-                        <div className="relative w-20 h-20 shrink-0 bg-[#f8f8f8] rounded overflow-hidden">
-                          <Image src={product.image} alt={product.name} fill sizes="80px" className="object-cover" />
+                        <div className="relative w-[43%] aspect-square shrink-0 bg-[#f8f8f8] border border-[#e0e0e0] rounded-[5px] overflow-hidden">
+                          <Image src={product.image} alt={product.name} fill sizes="43vw" className="object-cover" />
                         </div>
                         <div className="flex-1 min-w-0">
                           <h3 className="text-sm font-medium text-foreground line-clamp-1">{product.name}</h3>
