@@ -5,16 +5,8 @@ import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import PageHeader from '@/src/components/PageHeader';
 import { useSession } from '@/src/hooks/useSession';
-import { apiClient, ApiError } from '@/src/lib/apiClient';
-
-function extractErrorMessage(err: unknown, fallback: string): string {
-  if (err instanceof ApiError && err.body && typeof err.body === 'object') {
-    const body = err.body as Record<string, string[] | string>;
-    const messages = Object.values(body).flatMap((v) => (Array.isArray(v) ? v : [v]));
-    if (messages.length > 0) return messages.join(' ');
-  }
-  return fallback;
-}
+import { apiClient } from '@/src/lib/apiClient';
+import { extractErrorMessage } from '@/src/lib/errors';
 
 const ConnexionPage = () => {
   const router = useRouter();
