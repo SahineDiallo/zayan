@@ -105,3 +105,27 @@ body {
 .animate-shimmer {
   animation: shimmer 2s infinite;
 }
+
+/* Swiper carousel nav arrows: solid primary-colored circle, matches the template.
+   !important is intentional here - Swiper's own CSS (imported per-component) can
+   land after globals.css in Turbopack's bundle order, so normal specificity isn't
+   reliable against its defaults. */
+.swiper-button-next,
+.swiper-button-prev {
+  width: 28px !important;
+  height: 28px !important;
+  background-color: var(--color-brand-primary) !important;
+  border-radius: 50% !important;
+  color: #fff !important;
+  --swiper-navigation-size: 14px;
+}
+
+.swiper-button-next:hover,
+.swiper-button-prev:hover {
+  background-color: var(--color-brand-primary-dark) !important;
+}
+
+.swiper-button-next.swiper-button-disabled,
+.swiper-button-prev.swiper-button-disabled {
+  opacity: 0.35 !important;
+}
