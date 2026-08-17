@@ -73,7 +73,7 @@ const Header = () => {
             <a href={`tel:${CONTACT_PHONE.replace(/\s/g, '')}`} className="hidden lg:flex items-center gap-2">
               <Phone className="w-6 h-6 text-primary" />
               <span className="text-xs leading-tight">
-                <span className="block text-body">Need Help?</span>
+                <span className="block text-body">Besoin d&apos;aide ?</span>
                 <span className="block font-semibold text-foreground">{CONTACT_PHONE}</span>
               </span>
             </a>
@@ -81,8 +81,8 @@ const Header = () => {
             <Link href="/connexion" className="hidden sm:flex items-center gap-2">
               <User className="w-6 h-6 text-primary" />
               <span className="text-xs leading-tight">
-                <span className="block text-body">My Account</span>
-                <span className="block font-semibold text-foreground">Log In</span>
+                <span className="block text-body">Mon compte</span>
+                <span className="block font-semibold text-foreground">Connexion</span>
               </span>
             </Link>
 
@@ -96,7 +96,7 @@ const Header = () => {
                 )}
               </span>
               <span className="hidden sm:block text-xs leading-tight">
-                <span className="block text-body">Cart</span>
+                <span className="block text-body">Panier</span>
                 <span className="block font-semibold text-foreground">{total.toLocaleString('fr-FR')} FCFA</span>
               </span>
             </Link>

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ChevronDown, Menu, Phone, Search, User } from 'lucide-react';
+import { ChevronDown, Menu, Phone, Search, Store, User } from 'lucide-react';
 import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/src/components/ui/sheet';
 import { navLinks } from '@/src/data/navigation';
 
@@ -156,7 +156,13 @@ const MobileMenu = () => {
           <SheetClose asChild>
             <Link href="/connexion" className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <User className="w-4 h-4 text-primary" />
-              My Account / Log In
+              Mon compte / Connexion
+            </Link>
+          </SheetClose>
+          <SheetClose asChild>
+            <Link href="/devenir-vendeur" className="flex items-center gap-2 text-sm font-semibold text-primary">
+              <Store className="w-4 h-4 text-primary" />
+              Devenir vendeur
             </Link>
           </SheetClose>
           <a href={`tel:${CONTACT_PHONE.replace(/\s/g, '')}`} className="flex items-center gap-2 text-sm text-body">
