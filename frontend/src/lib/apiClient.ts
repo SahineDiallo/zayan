@@ -5,7 +5,10 @@
 // calls in lib/api.ts — this exists specifically for POST/PUT/PATCH/DELETE
 // requests that need the CSRF cookie primed and forwarded.
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
+// Must match the hostname the app itself is served from (localhost), not 127.0.0.1 -
+// the browser treats them as different sites, which silently breaks session cookies
+// (SameSite=Lax cookies set by a cross-site fetch response never get stored).
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 
 function getCookie(name: string): string | null {
   if (typeof document === 'undefined') return null;

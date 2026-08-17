@@ -1,6 +1,8 @@
 // frontend/src/lib/api.ts
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
+// Must match the hostname the app itself is served from (localhost), not 127.0.0.1 -
+// see apiClient.ts for why (cross-site cookie behavior).
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 const FRONTEND_URL = process.env.NEXT_PUBLIC_URL || 'http://localhost:8000';
 
 // ==========================================
