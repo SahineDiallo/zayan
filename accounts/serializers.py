@@ -1,5 +1,8 @@
+import random
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from django.utils.text import slugify
 from rest_framework import serializers
 
 User = get_user_model()
@@ -14,10 +17,17 @@ class UserSerializer(serializers.ModelSerializer):
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, validators=[validate_password])
+    email = serializers.EmailField(required=False, allow_blank=True)
+    phone = serializers.CharField(required=True)
 
     class Meta:
         model = User
-        fields = ["username", "email", "password", "first_name", "last_name", "phone", "role"]
+        fields = ["email", "password", "first_name", "last_name", "phone", "role"]
+
+    def validate_phone(self, value):
+        if User.objects.filter(phone=value).exists():
+            raise serializers.ValidationError("Un compte existe déjà avec ce numéro de téléphone.")
+        return value
 
     def validate_role(self, value):
         # Registration only creates CUSTOMER or VENDOR accounts; ADMIN is granted manually.
@@ -27,7 +37,21 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         password = validated_data.pop("password")
+        validated_data["username"] = self._generate_username(
+            validated_data.get("first_name", ""), validated_data.get("last_name", "")
+        )
         user = User(**validated_data)
         user.set_password(password)
         user.save()
         return user
+
+    @staticmethod
+    def _generate_username(first_name, last_name):
+        # Users log in with their phone number, so the username is an internal
+        # identifier only (Django's auth system requires one) — never shown or asked for.
+        base = slugify(f"{first_name} {last_name}").replace("-", "") or "user"
+        base = base[:20]
+        while True:
+            candidate = f"{base}{random.randint(1000, 9999)}"
+            if not User.objects.filter(username=candidate).exists():
+                return candidate
