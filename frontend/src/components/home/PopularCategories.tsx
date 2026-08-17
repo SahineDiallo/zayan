@@ -27,8 +27,8 @@ const PopularCategories = () => {
           {popularCategories.map((cat) => (
             <SwiperSlide key={cat.id}>
               <Link href="/boutique" className="flex flex-col items-center text-center group">
-                <div className="relative w-[46px] h-[46px] md:w-[74px] md:h-[74px] rounded-full overflow-hidden mb-3">
-                  <Image src={cat.image} alt={cat.name} fill sizes="74px" className="object-cover group-hover:scale-105 transition-transform duration-500" />
+                <div className="relative w-full aspect-square rounded-full overflow-hidden mb-3">
+                  <Image src={cat.image} alt={cat.name} fill sizes="(max-width: 768px) 30vw, 184px" className="object-cover group-hover:scale-105 transition-transform duration-500" />
                 </div>
                 <h3 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">{cat.name}</h3>
                 <p className="text-xs text-body">{cat.count} Products</p>

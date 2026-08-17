@@ -60,8 +60,8 @@ const ShopByDepartments = () => {
             const isWishlisted = wishlisted.has(key);
             return (
               <SwiperSlide key={key}>
-                <Link href="/boutique" className="group block">
-                  <div className="relative aspect-square bg-[#f8f8f8] rounded-md overflow-hidden mb-2">
+                <Link href="/boutique" className="group block border border-[#e0e0e0] rounded-[5px] overflow-hidden hover:shadow-md transition-shadow">
+                  <div className="relative aspect-square bg-[#f8f8f8] overflow-hidden mb-2">
                     {discountPct > 0 && (
                       <span className="absolute top-2 left-2 z-10 bg-primary text-white text-[10px] font-semibold px-1.5 py-0.5 rounded">
                         -{discountPct}%
@@ -81,19 +81,21 @@ const ShopByDepartments = () => {
                     </span>
                     <Image src={product.image} alt={product.name} fill sizes="180px" className="object-cover group-hover:scale-105 transition-transform duration-500" />
                   </div>
-                  <h3 className="text-xs font-medium text-foreground line-clamp-2 group-hover:text-primary transition-colors">{product.name}</h3>
-                  <div className="flex items-center gap-0.5 mt-1">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Star key={i} className={`w-3 h-3 ${i < product.rating ? 'fill-star text-star' : 'text-[#e0e0e0]'}`} />
-                    ))}
+                  <div className="px-3 pb-3">
+                    <h3 className="text-xs font-medium text-foreground line-clamp-2 group-hover:text-primary transition-colors">{product.name}</h3>
+                    <div className="flex items-center gap-0.5 mt-1">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star key={i} className={`w-3 h-3 ${i < product.rating ? 'fill-star text-star' : 'text-[#e0e0e0]'}`} />
+                      ))}
+                    </div>
+                    <p className="mt-1 mb-2">
+                      {discountPct > 0 && <span className="text-body text-xs line-through mr-1">${product.originalPrice}</span>}
+                      <span className="text-discount text-sm font-bold">${product.price}</span>
+                    </p>
+                    <span className="block w-full text-center bg-primary group-hover:bg-primary-dark transition-colors text-white text-xs font-semibold py-2 rounded-md">
+                      Add To Cart
+                    </span>
                   </div>
-                  <p className="mt-1 mb-2">
-                    {discountPct > 0 && <span className="text-body text-xs line-through mr-1">${product.originalPrice}</span>}
-                    <span className="text-discount text-sm font-bold">${product.price}</span>
-                  </p>
-                  <span className="block w-full text-center bg-primary group-hover:bg-primary-dark transition-colors text-white text-xs font-semibold py-2 rounded-md">
-                    Add To Cart
-                  </span>
                 </Link>
               </SwiperSlide>
             );
