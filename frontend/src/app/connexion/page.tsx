@@ -8,12 +8,19 @@ import { useSession } from '@/src/hooks/useSession';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 
+const inputClass =
+  'w-full h-9 px-3.5 py-1.5 text-sm border border-[#e0e0e0] rounded-[3px] outline-none focus:border-primary transition-colors';
+const labelClass = 'block text-sm font-medium text-foreground mb-1.5';
+
+type Tab = 'login' | 'register';
+
 const ConnexionPage = () => {
   const router = useRouter();
   const { login, refresh } = useSession();
+  const [tab, setTab] = useState<Tab>('login');
 
   // Login form
-  const [loginUsername, setLoginUsername] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -22,9 +29,8 @@ const ConnexionPage = () => {
   // Register form
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [registerError, setRegisterError] = useState<string | null>(null);
@@ -35,7 +41,7 @@ const ConnexionPage = () => {
     setLoginError(null);
     setLoginLoading(true);
     try {
-      await login(loginUsername, loginPassword);
+      await login(loginIdentifier, loginPassword);
       router.push('/');
     } catch (err) {
       setLoginError(extractErrorMessage(err, 'Identifiants invalides.'));
@@ -50,7 +56,6 @@ const ConnexionPage = () => {
     setRegisterLoading(true);
     try {
       await apiClient.post('/accounts/register/', {
-        username,
         email,
         password,
         first_name: firstName,
@@ -66,19 +71,34 @@ const ConnexionPage = () => {
     }
   };
 
-  const inputClass =
-    'w-full h-9 px-3.5 py-1.5 text-sm border border-[#e0e0e0] rounded-[3px] outline-none focus:border-primary transition-colors';
-  const labelClass = 'block text-sm font-medium text-foreground mb-1.5';
-
   return (
     <>
       <PageHeader title="Mon compte" />
 
       <section className="py-10 md:py-14">
-        <div className="container mx-auto px-4 grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-4xl">
-          {/* Login */}
-          <div>
-            <h2 className="text-[28px] font-bold text-foreground mb-3.5">Connexion</h2>
+        <div className="container mx-auto px-4 max-w-md">
+          <div className="flex border-b border-[#e0e0e0] mb-6">
+            <button
+              type="button"
+              onClick={() => setTab('login')}
+              className={`flex-1 pb-3 text-sm font-semibold border-b-2 transition-colors ${
+                tab === 'login' ? 'border-primary text-primary' : 'border-transparent text-body hover:text-foreground'
+              }`}
+            >
+              Connexion
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('register')}
+              className={`flex-1 pb-3 text-sm font-semibold border-b-2 transition-colors ${
+                tab === 'register' ? 'border-primary text-primary' : 'border-transparent text-body hover:text-foreground'
+              }`}
+            >
+              Inscription
+            </button>
+          </div>
+
+          {tab === 'login' ? (
             <form onSubmit={handleLogin} className="border border-[#e0e0e0] rounded-[5px] p-5">
               {loginError && (
                 <p className="mb-4 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
@@ -86,15 +106,16 @@ const ConnexionPage = () => {
                 </p>
               )}
 
-              <label htmlFor="login-username" className={labelClass}>
-                Nom d&apos;utilisateur ou adresse e-mail <span className="text-discount">*</span>
+              <label htmlFor="login-identifier" className={labelClass}>
+                Numéro de téléphone <span className="text-discount">*</span>
               </label>
               <input
-                id="login-username"
+                id="login-identifier"
                 type="text"
                 required
-                value={loginUsername}
-                onChange={(e) => setLoginUsername(e.target.value)}
+                placeholder="77 123 45 67"
+                value={loginIdentifier}
+                onChange={(e) => setLoginIdentifier(e.target.value)}
                 className={`${inputClass} mb-4`}
               />
 
@@ -138,11 +159,7 @@ const ConnexionPage = () => {
                 Mot de passe oublié ?
               </a>
             </form>
-          </div>
-
-          {/* Register */}
-          <div>
-            <h2 className="text-[28px] font-bold text-foreground mb-3.5">Inscription</h2>
+          ) : (
             <form onSubmit={handleRegister} className="border border-[#e0e0e0] rounded-[5px] p-5">
               {registerError && (
                 <p className="mb-4 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
@@ -179,30 +196,6 @@ const ConnexionPage = () => {
                 </div>
               </div>
 
-              <label htmlFor="username" className={labelClass}>
-                Nom d&apos;utilisateur <span className="text-discount">*</span>
-              </label>
-              <input
-                id="username"
-                type="text"
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className={`${inputClass} mb-4`}
-              />
-
-              <label htmlFor="email" className={labelClass}>
-                Adresse e-mail <span className="text-discount">*</span>
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={`${inputClass} mb-4`}
-              />
-
               <label htmlFor="phone" className={labelClass}>
                 Téléphone <span className="text-discount">*</span>
               </label>
@@ -213,6 +206,17 @@ const ConnexionPage = () => {
                 placeholder="77 123 45 67"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+                className={`${inputClass} mb-4`}
+              />
+
+              <label htmlFor="email" className={labelClass}>
+                Adresse e-mail <span className="text-body font-normal">(optionnel)</span>
+              </label>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 className={`${inputClass} mb-4`}
               />
 
@@ -252,7 +256,7 @@ const ConnexionPage = () => {
                 {registerLoading ? 'Inscription...' : "S'inscrire"}
               </button>
             </form>
-          </div>
+          )}
         </div>
       </section>
     </>
