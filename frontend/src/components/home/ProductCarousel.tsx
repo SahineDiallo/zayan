@@ -63,7 +63,7 @@ const ProductCarousel = ({ title, products, eyebrow }: ProductCarouselProps) => 
             const isWishlisted = wishlisted.has(key);
             return (
               <SwiperSlide key={key}>
-                <Link href="/boutique" className="group block border border-[#eee] rounded-md overflow-hidden hover:shadow-md transition-shadow">
+                <Link href="/boutique" className="group block rounded-md overflow-hidden hover:shadow-md transition-shadow">
                   <div className="relative aspect-square bg-[#f8f8f8] overflow-hidden">
                     {discountPct > 0 && (
                       <span className="absolute top-2 left-2 z-10 bg-primary text-white text-xs font-semibold px-2 py-1 rounded">

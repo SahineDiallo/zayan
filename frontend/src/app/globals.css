@@ -117,7 +117,15 @@ body {
   background-color: var(--color-brand-primary) !important;
   border-radius: 50% !important;
   color: #fff !important;
-  --swiper-navigation-size: 14px;
+  --swiper-navigation-size: 10px;
+}
+
+.swiper-button-prev {
+  left: -6px !important;
+}
+
+.swiper-button-next {
+  right: -6px !important;
 }
 
 .swiper-button-next:hover,
