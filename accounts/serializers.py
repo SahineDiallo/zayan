@@ -16,13 +16,14 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class RegisterSerializer(serializers.ModelSerializer):
+    # Email isn't collected at account creation — many customers in this market don't
+    # use it. It's asked for later, optionally, as part of the vendor shop application.
     password = serializers.CharField(write_only=True, validators=[validate_password])
-    email = serializers.EmailField(required=False, allow_blank=True)
     phone = serializers.CharField(required=True)
 
     class Meta:
         model = User
-        fields = ["email", "password", "first_name", "last_name", "phone", "role"]
+        fields = ["password", "first_name", "last_name", "phone", "role"]
 
     def validate_phone(self, value):
         if User.objects.filter(phone=value).exists():
