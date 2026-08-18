@@ -53,7 +53,7 @@ const HeroSection = () => {
                 <Image src={slide.image} alt={slide.title} fill className="object-cover" priority={slide.id === 1} />
                 <div className="relative z-10 px-6 md:px-10 max-w-sm">
                   <p className="text-xs font-bold uppercase tracking-wide text-foreground/70 mb-2">{slide.eyebrow}</p>
-                  <h1 className="text-[19px] leading-[23px] md:text-[29px] md:leading-[35px] font-bold text-foreground mb-2">{slide.title}</h1>
+                  <h1 className="text-base leading-[19px] md:text-[29px] md:leading-[35px] font-bold text-foreground mb-2">{slide.title}</h1>
                   <p className="text-xs text-foreground/80 mb-2">{slide.subtitle}</p>
                   <p className="mb-4">
                     <span className="text-2xl font-bold text-foreground">{slide.price.toLocaleString('fr-FR')} FCFA</span>
