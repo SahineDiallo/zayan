@@ -17,25 +17,25 @@ const productPairs = discountProducts.reduce<(typeof discountProducts)[]>((pairs
 }, []);
 
 const promoTiles = [
-  { id: 1, title: 'Beauty Bonanza Sale', subtitle: null, price: '$399', priceLabel: 'Starting From', discount: null, image: '/template/hero/cms-banner05.jpg' },
-  { id: 2, title: 'Limited Beauty Offer', subtitle: 'Best Offers!', price: null, priceLabel: null, discount: '15%', image: '/template/hero/cms-banner06.jpg' },
-  { id: 3, title: 'Beauty Deals Inside', subtitle: 'Weekend Sale!', price: null, priceLabel: null, discount: '10%', image: '/template/hero/cms-banner07.jpg' },
-  { id: 4, title: 'Glam at Discount', subtitle: 'New Offers!', price: null, priceLabel: null, discount: '12%', image: '/template/hero/cms-banner08.jpg' },
+  { id: 1, title: 'Grande Vente Beauté', subtitle: null, price: '39 900 FCFA', priceLabel: 'À partir de', discount: null, image: '/template/hero/cms-banner05.jpg' },
+  { id: 2, title: 'Offre Beauté Limitée', subtitle: 'Meilleures offres !', price: null, priceLabel: null, discount: '15%', image: '/template/hero/cms-banner06.jpg' },
+  { id: 3, title: 'Bonnes Affaires Beauté', subtitle: 'Promo du week-end !', price: null, priceLabel: null, discount: '10%', image: '/template/hero/cms-banner07.jpg' },
+  { id: 4, title: 'Glamour à Prix Réduit', subtitle: 'Nouvelles offres !', price: null, priceLabel: null, discount: '12%', image: '/template/hero/cms-banner08.jpg' },
 ];
 
 const ShopByDiscounts = () => {
   return (
     <section className="py-10 md:py-14 bg-white">
       <div className="container mx-auto px-4">
-        <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-6">Shop by Discounts!</h2>
+        <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-6">Nos Bonnes Affaires !</h2>
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-6">
           <Link href="/boutique" className="relative rounded-lg overflow-hidden min-h-[280px] flex items-end p-6 bg-[#f9dfe4]">
-            <Image src="/template/hero/cms-banner05.jpg" alt="Beauty Bonanza Sale" fill className="object-cover" />
+            <Image src="/template/hero/cms-banner05.jpg" alt="Grande Vente Beauté" fill className="object-cover" />
             <div className="relative z-10">
-              <h3 className="text-2xl font-bold text-foreground mb-1">Beauty Bonanza Sale</h3>
-              <p className="text-sm text-foreground/70">Starting From</p>
-              <p className="text-2xl font-bold text-foreground mb-2">$399</p>
-              <span className="text-sm font-semibold underline text-foreground">Shop Now</span>
+              <h3 className="text-2xl font-bold text-foreground mb-1">Grande Vente Beauté</h3>
+              <p className="text-sm text-foreground/70">À partir de</p>
+              <p className="text-2xl font-bold text-foreground mb-2">39 900 FCFA</p>
+              <span className="text-sm font-semibold underline text-foreground">Acheter maintenant</span>
             </div>
           </Link>
 
@@ -67,12 +67,12 @@ const ShopByDiscounts = () => {
                             ))}
                           </div>
                           <p className="mb-2">
-                            {discountPct > 0 && <span className="text-body text-xs line-through mr-1.5">${product.originalPrice}</span>}
-                            <span className="text-discount text-sm font-bold">${product.price}</span>
+                            {discountPct > 0 && <span className="text-body text-xs line-through mr-1.5">{product.originalPrice.toLocaleString('fr-FR')} FCFA</span>}
+                            <span className="text-discount text-sm font-bold">{product.price.toLocaleString('fr-FR')} FCFA</span>
                           </p>
                           <CountdownTimer targetDate={product.targetDate} />
                           <span className="mt-2 inline-block bg-primary group-hover:bg-primary-dark transition-colors text-white text-xs font-semibold px-4 py-2 rounded-md">
-                            Add To Cart
+                            Ajouter au panier
                           </span>
                         </div>
                       </Link>
@@ -104,7 +104,7 @@ const ShopByDiscounts = () => {
                   {tile.subtitle && <p className="text-xs text-foreground/70 mb-1">{tile.subtitle}</p>}
                   {tile.priceLabel && <p className="text-xs text-foreground/70">{tile.priceLabel}</p>}
                   <p className="text-xl font-bold text-foreground mb-1">{tile.price ?? tile.discount}</p>
-                  <span className="text-xs font-semibold underline text-foreground">Shop Now</span>
+                  <span className="text-xs font-semibold underline text-foreground">Acheter maintenant</span>
                 </div>
               </Link>
             </SwiperSlide>

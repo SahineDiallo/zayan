@@ -115,12 +115,12 @@ const ProductCarousel = ({ title, products, eyebrow }: ProductCarouselProps) => 
                     </div>
                     <div className="mt-2 mb-3">
                       {discountPct > 0 && (
-                        <span className="text-body text-sm line-through mr-2">${product.originalPrice}</span>
+                        <span className="text-body text-sm line-through mr-2">{product.originalPrice.toLocaleString('fr-FR')} FCFA</span>
                       )}
-                      <span className="text-discount text-base font-bold">${product.price}</span>
+                      <span className="text-discount text-base font-bold">{product.price.toLocaleString('fr-FR')} FCFA</span>
                     </div>
                     <span className="block w-full text-center bg-primary group-hover:bg-primary-dark transition-colors text-white text-sm font-semibold py-2.5 rounded-md">
-                      Add To Cart
+                      Ajouter au panier
                     </span>
                   </div>
                 </Link>

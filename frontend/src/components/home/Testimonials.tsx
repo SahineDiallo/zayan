@@ -11,7 +11,7 @@ const Testimonials = () => {
   return (
     <section className="py-10 md:py-14 bg-[#f8f8f8]">
       <div className="container mx-auto px-4">
-        <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-6">What Our Customers Says!</h2>
+        <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-6">Ce que Disent Nos Clientes !</h2>
         <Swiper
           modules={[Navigation]}
           navigation

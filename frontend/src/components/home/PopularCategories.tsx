@@ -12,7 +12,7 @@ const PopularCategories = () => {
   return (
     <section className="py-10 md:py-14 bg-white">
       <div className="container mx-auto px-4">
-        <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-6">Popular Categories</h2>
+        <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-6">Catégories Populaires</h2>
         <Swiper
           modules={[Navigation]}
           navigation
@@ -31,7 +31,7 @@ const PopularCategories = () => {
                   <Image src={cat.image} alt={cat.name} fill sizes="(max-width: 768px) 30vw, 184px" className="object-cover group-hover:scale-105 transition-transform duration-500" />
                 </div>
                 <h3 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">{cat.name}</h3>
-                <p className="text-xs text-body">{cat.count} Products</p>
+                <p className="text-xs text-body">{cat.count} produits</p>
               </Link>
             </SwiperSlide>
           ))}

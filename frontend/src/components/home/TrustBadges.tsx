@@ -1,10 +1,10 @@
 import { CreditCard, Headset, RotateCcw, Truck } from 'lucide-react';
 
 const badges = [
-  { icon: Truck, title: 'Free Shipping', subtitle: 'Free Shipping for orders 50 000 FCFA' },
-  { icon: RotateCcw, title: 'Returns Policy', subtitle: 'Within 30 days for an exchange' },
-  { icon: Headset, title: 'Online Support', subtitle: '24 hours a day, 7 days a week' },
-  { icon: CreditCard, title: 'Flexible Payment', subtitle: 'Pay with Wave or on delivery' },
+  { icon: Truck, title: 'Livraison Gratuite', subtitle: 'Livraison gratuite dès 50 000 FCFA' },
+  { icon: RotateCcw, title: 'Politique de Retour', subtitle: 'Sous 30 jours pour un échange' },
+  { icon: Headset, title: 'Support en Ligne', subtitle: '24h/24 et 7j/7' },
+  { icon: CreditCard, title: 'Paiement Flexible', subtitle: 'Payez avec Wave ou à la livraison' },
 ];
 
 const TrustBadges = () => {

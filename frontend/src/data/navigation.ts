@@ -13,9 +13,9 @@ export interface NavLink {
 }
 
 export const navLinks: NavLink[] = [
-  { name: 'Home', href: '/' },
+  { name: 'Accueil', href: '/' },
   {
-    name: 'Shop',
+    name: 'Boutique',
     href: '/boutique',
     dropdown: [
       {
@@ -48,15 +48,15 @@ export const navLinks: NavLink[] = [
     ],
   },
   {
-    name: 'Categories',
-    href: '/boutique',
-    badge: 'SALE',
+    name: 'Promotions',
+    href: '/boutique?promo=1',
+    badge: 'PROMO',
     dropdown: [
       {
         heading: 'Soin du visage',
         links: [
-          { label: 'Poudre & concealer', href: '/boutique?categories=powder-concealer' },
-          { label: 'Éclat & brightening', href: '/boutique?categories=brightening' },
+          { label: 'Poudre & anti-cernes', href: '/boutique?categories=powder-concealer' },
+          { label: 'Éclat', href: '/boutique?categories=brightening' },
           { label: 'Vitamine C', href: '/boutique?categories=vitamin-c' },
           { label: 'Hydratants', href: '/boutique?categories=moisturiser' },
         ],
@@ -65,16 +65,16 @@ export const navLinks: NavLink[] = [
         heading: 'Soin ciblé',
         links: [
           { label: 'Crèmes', href: '/boutique?categories=creams' },
-          { label: 'Concealer', href: '/boutique?categories=concealer' },
+          { label: 'Anti-cernes', href: '/boutique?categories=concealer' },
           { label: 'Sérums', href: '/boutique?categories=serum' },
         ],
       },
     ],
   },
   {
-    name: 'Products',
-    href: '/boutique',
-    badge: 'HOT',
+    name: 'Nouveautés',
+    href: '/boutique?sort=newest',
+    badge: 'NOUVEAU',
     dropdown: [
       {
         heading: 'Produits',
@@ -89,46 +89,46 @@ export const navLinks: NavLink[] = [
     ],
   },
   {
-    name: 'Top deals',
-    href: '/boutique',
+    name: 'Bonnes affaires',
+    href: '/boutique?promo=1',
     dropdown: [
       {
-        heading: 'Shop By',
+        heading: 'Par catégorie',
         categoryItems: [
-          { label: 'Concealer', href: '/boutique?categories=concealer', image: '/template/categories/cat-01.jpg' },
-          { label: 'Creams', href: '/boutique?categories=creams', image: '/template/categories/cat-02.jpg' },
-          { label: 'Serum', href: '/boutique?categories=serum', image: '/template/categories/cat-03.jpg' },
-          { label: 'Moisturiser', href: '/boutique?categories=moisturiser', image: '/template/categories/cat-04.jpg' },
-          { label: 'Exfoliating', href: '/boutique?categories=exfoliating', image: '/template/categories/cat-05.jpg' },
-          { label: 'Foundation', href: '/boutique?categories=foundation', image: '/template/categories/cat-06.jpg' },
-          { label: 'Cosmeceutical', href: '/boutique?categories=cosmeceutical', image: '/template/categories/cat-07.jpg' },
-          { label: 'Night Creams', href: '/boutique?categories=night-creams', image: '/template/categories/cat-08.jpg' },
+          { label: 'Anti-cernes', href: '/boutique?categories=concealer', image: '/template/categories/cat-01.jpg' },
+          { label: 'Crèmes', href: '/boutique?categories=creams', image: '/template/categories/cat-02.jpg' },
+          { label: 'Sérum', href: '/boutique?categories=serum', image: '/template/categories/cat-03.jpg' },
+          { label: 'Hydratant', href: '/boutique?categories=moisturiser', image: '/template/categories/cat-04.jpg' },
+          { label: 'Exfoliant', href: '/boutique?categories=exfoliating', image: '/template/categories/cat-05.jpg' },
+          { label: 'Fond de teint', href: '/boutique?categories=foundation', image: '/template/categories/cat-06.jpg' },
+          { label: 'Cosméceutique', href: '/boutique?categories=cosmeceutical', image: '/template/categories/cat-07.jpg' },
+          { label: 'Crèmes de nuit', href: '/boutique?categories=night-creams', image: '/template/categories/cat-08.jpg' },
         ],
       },
       {
-        heading: 'Top Rated',
+        heading: 'Les mieux notés',
         productItems: [
-          { label: 'Ren Hyaluronic Acid 2% + B5 30ml', href: '/boutique', image: '/template/products/09-600x600.jpg', price: '$390' },
-          { label: 'Super C Smart Nutrient Beauty Capsules', href: '/boutique', image: '/template/products/14-600x600.jpg', price: '$50 – $390' },
-          { label: "Paula's Resist Hydrating Fluid Spf50 60ml", href: '/boutique', image: '/template/products/01-600x600.jpg', price: '$29 – $33' },
-          { label: 'Eve Lom Renewal Treatment Oil 30ml', href: '/boutique', image: '/template/products/16-600x600.jpg', price: '$99 – $119' },
-          { label: 'Mz Skin Reviving Antioxidant Glow Oil 30ml', href: '/boutique', image: '/template/products/20-600x600.jpg', price: '$50' },
-          { label: 'Charlotte Tilbury Magic Skin Duo', href: '/boutique', image: '/template/products/18-600x600.jpg', price: '$68' },
+          { label: 'Ren Acide Hyaluronique 2% + B5 30ml', href: '/boutique', image: '/template/products/09-600x600.jpg', price: '39 000 FCFA' },
+          { label: 'Capsules de Beauté Nutritives Super C', href: '/boutique', image: '/template/products/14-600x600.jpg', price: '5 000 – 39 000 FCFA' },
+          { label: "Paula's Choice Fluide Hydratant SPF50 60ml", href: '/boutique', image: '/template/products/01-600x600.jpg', price: '2 900 – 3 300 FCFA' },
+          { label: 'Eve Lom Huile de Soin Régénérante 30ml', href: '/boutique', image: '/template/products/16-600x600.jpg', price: '9 900 – 11 900 FCFA' },
+          { label: 'Mz Skin Huile Antioxydante Revitalisante 30ml', href: '/boutique', image: '/template/products/20-600x600.jpg', price: '5 000 FCFA' },
+          { label: 'Charlotte Tilbury Duo Magique pour la Peau', href: '/boutique', image: '/template/products/18-600x600.jpg', price: '6 800 FCFA' },
         ],
       },
     ],
   },
   {
-    name: 'Elements',
+    name: 'Aide',
     href: '/a-propos',
     dropdown: [
       {
         heading: 'Zayan',
         links: [
-          { label: 'About Us', href: '/a-propos' },
+          { label: 'À propos', href: '/a-propos' },
           { label: 'Blog', href: '/blog' },
-          { label: 'Contact Us', href: '/contact' },
-          { label: 'FAQs', href: '/faq' },
+          { label: 'Contact', href: '/contact' },
+          { label: 'FAQ', href: '/faq' },
         ],
       },
     ],

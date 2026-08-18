@@ -13,9 +13,9 @@ const Index = () => {
   return (
     <>
       <HeroSection />
-      <ProductCarousel title="This Week's Top Selling" eyebrow="Best Selling" products={topSellingProducts} />
+      <ProductCarousel title="Les indispensables de la semaine" eyebrow="Meilleures ventes" products={topSellingProducts} />
       <PopularCategories />
-      <ProductCarousel title="This Week's Highlights" eyebrow="Top Rated" products={highlightProducts} />
+      <ProductCarousel title="Coups de cœur de la semaine" eyebrow="Les mieux notés" products={highlightProducts} />
       <ShopByDiscounts />
       <ShopByDepartments />
       <Testimonials />

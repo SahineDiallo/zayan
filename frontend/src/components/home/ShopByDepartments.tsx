@@ -29,7 +29,7 @@ const ShopByDepartments = () => {
     <section className="py-10 md:py-14 bg-white">
       <div className="container mx-auto px-4">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <h2 className="text-2xl md:text-3xl font-bold text-foreground">Shop by Departments</h2>
+          <h2 className="text-2xl md:text-3xl font-bold text-foreground">Achetez par Catégorie</h2>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
             {departments.map((dept) => (
               <button
@@ -89,11 +89,11 @@ const ShopByDepartments = () => {
                       ))}
                     </div>
                     <p className="mt-1 mb-2">
-                      {discountPct > 0 && <span className="text-body text-xs line-through mr-1">${product.originalPrice}</span>}
-                      <span className="text-discount text-sm font-bold">${product.price}</span>
+                      {discountPct > 0 && <span className="text-body text-xs line-through mr-1">{product.originalPrice.toLocaleString('fr-FR')} FCFA</span>}
+                      <span className="text-discount text-sm font-bold">{product.price.toLocaleString('fr-FR')} FCFA</span>
                     </p>
                     <span className="block w-full text-center bg-primary group-hover:bg-primary-dark transition-colors text-white text-xs font-semibold py-2 rounded-md">
-                      Add To Cart
+                      Ajouter au panier
                     </span>
                   </div>
                 </Link>

@@ -10,28 +10,28 @@ import 'swiper/css/pagination';
 const heroSlides = [
   {
     id: 1,
-    eyebrow: 'HOTTEST BEAUTY TRENDS',
-    title: 'Shop Best Skin Kit Makeup',
-    subtitle: 'Limited time offer!',
-    price: 39,
-    originalPrice: 49,
+    eyebrow: 'LES TENDANCES BEAUTÉ DU MOMENT',
+    title: 'Les Meilleurs Coffrets Beauté',
+    subtitle: 'Offre à durée limitée !',
+    price: 3900,
+    originalPrice: 4900,
     image: '/template/hero/main-banner01.jpg',
   },
   {
     id: 2,
-    eyebrow: 'NEW COLLECTION',
-    title: 'Discover Your Natural Glow',
-    subtitle: 'Weekend Sale!',
-    price: 45,
-    originalPrice: 60,
+    eyebrow: 'NOUVELLE COLLECTION',
+    title: 'Révélez votre Éclat Naturel',
+    subtitle: 'Promo du week-end !',
+    price: 4500,
+    originalPrice: 6000,
     image: '/template/hero/main-banner02.jpg',
   },
 ];
 
-const tallCard = { id: 1, title: 'Get Gorgeous Now!', subtitle: 'Weekend Sale!', discount: '25%', image: '/template/hero/cms-banner01.jpg' };
+const tallCard = { id: 1, title: 'Sublimez-vous Maintenant !', subtitle: 'Promo du week-end !', discount: '25%', image: '/template/hero/cms-banner01.jpg' };
 const stackedCards = [
-  { id: 2, title: 'Compact', subtitle: 'Top Deals!', discount: '15%', image: '/template/hero/cms-banner02.jpg' },
-  { id: 3, title: 'Foundation', subtitle: 'New Offer!', discount: '35%', image: '/template/hero/cms-banner03.jpg' },
+  { id: 2, title: 'Poudrier Compact', subtitle: 'Bonnes affaires !', discount: '15%', image: '/template/hero/cms-banner02.jpg' },
+  { id: 3, title: 'Fond de Teint', subtitle: 'Nouvelle offre !', discount: '35%', image: '/template/hero/cms-banner03.jpg' },
 ];
 
 const HeroSection = () => {
@@ -56,11 +56,11 @@ const HeroSection = () => {
                   <h1 className="text-[19px] leading-[23px] md:text-[29px] md:leading-[35px] font-bold text-foreground mb-2">{slide.title}</h1>
                   <p className="text-xs text-foreground/80 mb-2">{slide.subtitle}</p>
                   <p className="mb-4">
-                    <span className="text-2xl font-bold text-foreground">${slide.price}.00</span>
-                    <span className="text-sm text-foreground/50 line-through ml-2">${slide.originalPrice}.00</span>
+                    <span className="text-2xl font-bold text-foreground">{slide.price.toLocaleString('fr-FR')} FCFA</span>
+                    <span className="text-sm text-foreground/50 line-through ml-2">{slide.originalPrice.toLocaleString('fr-FR')} FCFA</span>
                   </p>
                   <Link href="/boutique" className="inline-block bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-6 py-3 rounded-md">
-                    Shop Now
+                    Acheter maintenant
                   </Link>
                 </div>
               </div>
@@ -78,7 +78,7 @@ const HeroSection = () => {
               <h3 className="text-xl font-bold text-foreground">{tallCard.title}</h3>
               <p className="text-xs text-foreground/70 mb-1">{tallCard.subtitle}</p>
               <p className="text-2xl font-bold text-foreground">{tallCard.discount}</p>
-              <span className="text-xs font-semibold underline text-foreground">Shop Now</span>
+              <span className="text-xs font-semibold underline text-foreground">Acheter maintenant</span>
             </div>
           </Link>
 
@@ -93,7 +93,7 @@ const HeroSection = () => {
                 <h3 className="text-xl font-bold text-foreground">{card.title}</h3>
                 <p className="text-xs text-foreground/70 mb-1">{card.subtitle}</p>
                 <p className="text-2xl font-bold text-foreground">{card.discount}</p>
-                <span className="text-xs font-semibold underline text-foreground">Shop Now</span>
+                <span className="text-xs font-semibold underline text-foreground">Acheter maintenant</span>
               </div>
             </Link>
           ))}

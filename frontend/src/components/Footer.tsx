@@ -7,25 +7,25 @@ const CONTACT_EMAIL = 'contact@zayan-sn.com';
 
 const footerLinks = {
   getToKnowUs: [
-    { name: 'About Us', href: '/a-propos' },
-    { name: 'Term & Policy', href: '/mentions-legales' },
-    { name: 'Careers', href: '/carrieres' },
-    { name: 'News & Blog', href: '/blog' },
-    { name: 'Contact Us', href: '/contact' },
+    { name: 'À propos', href: '/a-propos' },
+    { name: 'Conditions & confidentialité', href: '/mentions-legales' },
+    { name: 'Carrières', href: '/carrieres' },
+    { name: 'Actualités & blog', href: '/blog' },
+    { name: 'Contact', href: '/contact' },
   ],
   information: [
-    { name: 'Help Center', href: '/faq' },
-    { name: 'Feedback', href: '/contact' },
-    { name: 'FAQs', href: '/faq' },
-    { name: 'Size Guide', href: '/guide-tailles' },
-    { name: 'Payments', href: '/paiements' },
+    { name: "Centre d'aide", href: '/faq' },
+    { name: 'Donner un avis', href: '/contact' },
+    { name: 'FAQ', href: '/faq' },
+    { name: 'Guide des tailles', href: '/guide-tailles' },
+    { name: 'Paiements', href: '/paiements' },
   ],
   ordersAndReturns: [
-    { name: 'Track Order', href: '/compte/commandes' },
-    { name: 'Delivery', href: '/livraison' },
+    { name: 'Suivre ma commande', href: '/compte/commandes' },
+    { name: 'Livraison', href: '/livraison' },
     { name: 'Services', href: '/services' },
-    { name: 'Returns', href: '/retours' },
-    { name: 'Exchange', href: '/retours' },
+    { name: 'Retours', href: '/retours' },
+    { name: 'Échanges', href: '/retours' },
   ],
 };
 
@@ -53,7 +53,7 @@ const Footer = () => {
           </div>
 
           <div>
-            <h4 className="text-sm font-bold text-foreground mb-4">Need help?</h4>
+            <h4 className="text-sm font-bold text-foreground mb-4">Besoin d&apos;aide ?</h4>
             <a href={`tel:${CONTACT_PHONE.replace(/\s/g, '')}`} className="flex items-center gap-2 text-sm font-semibold text-foreground mb-3">
               <Phone className="w-4 h-4 text-primary" />
               {CONTACT_PHONE}
@@ -69,7 +69,7 @@ const Footer = () => {
           </div>
 
           <div>
-            <h4 className="text-sm font-bold text-foreground mb-4">Get to know Us</h4>
+            <h4 className="text-sm font-bold text-foreground mb-4">En savoir plus</h4>
             <ul className="space-y-2.5">
               {footerLinks.getToKnowUs.map((link) => (
                 <li key={link.name}>
@@ -80,7 +80,7 @@ const Footer = () => {
           </div>
 
           <div>
-            <h4 className="text-sm font-bold text-foreground mb-4">Information</h4>
+            <h4 className="text-sm font-bold text-foreground mb-4">Informations</h4>
             <ul className="space-y-2.5">
               {footerLinks.information.map((link) => (
                 <li key={link.name}>
@@ -91,7 +91,7 @@ const Footer = () => {
           </div>
 
           <div>
-            <h4 className="text-sm font-bold text-foreground mb-4">Orders &amp; Returns</h4>
+            <h4 className="text-sm font-bold text-foreground mb-4">Commandes &amp; Retours</h4>
             <ul className="space-y-2.5">
               {footerLinks.ordersAndReturns.map((link) => (
                 <li key={link.name}>

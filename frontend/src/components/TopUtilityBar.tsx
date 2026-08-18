@@ -12,9 +12,9 @@ const TopUtilityBar = () => {
           <li><Link href="/faq" className="hover:underline">FAQ</Link></li>
         </ul>
         <p className="flex-1 md:flex-none text-center whitespace-nowrap overflow-hidden text-ellipsis">
-          Save up to 10% on all Products with &quot;GET20OFF&quot; code
+          Jusqu&apos;à 10% de réduction avec le code &quot;GET20OFF&quot;
         </p>
-        <p className="hidden lg:block whitespace-nowrap">Free Shipping on orders over 50 000 FCFA!</p>
+        <p className="hidden lg:block whitespace-nowrap">Livraison gratuite dès 50 000 FCFA !</p>
       </div>
     </div>
   );
