@@ -1,8 +1,9 @@
 from rest_framework.routers import DefaultRouter
 
-from .views import VendorViewSet
+from .views import VendorDeliveryZoneViewSet, VendorViewSet
 
 router = DefaultRouter()
+router.register(r"delivery-zones", VendorDeliveryZoneViewSet, basename="vendor-delivery-zone")
 router.register(r"", VendorViewSet, basename="vendor")
 
 urlpatterns = router.urls

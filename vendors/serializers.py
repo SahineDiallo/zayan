@@ -9,6 +9,15 @@ class VendorDeliveryZoneSerializer(serializers.ModelSerializer):
         fields = ["id", "zone_name", "fee"]
 
 
+class VendorDeliveryZoneWriteSerializer(serializers.ModelSerializer):
+    """CRUD for a vendor's own delivery zones — `vendor` is write-only input,
+    ownership is enforced in the view, not by trusting this field alone."""
+
+    class Meta:
+        model = VendorDeliveryZone
+        fields = ["id", "vendor", "zone_name", "fee"]
+
+
 class VendorPublicSerializer(serializers.ModelSerializer):
     """What buyers see: the unified catalog's vendor facet and shop pages."""
     delivery_zones = VendorDeliveryZoneSerializer(many=True, read_only=True)

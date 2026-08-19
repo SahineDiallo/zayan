@@ -1,13 +1,20 @@
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
-from .models import Vendor, VendorStaff, VendorStaffRole
+from .models import Vendor, VendorDeliveryZone, VendorStaff, VendorStaffRole
 from .permissions import IsVendorStaffOrReadOnly
-from .serializers import VendorApplicationSerializer, VendorPublicSerializer, VendorSelfSerializer
+from .serializers import (
+    VendorApplicationSerializer,
+    VendorDeliveryZoneWriteSerializer,
+    VendorPublicSerializer,
+    VendorSelfSerializer,
+)
 
 
 class VendorViewSet(viewsets.ModelViewSet):
@@ -69,3 +76,35 @@ class VendorViewSet(viewsets.ModelViewSet):
         vendor.rejection_reason = request.data.get("rejection_reason", "")
         vendor.save(update_fields=["status", "rejection_reason"])
         return Response(VendorSelfSerializer(vendor).data)
+
+
+class VendorDeliveryZoneViewSet(viewsets.ModelViewSet):
+    """A vendor's own delivery zones — the vendor picks the zone and its fee."""
+
+    serializer_class = VendorDeliveryZoneWriteSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff:
+            return VendorDeliveryZone.objects.all()
+        return VendorDeliveryZone.objects.filter(vendor__staff__user=user)
+
+    def _check_vendor_ownership(self, vendor):
+        user = self.request.user
+        if user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists():
+            return
+        raise PermissionDenied("Vous n'êtes pas autorisé à modifier cette boutique.")
+
+    def perform_create(self, serializer):
+        vendor = get_object_or_404(Vendor, pk=self.request.data.get("vendor"))
+        self._check_vendor_ownership(vendor)
+        serializer.save(vendor=vendor)
+
+    def perform_update(self, serializer):
+        self._check_vendor_ownership(serializer.instance.vendor)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._check_vendor_ownership(instance.vendor)
+        instance.delete()
