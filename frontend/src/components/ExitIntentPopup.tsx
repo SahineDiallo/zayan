@@ -44,22 +44,22 @@ const ExitIntentPopup = () => {
           <Image src="/template/popups/WelcomePopupNewsletterVertical.jpg" alt="" fill className="object-cover" />
         </div>
         <div className="p-6 text-center">
-          <h2 className="text-xl font-bold text-foreground mb-2">Join our newsletter and get 20% off your first order</h2>
-          <p className="text-sm text-body mb-4">Subscribe to our newsletter and get the latest trending products and offers updates.</p>
+          <h2 className="text-xl font-bold text-foreground mb-2">Abonnez-vous et obtenez 20% de réduction sur votre première commande</h2>
+          <p className="text-sm text-body mb-4">Recevez nos dernières tendances et nos offres exclusives par e-mail.</p>
           <form onSubmit={(e) => { e.preventDefault(); close(); }} className="flex gap-2 mb-3">
             <input
               type="email"
               required
-              placeholder="Your email address"
+              placeholder="Votre adresse e-mail"
               className="flex-1 px-4 py-2.5 text-sm border border-[#ddd] rounded-md outline-none focus:border-primary"
             />
             <button type="submit" className="bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-5 py-2.5 rounded-md whitespace-nowrap">
-              Sign Up
+              S&apos;abonner
             </button>
           </form>
           <label className="flex items-center justify-center gap-2 text-xs text-body">
             <input type="checkbox" checked={dontShowAgain} onChange={(e) => setDontShowAgain(e.target.checked)} />
-            Don&apos;t show this popup again
+            Ne plus afficher cette fenêtre
           </label>
         </div>
       </div>

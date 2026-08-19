@@ -3,18 +3,28 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ChevronDown, Percent } from 'lucide-react';
+import { ChevronDown, Menu } from 'lucide-react';
 import { navLinks } from '@/src/data/navigation';
 
 interface MainNavProps {
   sticky?: boolean;
 }
 
+const ALL_CATEGORIES = '__all_categories__';
+
+const allCategoriesLinks = [
+  { label: 'Soins du visage', href: '/boutique?categories=soins-du-visage' },
+  { label: 'Maquillage', href: '/boutique?categories=maquillage' },
+  { label: 'Cheveux', href: '/boutique?categories=cheveux' },
+  { label: 'Parfums', href: '/boutique?categories=parfums' },
+  { label: 'Corps & bain', href: '/boutique?categories=corps-bain' },
+];
+
 const MainNav = ({ sticky = false }: MainNavProps) => {
   const [openItem, setOpenItem] = useState<string | null>(null);
   const [panelLeft, setPanelLeft] = useState(0);
   const navRef = useRef<HTMLElement>(null);
-  const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
+  const itemRefs = useRef<Record<string, HTMLElement | null>>({});
   const closeTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const openNow = (name: string) => {
@@ -31,6 +41,7 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
   };
 
   const activeDropdown = navLinks.find((l) => l.name === openItem)?.dropdown;
+  const isAllCategoriesOpen = openItem === ALL_CATEGORIES;
 
   useEffect(() => {
     if (!openItem) return;
@@ -50,8 +61,20 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
 
   return (
     <nav ref={navRef} className={`hidden md:block relative bg-white border-b border-[#eee] ${sticky ? 'shadow-sm' : ''}`} onMouseLeave={closeSoon}>
-      <div className="container mx-auto px-4 h-12 flex items-center justify-between gap-4">
-        <ul className="flex items-center gap-6 text-sm font-semibold text-foreground overflow-x-auto min-w-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="container mx-auto px-4 h-12 flex items-center gap-6">
+        <button
+          type="button"
+          ref={(el) => { itemRefs.current[ALL_CATEGORIES] = el; }}
+          onMouseEnter={() => openNow(ALL_CATEGORIES)}
+          onClick={() => (isAllCategoriesOpen ? setOpenItem(null) : openNow(ALL_CATEGORIES))}
+          aria-expanded={isAllCategoriesOpen}
+          className="flex items-center gap-2 text-sm font-semibold text-foreground whitespace-nowrap shrink-0"
+        >
+          <Menu className="w-4 h-4" />
+          Toutes les catégories
+        </button>
+
+        <ul className="flex items-center gap-6 text-sm font-semibold text-foreground overflow-x-auto min-w-0 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {navLinks.map((link) => (
             <li
               key={link.name}
@@ -77,7 +100,7 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
                 {link.badge && (
                   <span
                     className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                      link.badge === 'SALE' ? 'bg-[#e6f7e6] text-[#2a7a25]' : 'bg-discount/10 text-discount'
+                      link.badge === 'PROMO' ? 'bg-[#e6f7e6] text-[#2a7a25]' : 'bg-discount/10 text-discount'
                     }`}
                   >
                     {link.badge}
@@ -90,11 +113,34 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
             </li>
           ))}
         </ul>
-        <Link href="/boutique?promo=1" className="hidden sm:flex items-center gap-1.5 text-sm font-semibold text-discount whitespace-nowrap">
-          <Percent className="w-4 h-4" />
+        <Link href="/boutique?promo=1" className="hidden sm:flex items-center gap-1 text-sm font-semibold text-foreground whitespace-nowrap">
           Top Offers!
+          <ChevronDown className="w-3.5 h-3.5" />
         </Link>
       </div>
+
+      {isAllCategoriesOpen && (
+        <div
+          onMouseEnter={() => { if (closeTimeout.current) clearTimeout(closeTimeout.current); }}
+          onMouseLeave={closeSoon}
+          style={{ left: panelLeft }}
+          className="absolute top-full z-50 bg-white border border-[#eee] rounded-b-md shadow-lg p-6 min-w-[220px]"
+        >
+          <ul className="space-y-2">
+            {allCategoriesLinks.map((item) => (
+              <li key={item.label}>
+                <Link
+                  href={item.href}
+                  onClick={() => setOpenItem(null)}
+                  className="text-sm text-body hover:text-primary transition-colors whitespace-nowrap block"
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {activeDropdown && (
         <div

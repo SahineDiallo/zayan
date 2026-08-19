@@ -15,10 +15,10 @@ import CountdownTimer from './CountdownTimer';
 interface ProductCarouselProps {
   title: string;
   products: HomeProduct[];
-  eyebrow?: string;
+  categoryTabs?: { label: string; href: string }[];
 }
 
-const ProductCarousel = ({ title, products, eyebrow }: ProductCarouselProps) => {
+const ProductCarousel = ({ title, products, categoryTabs }: ProductCarouselProps) => {
   const [wishlisted, setWishlisted] = useState<Set<string>>(new Set());
 
   const toggleWishlist = (e: React.MouseEvent, key: string) => {
@@ -35,14 +35,24 @@ const ProductCarousel = ({ title, products, eyebrow }: ProductCarouselProps) => 
   return (
     <section className="py-10 md:py-14">
       <div className="container mx-auto px-4">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            {eyebrow && <p className="text-xs font-semibold uppercase tracking-wide text-primary mb-1">{eyebrow}</p>}
-            <h2 className="text-2xl md:text-3xl font-bold text-foreground">{title}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <h2 className="text-2xl md:text-3xl font-bold text-foreground">{title}</h2>
+          <div className="flex items-center gap-5">
+            {categoryTabs && (
+              <ul className="hidden md:flex items-center gap-5 text-sm text-body">
+                {categoryTabs.map((tab, i) => (
+                  <li key={tab.label}>
+                    <Link href={tab.href} className={i === 0 ? 'text-foreground underline underline-offset-4' : 'hover:text-foreground transition-colors'}>
+                      {tab.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link href="/boutique" className="text-sm font-semibold text-foreground underline underline-offset-4 whitespace-nowrap">
+              Voir tous les produits
+            </Link>
           </div>
-          <Link href="/boutique" className="hidden sm:inline text-sm font-semibold text-primary hover:underline">
-            Voir tout
-          </Link>
         </div>
 
         <Swiper
@@ -63,10 +73,10 @@ const ProductCarousel = ({ title, products, eyebrow }: ProductCarouselProps) => 
             const isWishlisted = wishlisted.has(key);
             return (
               <SwiperSlide key={key}>
-                <Link href="/boutique" className="group block border border-[#e0e0e0] rounded-[5px] overflow-hidden hover:shadow-md transition-shadow">
+                <Link href="/boutique" className="group block overflow-hidden">
                   <div className="relative aspect-square bg-[#f8f8f8] overflow-hidden">
                     {discountPct > 0 && (
-                      <span className="absolute top-2 left-2 z-10 bg-primary text-white text-xs font-semibold px-2 py-1 rounded">
+                      <span className="absolute top-2 left-2 z-10 bg-discount text-white text-xs font-semibold px-2 py-1 rounded">
                         -{discountPct}%
                       </span>
                     )}
@@ -117,7 +127,7 @@ const ProductCarousel = ({ title, products, eyebrow }: ProductCarouselProps) => 
                       {discountPct > 0 && (
                         <span className="text-body text-sm line-through mr-2">{product.originalPrice.toLocaleString('fr-FR')} FCFA</span>
                       )}
-                      <span className="text-discount text-base font-bold">{product.price.toLocaleString('fr-FR')} FCFA</span>
+                      <span className="text-foreground text-base font-semibold">{product.price.toLocaleString('fr-FR')} FCFA</span>
                     </div>
                     <span className="block w-full text-center bg-primary group-hover:bg-primary-dark transition-colors text-white text-sm font-semibold py-2.5 rounded-md">
                       Ajouter au panier

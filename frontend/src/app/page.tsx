@@ -1,27 +1,30 @@
 import HeroSection from "../components/home/HeroSection";
-import ProductCarousel from "../components/home/ProductCarousel";
-import PopularCategories from "../components/home/PopularCategories";
-import ShopByDiscounts from "../components/home/ShopByDiscounts";
-import ShopByDepartments from "../components/home/ShopByDepartments";
-import Testimonials from "../components/home/Testimonials";
-import LatestNews from "../components/home/LatestNews";
-import NewsletterBar from "../components/home/NewsletterBar";
 import TrustBadges from "../components/home/TrustBadges";
+import ProductCarousel from "../components/home/ProductCarousel";
+import PromoBannerStrip from "../components/home/PromoBannerStrip";
+import ShopByDiscounts from "../components/home/ShopByDiscounts";
+import PopularCategories from "../components/home/PopularCategories";
+import LatestNews from "../components/home/LatestNews";
 import { topSellingProducts, highlightProducts } from "../data/homeContent";
+
+const categoryTabs = [
+  { label: "Sérum", href: "/boutique?categories=serum" },
+  { label: "Fond de teint", href: "/boutique?categories=foundation" },
+  { label: "Anti-cernes", href: "/boutique?categories=concealer" },
+  { label: "Hydratant", href: "/boutique?categories=moisturiser" },
+];
 
 const Index = () => {
   return (
     <>
       <HeroSection />
-      <ProductCarousel title="Les indispensables de la semaine" eyebrow="Meilleures ventes" products={topSellingProducts} />
-      <PopularCategories />
-      <ProductCarousel title="Coups de cœur de la semaine" eyebrow="Les mieux notés" products={highlightProducts} />
-      <ShopByDiscounts />
-      <ShopByDepartments />
-      <Testimonials />
-      <LatestNews />
-      <NewsletterBar />
       <TrustBadges />
+      <ProductCarousel title="Meilleures ventes" products={topSellingProducts} categoryTabs={categoryTabs} />
+      <PromoBannerStrip />
+      <ShopByDiscounts />
+      <PopularCategories />
+      <ProductCarousel title="Nouveautés" products={highlightProducts} categoryTabs={categoryTabs} />
+      <LatestNews />
     </>
   );
 };

@@ -62,16 +62,16 @@ export interface HomeCategory {
   name: string;
   image: string;
   count: number;
+  bgColor: string;
 }
 
 export const popularCategories: HomeCategory[] = [
-  { id: "concealer", name: "Anti-cernes poudre", image: "/template/categories/cat01.jpg", count: 3 },
-  { id: "brightening", name: "Éclat", image: "/template/categories/cat02.jpg", count: 6 },
-  { id: "vitamin-c", name: "Vitamine C", image: "/template/categories/cat03.jpg", count: 8 },
-  { id: "moisturiser", name: "Hydratant", image: "/template/categories/cat04.jpg", count: 15 },
-  { id: "creams", name: "Crèmes", image: "/template/categories/cat05.jpg", count: 15 },
-  { id: "concealer-2", name: "Anti-cernes", image: "/template/categories/cat06.jpg", count: 13 },
-  { id: "serum", name: "Sérum", image: "/template/categories/cat08.jpg", count: 16 },
+  { id: "foundation", name: "Fond de teint", image: "/template06/categories/cat04.jpg", count: 15, bgColor: "#c5c0e9" },
+  { id: "concealer", name: "Anti-cernes", image: "/template06/categories/cat05.jpg", count: 13, bgColor: "#ebc6c0" },
+  { id: "serum", name: "Sérum", image: "/template06/categories/cat03.jpg", count: 16, bgColor: "#ebd8ca" },
+  { id: "moisturiser", name: "Hydratant", image: "/template06/categories/cat02.jpg", count: 15, bgColor: "#c1e5d7" },
+  { id: "creams", name: "Crèmes", image: "/template06/categories/cat01.jpg", count: 15, bgColor: "#b2dce8" },
+  { id: "vitamin-c", name: "Vitamine C", image: "/template06/categories/cat06.jpg", count: 8, bgColor: "#98c1dd" },
 ];
 
 export const departments = [
@@ -108,5 +108,4 @@ export const blogPosts: BlogPost[] = [
   { id: "1", image: "/template/blog/blog-15-1024x673.jpg", date: "9 février 2026", author: "Zayan", title: "Comment Bien Choisir sa Routine de Soins Adaptée à sa Peau" },
   { id: "2", image: "/template/blog/blog-16-1024x673.jpg", date: "7 février 2026", author: "Zayan", title: "5 Tendances Maquillage à Adopter cette Saison" },
   { id: "3", image: "/template/blog/blog-17-1024x673.jpg", date: "5 février 2026", author: "Zayan", title: "Le Guide Ultime pour Hydrater sa Peau au Climat Sénégalais" },
-  { id: "4", image: "/template/blog/blog-18-1024x673.jpg", date: "3 février 2026", author: "Zayan", title: "Nos Astuces pour Prendre Soin de ses Cheveux Naturellement" },
 ];

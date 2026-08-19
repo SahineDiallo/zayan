@@ -12,7 +12,12 @@ const LatestNews = () => {
   return (
     <section className="py-10 md:py-14 bg-white">
       <div className="container mx-auto px-4">
-        <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-6">Nos Derniers Articles</h2>
+        <div className="flex items-center justify-between gap-4 mb-6">
+          <h2 className="text-2xl md:text-3xl font-bold text-foreground">Nos Derniers Articles</h2>
+          <Link href="/blog" className="text-sm font-semibold text-foreground underline underline-offset-4 whitespace-nowrap">
+            Voir tous les articles
+          </Link>
+        </div>
         <Swiper
           modules={[Navigation]}
           navigation
@@ -20,7 +25,7 @@ const LatestNews = () => {
           slidesPerView={1}
           breakpoints={{
             640: { slidesPerView: 2 },
-            1024: { slidesPerView: 4 },
+            1024: { slidesPerView: 3 },
           }}
         >
           {blogPosts.map((post) => (

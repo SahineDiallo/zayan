@@ -1,6 +1,6 @@
 // src/app/layout.tsx
 import type { Metadata } from "next";
-import { Mulish } from "next/font/google";
+import { Albert_Sans } from "next/font/google";
 import "./globals.css";
 import CookieConsentBanner from "../components/CookieConsentBanner";
 import DarkModeToggle from "../components/DarkModeToggle";
@@ -9,7 +9,7 @@ import Footer from "../components/Footer";
 import Header from "../components/Header";
 import { Providers } from "../components/Providers";
 
-const mulish = Mulish({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
+const albertSans = Albert_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 export const metadata: Metadata = {
   title: "Zayan - La cosmétique du Sénégal, réunie",
@@ -23,7 +23,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="fr">
-      <body className={mulish.className}>
+      <body className={albertSans.className}>
         <Providers>
           <Header />
           

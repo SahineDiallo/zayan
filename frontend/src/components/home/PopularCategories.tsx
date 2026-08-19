@@ -12,26 +12,38 @@ const PopularCategories = () => {
   return (
     <section className="py-10 md:py-14 bg-white">
       <div className="container mx-auto px-4">
-        <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-6">Catégories Populaires</h2>
+        <div className="flex items-center justify-between gap-4 mb-6">
+          <h2 className="text-2xl md:text-3xl font-bold text-foreground">Catégories Populaires</h2>
+          <Link href="/boutique" className="text-sm font-semibold text-foreground underline underline-offset-4 whitespace-nowrap">
+            Voir toutes les catégories
+          </Link>
+        </div>
         <Swiper
           modules={[Navigation]}
           navigation
           spaceBetween={16}
-          slidesPerView={3}
+          slidesPerView={2}
           breakpoints={{
-            480: { slidesPerView: 4, spaceBetween: 20 },
-            768: { slidesPerView: 5 },
-            1024: { slidesPerView: 7 },
+            480: { slidesPerView: 3, spaceBetween: 20 },
+            768: { slidesPerView: 4 },
+            1024: { slidesPerView: 6 },
           }}
         >
           {popularCategories.map((cat) => (
             <SwiperSlide key={cat.id}>
-              <Link href="/boutique" className="flex flex-col items-center text-center group">
-                <div className="relative w-full aspect-square rounded-full overflow-hidden mb-3">
-                  <Image src={cat.image} alt={cat.name} fill sizes="(max-width: 768px) 30vw, 184px" className="object-cover group-hover:scale-105 transition-transform duration-500" />
-                </div>
-                <h3 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">{cat.name}</h3>
-                <p className="text-xs text-body">{cat.count} produits</p>
+              <Link
+                href={`/boutique?categories=${cat.id}`}
+                className="relative flex flex-col items-center justify-end h-56 rounded-lg overflow-hidden p-4 group"
+                style={{ backgroundColor: cat.bgColor }}
+              >
+                <Image
+                  src={cat.image}
+                  alt={cat.name}
+                  fill
+                  sizes="(max-width: 768px) 33vw, 16vw"
+                  className="object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+                <span className="relative z-10 text-base font-bold text-foreground">{cat.name}</span>
               </Link>
             </SwiperSlide>
           ))}

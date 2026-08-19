@@ -1,4 +1,7 @@
-import { Facebook, Instagram, Mail, MapPin, Phone } from 'lucide-react';
+'use client';
+
+import { useState } from 'react';
+import { Facebook, Instagram, Mail, MapPin, Phone, Twitter } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -30,83 +33,105 @@ const footerLinks = {
 };
 
 const Footer = () => {
+  const [email, setEmail] = useState('');
+  const [subscribed, setSubscribed] = useState(false);
+
+  const handleSubscribe = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubscribed(true);
+  };
+
   return (
-    <footer className="bg-white">
-      <div className="border-t border-[#eee]">
-        <div className="container mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-5 gap-10">
-          <div className="md:col-span-1">
-            <Link href="/" className="block mb-4">
-              <Image src="/zayan_logo.png" alt="Zayan" width={140} height={37} className="object-contain h-8 w-auto" />
-            </Link>
-            <p className="text-sm text-body mb-1 flex items-start gap-2">
-              <MapPin className="w-4 h-4 mt-0.5 shrink-0" />
-              Dakar, Sénégal
-            </p>
-            <div className="flex items-center gap-3 mt-4">
-              <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="p-2 border border-[#eee] rounded-full hover:bg-[#f5f5f5] transition-colors">
-                <Facebook className="w-4 h-4" />
-              </a>
-              <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="p-2 border border-[#eee] rounded-full hover:bg-[#f5f5f5] transition-colors">
-                <Instagram className="w-4 h-4" />
-              </a>
-            </div>
-          </div>
+    <footer className="bg-foreground text-white">
+      <div className="container mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-5 gap-10">
+        <div className="md:col-span-1">
+          <Link href="/" className="inline-block bg-white px-3 py-1.5 rounded mb-4">
+            <Image src="/zayan_logo.png" alt="Zayan" width={140} height={37} className="object-contain h-6 w-auto" />
+          </Link>
+          <p className="text-sm text-gray-400 mb-3 flex items-start gap-2">
+            <MapPin className="w-4 h-4 mt-0.5 shrink-0" />
+            Dakar, Sénégal
+          </p>
+          <a href={`tel:${CONTACT_PHONE.replace(/\s/g, '')}`} className="flex items-center gap-2 text-sm text-gray-400 mb-2 hover:text-white transition-colors">
+            <Phone className="w-4 h-4 shrink-0" />
+            {CONTACT_PHONE}
+          </a>
+          <a href={`mailto:${CONTACT_EMAIL}`} className="flex items-center gap-2 text-sm text-gray-400 hover:text-white transition-colors">
+            <Mail className="w-4 h-4 shrink-0" />
+            {CONTACT_EMAIL}
+          </a>
+        </div>
 
-          <div>
-            <h4 className="text-sm font-bold text-foreground mb-4">Besoin d&apos;aide ?</h4>
-            <a href={`tel:${CONTACT_PHONE.replace(/\s/g, '')}`} className="flex items-center gap-2 text-sm font-semibold text-foreground mb-3">
-              <Phone className="w-4 h-4 text-primary" />
-              {CONTACT_PHONE}
+        <div>
+          <h4 className="text-sm font-bold mb-4">En savoir plus</h4>
+          <ul className="space-y-2.5">
+            {footerLinks.getToKnowUs.map((link) => (
+              <li key={link.name}>
+                <Link href={link.href} className="text-sm text-gray-400 hover:text-white transition-colors">{link.name}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h4 className="text-sm font-bold mb-4">Informations</h4>
+          <ul className="space-y-2.5">
+            {footerLinks.information.map((link) => (
+              <li key={link.name}>
+                <Link href={link.href} className="text-sm text-gray-400 hover:text-white transition-colors">{link.name}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h4 className="text-sm font-bold mb-4">Commandes &amp; Retours</h4>
+          <ul className="space-y-2.5">
+            {footerLinks.ordersAndReturns.map((link) => (
+              <li key={link.name}>
+                <Link href={link.href} className="text-sm text-gray-400 hover:text-white transition-colors">{link.name}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h4 className="text-sm font-bold mb-4">Restons en contact</h4>
+          {subscribed ? (
+            <p className="text-sm text-gray-400 mb-4">Merci pour votre inscription !</p>
+          ) : (
+            <form onSubmit={handleSubscribe} className="flex mb-4">
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Votre adresse e-mail"
+                className="flex-1 min-w-0 px-3 py-2.5 text-sm text-foreground outline-none rounded-l-md"
+              />
+              <button type="submit" aria-label="S'abonner" className="bg-white hover:bg-gray-200 transition-colors px-4 rounded-r-md text-foreground font-semibold">
+                →
+              </button>
+            </form>
+          )}
+          <div className="flex items-center gap-3">
+            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="text-gray-400 hover:text-white transition-colors">
+              <Facebook className="w-4 h-4" />
             </a>
-            <p className="text-sm text-body mb-3">
-              Lundi – Vendredi: 9:00–20:00<br />
-              Samedi: 11:00–15:00
-            </p>
-            <a href={`mailto:${CONTACT_EMAIL}`} className="flex items-center gap-2 text-sm text-body pt-3 border-t border-[#eee]">
-              <Mail className="w-4 h-4" />
-              {CONTACT_EMAIL}
+            <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" aria-label="X (Twitter)" className="text-gray-400 hover:text-white transition-colors">
+              <Twitter className="w-4 h-4" />
             </a>
-          </div>
-
-          <div>
-            <h4 className="text-sm font-bold text-foreground mb-4">En savoir plus</h4>
-            <ul className="space-y-2.5">
-              {footerLinks.getToKnowUs.map((link) => (
-                <li key={link.name}>
-                  <Link href={link.href} className="text-sm text-body hover:text-primary transition-colors">{link.name}</Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="text-sm font-bold text-foreground mb-4">Informations</h4>
-            <ul className="space-y-2.5">
-              {footerLinks.information.map((link) => (
-                <li key={link.name}>
-                  <Link href={link.href} className="text-sm text-body hover:text-primary transition-colors">{link.name}</Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="text-sm font-bold text-foreground mb-4">Commandes &amp; Retours</h4>
-            <ul className="space-y-2.5">
-              {footerLinks.ordersAndReturns.map((link) => (
-                <li key={link.name}>
-                  <Link href={link.href} className="text-sm text-body hover:text-primary transition-colors">{link.name}</Link>
-                </li>
-              ))}
-            </ul>
+            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="text-gray-400 hover:text-white transition-colors">
+              <Instagram className="w-4 h-4" />
+            </a>
           </div>
         </div>
       </div>
 
-      <div className="bg-[#f8f8f8] border-t border-[#eee]">
+      <div className="border-t border-white/10">
         <div className="container mx-auto px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs text-body">© {new Date().getFullYear()} Zayan. Tous droits réservés.</p>
-          <p className="text-xs text-body">Paiement sécurisé via Wave</p>
+          <p className="text-xs text-gray-400">© {new Date().getFullYear()} Zayan. Tous droits réservés.</p>
+          <p className="text-xs text-gray-400">Paiement sécurisé via Wave</p>
         </div>
       </div>
     </footer>

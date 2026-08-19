@@ -14,7 +14,9 @@ const TopUtilityBar = () => {
         <p className="flex-1 md:flex-none text-center whitespace-nowrap overflow-hidden text-ellipsis">
           Jusqu&apos;à 10% de réduction avec le code &quot;GET20OFF&quot;
         </p>
-        <p className="hidden lg:block whitespace-nowrap">Livraison gratuite dès 50 000 FCFA !</p>
+        <a href="tel:+221788210221" className="hidden lg:block whitespace-nowrap hover:underline">
+          Besoin d&apos;aide ? +221 78 821 02 21
+        </a>
       </div>
     </div>
   );

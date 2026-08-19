@@ -69,7 +69,7 @@ const MobileMenu = () => {
                         {link.badge && (
                           <span
                             className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                              link.badge === 'SALE' ? 'bg-[#e6f7e6] text-[#2a7a25]' : 'bg-discount/10 text-discount'
+                              link.badge === 'PROMO' ? 'bg-[#e6f7e6] text-[#2a7a25]' : 'bg-discount/10 text-discount'
                             }`}
                           >
                             {link.badge}
