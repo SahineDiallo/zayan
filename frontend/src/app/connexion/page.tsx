@@ -25,7 +25,7 @@ const ConnexionPage = () => {
   const [loginLoading, setLoginLoading] = useState(false);
 
   const [showPassword, setShowPassword] = useState(false);
-  const register = useAccountRegistration(() => router.push('/'));
+  const register = useAccountRegistration(() => router.push('/vendeur'));
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,7 +33,7 @@ const ConnexionPage = () => {
     setLoginLoading(true);
     try {
       await login(loginIdentifier, loginPassword);
-      router.push('/');
+      router.push('/vendeur');
     } catch (err) {
       setLoginError(extractErrorMessage(err, 'Identifiants invalides.'));
     } finally {
