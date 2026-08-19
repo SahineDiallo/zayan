@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Package, Settings, ShoppingBag } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { LayoutDashboard, LogOut, Package, Settings, ShoppingBag } from 'lucide-react';
 import PageHeader from '@/src/components/PageHeader';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
@@ -15,9 +15,15 @@ const navItems = [
 ];
 
 const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
-  const { isLoading: sessionLoading, isAuthenticated } = useSession();
+  const { isLoading: sessionLoading, isAuthenticated, logout } = useSession();
   const { vendor, isLoading: vendorLoading } = useVendor();
   const pathname = usePathname();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    await logout();
+    router.push('/');
+  };
 
   if (sessionLoading || (isAuthenticated && vendorLoading)) {
     return (
@@ -57,6 +63,16 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
           >
             Devenir vendeur
           </Link>
+          <div className="mt-6">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-2 text-sm font-medium text-body hover:text-foreground transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+              Déconnexion
+            </button>
+          </div>
         </div>
       </>
     );
@@ -98,6 +114,14 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
                 </Link>
               );
             })}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex items-center gap-2.5 px-3 py-2.5 rounded-[5px] text-sm font-medium whitespace-nowrap text-body hover:bg-[#f8f8f8] hover:text-foreground transition-colors md:mt-4 md:pt-4 md:border-t md:border-[#e0e0e0]"
+            >
+              <LogOut className="w-4 h-4 shrink-0" />
+              Déconnexion
+            </button>
           </nav>
 
           <div className="min-w-0">{children}</div>

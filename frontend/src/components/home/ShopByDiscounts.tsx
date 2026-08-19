@@ -27,9 +27,9 @@ const ShopByDiscounts = () => {
           navigation
           spaceBetween={20}
           slidesPerView={1.15}
-          grid={{ rows: 1 }}
+          grid={{ rows: 2, fill: 'row' }}
           breakpoints={{
-            640: { slidesPerView: 2, grid: { rows: 1 } },
+            640: { slidesPerView: 2, grid: { rows: 2, fill: 'row' } },
             1024: { slidesPerView: 3, grid: { rows: 2, fill: 'row' } },
           }}
           className="!pb-1"
