@@ -60,21 +60,21 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
   }, [openItem]);
 
   return (
-    <nav ref={navRef} className={`hidden md:block relative bg-white border-b border-[#eee] ${sticky ? 'shadow-sm' : ''}`} onMouseLeave={closeSoon}>
-      <div className="container mx-auto px-4 h-12 flex items-center gap-6">
+    <nav ref={navRef} className={`hidden md:block relative bg-white border-t border-b border-[#eee] ${sticky ? 'shadow-sm' : ''}`} onMouseLeave={closeSoon}>
+      <div className="site-container px-4 h-12 flex items-center gap-6">
         <button
           type="button"
           ref={(el) => { itemRefs.current[ALL_CATEGORIES] = el; }}
           onMouseEnter={() => openNow(ALL_CATEGORIES)}
           onClick={() => (isAllCategoriesOpen ? setOpenItem(null) : openNow(ALL_CATEGORIES))}
           aria-expanded={isAllCategoriesOpen}
-          className="flex items-center gap-2 text-sm font-semibold text-foreground whitespace-nowrap shrink-0"
+          className="flex items-center gap-2 text-base font-semibold text-foreground whitespace-nowrap shrink-0"
         >
           <Menu className="w-4 h-4" />
           Toutes les catégories
         </button>
 
-        <ul className="flex items-center gap-6 text-sm font-semibold text-foreground overflow-x-auto min-w-0 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ul className="flex items-center gap-6 text-base font-semibold text-foreground overflow-x-auto min-w-0 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {navLinks.map((link) => (
             <li
               key={link.name}
@@ -113,7 +113,7 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
             </li>
           ))}
         </ul>
-        <Link href="/boutique?promo=1" className="hidden sm:flex items-center gap-1 text-sm font-semibold text-foreground whitespace-nowrap">
+        <Link href="/boutique?promo=1" className="hidden sm:flex items-center gap-1 text-base font-semibold text-foreground whitespace-nowrap">
           Top Offers!
           <ChevronDown className="w-3.5 h-3.5" />
         </Link>

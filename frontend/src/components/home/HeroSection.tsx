@@ -29,7 +29,7 @@ const sideCards = [
 
 const HeroSection = () => {
   return (
-    <section className="container mx-auto px-4 py-6">
+    <section className="site-container px-4 py-6">
       <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-4">
         <Swiper
           modules={[Autoplay, Pagination]}

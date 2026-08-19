@@ -21,7 +21,7 @@ const cards = [
 const PromoBannerStrip = () => {
   return (
     <section className="py-6">
-      <div className="container mx-auto px-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="site-container px-4 grid grid-cols-1 md:grid-cols-2 gap-4">
         {cards.map((card) => (
           <Link
             key={card.id}

@@ -43,7 +43,7 @@ const Footer = () => {
 
   return (
     <footer className="bg-foreground text-white">
-      <div className="container mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-5 gap-10">
+      <div className="site-container px-4 py-12 grid grid-cols-1 md:grid-cols-5 gap-10">
         <div className="md:col-span-1">
           <Link href="/" className="inline-block bg-white px-3 py-1.5 rounded mb-4">
             <Image src="/zayan_logo.png" alt="Zayan" width={140} height={37} className="object-contain h-6 w-auto" />
@@ -129,7 +129,7 @@ const Footer = () => {
       </div>
 
       <div className="border-t border-white/10">
-        <div className="container mx-auto px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="site-container px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs text-gray-400">© {new Date().getFullYear()} Zayan. Tous droits réservés.</p>
           <p className="text-xs text-gray-400">Paiement sécurisé via Wave</p>
         </div>

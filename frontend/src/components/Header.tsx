@@ -33,11 +33,12 @@ const Header = () => {
   };
 
   return (
+    <>
     <header>
       <TopUtilityBar />
 
       <div className="bg-white">
-        <div className="container mx-auto px-4 h-16 md:h-20 flex items-center justify-between gap-4 md:gap-8">
+        <div className="site-container px-4 h-16 md:h-20 flex items-center justify-between gap-4 md:gap-8">
           <div className="flex items-center gap-3 md:gap-8 min-w-0">
             <MobileMenu />
             <Link href="/" className="shrink-0 border border-foreground px-3 py-1.5 md:px-4 md:py-2 flex items-center">
@@ -90,11 +91,17 @@ const Header = () => {
           </div>
         </div>
       </div>
-
-      <div className="sticky top-0 z-40">
-        <MainNav />
-      </div>
     </header>
+
+    {/* Deliberately outside <header> (~116px tall): position:sticky only
+        stays pinned while its own parent box is in view, and a sticky nav
+        nested inside a short header un-sticks itself as soon as the header's
+        116px scrolls past. Making body (the full page height) the parent
+        instead keeps it stuck for the whole scroll. */}
+    <div className="sticky top-0 z-40">
+      <MainNav />
+    </div>
+    </>
   );
 };
 

@@ -11,7 +11,7 @@ import { blogPosts } from '@/src/data/homeContent';
 const LatestNews = () => {
   return (
     <section className="py-10 md:py-14 bg-white">
-      <div className="container mx-auto px-4">
+      <div className="site-container px-4">
         <div className="flex items-center justify-between gap-4 mb-6">
           <h2 className="text-2xl md:text-3xl font-bold text-foreground">Nos Derniers Articles</h2>
           <Link href="/blog" className="text-sm font-semibold text-foreground underline underline-offset-4 whitespace-nowrap">
