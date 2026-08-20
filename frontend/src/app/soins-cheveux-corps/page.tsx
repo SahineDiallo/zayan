@@ -16,7 +16,7 @@ const defaultFilters: Filters = {
   categories: [],
   subcategories: [],
   minPrice: 0,
-  maxPrice: 200,
+  maxPrice: 0,
   sortBy: 'featured',
 };
 

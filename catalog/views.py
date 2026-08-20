@@ -28,7 +28,8 @@ from .serializers import (
 )
 from .permissions import IsProductVendorStaffOrReadOnly, IsVendorForCreateElseAdmin
 from vendors.models import Vendor, VendorStaff
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Min
+from django.db.models.functions import Coalesce
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -314,17 +315,27 @@ class ProductViewSet(viewsets.ModelViewSet):
         # ============================================
         min_price = self.request.query_params.get('min_price')
         max_price = self.request.query_params.get('max_price')
-        
+
         if min_price or max_price:
+            # Product.min_price is a Python @property (promo price if any active
+            # variant has one, else the cheapest active variant's price) — not a
+            # real field, so it can't be filtered on directly. Annotate the same
+            # computation via the DB instead.
+            queryset = queryset.annotate(
+                effective_min_price=Coalesce(
+                    Min('variants__promo_price', filter=Q(variants__is_active=True, variants__promo_price__isnull=False)),
+                    Min('variants__price', filter=Q(variants__is_active=True)),
+                )
+            )
             price_filter = Q()
             if min_price:
                 try:
-                    price_filter &= Q(min_price__gte=float(min_price))
+                    price_filter &= Q(effective_min_price__gte=float(min_price))
                 except (ValueError, TypeError):
                     pass
             if max_price:
                 try:
-                    price_filter &= Q(min_price__lte=float(max_price))
+                    price_filter &= Q(effective_min_price__lte=float(max_price))
                 except (ValueError, TypeError):
                     pass
             queryset = queryset.filter(price_filter)

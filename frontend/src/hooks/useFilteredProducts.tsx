@@ -52,7 +52,7 @@ export function useProducts(
     categories: [],
     subcategories: [],
     minPrice: 0,
-    maxPrice: 200,
+    maxPrice: 0,
     sortBy: 'featured',
   };
   
@@ -80,7 +80,9 @@ export function useProducts(
     apiFilters.min_price = activeFilters.minPrice;
   }
 
-  if (activeFilters.maxPrice < 200) {
+  // 0 means "no max" — prices are in FCFA (thousands), so a fixed numeric
+  // sentinel like the old EUR-scale 200 would silently no-op every real filter.
+  if (activeFilters.maxPrice > 0) {
     apiFilters.max_price = activeFilters.maxPrice;
   }
 

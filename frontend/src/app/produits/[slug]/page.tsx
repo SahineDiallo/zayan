@@ -366,7 +366,7 @@ const ProductDetailsPage = () => {
             <Link href="/boutique" className="hover:text-foreground transition-colors">Boutique</Link>
             <span>/</span>
             <Link 
-              href={`/boutique/${product.category.slug}`} 
+              href={`/boutique?categories=${product.category.slug}`} 
               className="hover:text-foreground transition-colors"
             >
               {product.category.name}
@@ -556,7 +556,7 @@ const ProductDetailsPage = () => {
                   {product.name}
                 </h1>
                 <Link
-                  href={`/boutique/${product.category.slug}`}
+                  href={`/boutique?categories=${product.category.slug}`}
                   className="inline-flex items-center text-xs text-muted-foreground hover:text-primary transition-colors border border-border rounded-full px-3 py-1"
                 >
                   {product.category.name}

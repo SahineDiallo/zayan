@@ -10,23 +10,8 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from '@/src/components/ui/pagination';
-import ProductCard from '../product/ProductCart';
-
-interface Product {
-  pkId: string;
-  name: string;
-  slug: string;
-  description: string;
-  price: number;
-  originalPrice?: number;
-  image: string;
-  category: string;
-  rating: number;
-  reviewCount: number;
-  badge?: string;
-  isNew?: boolean;
-  isBestSeller?: boolean;
-}
+import ShopProductCard from './ShopProductCard';
+import type { Product } from '@/src/lib/api';
 
 interface ProductGridProps {
   products: Product[];
@@ -130,7 +115,7 @@ const ProductGrid = ({
               ease: 'easeOut'
             }}
           >
-            <ProductCard product={product} index={index} />
+            <ShopProductCard product={product} />
           </motion.div>
         ))}
       </motion.div>

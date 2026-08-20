@@ -1,0 +1,129 @@
+'use client';
+
+import { useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { Heart } from 'lucide-react';
+import { useCart } from '@/src/hooks/useCart';
+import type { Product } from '@/src/lib/api';
+
+interface ShopProductCardProps {
+  product: Product;
+}
+
+const ShopProductCard = ({ product }: ShopProductCardProps) => {
+  const { addToCart, isAddingItem } = useCart();
+  const [wishlisted, setWishlisted] = useState(false);
+  const [adding, setAdding] = useState(false);
+
+  const primaryImage = product.images?.[0]?.image ?? product.image;
+  const hoverImage = product.images?.[1]?.image ?? null;
+
+  const promoVariant = product.variants?.find((v) => v.promo_price != null);
+  const displayVariant = promoVariant ?? product.variants?.[0];
+  const price = displayVariant ? Number(displayVariant.price) : Number(product.min_price);
+  const promoPrice = displayVariant?.promo_price != null ? Number(displayVariant.promo_price) : null;
+  const discountPct = promoPrice != null && price > 0 ? Math.round(((price - promoPrice) / price) * 100) : 0;
+
+  const isMultiVariant = (product.variants?.length ?? 0) > 1;
+
+  const toggleWishlist = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setWishlisted((prev) => !prev);
+  };
+
+  const handleAddToCart = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!displayVariant || adding) return;
+    setAdding(true);
+    try {
+      await addToCart({
+        product_id: product.pkId,
+        variant_id: displayVariant.pkId,
+        quantity: 1,
+        name: product.name,
+        slug: product.slug,
+        price: promoPrice ?? price,
+        original_price: promoPrice != null ? price : null,
+        image: displayVariant.image || product.image,
+        variant_display: [displayVariant.size, displayVariant.color].filter(Boolean).join(' - ') || undefined,
+        sku: displayVariant.sku || product.sku,
+        stock: displayVariant.stock,
+      });
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  return (
+    <Link href={`/produits/${product.slug}`} className="group block overflow-hidden border border-[#e0e0e0] rounded-[5px]">
+      <div className="relative aspect-square bg-[#f8f8f8] overflow-hidden">
+        {discountPct > 0 && (
+          <span className="absolute top-2 left-2 z-10 bg-discount text-white text-xs font-semibold px-2 py-1 rounded">
+            -{discountPct}%
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={toggleWishlist}
+          aria-label="Ajouter aux favoris"
+          aria-pressed={wishlisted}
+          className="absolute top-2 right-2 z-10 w-7 h-7 rounded-full bg-white shadow flex items-center justify-center hover:scale-105 transition-transform md:opacity-0 md:group-hover:opacity-100"
+        >
+          <Heart className={`w-3.5 h-3.5 ${wishlisted ? 'fill-discount text-discount' : 'text-foreground'}`} />
+        </button>
+        {primaryImage && (
+          <Image
+            src={primaryImage}
+            alt={product.name}
+            fill
+            sizes="(max-width: 768px) 50vw, 25vw"
+            className={`object-cover transition-opacity duration-300 ${hoverImage ? 'group-hover:opacity-0' : ''}`}
+          />
+        )}
+        {hoverImage && (
+          <Image
+            src={hoverImage}
+            alt=""
+            fill
+            sizes="(max-width: 768px) 50vw, 25vw"
+            className="object-cover opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+          />
+        )}
+      </div>
+      <div className="relative p-3 pb-14 overflow-hidden">
+        <h3 className="text-sm font-medium text-foreground line-clamp-2 min-h-10 group-hover:text-primary transition-colors">
+          {product.name}
+        </h3>
+        <div className="mt-2">
+          {promoPrice != null ? (
+            <>
+              <span className="text-body text-sm line-through mr-2">{price.toLocaleString('fr-FR')} FCFA</span>
+              <span className="text-foreground text-base font-semibold">{promoPrice.toLocaleString('fr-FR')} FCFA</span>
+            </>
+          ) : (
+            <span className="text-foreground text-base font-semibold">{price.toLocaleString('fr-FR')} FCFA</span>
+          )}
+        </div>
+        {isMultiVariant ? (
+          <span className="absolute left-3 right-3 bottom-3 block text-center bg-primary group-hover:bg-primary-dark transition-all duration-300 ease-out text-white text-sm font-semibold py-2.5 rounded-md md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0">
+            Voir les options
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={handleAddToCart}
+            disabled={adding || isAddingItem}
+            className="absolute left-3 right-3 bottom-3 block text-center bg-primary group-hover:bg-primary-dark transition-all duration-300 ease-out text-white text-sm font-semibold py-2.5 rounded-md md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0 disabled:opacity-60"
+          >
+            {adding ? 'Ajout...' : 'Ajouter au panier'}
+          </button>
+        )}
+      </div>
+    </Link>
+  );
+};
+
+export default ShopProductCard;

@@ -18,7 +18,7 @@ const TopOffersDrawer = ({ open, onOpenChange }: TopOffersDrawerProps) => {
     categories: [],
     subcategories: [],
     minPrice: 0,
-    maxPrice: 200,
+    maxPrice: 0,
     sortBy: 'featured',
     promo: true,
   });
