@@ -1,0 +1,292 @@
+'use client';
+
+import { useState } from 'react';
+import { Loader2, Plus, Trash2 } from 'lucide-react';
+import { apiClient } from '@/src/lib/apiClient';
+import { extractErrorMessage } from '@/src/lib/errors';
+import { inputClass, labelClass } from '@/src/lib/formStyles';
+import { useProductAttributes } from '@/src/hooks/useProductAttributes';
+import type { ProductVariant } from '@/src/lib/api';
+
+interface VariantAttributeBuilderProps {
+  productSlug: string;
+  variants: ProductVariant[];
+  onChange: () => void;
+}
+
+interface AttributeSelection {
+  attributePkId: string;
+  attributeName: string;
+  valueIds: string[];
+}
+
+const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAttributeBuilderProps) => {
+  const { attributes, refresh: refreshAttributes } = useProductAttributes();
+  const [selections, setSelections] = useState<AttributeSelection[]>([]);
+  const [newAttributeName, setNewAttributeName] = useState('');
+  const [newValueByAttribute, setNewValueByAttribute] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [savingVariantId, setSavingVariantId] = useState<string | null>(null);
+
+  const addExistingAttribute = (attributePkId: string) => {
+    if (!attributePkId || selections.some((s) => s.attributePkId === attributePkId)) return;
+    const attribute = attributes.find((a) => a.pkId === attributePkId);
+    if (!attribute) return;
+    setSelections((prev) => [...prev, { attributePkId, attributeName: attribute.name, valueIds: [] }]);
+  };
+
+  const createAttribute = async () => {
+    const trimmed = newAttributeName.trim();
+    if (!trimmed) return;
+    setError(null);
+    try {
+      const attribute = await apiClient.post<{ pkId: string; name: string }>('/product-attributes/', {
+        name: trimmed,
+      });
+      await refreshAttributes();
+      setSelections((prev) => [...prev, { attributePkId: attribute.pkId, attributeName: attribute.name, valueIds: [] }]);
+      setNewAttributeName('');
+    } catch (err) {
+      // Attributes are shared across every vendor, so "Couleur" (or any common
+      // name) already existing is the normal case, not an error — fall back to
+      // using the existing one instead of showing a confusing duplicate message.
+      const fresh = await refreshAttributes();
+      const existing = fresh?.find((a) => a.name.toLowerCase() === trimmed.toLowerCase());
+      if (existing) {
+        if (!selections.some((s) => s.attributePkId === existing.pkId)) {
+          setSelections((prev) => [...prev, { attributePkId: existing.pkId, attributeName: existing.name, valueIds: [] }]);
+        }
+        setNewAttributeName('');
+        return;
+      }
+      setError(extractErrorMessage(err, "Impossible de créer l'attribut."));
+    }
+  };
+
+  const removeSelection = (attributePkId: string) => {
+    setSelections((prev) => prev.filter((s) => s.attributePkId !== attributePkId));
+  };
+
+  const toggleValue = (attributePkId: string, valueId: string) => {
+    setSelections((prev) =>
+      prev.map((s) =>
+        s.attributePkId === attributePkId
+          ? { ...s, valueIds: s.valueIds.includes(valueId) ? s.valueIds.filter((v) => v !== valueId) : [...s.valueIds, valueId] }
+          : s
+      )
+    );
+  };
+
+  const createValue = async (attributePkId: string) => {
+    const value = (newValueByAttribute[attributePkId] || '').trim();
+    if (!value) return;
+    setError(null);
+    try {
+      const created = await apiClient.post<{ pkId: string }>('/product-attribute-values/', {
+        attribute_pkId: attributePkId,
+        value,
+      });
+      await refreshAttributes();
+      toggleValue(attributePkId, created.pkId);
+      setNewValueByAttribute((prev) => ({ ...prev, [attributePkId]: '' }));
+    } catch (err) {
+      // Same reasoning as createAttribute: another vendor may have already
+      // added this value (e.g. "Rouge" under "Couleur") — reuse it.
+      const fresh = await refreshAttributes();
+      const attribute = fresh?.find((a) => a.pkId === attributePkId);
+      const existing = attribute?.values.find((v) => v.value.toLowerCase() === value.toLowerCase());
+      if (existing) {
+        toggleValue(attributePkId, existing.pkId);
+        setNewValueByAttribute((prev) => ({ ...prev, [attributePkId]: '' }));
+        return;
+      }
+      setError(extractErrorMessage(err, 'Impossible de créer cette valeur.'));
+    }
+  };
+
+  const canGenerate = selections.length > 0 && selections.every((s) => s.valueIds.length > 0);
+
+  const handleGenerate = async () => {
+    if (!canGenerate) return;
+    setError(null);
+    setGenerating(true);
+    try {
+      await apiClient.post(`/products/${productSlug}/generate_variants/`, {
+        attribute_value_ids: selections.map((s) => s.valueIds),
+      });
+      setSelections([]);
+      onChange();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Impossible de générer les variantes.'));
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const updateVariantField = async (variantId: string, field: 'price' | 'stock', value: string) => {
+    setSavingVariantId(variantId);
+    setError(null);
+    try {
+      await apiClient.patch(`/variants/${variantId}/`, { [field]: value });
+      onChange();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Impossible de mettre à jour la variante.'));
+    } finally {
+      setSavingVariantId(null);
+    }
+  };
+
+  const deleteVariant = async (variantId: string) => {
+    setError(null);
+    try {
+      await apiClient.delete(`/variants/${variantId}/`);
+      onChange();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Impossible de supprimer cette variante.'));
+    }
+  };
+
+  return (
+    <div>
+      <label className={labelClass}>Variantes (couleur, taille, contenance...)</label>
+      {error && (
+        <p className="mb-3 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+          {error}
+        </p>
+      )}
+
+      <div className="border border-[#e0e0e0] rounded-[5px] p-4 mb-4">
+        {selections.map((selection) => {
+          const attribute = attributes.find((a) => a.pkId === selection.attributePkId);
+          return (
+            <div key={selection.attributePkId} className="mb-4 last:mb-0">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-semibold text-foreground">{selection.attributeName}</span>
+                <button type="button" onClick={() => removeSelection(selection.attributePkId)} className="text-body hover:text-discount">
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2 mb-2">
+                {(attribute?.values || []).map((value) => (
+                  <button
+                    key={value.pkId}
+                    type="button"
+                    onClick={() => toggleValue(selection.attributePkId, value.pkId)}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-full border transition-colors ${
+                      selection.valueIds.includes(value.pkId)
+                        ? 'bg-primary text-white border-primary'
+                        : 'border-[#e0e0e0] text-body hover:border-primary'
+                    }`}
+                  >
+                    {value.value}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newValueByAttribute[selection.attributePkId] || ''}
+                  onChange={(e) => setNewValueByAttribute((prev) => ({ ...prev, [selection.attributePkId]: e.target.value }))}
+                  placeholder="Nouvelle valeur (ex: Rouge)"
+                  className={`${inputClass} flex-1`}
+                />
+                <button
+                  type="button"
+                  onClick={() => createValue(selection.attributePkId)}
+                  className="shrink-0 px-3 h-9 text-xs font-semibold border border-[#e0e0e0] rounded-[3px] hover:border-primary hover:text-primary transition-colors"
+                >
+                  Ajouter
+                </button>
+              </div>
+            </div>
+          );
+        })}
+
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#f0f0f0] mt-2">
+          <select
+            value=""
+            onChange={(e) => addExistingAttribute(e.target.value)}
+            className={`${inputClass} w-auto`}
+          >
+            <option value="">+ Ajouter un attribut existant...</option>
+            {attributes
+              .filter((a) => !selections.some((s) => s.attributePkId === a.pkId))
+              .map((a) => (
+                <option key={a.pkId} value={a.pkId}>{a.name}</option>
+              ))}
+          </select>
+          <span className="text-xs text-body">ou</span>
+          <input
+            type="text"
+            value={newAttributeName}
+            onChange={(e) => setNewAttributeName(e.target.value)}
+            placeholder="Nouvel attribut (ex: Couleur)"
+            className={`${inputClass} w-auto`}
+          />
+          <button
+            type="button"
+            onClick={createAttribute}
+            className="shrink-0 px-3 h-9 text-xs font-semibold border border-[#e0e0e0] rounded-[3px] hover:border-primary hover:text-primary transition-colors flex items-center gap-1"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Créer
+          </button>
+        </div>
+
+        {selections.length > 0 && (
+          <button
+            type="button"
+            onClick={handleGenerate}
+            disabled={!canGenerate || generating}
+            className="mt-4 bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-5 py-2.5 rounded-[5px] disabled:opacity-60 flex items-center gap-2"
+          >
+            {generating && <Loader2 className="w-4 h-4 animate-spin" />}
+            Générer les variantes
+          </button>
+        )}
+      </div>
+
+      {variants.length > 0 && (
+        <div className="border border-[#e0e0e0] rounded-[5px] divide-y divide-[#f0f0f0]">
+          {variants.map((variant) => (
+            <div key={variant.pkId} className="flex flex-wrap items-center gap-3 p-3">
+              <div className="flex-1 min-w-[140px]">
+                <p className="text-sm font-medium text-foreground">
+                  {variant.attribute_values && variant.attribute_values.length > 0
+                    ? variant.attribute_values.map((v) => v.value).join(' / ')
+                    : 'Variante par défaut'}
+                </p>
+                <p className="text-xs text-body">{variant.sku}</p>
+              </div>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                defaultValue={variant.price}
+                onBlur={(e) => e.target.value !== String(variant.price) && updateVariantField(variant.pkId, 'price', e.target.value)}
+                className={`${inputClass} w-28`}
+                placeholder="Prix"
+              />
+              <input
+                type="number"
+                min="0"
+                step="1"
+                defaultValue={variant.stock}
+                onBlur={(e) => e.target.value !== String(variant.stock) && updateVariantField(variant.pkId, 'stock', e.target.value)}
+                className={`${inputClass} w-24`}
+                placeholder="Stock"
+              />
+              {savingVariantId === variant.pkId && <Loader2 className="w-4 h-4 animate-spin text-body" />}
+              <button type="button" onClick={() => deleteVariant(variant.pkId)} aria-label="Supprimer la variante" className="text-body hover:text-discount">
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default VariantAttributeBuilder;

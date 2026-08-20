@@ -1,0 +1,137 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import Image from 'next/image';
+import { ArrowLeft, ArrowRight, Loader2, Trash2, Upload } from 'lucide-react';
+import { apiClient } from '@/src/lib/apiClient';
+import { extractErrorMessage } from '@/src/lib/errors';
+import { labelClass } from '@/src/lib/formStyles';
+import type { ProductImage } from '@/src/lib/api';
+
+interface ImageGalleryProps {
+  productId: string;
+  images: ProductImage[];
+  onChange: () => void;
+}
+
+const ImageGallery = ({ productId, images, onChange }: ImageGalleryProps) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setError(null);
+    setUploading(true);
+    try {
+      let position = images.length;
+      for (const file of Array.from(files)) {
+        const formData = new FormData();
+        formData.append('image', file);
+        formData.append('product_pkId', productId);
+        formData.append('position', String(position));
+        await apiClient.post('/product-images/', formData);
+        position += 1;
+      }
+      onChange();
+    } catch (err) {
+      setError(extractErrorMessage(err, "Une erreur est survenue lors de l'envoi des images."));
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleDelete = async (imageId: string) => {
+    setError(null);
+    try {
+      await apiClient.delete(`/product-images/${imageId}/`);
+      onChange();
+    } catch (err) {
+      setError(extractErrorMessage(err, "Une erreur est survenue lors de la suppression."));
+    }
+  };
+
+  const handleReorder = async (index: number, direction: -1 | 1) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= images.length) return;
+    setError(null);
+    const a = images[index];
+    const b = images[targetIndex];
+    try {
+      await Promise.all([
+        apiClient.patch(`/product-images/${a.pkId}/`, { position: b.position }),
+        apiClient.patch(`/product-images/${b.pkId}/`, { position: a.position }),
+      ]);
+      onChange();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Une erreur est survenue lors du réordonnancement.'));
+    }
+  };
+
+  return (
+    <div>
+      <label className={labelClass}>Photos du produit</label>
+      {error && (
+        <p className="mb-3 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+          {error}
+        </p>
+      )}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mb-3">
+        {images.map((img, index) => (
+          <div key={img.pkId} className="relative group aspect-square border border-[#e0e0e0] rounded-[5px] overflow-hidden bg-[#f8f8f8]">
+            <Image src={img.image} alt="" fill sizes="150px" className="object-cover" />
+            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1">
+              <button
+                type="button"
+                onClick={() => handleReorder(index, -1)}
+                disabled={index === 0}
+                aria-label="Déplacer à gauche"
+                className="p-1.5 bg-white rounded-full disabled:opacity-40"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDelete(img.pkId)}
+                aria-label="Supprimer"
+                className="p-1.5 bg-white rounded-full text-discount"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleReorder(index, 1)}
+                disabled={index === images.length - 1}
+                aria-label="Déplacer à droite"
+                className="p-1.5 bg-white rounded-full disabled:opacity-40"
+              >
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        ))}
+
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploading}
+          className="aspect-square border border-dashed border-[#e0e0e0] rounded-[5px] flex flex-col items-center justify-center gap-1.5 text-body hover:border-primary hover:text-primary transition-colors disabled:opacity-60"
+        >
+          {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
+          <span className="text-xs font-medium">{uploading ? 'Envoi...' : 'Ajouter'}</span>
+        </button>
+      </div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={(e) => handleFiles(e.target.files)}
+      />
+    </div>
+  );
+};
+
+export default ImageGallery;

@@ -10,7 +10,7 @@ import { useVendor } from '@/src/hooks/useVendor';
 const navItems = [
   { href: '/vendeur', label: 'Aperçu', icon: LayoutDashboard, exact: true },
   { href: '/vendeur/parametres', label: 'Paramètres', icon: Settings, exact: false },
-  { href: '/vendeur/produits', label: 'Produits', icon: Package, comingSoon: true },
+  { href: '/vendeur/produits', label: 'Produits', icon: Package, exact: false },
   { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag, comingSoon: true },
 ];
 

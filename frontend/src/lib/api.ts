@@ -1,5 +1,7 @@
 // frontend/src/lib/api.ts
 
+import type { Vendor } from '@/src/hooks/useVendor';
+
 // Must match the hostname the app itself is served from (localhost), not 127.0.0.1 -
 // see apiClient.ts for why (cross-site cookie behavior).
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
@@ -30,6 +32,30 @@ export interface Category {
 }
 
 
+export interface Unit {
+  pkId: string;
+  name: string;
+  abbreviation: string;
+}
+
+export interface ProductAttributeValue {
+  pkId: string;
+  value: string;
+  attribute_name: string;
+}
+
+export interface ProductAttribute {
+  pkId: string;
+  name: string;
+  values: ProductAttributeValue[];
+}
+
+export interface ProductImage {
+  pkId: string;
+  image: string;
+  position: number;
+}
+
 // Product Structure (Matches Django Backend)
 export interface Product {
   pkId: string;
@@ -37,8 +63,14 @@ export interface Product {
   slug: string;
   description: string;
   ingredients?: string;
+  sku?: string;
+  product_type?: 'SIMPLE' | 'VARIABLE';
+  stock?: number;
   fournisseur: Supplier | null;
   category: CategoryNode;
+  vendor?: Vendor | null;
+  unit?: Unit | null;
+  images?: ProductImage[];
   variants: ProductVariant[];
   min_price: number | string;
   image: string | null;
@@ -46,6 +78,7 @@ export interface Product {
   is_new?: boolean;
   is_best_seller?: boolean;
   is_gamme?: boolean;
+  is_active?: boolean;
 }
 
 export interface ProductVariant {
@@ -56,7 +89,9 @@ export interface ProductVariant {
   stock: number;
   size: string | null;
   color: string | null;
+  attribute_values?: ProductAttributeValue[];
   image: string | null;
+  is_active?: boolean;
 }
 
 export interface Supplier {
