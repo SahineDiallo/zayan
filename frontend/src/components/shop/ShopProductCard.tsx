@@ -94,6 +94,9 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
         )}
       </div>
       <div className="relative p-3 pb-14 overflow-hidden">
+        {product.vendor && (
+          <span className="block text-xs text-body uppercase tracking-wide mb-1">{product.vendor.name}</span>
+        )}
         <h3 className="text-sm font-medium text-foreground line-clamp-2 min-h-10 group-hover:text-primary transition-colors">
           {product.name}
         </h3>
