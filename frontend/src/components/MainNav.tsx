@@ -5,24 +5,16 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronDown, Menu } from 'lucide-react';
 import { navLinks } from '@/src/data/navigation';
+import CategoryBrowseModal from './CategoryBrowseModal';
 
 interface MainNavProps {
   sticky?: boolean;
 }
 
-const ALL_CATEGORIES = '__all_categories__';
-
-const allCategoriesLinks = [
-  { label: 'Soins du visage', href: '/boutique?categories=soins-du-visage' },
-  { label: 'Maquillage', href: '/boutique?categories=maquillage' },
-  { label: 'Cheveux', href: '/boutique?categories=cheveux' },
-  { label: 'Parfums', href: '/boutique?categories=parfums' },
-  { label: 'Corps & bain', href: '/boutique?categories=corps-bain' },
-];
-
 const MainNav = ({ sticky = false }: MainNavProps) => {
   const [openItem, setOpenItem] = useState<string | null>(null);
   const [panelLeft, setPanelLeft] = useState(0);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const navRef = useRef<HTMLElement>(null);
   const itemRefs = useRef<Record<string, HTMLElement | null>>({});
   const closeTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -41,7 +33,6 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
   };
 
   const activeDropdown = navLinks.find((l) => l.name === openItem)?.dropdown;
-  const isAllCategoriesOpen = openItem === ALL_CATEGORIES;
 
   useEffect(() => {
     if (!openItem) return;
@@ -64,17 +55,16 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
       <div className="site-container px-4 h-12 flex items-center gap-6">
         <button
           type="button"
-          ref={(el) => { itemRefs.current[ALL_CATEGORIES] = el; }}
-          onMouseEnter={() => openNow(ALL_CATEGORIES)}
-          onClick={() => (isAllCategoriesOpen ? setOpenItem(null) : openNow(ALL_CATEGORIES))}
-          aria-expanded={isAllCategoriesOpen}
-          className="flex items-center gap-2 text-base font-medium text-foreground whitespace-nowrap shrink-0"
+          onClick={() => setCategoryModalOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={categoryModalOpen}
+          className="flex items-center gap-2 text-base font-normal text-foreground whitespace-nowrap shrink-0"
         >
           <Menu className="w-4 h-4" />
           Catégories
         </button>
 
-        <ul className="flex items-center gap-6 text-base font-medium text-foreground overflow-x-auto min-w-0 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ul className="flex items-center gap-6 text-base font-normal text-foreground overflow-x-auto min-w-0 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {navLinks.map((link) => (
             <li
               key={link.name}
@@ -113,37 +103,11 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
             </li>
           ))}
         </ul>
-        <Link href="/boutique?promo=1" className="hidden sm:flex items-center gap-1 text-base font-medium text-foreground whitespace-nowrap">
+        <Link href="/boutique?promo=1" className="hidden sm:flex items-center gap-1 text-base font-normal text-foreground whitespace-nowrap">
           Top Offers!
           <ChevronDown className="w-3.5 h-3.5" />
         </Link>
       </div>
-
-      {isAllCategoriesOpen && (
-        <div
-          onMouseEnter={() => { if (closeTimeout.current) clearTimeout(closeTimeout.current); }}
-          onMouseLeave={closeSoon}
-          style={{ left: panelLeft }}
-          className="absolute top-full z-50 bg-white border border-[#eee] rounded-b-md shadow-lg p-6"
-        >
-          <div className="min-w-[220px]">
-            <h4 className="text-xs font-bold uppercase tracking-wide text-primary mb-3">Catégories</h4>
-            <ul className="space-y-2">
-              {allCategoriesLinks.map((item) => (
-                <li key={item.label}>
-                  <Link
-                    href={item.href}
-                    onClick={() => setOpenItem(null)}
-                    className="text-sm text-body hover:text-primary transition-colors whitespace-nowrap block"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
 
       {activeDropdown && (
         <div
@@ -216,6 +180,8 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
           ))}
         </div>
       )}
+
+      <CategoryBrowseModal open={categoryModalOpen} onOpenChange={setCategoryModalOpen} />
     </nav>
   );
 };

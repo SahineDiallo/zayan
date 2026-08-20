@@ -2,6 +2,8 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import HeroBanner from '@/src/components/boutique/HeroBanner';
@@ -10,27 +12,39 @@ import ProductSection from '@/src/components/shop/ProductSection';
 import CategoryFilterDrawer from '@/src/components/boutique/CategoryFilterDrawer';
 import { Button } from '@/src/components/ui/button';
 import { useCategories } from '@/src/hooks/useCategoryData';
-import { useProducts } from '@/src/hooks/useFilteredProducts';
+import { useProducts, type Filters } from '@/src/hooks/useFilteredProducts';
 import ShopCategoriesGrid from '@/src/components/shop/ShopCategoryGrid';
 
 export default function ShopPage() {
+  const searchParams = useSearchParams();
   const [activeCategory, setActiveCategory] = useState<string>('');
   const [categoryDrawerOpen, setCategoryDrawerOpen] = useState(false);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | undefined>();
 
   // Fetch all categories (pass null to get root categories)
   const { availableCategories, isLoading: isLoadingCategories } = useCategories(null);
-  const { 
-    products, 
-    isLoading: isLoadingProducts 
+
+  const urlSearch = searchParams.get('search') || '';
+  const urlCategories = useMemo(() => {
+    const raw = searchParams.get('categories');
+    return raw ? raw.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  }, [searchParams]);
+  const urlSort = (searchParams.get('sort') as Filters['sortBy']) || 'featured';
+  const urlPromo = searchParams.get('promo') === '1';
+  const isFiltered = Boolean(urlSearch || urlCategories.length || urlPromo);
+
+  const {
+    products,
+    isLoading: isLoadingProducts
   } = useProducts('', {
-    search: '',
+    search: urlSearch,
     page: 1,
-    categories: [],
+    categories: urlCategories,
     subcategories: [],
     minPrice: 0,
     maxPrice: 200,
-    sortBy: 'featured',
+    sortBy: urlSort,
+    promo: urlPromo,
   });
   // Group products for different sections
   const newProducts = useMemo(() => 
@@ -55,6 +69,14 @@ export default function ShopPage() {
     );
   }, [products, activeCategory]);
 
+
+  const urlFilterTitle = urlPromo
+    ? 'Offres spéciales'
+    : urlSearch
+    ? `Résultats pour « ${urlSearch} »`
+    : urlCategories.length
+    ? urlCategories.join(', ').replace(/-/g, ' ')
+    : '';
 
   const handleResetCategory = () => {
     setActiveCategory('');
@@ -83,8 +105,8 @@ export default function ShopPage() {
         </div>
         {/* Main Content */}
         <div className="w-full">
-          {/* Active Category Title */}
-          {activeCategory && (
+          {/* Active Category / URL Filter Title */}
+          {(activeCategory || isFiltered) && (
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -92,20 +114,30 @@ export default function ShopPage() {
             >
               <div className="flex items-center justify-between">
                 <h1 className="font-serif text-2xl md:text-3xl font-medium capitalize">
-                  {activeCategory.replace(/-/g, ' ')}
+                  {activeCategory ? activeCategory.replace(/-/g, ' ') : urlFilterTitle}
                 </h1>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleResetCategory}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <X className="w-4 h-4 mr-1" />
-                  Réinitialiser
-                </Button>
+                {activeCategory ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleResetCategory}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="w-4 h-4 mr-1" />
+                    Réinitialiser
+                  </Button>
+                ) : (
+                  <Link
+                    href="/boutique"
+                    className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="w-4 h-4 mr-1" />
+                    Réinitialiser
+                  </Link>
+                )}
               </div>
               <p className="text-sm text-muted-foreground mt-1">
-                {filteredProducts.length} produit{filteredProducts.length > 1 ? 's' : ''}
+                {(activeCategory ? filteredProducts.length : products.length)} produit{(activeCategory ? filteredProducts.length : products.length) > 1 ? 's' : ''}
               </p>
             </motion.div>
           )}
@@ -129,7 +161,7 @@ export default function ShopPage() {
           {/* Product Sections */}
           {!isLoadingProducts && (
             <>
-              {!activeCategory ? (
+              {!activeCategory && !isFiltered ? (
                 <>
 
                   {/* All Products */}
@@ -138,11 +170,18 @@ export default function ShopPage() {
                     products={products}
                   />
                 </>
-              ) : (
-                /* Filtered Products */
+              ) : activeCategory ? (
+                /* Filtered Products (category pills) */
                 <ProductSection
                   title=""
                   products={filteredProducts}
+                  variant="featured"
+                />
+              ) : (
+                /* Filtered Products (URL params: search / categories / promo) */
+                <ProductSection
+                  title=""
+                  products={products}
                   variant="featured"
                 />
               )}
@@ -156,10 +195,12 @@ export default function ShopPage() {
                 <span className="text-4xl">🛍️</span>
               </div>
               <p className="text-lg font-medium text-foreground mb-2">
-                Aucun produit disponible
+                {urlPromo ? 'Aucune offre en ce moment' : 'Aucun produit disponible'}
               </p>
               <p className="text-sm text-muted-foreground">
-                Revenez bientôt pour découvrir nos nouveaux produits
+                {urlPromo
+                  ? 'Revenez bientôt pour profiter de nos prochaines promotions'
+                  : 'Revenez bientôt pour découvrir nos nouveaux produits'}
               </p>
             </div>
           )}

@@ -6,6 +6,7 @@ import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { inputClass, labelClass } from '@/src/lib/formStyles';
 import { useProductAttributes } from '@/src/hooks/useProductAttributes';
+import Select from '@/src/components/ui/select';
 import type { ProductVariant } from '@/src/lib/api';
 
 interface VariantAttributeBuilderProps {
@@ -204,10 +205,11 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
         })}
 
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#f0f0f0] mt-2">
-          <select
+          <Select
             value=""
             onChange={(e) => addExistingAttribute(e.target.value)}
-            className={`${inputClass} w-auto`}
+            wrapperClassName="w-auto"
+            className="w-auto"
           >
             <option value="">+ Ajouter un attribut existant...</option>
             {attributes
@@ -215,7 +217,7 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
               .map((a) => (
                 <option key={a.pkId} value={a.pkId}>{a.name}</option>
               ))}
-          </select>
+          </Select>
           <span className="text-xs text-body">ou</span>
           <input
             type="text"

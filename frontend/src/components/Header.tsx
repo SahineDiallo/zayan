@@ -6,6 +6,8 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Heart, Search, ShoppingCart, User } from 'lucide-react';
 import { useCart } from '@/src/hooks/useCart';
+import { useSession } from '@/src/hooks/useSession';
+import Select from '@/src/components/ui/select';
 import TopUtilityBar from './TopUtilityBar';
 import MainNav from './MainNav';
 import MobileMenu from './MobileMenu';
@@ -21,6 +23,7 @@ const categories = [
 
 const Header = () => {
   const { itemCount: totalItems } = useCart();
+  const { isAuthenticated } = useSession();
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [category, setCategory] = useState(categories[0]);
@@ -47,15 +50,16 @@ const Header = () => {
           </div>
 
           <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-2xl items-center border border-primary rounded-md overflow-hidden">
-            <select
+            <Select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="bg-[#f5f5f5] text-sm text-body px-3 py-2.5 border-r border-[#ddd] outline-none max-w-[180px]"
+              wrapperClassName="max-w-[180px] border-r border-[#ddd]"
+              className="h-full border-0 rounded-none bg-[#f5f5f5] text-body pl-3 pr-8 py-2.5 hover:bg-[#efefef] focus:border-0"
             >
               {categories.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
-            </select>
+            </Select>
             <input
               type="text"
               value={searchQuery}
@@ -69,8 +73,15 @@ const Header = () => {
           </form>
 
           <div className="flex items-center gap-4 md:gap-5 shrink-0">
-            <Link href="/connexion" aria-label="Mon compte" className="text-foreground">
+            <Link
+              href={isAuthenticated ? '/vendeur' : '/connexion'}
+              aria-label={isAuthenticated ? 'Mon espace vendeur (connecté)' : 'Mon compte'}
+              className="relative text-foreground"
+            >
               <User className="w-5 h-5 md:w-6 md:h-6" />
+              {isAuthenticated && (
+                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-[#2a7a25] rounded-full ring-2 ring-white" />
+              )}
             </Link>
 
             <button type="button" aria-label="Mes favoris" className="relative text-foreground">

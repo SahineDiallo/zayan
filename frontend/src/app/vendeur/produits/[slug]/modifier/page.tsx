@@ -12,6 +12,7 @@ import CategoryPicker from '@/src/components/vendeur/CategoryPicker';
 import DescriptionEditor from '@/src/components/vendeur/DescriptionEditor';
 import ImageGallery from '@/src/components/vendeur/ImageGallery';
 import VariantAttributeBuilder from '@/src/components/vendeur/VariantAttributeBuilder';
+import Select from '@/src/components/ui/select';
 import type { Product } from '@/src/lib/api';
 
 const ModifierProduitPage = () => {
@@ -224,12 +225,12 @@ const ModifierProduitPage = () => {
           <label className={labelClass} htmlFor="product-unit">
             Unité
           </label>
-          <select id="product-unit" value={unitPkId} onChange={(e) => setUnitPkId(e.target.value)} className={inputClass}>
+          <Select id="product-unit" value={unitPkId} onChange={(e) => setUnitPkId(e.target.value)}>
             <option value="">Sélectionner...</option>
             {units.map((u) => (
               <option key={u.pkId} value={u.pkId}>{u.name}</option>
             ))}
-          </select>
+          </Select>
         </div>
 
         {saved && (

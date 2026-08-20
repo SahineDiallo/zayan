@@ -330,6 +330,15 @@ class ProductViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(price_filter)
         
         # ============================================
+        # 4b. PROMO / ON-SALE FILTER
+        # ============================================
+        promo_param = self.request.query_params.get('promo')
+        if promo_param in ('1', 'true', 'True'):
+            queryset = queryset.filter(
+                variants__promo_price__isnull=False, variants__is_active=True
+            ).distinct()
+
+        # ============================================
         # 5. SEARCH FILTER
         # ============================================
         search = self.request.query_params.get('search')

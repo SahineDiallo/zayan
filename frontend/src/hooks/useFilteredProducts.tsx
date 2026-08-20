@@ -11,6 +11,7 @@ export interface Filters {
   minPrice: number;
   maxPrice: number;
   sortBy: 'featured' | 'price-asc' | 'price-desc' | 'newest' | 'rating';
+  promo?: boolean;
 }
 
 interface ProductsResponse {
@@ -85,6 +86,10 @@ export function useProducts(
 
   if (activeFilters.sortBy !== 'featured') {
     apiFilters.ordering = getOrderingParam(activeFilters.sortBy);
+  }
+
+  if (activeFilters.promo) {
+    apiFilters.promo = true;
   }
 
   // ✅ Always create a valid cache key

@@ -144,6 +144,7 @@ export interface ProductFilters {
   min_price?: number;
   max_price?: number;
   ordering?: string;
+  promo?: boolean;
   // Don't include category here - it's separate
 }
 
@@ -203,7 +204,12 @@ export const getProducts = async (
   if (filters.ordering) {
     queryParams.append('ordering', filters.ordering);
   }
-  
+
+  // ✅ Promotions / discounted only
+  if (filters.promo) {
+    queryParams.append('promo', '1');
+  }
+
   const url = `${API_URL}/products/?${queryParams.toString()}`;
   
   const response = await fetch(url);
