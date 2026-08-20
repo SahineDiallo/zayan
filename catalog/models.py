@@ -175,33 +175,87 @@ class ProductType(models.TextChoices):
     SIMPLE = "SIMPLE", "Produit simple"
     VARIABLE = "VARIABLE", "Produit à variantes"
 
+class Unit(TimeStampedModel):
+    """Unit of measure a product is sold in (Pièce, ml, g, kg...)."""
+    name = models.CharField(max_length=50, unique=True)
+    abbreviation = models.CharField(max_length=10)
+
+    class Meta:
+        verbose_name = "Unité"
+        verbose_name_plural = "Unités"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+class ProductAttribute(TimeStampedModel):
+    """A reusable, shared variant attribute (Couleur, Taille...) — like Odoo's product.attribute."""
+    name = models.CharField(max_length=100, unique=True)
+
+    class Meta:
+        verbose_name = "Attribut de produit"
+        verbose_name_plural = "Attributs de produit"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+class ProductAttributeValue(TimeStampedModel):
+    attribute = models.ForeignKey(ProductAttribute, on_delete=models.CASCADE, related_name="values")
+    value = models.CharField(max_length=100)
+
+    class Meta:
+        verbose_name = "Valeur d'attribut"
+        verbose_name_plural = "Valeurs d'attribut"
+        unique_together = ("attribute", "value")
+        ordering = ["attribute__name", "value"]
+
+    def __str__(self):
+        return f"{self.attribute.name}: {self.value}"
+
 class Product(TimeStampedModel):
     name = models.CharField(max_length=200)
     slug = models.SlugField(unique=True, blank=True, null=True)
     description = models.TextField()
     ingredients = models.TextField(blank=True, help_text="List of ingredients (INCI)")
     image = models.ImageField(upload_to="products/", default='/product-default.png', blank=True, null=True)
+    sku = models.CharField(max_length=100, blank=True, help_text="Référence interne au vendeur (facultative)")
     product_type = models.CharField(
         max_length=10,
         choices=ProductType.choices,
         default=ProductType.SIMPLE
     )
     stock = models.PositiveIntegerField(
-        default=0, 
+        default=0,
         help_text="Stock quantity for Simple Products (ignored if variants exist)"
     )
     # Foreign Keys now link to UUIDs
     fournisseur = models.ForeignKey(
-        Fournisseur, 
-        on_delete=models.SET_NULL, 
-        null=True, 
-        blank=True, 
+        Fournisseur,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name="products"
     )
-    
+    vendor = models.ForeignKey(
+        'vendors.Vendor',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="products",
+        help_text="Vendeur propriétaire (vide pour les produits historiques hors marketplace)",
+    )
+    unit = models.ForeignKey(
+        Unit,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="products",
+    )
+
     category = models.ForeignKey(
-        Category, 
-        on_delete=models.CASCADE, 
+        Category,
+        on_delete=models.CASCADE,
         related_name="products"
     )
     is_new = models.BooleanField(
@@ -233,7 +287,13 @@ class Product(TimeStampedModel):
 
     def save(self, *args, **kwargs):
         if not self.slug:
-            self.slug = slugify(self.name)
+            base_slug = slugify(self.name)
+            slug = base_slug
+            counter = 2
+            while Product.objects.exclude(pk=self.pk).filter(slug=slug).exists():
+                slug = f"{base_slug}-{counter}"
+                counter += 1
+            self.slug = slug
         if not self.pk and not self.new_until:  # New product being created
             self.new_until = timezone.now() + timedelta(days=30)
             self.is_new = True
@@ -276,6 +336,10 @@ class ProductVariant(TimeStampedModel):
     stock = models.PositiveIntegerField(default=0)
     size = models.CharField(max_length=250, blank=True, null=True)
     color = models.CharField(max_length=250, blank=True, null=True)
+    attribute_values = models.ManyToManyField(
+        ProductAttributeValue, blank=True, related_name="variants",
+        help_text="Combinaison d'attributs (ex: Couleur=Rouge, Taille=M) — remplace size/color pour les produits créés via le tableau de bord vendeur",
+    )
     image = models.ImageField(upload_to="products/", default='/media/product-default.png', blank=True, null=True)
     is_active = models.BooleanField(default=True)
 
@@ -286,11 +350,19 @@ class ProductVariant(TimeStampedModel):
     def __str__(self):
         return f"{self.product.name} - {self.sku}"
 
+    def attribute_summary(self):
+        """Human-readable combination label, e.g. 'Couleur: Rouge, Taille: M'."""
+        return ", ".join(f"{v.attribute.name}: {v.value}" for v in self.attribute_values.select_related("attribute"))
+
     def generate_sku(self):
         # Using UUID first 8 chars for safer SKU generation if needed, or keep logic
-        base = f"US-{str(self.product.id)[:8]}" 
+        base = f"US-{str(self.product.id)[:8]}"
         if self.size: base += f"-{self.size}"
         if self.color: base += f"-{self.color[:3].upper()}"
+        if not self.size and not self.color and self.pk:
+            values = list(self.attribute_values.values_list("value", flat=True))
+            for value in values:
+                base += f"-{slugify(value)[:6].upper()}"
         return base
 
     def save(self, *args, **kwargs):
@@ -299,6 +371,47 @@ class ProductVariant(TimeStampedModel):
         if creating and not self.sku:
             self.sku = self.generate_sku()
             super().save(update_fields=["sku"])
+
+
+def _regenerate_variant_sku_from_attributes(sender, instance, action, **kwargs):
+    """
+    attribute_values is a M2M, so it can only be populated *after* the variant
+    already exists — by the time ProductVariant.save() runs its auto-SKU logic
+    on creation, attribute_values is still empty, so every attribute-only
+    variant of a product would otherwise get the same bare "US-{id}" SKU and
+    collide on the second one. Regenerate (with collision disambiguation) once
+    values are actually attached, whichever code path attaches them.
+    """
+    if action != "post_add" or instance.size or instance.color:
+        return
+    base = instance.generate_sku()
+    sku = base
+    counter = 2
+    while ProductVariant.objects.exclude(pk=instance.pk).filter(sku=sku).exists():
+        sku = f"{base}-{counter}"
+        counter += 1
+    if instance.sku != sku:
+        instance.sku = sku
+        instance.save(update_fields=["sku"])
+
+
+models.signals.m2m_changed.connect(
+    _regenerate_variant_sku_from_attributes, sender=ProductVariant.attribute_values.through
+)
+
+class ProductImage(TimeStampedModel):
+    """Additional gallery images for a product — Product.image stays the single cover/thumbnail."""
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")
+    image = models.ImageField(upload_to="products/gallery/")
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Image de produit"
+        verbose_name_plural = "Images de produit"
+        ordering = ["position", "created_at"]
+
+    def __str__(self):
+        return f"{self.product.name} — image {self.position}"
 
 class GammeDeProduit(TimeStampedModel):
     """
@@ -502,15 +615,21 @@ class OrderItem(TimeStampedModel):
         if self.variant:
             if not self.product_sku:
                 self.product_sku = self.variant.sku
-            
+
             # Build variant details string
             details = []
             if self.variant.size:
                 details.append(f"Taille: {self.variant.size}")
             if self.variant.color:
                 details.append(f"Couleur: {self.variant.color}")
+            if not details:
+                summary = self.variant.attribute_summary()
+                if summary:
+                    details.append(summary)
             self.variant_details = ", ".join(details)
-        
+        elif self.product.sku and not self.product_sku:
+            self.product_sku = self.product.sku
+
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -583,4 +702,8 @@ class CartItem(TimeStampedModel):
             details.append(f"Taille: {self.variant.size}")
         if self.variant.color:
             details.append(f"Couleur: {self.variant.color}")
+        if not details:
+            summary = self.variant.attribute_summary()
+            if summary:
+                details.append(summary)
         return ", ".join(details)

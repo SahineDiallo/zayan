@@ -1,8 +1,10 @@
 from rest_framework import serializers
 from .models import (
-    Category, Product, ProductVariant, 
-    Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem
+    Category, Product, ProductVariant,
+    Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem,
+    Unit, ProductAttribute, ProductAttributeValue, ProductImage,
 )
+from vendors.serializers import VendorPublicSerializer
 
 class FournisseurSerializer(serializers.ModelSerializer):
     pkId = serializers.UUIDField(source='id', read_only=True) # ✅ Rename ID
@@ -55,16 +57,83 @@ class CategoryTreeSerializer(serializers.ModelSerializer):
         return CategoryTreeSerializer(children_qs, many=True, context=self.context).data
 
     
+class UnitSerializer(serializers.ModelSerializer):
+    pkId = serializers.UUIDField(source='id', read_only=True)
+
+    class Meta:
+        model = Unit
+        fields = ['pkId', 'name', 'abbreviation']
+
+
+class ProductAttributeValueSerializer(serializers.ModelSerializer):
+    pkId = serializers.UUIDField(source='id', read_only=True)
+    attribute_pkId = serializers.UUIDField(write_only=True)
+    attribute_name = serializers.CharField(source='attribute.name', read_only=True)
+
+    class Meta:
+        model = ProductAttributeValue
+        fields = ['pkId', 'value', 'attribute_pkId', 'attribute_name']
+
+    def create(self, validated_data):
+        attribute_id = validated_data.pop('attribute_pkId')
+        try:
+            attribute = ProductAttribute.objects.get(id=attribute_id)
+        except ProductAttribute.DoesNotExist:
+            raise serializers.ValidationError({"attribute_pkId": "Attribut introuvable."})
+        return ProductAttributeValue.objects.create(attribute=attribute, **validated_data)
+
+
+class ProductAttributeSerializer(serializers.ModelSerializer):
+    pkId = serializers.UUIDField(source='id', read_only=True)
+    values = ProductAttributeValueSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = ProductAttribute
+        fields = ['pkId', 'name', 'values']
+
+
+class ProductImageSerializer(serializers.ModelSerializer):
+    pkId = serializers.UUIDField(source='id', read_only=True)
+    product_pkId = serializers.UUIDField(write_only=True, required=False)
+
+    class Meta:
+        model = ProductImage
+        fields = ['pkId', 'image', 'position', 'product_pkId']
+
+    def create(self, validated_data):
+        # The view already resolves+validates ownership of `product` and passes
+        # it via serializer.save(product=product) — prefer that over re-resolving
+        # product_pkId ourselves, since passing both would collide as duplicate
+        # keyword arguments to ProductImage.objects.create().
+        product_id = validated_data.pop('product_pkId', None)
+        product = validated_data.pop('product', None)
+        if product is None:
+            if not product_id:
+                raise serializers.ValidationError({"product_pkId": "Ce champ est requis."})
+            try:
+                product = Product.objects.get(id=product_id)
+            except Product.DoesNotExist:
+                raise serializers.ValidationError({"product_pkId": "Product not found."})
+        return ProductImage.objects.create(product=product, **validated_data)
+
+
 class ProductVariantSerializer(serializers.ModelSerializer):
     pkId = serializers.UUIDField(source='id', read_only=True)
     image = serializers.SerializerMethodField()
-    
+    attribute_values = ProductAttributeValueSerializer(many=True, read_only=True)
+
     # ✅ WRITE FIELD: Accept product_pkId on POST
-    product_pkId = serializers.UUIDField(write_only=True)
+    product_pkId = serializers.UUIDField(write_only=True, required=False)
+    attribute_value_ids = serializers.ListField(
+        child=serializers.UUIDField(), write_only=True, required=False
+    )
 
     class Meta:
         model = ProductVariant
-        fields = ['pkId', 'sku', 'price', 'promo_price', 'stock', 'size', 'color', 'image', 'product_pkId']
+        fields = [
+            'pkId', 'sku', 'price', 'promo_price', 'stock', 'size', 'color',
+            'attribute_values', 'attribute_value_ids', 'image', 'is_active', 'product_pkId',
+        ]
 
     def get_image(self, obj):
         request = self.context.get('request')
@@ -72,16 +141,38 @@ class ProductVariantSerializer(serializers.ModelSerializer):
             return request.build_absolute_uri(obj.image.url)
         return None
 
+    def _set_attribute_values(self, instance, value_ids):
+        values = ProductAttributeValue.objects.filter(id__in=value_ids)
+        instance.attribute_values.set(values)
+
     # ✅ Handle the Create logic for ProductVariant
     def create(self, validated_data):
-        product_id = validated_data.pop('product_pkId')
-        try:
-            # ✅ FIX: Query by 'id', not 'pkId'
-            product = Product.objects.get(id=product_id)
-        except Product.DoesNotExist:
-            raise serializers.ValidationError("Product not found.")
-        
-        return ProductVariant.objects.create(product=product, **validated_data)
+        value_ids = validated_data.pop('attribute_value_ids', None)
+        product_id = validated_data.pop('product_pkId', None)
+        product = validated_data.pop('product', None)
+        if product is None:
+            if not product_id:
+                raise serializers.ValidationError({"product_pkId": "Ce champ est requis."})
+            try:
+                # ✅ FIX: Query by 'id', not 'pkId'
+                product = Product.objects.get(id=product_id)
+            except Product.DoesNotExist:
+                raise serializers.ValidationError("Product not found.")
+
+        variant = ProductVariant.objects.create(product=product, **validated_data)
+        if value_ids:
+            self._set_attribute_values(variant, value_ids)
+        return variant
+
+    def update(self, instance, validated_data):
+        value_ids = validated_data.pop('attribute_value_ids', None)
+        validated_data.pop('product_pkId', None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        if value_ids is not None:
+            self._set_attribute_values(instance, value_ids)
+        return instance
 
 # serializers.py
 from rest_framework import serializers
@@ -121,28 +212,33 @@ class OrderCreateSerializer(serializers.ModelSerializer):
 
 class ProductSerializer(serializers.ModelSerializer):
     pkId = serializers.UUIDField(source='id', read_only=True)
-    
+
     # Nested serializers for Reading
     variants = ProductVariantSerializer(many=True, read_only=True)
     category = CategorySerializer(read_only=True)
     fournisseur = FournisseurSerializer(read_only=True)
-    
+    vendor = VendorPublicSerializer(read_only=True)
+    unit = UnitSerializer(read_only=True)
+    images = ProductImageSerializer(many=True, read_only=True)
+
     min_price = serializers.ReadOnlyField()
     image = serializers.SerializerMethodField()
 
     # ✅ WRITE FIELDS: Accept IDs on POST
     category_pkId = serializers.UUIDField(write_only=True)
     fournisseur_pkId = serializers.UUIDField(write_only=True, required=False)
+    unit_pkId = serializers.UUIDField(write_only=True, required=False, allow_null=True)
 
     class Meta:
         model = Product
         fields = [
-            'pkId', 'name', 'slug', 'description', 'ingredients', 
-            'fournisseur', 'category', 'variants', 'min_price', 'image', 'created_at',
-            'category_pkId', 'fournisseur_pkId', 'is_new', 'is_best_seller', 'is_gamme',
-            'stock'
+            'pkId', 'name', 'slug', 'description', 'ingredients', 'sku', 'product_type',
+            'fournisseur', 'category', 'vendor', 'unit', 'images', 'variants',
+            'min_price', 'image', 'created_at',
+            'category_pkId', 'fournisseur_pkId', 'unit_pkId',
+            'is_new', 'is_best_seller', 'is_gamme', 'is_active', 'stock'
         ]
-        
+
         extra_kwargs = {'id': {'write_only': True}}
 
     def get_image(self, obj):
@@ -175,23 +271,60 @@ class ProductSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         category_id = validated_data.pop('category_pkId')
         fournisseur_id = validated_data.pop('fournisseur_pkId', None)
-        
+        unit_id = validated_data.pop('unit_pkId', None)
+
         try:
             # ✅ FIX: Query by 'id', not 'pkId'
             category = Category.objects.get(id=category_id)
         except Category.DoesNotExist:
             raise serializers.ValidationError("Category not found.")
-        
+
         fournisseur = None
         if fournisseur_id:
             try:
                 # ✅ FIX: Query by 'id', not 'pkId'
                 fournisseur = Fournisseur.objects.get(id=fournisseur_id)
-                print("Fournisseur found:", fournisseur)
             except Fournisseur.DoesNotExist:
                 pass
-        
-        return Product.objects.create(category=category, fournisseur=fournisseur, **validated_data)
+
+        unit = None
+        if unit_id:
+            try:
+                unit = Unit.objects.get(id=unit_id)
+            except Unit.DoesNotExist:
+                pass
+
+        return Product.objects.create(category=category, fournisseur=fournisseur, unit=unit, **validated_data)
+
+    def update(self, instance, validated_data):
+        category_id = validated_data.pop('category_pkId', None)
+        if category_id:
+            try:
+                instance.category = Category.objects.get(id=category_id)
+            except Category.DoesNotExist:
+                raise serializers.ValidationError({"category_pkId": "Category not found."})
+
+        fournisseur_id = validated_data.pop('fournisseur_pkId', None)
+        if fournisseur_id:
+            try:
+                instance.fournisseur = Fournisseur.objects.get(id=fournisseur_id)
+            except Fournisseur.DoesNotExist:
+                pass
+
+        if 'unit_pkId' in validated_data:
+            unit_id = validated_data.pop('unit_pkId')
+            if unit_id:
+                try:
+                    instance.unit = Unit.objects.get(id=unit_id)
+                except Unit.DoesNotExist:
+                    pass
+            else:
+                instance.unit = None
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        return instance
 
  # serializers.py - ADD THESE
 

@@ -12,8 +12,33 @@ from .models import (
     Fournisseur,
     GammeDeProduit,
     Cart,
-    Order, OrderItem
+    Order, OrderItem,
+    Unit, ProductAttribute, ProductAttributeValue, ProductImage,
 )
+
+
+@admin.register(Unit)
+class UnitAdmin(admin.ModelAdmin):
+    list_display = ("name", "abbreviation")
+    search_fields = ("name", "abbreviation")
+
+
+class ProductAttributeValueInline(admin.TabularInline):
+    model = ProductAttributeValue
+    extra = 1
+
+
+@admin.register(ProductAttribute)
+class ProductAttributeAdmin(admin.ModelAdmin):
+    list_display = ("name",)
+    search_fields = ("name",)
+    inlines = [ProductAttributeValueInline]
+
+
+@admin.register(ProductImage)
+class ProductImageAdmin(admin.ModelAdmin):
+    list_display = ("product", "position")
+    search_fields = ("product__name",)
 
 # -------------------------------------------------------------------
 # SAFE ADMIN LINK HELPER

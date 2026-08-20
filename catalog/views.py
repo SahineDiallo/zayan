@@ -1,27 +1,38 @@
+from itertools import product as cartesian_product
+
 from rest_framework import viewsets
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from django.http import JsonResponse
 from rest_framework import status
+from django.shortcuts import get_object_or_404
 from .models import (
-    Category, Product, ProductVariant, 
-    Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem
+    Category, Product, ProductVariant,
+    Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem,
+    Unit, ProductAttribute, ProductAttributeValue, ProductImage,
 )
 from .serializers import (
-    CategorySerializer, 
-    ProductSerializer, 
-    ProductVariantSerializer, 
+    CategorySerializer,
+    ProductSerializer,
+    ProductVariantSerializer,
     FournisseurSerializer,
     GammeDeProduitSerializer,
-    CategoryTreeSerializer, 
+    CategoryTreeSerializer,
     CartSerializer,
     OrderSerializer,
+    UnitSerializer,
+    ProductAttributeSerializer,
+    ProductAttributeValueSerializer,
+    ProductImageSerializer,
 )
+from .permissions import IsProductVendorStaffOrReadOnly, IsVendorForCreateElseAdmin
+from vendors.models import Vendor, VendorStaff
 from django.db.models import Q, Count
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.exceptions import PermissionDenied
 from django.db import transaction
 from catalog.services.whatsapp import whatsapp_service
 import logging
@@ -206,12 +217,13 @@ class ProductViewSet(viewsets.ModelViewSet):
     search_fields = ['name', 'description']
     ordering_fields = ['name', 'price', 'created_at']
     lookup_field = 'slug'
-    
+    permission_classes = [IsProductVendorStaffOrReadOnly]
+
     # FIXED: Added ordering to avoid pagination warning
-    queryset = Product.objects.filter(is_active=True).select_related(
-        'category', 'fournisseur'
+    queryset = Product.objects.all().select_related(
+        'category', 'fournisseur', 'vendor', 'unit'
     ).prefetch_related(
-        'variants'
+        'variants', 'images'
     ).order_by('-created_at')  # Add default ordering
 
     def get_queryset(self):
@@ -219,7 +231,21 @@ class ProductViewSet(viewsets.ModelViewSet):
         Override to efficiently filter products by category and its descendants.
         """
         queryset = self.queryset
-        
+
+        # ============================================
+        # 0. VISIBILITY — public sees only active products; a vendor can
+        #    always see (and therefore retrieve/edit) their own, including
+        #    drafts (is_active=False). Without this, get_object() (used by
+        #    retrieve/update/destroy, not just list) would 404 a vendor
+        #    trying to open their own unpublished product.
+        # ============================================
+        user = self.request.user
+        if user.is_authenticated:
+            if not user.is_staff:
+                queryset = queryset.filter(Q(is_active=True) | Q(vendor__staff__user=user)).distinct()
+        else:
+            queryset = queryset.filter(is_active=True)
+
         # ============================================
         # 1. BASE CATEGORY FILTER (from URL)
         # ============================================
@@ -346,21 +372,208 @@ class ProductViewSet(viewsets.ModelViewSet):
         Override list to add debugging.
         """
         queryset = self.filter_queryset(self.get_queryset())
-        
+
         page = self.paginate_queryset(queryset)
         if page is not None:
             serializer = self.get_serializer(page, many=True)
             return self.get_paginated_response(serializer.data)
-        
+
         serializer = self.get_serializer(queryset, many=True)
         return Response(serializer.data)
 
+    def _check_vendor_ownership(self, vendor):
+        user = self.request.user
+        if user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists():
+            return
+        raise PermissionDenied("Vous n'êtes pas autorisé à modifier ce produit.")
+
+    def perform_create(self, serializer):
+        vendor_id = self.request.data.get("vendor")
+        vendor = get_object_or_404(Vendor, pk=vendor_id) if vendor_id else None
+        if vendor:
+            self._check_vendor_ownership(vendor)
+        elif not self.request.user.is_staff:
+            raise PermissionDenied("Un produit doit être rattaché à une boutique.")
+        serializer.save(vendor=vendor)
+
+    def perform_update(self, serializer):
+        if serializer.instance.vendor:
+            self._check_vendor_ownership(serializer.instance.vendor)
+        elif not self.request.user.is_staff:
+            raise PermissionDenied("Vous n'êtes pas autorisé à modifier ce produit.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.vendor:
+            self._check_vendor_ownership(instance.vendor)
+        elif not self.request.user.is_staff:
+            raise PermissionDenied("Vous n'êtes pas autorisé à supprimer ce produit.")
+        instance.delete()
+
+    @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
+    def mine(self, request):
+        """All of the requesting user's own products — active AND draft — across every
+        vendor shop they staff. Powers the vendor dashboard's product list."""
+        products = Product.objects.filter(vendor__staff__user=request.user).distinct().select_related(
+            'category', 'fournisseur', 'vendor', 'unit'
+        ).prefetch_related('variants', 'images').order_by('-created_at')
+        page = self.paginate_queryset(products)
+        serializer = self.get_serializer(page if page is not None else products, many=True)
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)
+
+    MAX_GENERATED_VARIANTS = 150
+
+    @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
+    def generate_variants(self, request, slug=None):
+        """Create one ProductVariant per combination of the given attribute values
+        (the cartesian product), skipping combinations that already exist as a
+        variant. Body: {"attribute_value_ids": [[id, id, ...], [id, id, ...], ...]}
+        — one inner list per attribute.
+        """
+        product = self.get_object()
+        if product.vendor:
+            self._check_vendor_ownership(product.vendor)
+        elif not request.user.is_staff:
+            raise PermissionDenied("Vous n'êtes pas autorisé à modifier ce produit.")
+
+        groups = request.data.get("attribute_value_ids") or []
+        if not isinstance(groups, list) or not groups or any(not g for g in groups):
+            return Response(
+                {"error": "Sélectionnez au moins une valeur pour chaque attribut."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        value_groups = []
+        for group in groups:
+            values = list(ProductAttributeValue.objects.filter(id__in=group))
+            if not values:
+                return Response({"error": "Valeurs d'attribut invalides."}, status=status.HTTP_400_BAD_REQUEST)
+            value_groups.append(values)
+
+        combinations = list(cartesian_product(*value_groups))
+        if len(combinations) > self.MAX_GENERATED_VARIANTS:
+            return Response(
+                {"error": f"Trop de combinaisons ({len(combinations)}). Maximum {self.MAX_GENERATED_VARIANTS}."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        existing_combos = set()
+        for variant in product.variants.prefetch_related("attribute_values"):
+            combo = frozenset(v.id for v in variant.attribute_values.all())
+            if combo:
+                existing_combos.add(combo)
+
+        created = []
+        for combo in combinations:
+            combo_ids = frozenset(v.id for v in combo)
+            if combo_ids in existing_combos:
+                continue
+            variant = ProductVariant.objects.create(product=product, price=0, stock=0)
+            variant.attribute_values.set(combo)
+            created.append(variant)
+            existing_combos.add(combo_ids)
+
+        if product.product_type != "VARIABLE":
+            product.product_type = "VARIABLE"
+            product.save(update_fields=["product_type"])
+
+        # NOT product.variants.all() — get_object() prefetches variants when
+        # fetching `product`, and a bare .all() reuses that stale cache rather
+        # than seeing the ones just created above in this same request.
+        fresh_variants = ProductVariant.objects.filter(product=product).prefetch_related("attribute_values")
+        serializer = ProductVariantSerializer(fresh_variants, many=True, context={"request": request})
+        return Response({"created": len(created), "variants": serializer.data})
+
 class ProductVariantViewSet(viewsets.ModelViewSet):
     serializer_class = ProductVariantSerializer
-    
+    permission_classes = [IsProductVendorStaffOrReadOnly]
+
     def get_queryset(self):
-        return ProductVariant.objects.filter(is_active=True).select_related('product')
-    
+        queryset = ProductVariant.objects.select_related('product', 'product__vendor').prefetch_related('attribute_values')
+        user = self.request.user
+        if user.is_authenticated:
+            if user.is_staff:
+                return queryset
+            return queryset.filter(Q(is_active=True) | Q(product__vendor__staff__user=user)).distinct()
+        return queryset.filter(is_active=True)
+
+    def _check_vendor_ownership(self, vendor):
+        user = self.request.user
+        if vendor and (user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists()):
+            return
+        raise PermissionDenied("Vous n'êtes pas autorisé à modifier cette variante.")
+
+    def perform_create(self, serializer):
+        product_id = self.request.data.get("product_pkId")
+        product = get_object_or_404(Product, pk=product_id) if product_id else None
+        if not product:
+            raise PermissionDenied("product_pkId est requis.")
+        self._check_vendor_ownership(product.vendor)
+        serializer.save(product=product)
+
+    def perform_update(self, serializer):
+        self._check_vendor_ownership(serializer.instance.product.vendor)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._check_vendor_ownership(instance.product.vendor)
+        instance.delete()
+
+class ProductImageViewSet(viewsets.ModelViewSet):
+    serializer_class = ProductImageSerializer
+    permission_classes = [IsProductVendorStaffOrReadOnly]
+
+    def get_queryset(self):
+        return ProductImage.objects.select_related('product', 'product__vendor')
+
+    def _check_vendor_ownership(self, vendor):
+        user = self.request.user
+        if vendor and (user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists()):
+            return
+        raise PermissionDenied("Vous n'êtes pas autorisé à modifier ces images.")
+
+    def perform_create(self, serializer):
+        product_id = self.request.data.get("product_pkId")
+        product = get_object_or_404(Product, pk=product_id) if product_id else None
+        if not product:
+            raise PermissionDenied("product_pkId est requis.")
+        self._check_vendor_ownership(product.vendor)
+        image = serializer.save(product=product)
+        # First gallery image becomes the product's cover/thumbnail too, since
+        # every existing frontend read of product.image expects one to exist.
+        is_first = not product.images.exclude(pk=image.pk).exists()
+        if is_first and (not product.image or product.image.name in ("/product-default.png", "product-default.png", "")):
+            product.image = image.image
+            product.save(update_fields=["image"])
+
+    def perform_update(self, serializer):
+        self._check_vendor_ownership(serializer.instance.product.vendor)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._check_vendor_ownership(instance.product.vendor)
+        instance.delete()
+
+class UnitViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Unit.objects.all()
+    serializer_class = UnitSerializer
+    permission_classes = [AllowAny]
+    pagination_class = None
+
+class ProductAttributeViewSet(viewsets.ModelViewSet):
+    queryset = ProductAttribute.objects.prefetch_related('values')
+    serializer_class = ProductAttributeSerializer
+    permission_classes = [IsVendorForCreateElseAdmin]
+    pagination_class = None
+
+class ProductAttributeValueViewSet(viewsets.ModelViewSet):
+    queryset = ProductAttributeValue.objects.select_related('attribute')
+    serializer_class = ProductAttributeValueSerializer
+    permission_classes = [IsVendorForCreateElseAdmin]
+    pagination_class = None
+
 class GammeDeProduitViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = GammeDeProduit.objects.filter(is_active=True)
     serializer_class = GammeDeProduitSerializer
