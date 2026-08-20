@@ -68,13 +68,13 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
           onMouseEnter={() => openNow(ALL_CATEGORIES)}
           onClick={() => (isAllCategoriesOpen ? setOpenItem(null) : openNow(ALL_CATEGORIES))}
           aria-expanded={isAllCategoriesOpen}
-          className="flex items-center gap-2 text-base font-semibold text-foreground whitespace-nowrap shrink-0"
+          className="flex items-center gap-2 text-base font-medium text-foreground whitespace-nowrap shrink-0"
         >
           <Menu className="w-4 h-4" />
-          Toutes les catégories
+          Catégories
         </button>
 
-        <ul className="flex items-center gap-6 text-base font-semibold text-foreground overflow-x-auto min-w-0 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ul className="flex items-center gap-6 text-base font-medium text-foreground overflow-x-auto min-w-0 flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {navLinks.map((link) => (
             <li
               key={link.name}
@@ -113,7 +113,7 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
             </li>
           ))}
         </ul>
-        <Link href="/boutique?promo=1" className="hidden sm:flex items-center gap-1 text-base font-semibold text-foreground whitespace-nowrap">
+        <Link href="/boutique?promo=1" className="hidden sm:flex items-center gap-1 text-base font-medium text-foreground whitespace-nowrap">
           Top Offers!
           <ChevronDown className="w-3.5 h-3.5" />
         </Link>
@@ -124,21 +124,24 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
           onMouseEnter={() => { if (closeTimeout.current) clearTimeout(closeTimeout.current); }}
           onMouseLeave={closeSoon}
           style={{ left: panelLeft }}
-          className="absolute top-full z-50 bg-white border border-[#eee] rounded-b-md shadow-lg p-6 min-w-[220px]"
+          className="absolute top-full z-50 bg-white border border-[#eee] rounded-b-md shadow-lg p-6"
         >
-          <ul className="space-y-2">
-            {allCategoriesLinks.map((item) => (
-              <li key={item.label}>
-                <Link
-                  href={item.href}
-                  onClick={() => setOpenItem(null)}
-                  className="text-sm text-body hover:text-primary transition-colors whitespace-nowrap block"
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <div className="min-w-[220px]">
+            <h4 className="text-xs font-bold uppercase tracking-wide text-primary mb-3">Catégories</h4>
+            <ul className="space-y-2">
+              {allCategoriesLinks.map((item) => (
+                <li key={item.label}>
+                  <Link
+                    href={item.href}
+                    onClick={() => setOpenItem(null)}
+                    className="text-sm text-body hover:text-primary transition-colors whitespace-nowrap block"
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
 

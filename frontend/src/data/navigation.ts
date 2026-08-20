@@ -13,7 +13,6 @@ export interface NavLink {
 }
 
 export const navLinks: NavLink[] = [
-  { name: 'Accueil', href: '/' },
   {
     name: 'Boutique',
     href: '/boutique',
