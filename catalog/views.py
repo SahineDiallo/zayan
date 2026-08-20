@@ -216,7 +216,10 @@ class ProductViewSet(viewsets.ModelViewSet):
     # filterset_class = ProductFilter
     filter_backends = [SearchFilter, OrderingFilter]
     search_fields = ['name', 'description']
-    ordering_fields = ['name', 'price', 'created_at']
+    # 'price' deliberately excluded: it isn't a real field (see get_queryset's
+    # effective_min_price annotation) — DRF's OrderingFilter would call
+    # order_by('price') directly and crash, bypassing that custom logic.
+    ordering_fields = ['name', 'created_at']
     lookup_field = 'slug'
     permission_classes = [IsProductVendorStaffOrReadOnly]
 
@@ -315,18 +318,22 @@ class ProductViewSet(viewsets.ModelViewSet):
         # ============================================
         min_price = self.request.query_params.get('min_price')
         max_price = self.request.query_params.get('max_price')
+        ordering = self.request.query_params.get('ordering')
 
-        if min_price or max_price:
-            # Product.min_price is a Python @property (promo price if any active
-            # variant has one, else the cheapest active variant's price) — not a
-            # real field, so it can't be filtered on directly. Annotate the same
-            # computation via the DB instead.
+        # Product.min_price is a Python @property (promo price if any active
+        # variant has one, else the cheapest active variant's price) — not a
+        # real field, so it can't be filtered or ordered on directly. Annotate
+        # the same computation via the DB instead, whenever either is needed.
+        needs_price_annotation = bool(min_price or max_price or ordering in ('price', '-price'))
+        if needs_price_annotation:
             queryset = queryset.annotate(
                 effective_min_price=Coalesce(
                     Min('variants__promo_price', filter=Q(variants__is_active=True, variants__promo_price__isnull=False)),
                     Min('variants__price', filter=Q(variants__is_active=True)),
                 )
             )
+
+        if min_price or max_price:
             price_filter = Q()
             if min_price:
                 try:
@@ -364,9 +371,9 @@ class ProductViewSet(viewsets.ModelViewSet):
         # ============================================
         # 6. ORDERING
         # ============================================
-        ordering = self.request.query_params.get('ordering')
         if ordering:
-            queryset = queryset.order_by(ordering)
+            price_ordering = {'price': 'effective_min_price', '-price': '-effective_min_price'}
+            queryset = queryset.order_by(price_ordering.get(ordering, ordering))
         
         print(f"📊 Final queryset count: {queryset.count()}")
         return queryset
