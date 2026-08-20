@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { Loader2, Plus, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import Image from 'next/image';
+import { Loader2, Plus, Trash2, Upload } from 'lucide-react';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { inputClass, labelClass } from '@/src/lib/formStyles';
@@ -29,6 +30,8 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
   const [error, setError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [savingVariantId, setSavingVariantId] = useState<string | null>(null);
+  const [uploadingVariantId, setUploadingVariantId] = useState<string | null>(null);
+  const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const addExistingAttribute = (attributePkId: string) => {
     if (!attributePkId || selections.some((s) => s.attributePkId === attributePkId)) return;
@@ -135,6 +138,22 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
       setError(extractErrorMessage(err, 'Impossible de mettre à jour la variante.'));
     } finally {
       setSavingVariantId(null);
+    }
+  };
+
+  const uploadVariantImage = async (variantId: string, file: File | undefined) => {
+    if (!file) return;
+    setUploadingVariantId(variantId);
+    setError(null);
+    try {
+      const formData = new FormData();
+      formData.append('image_upload', file);
+      await apiClient.patch(`/variants/${variantId}/`, formData);
+      onChange();
+    } catch (err) {
+      setError(extractErrorMessage(err, "Une erreur est survenue lors de l'envoi de l'image."));
+    } finally {
+      setUploadingVariantId(null);
     }
   };
 
@@ -253,6 +272,27 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
         <div className="border border-[#e0e0e0] rounded-[5px] divide-y divide-[#f0f0f0]">
           {variants.map((variant) => (
             <div key={variant.pkId} className="flex flex-wrap items-center gap-3 p-3">
+              <button
+                type="button"
+                onClick={() => fileInputRefs.current[variant.pkId]?.click()}
+                aria-label="Changer la photo de la variante"
+                className="relative shrink-0 w-11 h-11 rounded-[4px] border border-[#e0e0e0] overflow-hidden bg-[#f8f8f8] hover:border-primary transition-colors flex items-center justify-center"
+              >
+                {uploadingVariantId === variant.pkId ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-body" />
+                ) : variant.image ? (
+                  <Image src={variant.image} alt="" fill sizes="44px" className="object-cover" />
+                ) : (
+                  <Upload className="w-4 h-4 text-body" />
+                )}
+              </button>
+              <input
+                ref={(el) => { fileInputRefs.current[variant.pkId] = el; }}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => uploadVariantImage(variant.pkId, e.target.files?.[0])}
+              />
               <div className="flex-1 min-w-[140px]">
                 <p className="text-sm font-medium text-foreground">
                   {variant.attribute_values && variant.attribute_values.length > 0

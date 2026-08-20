@@ -120,6 +120,10 @@ class ProductImageSerializer(serializers.ModelSerializer):
 class ProductVariantSerializer(serializers.ModelSerializer):
     pkId = serializers.UUIDField(source='id', read_only=True)
     image = serializers.SerializerMethodField()
+    # Separate write channel targeting the same model field: the read side
+    # needs to return an absolute URL (hence the SerializerMethodField above),
+    # which DRF can't also accept file uploads through.
+    image_upload = serializers.ImageField(source='image', write_only=True, required=False, allow_null=True)
     attribute_values = ProductAttributeValueSerializer(many=True, read_only=True)
 
     # ✅ WRITE FIELD: Accept product_pkId on POST
@@ -132,7 +136,7 @@ class ProductVariantSerializer(serializers.ModelSerializer):
         model = ProductVariant
         fields = [
             'pkId', 'sku', 'price', 'promo_price', 'stock', 'size', 'color',
-            'attribute_values', 'attribute_value_ids', 'image', 'is_active', 'product_pkId',
+            'attribute_values', 'attribute_value_ids', 'image', 'image_upload', 'is_active', 'product_pkId',
         ]
 
     def get_image(self, obj):

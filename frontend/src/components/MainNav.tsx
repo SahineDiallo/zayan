@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ChevronDown, Menu } from 'lucide-react';
 import { navLinks } from '@/src/data/navigation';
 import CategoryBrowseModal from './CategoryBrowseModal';
+import TopOffersDrawer from './TopOffersDrawer';
 
 interface MainNavProps {
   sticky?: boolean;
@@ -15,6 +16,7 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
   const [openItem, setOpenItem] = useState<string | null>(null);
   const [panelLeft, setPanelLeft] = useState(0);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [offersOpen, setOffersOpen] = useState(false);
   const navRef = useRef<HTMLElement>(null);
   const itemRefs = useRef<Record<string, HTMLElement | null>>({});
   const closeTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -103,10 +105,16 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
             </li>
           ))}
         </ul>
-        <Link href="/boutique?promo=1" className="hidden sm:flex items-center gap-1 text-base font-normal text-foreground whitespace-nowrap">
+        <button
+          type="button"
+          onClick={() => setOffersOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={offersOpen}
+          className="hidden sm:flex items-center gap-1 text-base font-normal text-foreground whitespace-nowrap"
+        >
           Top Offers!
           <ChevronDown className="w-3.5 h-3.5" />
-        </Link>
+        </button>
       </div>
 
       {activeDropdown && (
@@ -182,6 +190,7 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
       )}
 
       <CategoryBrowseModal open={categoryModalOpen} onOpenChange={setCategoryModalOpen} />
+      <TopOffersDrawer open={offersOpen} onOpenChange={setOffersOpen} />
     </nav>
   );
 };

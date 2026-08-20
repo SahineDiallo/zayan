@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { ChevronDown, Menu, Phone, Search, Store, User } from 'lucide-react';
 import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/src/components/ui/sheet';
 import { navLinks } from '@/src/data/navigation';
+import TopOffersDrawer from './TopOffersDrawer';
 
 const CONTACT_PHONE = '+221 78 821 02 21';
 
@@ -14,6 +15,7 @@ const MobileMenu = () => {
   const [open, setOpen] = useState(false);
   const [openItem, setOpenItem] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [offersOpen, setOffersOpen] = useState(false);
   const router = useRouter();
 
   const handleSearch = (e: React.FormEvent) => {
@@ -149,6 +151,19 @@ const MobileMenu = () => {
                 )}
               </li>
             ))}
+            <li className="border-b border-[#f0f0f0]">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  setOffersOpen(true);
+                }}
+                className="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold text-foreground"
+              >
+                Top Offers!
+                <ChevronDown className="w-4 h-4 text-body -rotate-90" />
+              </button>
+            </li>
           </ul>
         </nav>
 
@@ -171,6 +186,7 @@ const MobileMenu = () => {
           </a>
         </div>
       </SheetContent>
+      <TopOffersDrawer open={offersOpen} onOpenChange={setOffersOpen} />
     </Sheet>
   );
 };
