@@ -22,18 +22,20 @@ function extractTikTokVideoId(url: string): string | undefined {
 const ProductVideos = ({ videos }: ProductVideosProps) => {
   useEffect(() => {
     if (videos.length === 0) return;
-    // TikTok's real embed script needs data-video-id to actually resolve the
-    // video — cite alone isn't enough, it silently renders "Video currently
-    // unavailable" without it. It also only scans the DOM for
-    // <blockquote class="tiktok-embed"> once at script-load time; on later
-    // client-side navigations (this is an SPA) it exposes
-    // window.tiktokEmbed.lib.render() to force a re-scan instead of needing
-    // the script reloaded.
-    if (window.tiktokEmbed?.lib?.render) {
-      window.tiktokEmbed.lib.render();
-      return;
-    }
-    if (document.querySelector(`script[src="${TIKTOK_EMBED_SRC}"]`)) return;
+    // TikTok's embed script only scans the DOM for
+    // <blockquote class="tiktok-embed"> once, the moment it first executes,
+    // and guards itself against re-running (it checks window.tiktokEmbed
+    // internally). On a full page load that's fine — but this is a
+    // client-routed SPA, so navigating from one product straight to another
+    // reuses the same document: the script tag from the first product is
+    // still there and window.tiktokEmbed is already set, so simply removing
+    // the old <script> element (what this used to do) left that guard
+    // in place and the new product's videos never got scanned — only a hard
+    // refresh forced the script to execute from scratch again. Clearing the
+    // global alongside the script tag forces a genuinely fresh execution
+    // every time this section mounts with real videos.
+    document.querySelector(`script[src="${TIKTOK_EMBED_SRC}"]`)?.remove();
+    delete window.tiktokEmbed;
     const script = document.createElement('script');
     script.src = TIKTOK_EMBED_SRC;
     script.async = true;
