@@ -3,7 +3,7 @@ from rest_framework import serializers
 from .models import (
     Category, Product, ProductVariant,
     Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem,
-    Unit, ProductAttribute, ProductAttributeValue, ProductImage,
+    Unit, ProductAttribute, ProductAttributeValue, ProductImage, ProductVideo,
 )
 from vendors.serializers import VendorPublicSerializer
 
@@ -118,6 +118,32 @@ class ProductImageSerializer(serializers.ModelSerializer):
         return ProductImage.objects.create(product=product, **validated_data)
 
 
+class ProductVideoSerializer(serializers.ModelSerializer):
+    pkId = serializers.UUIDField(source='id', read_only=True)
+    product_pkId = serializers.UUIDField(write_only=True, required=False)
+
+    class Meta:
+        model = ProductVideo
+        fields = ['pkId', 'tiktok_url', 'position', 'product_pkId']
+
+    def validate_tiktok_url(self, value):
+        if 'tiktok.com' not in value.lower():
+            raise serializers.ValidationError("Ce lien ne semble pas être une URL TikTok.")
+        return value
+
+    def create(self, validated_data):
+        product_id = validated_data.pop('product_pkId', None)
+        product = validated_data.pop('product', None)
+        if product is None:
+            if not product_id:
+                raise serializers.ValidationError({"product_pkId": "Ce champ est requis."})
+            try:
+                product = Product.objects.get(id=product_id)
+            except Product.DoesNotExist:
+                raise serializers.ValidationError({"product_pkId": "Product not found."})
+        return ProductVideo.objects.create(product=product, **validated_data)
+
+
 class ProductVariantSerializer(serializers.ModelSerializer):
     pkId = serializers.UUIDField(source='id', read_only=True)
     image = serializers.SerializerMethodField()
@@ -189,6 +215,7 @@ class ProductSerializer(serializers.ModelSerializer):
     vendor = VendorPublicSerializer(read_only=True)
     unit = UnitSerializer(read_only=True)
     images = ProductImageSerializer(many=True, read_only=True)
+    videos = ProductVideoSerializer(many=True, read_only=True)
 
     min_price = serializers.ReadOnlyField()
     image = serializers.SerializerMethodField()
@@ -202,7 +229,7 @@ class ProductSerializer(serializers.ModelSerializer):
         model = Product
         fields = [
             'pkId', 'name', 'slug', 'description', 'ingredients', 'sku', 'product_type',
-            'fournisseur', 'category', 'vendor', 'unit', 'images', 'variants',
+            'fournisseur', 'category', 'vendor', 'unit', 'images', 'videos', 'variants',
             'min_price', 'image', 'created_at',
             'category_pkId', 'fournisseur_pkId', 'unit_pkId',
             'is_new', 'is_best_seller', 'is_gamme', 'is_active', 'stock'

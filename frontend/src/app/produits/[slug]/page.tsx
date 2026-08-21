@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import QuantityStepper from '@/src/components/ui/QuantityStepper';
 import SimilarProducts from '@/src/components/produit/SimilarProducts';
+import ProductVideos from '@/src/components/produit/ProductVideos';
 import { useIsMobile } from '@/src/hooks/use-mobile';
 import { useProductDetails } from '@/src/hooks/useProductDetails';
 import { useCart } from '@/src/hooks/useCart';
@@ -767,6 +768,8 @@ const ProductDetailsPage = () => {
             </div>
           </div>
         </div>
+
+        <ProductVideos videos={product.videos || []} />
 
         <SimilarProducts categorySlug={product.category.slug} excludePkId={product.pkId} />
 

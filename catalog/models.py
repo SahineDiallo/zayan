@@ -413,6 +413,22 @@ class ProductImage(TimeStampedModel):
     def __str__(self):
         return f"{self.product.name} — image {self.position}"
 
+class ProductVideo(TimeStampedModel):
+    """TikTok video links for a product — max 5 enforced at the API layer
+    (ProductVideoViewSet.perform_create), not here, to give a clean error
+    message rather than a raw IntegrityError."""
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="videos")
+    tiktok_url = models.URLField()
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Vidéo de produit"
+        verbose_name_plural = "Vidéos de produit"
+        ordering = ["position", "created_at"]
+
+    def __str__(self):
+        return f"{self.product.name} — vidéo {self.position}"
+
 class GammeDeProduit(TimeStampedModel):
     """
     A bundle/combination of different product variants.

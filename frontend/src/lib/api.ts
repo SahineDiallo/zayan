@@ -56,6 +56,12 @@ export interface ProductImage {
   position: number;
 }
 
+export interface ProductVideo {
+  pkId: string;
+  tiktok_url: string;
+  position: number;
+}
+
 // Product Structure (Matches Django Backend)
 export interface Product {
   pkId: string;
@@ -71,6 +77,7 @@ export interface Product {
   vendor?: Vendor | null;
   unit?: Unit | null;
   images?: ProductImage[];
+  videos?: ProductVideo[];
   variants: ProductVariant[];
   min_price: number | string;
   image: string | null;

@@ -11,6 +11,7 @@ import { useUnits } from '@/src/hooks/useProductAttributes';
 import CategoryPicker from '@/src/components/vendeur/CategoryPicker';
 import DescriptionEditor from '@/src/components/vendeur/DescriptionEditor';
 import ImageGallery from '@/src/components/vendeur/ImageGallery';
+import VideoGallery from '@/src/components/vendeur/VideoGallery';
 import VariantAttributeBuilder from '@/src/components/vendeur/VariantAttributeBuilder';
 import Select from '@/src/components/ui/select';
 import type { Product } from '@/src/lib/api';
@@ -251,6 +252,11 @@ const ModifierProduitPage = () => {
       <div className="border border-[#e0e0e0] rounded-[5px] p-5 mb-6">
         <h3 className="text-sm font-bold text-foreground mb-4">Photos</h3>
         <ImageGallery productId={product.pkId} images={product.images || []} onChange={fetchProduct} />
+      </div>
+
+      <div className="border border-[#e0e0e0] rounded-[5px] p-5 mb-6">
+        <h3 className="text-sm font-bold text-foreground mb-4">Vidéos</h3>
+        <VideoGallery productId={product.pkId} videos={product.videos || []} onChange={fetchProduct} />
       </div>
 
       <div className="border border-[#e0e0e0] rounded-[5px] p-5 mb-6">

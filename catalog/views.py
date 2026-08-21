@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404
 from .models import (
     Category, Product, ProductVariant,
     Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem, OrderStatus,
-    Unit, ProductAttribute, ProductAttributeValue, ProductImage,
+    Unit, ProductAttribute, ProductAttributeValue, ProductImage, ProductVideo,
 )
 from .serializers import (
     CategorySerializer,
@@ -27,6 +27,7 @@ from .serializers import (
     ProductAttributeSerializer,
     ProductAttributeValueSerializer,
     ProductImageSerializer,
+    ProductVideoSerializer,
 )
 from .permissions import (
     IsProductVendorStaffOrReadOnly,
@@ -592,6 +593,40 @@ class ProductImageViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         self._check_vendor_ownership(instance.product.vendor)
         instance.delete()
+
+
+class ProductVideoViewSet(viewsets.ModelViewSet):
+    serializer_class = ProductVideoSerializer
+    permission_classes = [IsProductVendorStaffOrReadOnly]
+    MAX_VIDEOS_PER_PRODUCT = 5
+
+    def get_queryset(self):
+        return ProductVideo.objects.select_related('product', 'product__vendor')
+
+    def _check_vendor_ownership(self, vendor):
+        user = self.request.user
+        if vendor and (user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists()):
+            return
+        raise PermissionDenied("Vous n'êtes pas autorisé à modifier ces vidéos.")
+
+    def perform_create(self, serializer):
+        product_id = self.request.data.get("product_pkId")
+        product = get_object_or_404(Product, pk=product_id) if product_id else None
+        if not product:
+            raise PermissionDenied("product_pkId est requis.")
+        self._check_vendor_ownership(product.vendor)
+        if product.videos.count() >= self.MAX_VIDEOS_PER_PRODUCT:
+            raise ValidationError(f"Maximum {self.MAX_VIDEOS_PER_PRODUCT} vidéos par produit.")
+        serializer.save(product=product)
+
+    def perform_update(self, serializer):
+        self._check_vendor_ownership(serializer.instance.product.vendor)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._check_vendor_ownership(instance.product.vendor)
+        instance.delete()
+
 
 class UnitViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Unit.objects.all()
