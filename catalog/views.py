@@ -36,8 +36,10 @@ from .permissions import (
 )
 from rest_framework import mixins
 from vendors.models import Vendor, VendorStaff
-from django.db.models import Q, Count, Min
-from django.db.models.functions import Coalesce
+from django.db.models import Q, Count, Min, Sum
+from django.db.models.functions import Coalesce, TruncDate
+from django.utils import timezone
+from datetime import timedelta, date
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -826,6 +828,98 @@ class OrderViewSet(viewsets.ModelViewSet):
             return self.get_paginated_response(serializer.data)
         return Response(serializer.data)
 
+    @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
+    def stats(self, request):
+        """Vendor-scoped order/sales stats for the dashboard. An Order can span
+        multiple vendors (no vendor field on Order itself), so everything here
+        is computed from OrderItem — filtered to this vendor's own products
+        and own per-item statuses, never Order.status/Order.total directly."""
+        vendor_ids = set(
+            Vendor.objects.filter(staff__user=request.user).values_list('id', flat=True)
+        )
+        today = timezone.localdate()
+        range_param = request.query_params.get('range')
+        all_time = range_param == 'all'
+
+        if all_time:
+            start_date, end_date = None, None
+        else:
+            end_date = today
+            start_param = request.query_params.get('start_date')
+            if start_param:
+                try:
+                    start_date = date.fromisoformat(start_param)
+                except ValueError:
+                    start_date = today - timedelta(days=29)
+            else:
+                try:
+                    days = int(request.query_params.get('days', 30))
+                except (TypeError, ValueError):
+                    days = 30
+                start_date = today - timedelta(days=max(days, 1) - 1)
+
+        items = OrderItem.objects.filter(
+            product__vendor_id__in=vendor_ids
+        ).exclude(status=OrderStatus.CANCELLED)
+        if not all_time:
+            items = items.filter(
+                order__created_at__date__gte=start_date,
+                order__created_at__date__lte=end_date,
+            )
+
+        total_orders = items.values('order_id').distinct().count()
+        total_revenue = items.aggregate(total=Sum('line_total'))['total'] or 0
+        pending_orders = items.filter(status=OrderStatus.PENDING).values('order_id').distinct().count()
+        average_order_value = (total_revenue / total_orders) if total_orders else 0
+
+        status_breakdown = [
+            {
+                'status': row['status'],
+                'status_display': OrderStatus(row['status']).label,
+                'count': row['count'],
+            }
+            for row in items.values('status').annotate(count=Count('id')).order_by('status')
+        ]
+
+        daily_rows = {
+            row['day']: row
+            for row in items.annotate(day=TruncDate('order__created_at'))
+                .values('day')
+                .annotate(order_count=Count('order_id', distinct=True), revenue=Sum('line_total'))
+                .order_by('day')
+        }
+        if all_time:
+            daily = [
+                {'date': day.isoformat(), 'order_count': row['order_count'], 'revenue': row['revenue']}
+                for day, row in sorted(daily_rows.items())
+            ]
+            real_dates = list(daily_rows.keys())
+            response_start = min(real_dates).isoformat() if real_dates else None
+            response_end = max(real_dates).isoformat() if real_dates else None
+        else:
+            daily = []
+            cursor = start_date
+            while cursor <= end_date:
+                row = daily_rows.get(cursor)
+                daily.append({
+                    'date': cursor.isoformat(),
+                    'order_count': row['order_count'] if row else 0,
+                    'revenue': row['revenue'] if row else 0,
+                })
+                cursor += timedelta(days=1)
+            response_start = start_date.isoformat()
+            response_end = end_date.isoformat()
+
+        return Response({
+            'start_date': response_start,
+            'end_date': response_end,
+            'total_orders': total_orders,
+            'total_revenue': total_revenue,
+            'pending_orders': pending_orders,
+            'average_order_value': average_order_value,
+            'status_breakdown': status_breakdown,
+            'daily': daily,
+        })
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):

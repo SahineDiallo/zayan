@@ -141,6 +141,31 @@ export interface VendorOrder {
   vendor_total: number;
 }
 
+export interface VendorStatusBreakdownEntry {
+  status: OrderStatus;
+  status_display: string;
+  count: number;
+}
+
+export interface VendorDailyStat {
+  date: string;
+  order_count: number;
+  revenue: number;
+}
+
+export interface VendorStats {
+  start_date: string | null;
+  end_date: string | null;
+  total_orders: number;
+  total_revenue: number;
+  pending_orders: number;
+  average_order_value: number;
+  status_breakdown: VendorStatusBreakdownEntry[];
+  daily: VendorDailyStat[];
+}
+
+export type VendorStatsRange = '7' | '30' | '90' | 'all';
+
 // API Response Wrapper (Django Pagination)
 export interface PaginatedResponse {
   count: number;

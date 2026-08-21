@@ -1,9 +1,14 @@
 'use client';
 
+import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, Clock, Package, Settings, ShoppingBag, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Settings, XCircle } from 'lucide-react';
 import { useVendor, type VendorStatus } from '@/src/hooks/useVendor';
+import { useVendorStats } from '@/src/hooks/useVendorStats';
+import VendorStatsCards from '@/src/components/vendeur/VendorStatsCards';
+import VendorStatsCharts from '@/src/components/vendeur/VendorStatsCharts';
+import type { VendorStatsRange } from '@/src/lib/api';
 
 const statusConfig: Record<VendorStatus, { label: string; color: string; bg: string; icon: typeof Clock; description: string }> = {
   PENDING: {
@@ -38,6 +43,8 @@ const statusConfig: Record<VendorStatus, { label: string; color: string; bg: str
 
 const VendeurOverviewPage = () => {
   const { vendor } = useVendor();
+  const [range, setRange] = useState<VendorStatsRange>('30');
+  const { stats, isLoading: statsLoading } = useVendorStats(range);
 
   if (!vendor) return null;
 
@@ -102,22 +109,9 @@ const VendeurOverviewPage = () => {
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="border border-[#e0e0e0] rounded-[5px] p-5 flex items-center gap-3 opacity-60">
-          <Package className="w-8 h-8 text-primary shrink-0" strokeWidth={1.5} />
-          <div>
-            <p className="text-sm font-semibold text-foreground">Produits</p>
-            <p className="text-xs text-body">Bientôt disponible</p>
-          </div>
-        </div>
-        <div className="border border-[#e0e0e0] rounded-[5px] p-5 flex items-center gap-3 opacity-60">
-          <ShoppingBag className="w-8 h-8 text-primary shrink-0" strokeWidth={1.5} />
-          <div>
-            <p className="text-sm font-semibold text-foreground">Commandes</p>
-            <p className="text-xs text-body">Bientôt disponible</p>
-          </div>
-        </div>
-      </div>
+      <VendorStatsCards stats={stats} isLoading={statsLoading} />
+
+      <VendorStatsCharts stats={stats} range={range} onRangeChange={setRange} isLoading={statsLoading} />
     </div>
   );
 };
