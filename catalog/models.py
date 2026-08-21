@@ -550,26 +550,60 @@ class Order(TimeStampedModel):
 
     def save(self, *args, **kwargs):
         if not self.order_number:
-            # Generate unique order number: ORD-YYYYMMDD-XXXXX
+            # ORD-YYYYMMDD-<random hex>. Randomized (not sequential) because
+            # order_number doubles as a guest's bearer token for looking up
+            # their own order without an account — a sequential counter would
+            # let anyone enumerate a whole day's orders.
             from datetime import datetime
+            import secrets
             date_str = datetime.now().strftime('%Y%m%d')
-            last_order = Order.objects.filter(
-                order_number__startswith=f'ORD-{date_str}'
-            ).order_by('-order_number').first()
-            
-            if last_order:
-                last_num = int(last_order.order_number.split('-')[-1])
-                new_num = last_num + 1
+            for _ in range(5):
+                candidate = f'ORD-{date_str}-{secrets.token_hex(4)}'
+                if not Order.objects.filter(order_number=candidate).exists():
+                    self.order_number = candidate
+                    break
             else:
-                new_num = 1
-            
-            self.order_number = f'ORD-{date_str}-{new_num:05d}'
-        
+                self.order_number = f'ORD-{date_str}-{secrets.token_hex(6)}'
+
         super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.order_number} - {self.customer_name}"
-    
+
+    def sync_status_from_items(self):
+        """Recompute the aggregate order status from its items' statuses.
+        An order isn't Delivered/Shipped until ALL non-cancelled items reach
+        that stage; it advances to Processing/Confirmed as soon as ANY item
+        does; it's only Cancelled if EVERY item was cancelled."""
+        statuses = list(self.items.values_list('status', flat=True))
+        if not statuses:
+            return
+        active = [s for s in statuses if s != OrderStatus.CANCELLED]
+        if not active:
+            new_status = OrderStatus.CANCELLED
+        elif all(s == OrderStatus.DELIVERED for s in active):
+            new_status = OrderStatus.DELIVERED
+        elif any(s in (OrderStatus.SHIPPED, OrderStatus.DELIVERED) for s in active):
+            new_status = OrderStatus.SHIPPED
+        elif any(s == OrderStatus.PROCESSING for s in active):
+            new_status = OrderStatus.PROCESSING
+        elif any(s == OrderStatus.CONFIRMED for s in active):
+            new_status = OrderStatus.CONFIRMED
+        else:
+            new_status = OrderStatus.PENDING
+
+        if new_status == self.status:
+            return
+        update_fields = ['status', 'updated_at']
+        self.status = new_status
+        if new_status == OrderStatus.DELIVERED and not self.delivered_at:
+            self.delivered_at = timezone.now()
+            update_fields.append('delivered_at')
+        if new_status == OrderStatus.SHIPPED and not self.shipped_at:
+            self.shipped_at = timezone.now()
+            update_fields.append('shipped_at')
+        self.save(update_fields=update_fields)
+
     def calculate_totals(self):
         """Calculate order totals based on items"""
         self.subtotal = sum(item.line_total for item in self.items.all())
@@ -600,6 +634,11 @@ class OrderItem(TimeStampedModel):
     quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     line_total = models.DecimalField(max_digits=10, decimal_places=2, editable=False)
 
+    # Per-item fulfillment status: an Order can mix items from several
+    # vendors, so each vendor tracks only their own lines independently.
+    # Order.status is derived from these (see Order.sync_status_from_items).
+    status = models.CharField(max_length=20, choices=OrderStatus.choices, default=OrderStatus.PENDING)
+
     class Meta:
         verbose_name = "Article de commande"
         verbose_name_plural = "Articles de commande"
@@ -614,7 +653,9 @@ class OrderItem(TimeStampedModel):
         
         if self.variant:
             if not self.product_sku:
-                self.product_sku = self.variant.sku
+                # variant.sku is nullable; product_sku is not — never copy a
+                # None into a NOT NULL column.
+                self.product_sku = self.variant.sku or ''
 
             # Build variant details string
             details = []

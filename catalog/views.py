@@ -9,7 +9,7 @@ from rest_framework import status
 from django.shortcuts import get_object_or_404
 from .models import (
     Category, Product, ProductVariant,
-    Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem,
+    Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem, OrderStatus,
     Unit, ProductAttribute, ProductAttributeValue, ProductImage,
 )
 from .serializers import (
@@ -21,19 +21,27 @@ from .serializers import (
     CategoryTreeSerializer,
     CartSerializer,
     OrderSerializer,
+    VendorOrderSerializer,
+    OrderItemStatusSerializer,
     UnitSerializer,
     ProductAttributeSerializer,
     ProductAttributeValueSerializer,
     ProductImageSerializer,
 )
-from .permissions import IsProductVendorStaffOrReadOnly, IsVendorForCreateElseAdmin
+from .permissions import (
+    IsProductVendorStaffOrReadOnly,
+    IsVendorForCreateElseAdmin,
+    IsOrderParticipant,
+    IsOrderItemVendorStaffOrAdmin,
+)
+from rest_framework import mixins
 from vendors.models import Vendor, VendorStaff
 from django.db.models import Q, Count, Min
 from django.db.models.functions import Coalesce
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from catalog.services.whatsapp import whatsapp_service
 import logging
@@ -759,14 +767,66 @@ class CartViewSet(viewsets.ModelViewSet):
 
 class OrderViewSet(viewsets.ModelViewSet):
     serializer_class = OrderSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsOrderParticipant]
     lookup_field = 'order_number'
-    
+
     def get_queryset(self):
-        if self.request.user.is_authenticated:
-            return Order.objects.filter(user=self.request.user).prefetch_related('items')
-        return Order.objects.none()
-    
+        base = Order.objects.select_related('user').prefetch_related(
+            'items__product__vendor', 'items__variant'
+        )
+        # retrieve is deliberately unfiltered here: DRF's get_object() calls
+        # get_queryset() before check_object_permissions(), so filtering out
+        # other users' orders here would 404 a guest's own just-placed order
+        # before IsOrderParticipant ever gets a say. The object-level check
+        # (order_number as bearer token, or real ownership) does the gating.
+        if self.action == 'retrieve':
+            return base
+        user = self.request.user
+        if not user.is_authenticated:
+            return Order.objects.none()
+        if user.is_staff:
+            return base
+        return base.filter(user=user)
+
+    def retrieve(self, request, *args, **kwargs):
+        order = self.get_object()
+        user = request.user
+        is_owner_or_staff = user.is_authenticated and (user.is_staff or order.user_id == user.id)
+        if is_owner_or_staff or not user.is_authenticated:
+            serializer = OrderSerializer(order, context={'request': request})
+        else:
+            vendor_ids = set(
+                Vendor.objects.filter(
+                    staff__user=user, products__order_items__order=order
+                ).values_list('id', flat=True)
+            )
+            if not vendor_ids:
+                raise PermissionDenied("Vous n'avez pas accès à cette commande.")
+            serializer = VendorOrderSerializer(
+                order, context={'request': request, 'vendor_ids': vendor_ids}
+            )
+        return Response(serializer.data)
+
+    @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
+    def mine(self, request):
+        """Orders containing at least one of the requesting user's vendor(s)'
+        products, with items pre-filtered to just those vendors' own lines."""
+        vendor_ids = set(
+            Vendor.objects.filter(staff__user=request.user).values_list('id', flat=True)
+        )
+        orders = Order.objects.filter(items__product__vendor_id__in=vendor_ids).distinct() \
+            .select_related('user').prefetch_related('items__product__vendor', 'items__variant') \
+            .order_by('-created_at')
+        page = self.paginate_queryset(orders)
+        serializer = VendorOrderSerializer(
+            page if page is not None else orders, many=True,
+            context={'request': request, 'vendor_ids': vendor_ids},
+        )
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)
+
+
     @transaction.atomic
     def create(self, request, *args, **kwargs):
         """Create order from frontend cart data (no backend cart required)"""
@@ -913,7 +973,56 @@ class OrderViewSet(viewsets.ModelViewSet):
             response_data['warnings'] = errors
             
         return Response(response_data, status=status.HTTP_201_CREATED)
-    
+
+
+def _restock_item(item):
+    if item.variant:
+        item.variant.stock += item.quantity
+        item.variant.save(update_fields=['stock'])
+    else:
+        item.product.stock = (item.product.stock or 0) + item.quantity
+        item.product.save(update_fields=['stock'])
+
+
+def _consume_stock_for_item(item):
+    """Re-decrement stock when an item leaves CANCELLED for an active status.
+    Mirrors the checkout-time stock check in OrderViewSet.create."""
+    if item.variant:
+        variant = ProductVariant.objects.select_for_update().get(pk=item.variant_id)
+        if variant.stock < item.quantity:
+            raise ValidationError(f"Stock insuffisant pour {item.product_name}")
+        variant.stock -= item.quantity
+        variant.save(update_fields=['stock'])
+    else:
+        product = Product.objects.select_for_update().get(pk=item.product_id)
+        if product.stock < item.quantity:
+            raise ValidationError(f"Stock insuffisant pour {item.product_name}")
+        product.stock -= item.quantity
+        product.save(update_fields=['stock'])
+
+
+class OrderItemViewSet(mixins.RetrieveModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
+    """PATCH-only: a vendor updates the fulfillment status of their own line
+    items. No list action — items are only ever discovered via
+    OrderViewSet.mine/retrieve, never enumerable directly here."""
+    queryset = OrderItem.objects.select_related('order', 'product', 'product__vendor', 'variant')
+    serializer_class = OrderItemStatusSerializer
+    permission_classes = [IsOrderItemVendorStaffOrAdmin]
+    http_method_names = ['patch', 'options']
+    lookup_field = 'pk'
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        item = serializer.instance
+        old_status = item.status
+        instance = serializer.save()
+        new_status = instance.status
+        if new_status == OrderStatus.CANCELLED and old_status != OrderStatus.CANCELLED:
+            _restock_item(instance)
+        elif old_status == OrderStatus.CANCELLED and new_status != OrderStatus.CANCELLED:
+            _consume_stock_for_item(instance)
+        instance.order.sync_status_from_items()
+
 
 @api_view(['POST'])
 def validate_stock(request):

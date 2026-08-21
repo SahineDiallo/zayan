@@ -1,3 +1,4 @@
+from decimal import Decimal
 from rest_framework import serializers
 from .models import (
     Category, Product, ProductVariant,
@@ -178,42 +179,6 @@ class ProductVariantSerializer(serializers.ModelSerializer):
             self._set_attribute_values(instance, value_ids)
         return instance
 
-# serializers.py
-from rest_framework import serializers
-from .models import Order
-
-class OrderCreateSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Order
-        fields = [
-            'customer_name', 'customer_phone', 'customer_email',
-            'shipping_address', 'shipping_city', 'shipping_region',
-            'payment_method', 'notes', 'subtotal', 'shipping_cost', 'total'
-        ]
-        extra_kwargs = {
-            'customer_email': {'required': False, 'allow_blank': True},
-            'shipping_address': {'required': False, 'default': 'À confirmer'},
-            'shipping_city': {'required': False, 'default': 'Dakar'},
-            'shipping_region': {'required': False, 'default': 'Dakar'},
-            'notes': {'required': False, 'allow_blank': True},
-            'subtotal': {'required': False},
-            'shipping_cost': {'required': False},
-            'total': {'required': False},
-        }
-    
-    def validate_payment_method(self, value):
-        valid_methods = ['CASH', 'ORANGE_MONEY', 'WAVE', 'FREEMONEY']
-        if value not in valid_methods:
-            raise serializers.ValidationError("Mode de paiement invalide")
-        return value
-    
-    def validate_customer_phone(self, value):
-        # Basic Senegal phone validation
-        import re
-        if not re.match(r'^(77|78|76|70|75|33|71)[0-9]{7}$', value.replace(' ', '')):
-            raise serializers.ValidationError("Numéro de téléphone invalide")
-        return value
-
 class ProductSerializer(serializers.ModelSerializer):
     pkId = serializers.UUIDField(source='id', read_only=True)
 
@@ -364,12 +329,13 @@ class CartSerializer(serializers.ModelSerializer):
 
 class OrderItemSerializer(serializers.ModelSerializer):
     pkId = serializers.UUIDField(source='id', read_only=True)
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
     class Meta:
         model = OrderItem
         fields = [
             'pkId', 'product', 'variant', 'product_name',
             'product_sku', 'variant_details', 'unit_price',
-            'quantity', 'line_total'
+            'quantity', 'line_total', 'status', 'status_display'
         ]
         read_only_fields = ['line_total', 'product_name', 'product_sku', 'variant_details']
 
@@ -392,16 +358,64 @@ class OrderSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['order_number', 'subtotal', 'total']
 
-class OrderCreateSerializer(serializers.ModelSerializer):
-    """Serializer for creating orders"""
+class VendorOrderItemSerializer(serializers.ModelSerializer):
+    """A vendor's own line item within an order — never exposes another
+    vendor's items, since VendorOrderSerializer pre-filters `items` before
+    handing them to this serializer."""
+    pkId = serializers.UUIDField(source='id', read_only=True)
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+
+    class Meta:
+        model = OrderItem
+        fields = [
+            'pkId', 'product', 'variant', 'product_name', 'product_sku',
+            'variant_details', 'unit_price', 'quantity', 'line_total',
+            'status', 'status_display',
+        ]
+        read_only_fields = fields
+
+
+class VendorOrderSerializer(serializers.ModelSerializer):
+    """Order view scoped to a vendor: only their own items and the portion
+    of the total they're owed — deliberately excludes customer_email, the
+    order's full pricing breakdown, notes, tracking_number and
+    payment_status, since those describe the whole order's commercial
+    picture, not just this vendor's slice of it."""
+    pkId = serializers.UUIDField(source='id', read_only=True)
+    items = serializers.SerializerMethodField()
+    vendor_total = serializers.SerializerMethodField()
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+
     class Meta:
         model = Order
         fields = [
-            'customer_name', 'customer_email', 'customer_phone',
+            'pkId', 'order_number', 'customer_name', 'customer_phone',
             'shipping_address', 'shipping_city', 'shipping_region',
-            'shipping_postal_code', 'payment_method', 'notes'
+            'payment_method', 'status', 'status_display', 'created_at',
+            'items', 'vendor_total',
         ]
+        read_only_fields = fields
 
+    def get_items(self, obj):
+        vendor_ids = self.context['vendor_ids']
+        items = [i for i in obj.items.all() if i.product.vendor_id in vendor_ids]
+        return VendorOrderItemSerializer(items, many=True, context=self.context).data
+
+    def get_vendor_total(self, obj):
+        vendor_ids = self.context['vendor_ids']
+        total = sum(
+            (i.line_total for i in obj.items.all() if i.product.vendor_id in vendor_ids),
+            Decimal('0'),
+        )
+        return total
+
+
+class OrderItemStatusSerializer(serializers.ModelSerializer):
+    """Write serializer for the vendor order-item status-update endpoint —
+    status is the only field a vendor may change on an OrderItem."""
+    class Meta:
+        model = OrderItem
+        fields = ['status']
 
 
 class GammeDeProduitSerializer(serializers.ModelSerializer):

@@ -101,6 +101,46 @@ export interface Supplier {
   website: string | null;
   description: string | null;
 }
+
+export type OrderStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'PROCESSING'
+  | 'SHIPPED'
+  | 'DELIVERED'
+  | 'CANCELLED'
+  | 'REFUNDED';
+
+export interface OrderItem {
+  pkId: string;
+  product: string;
+  variant: string | null;
+  product_name: string;
+  product_sku: string;
+  variant_details: string;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+  status: OrderStatus;
+  status_display: string;
+}
+
+export interface VendorOrder {
+  pkId: string;
+  order_number: string;
+  customer_name: string;
+  customer_phone: string;
+  shipping_address: string;
+  shipping_city: string;
+  shipping_region: string;
+  payment_method: string;
+  status: OrderStatus;
+  status_display: string;
+  created_at: string;
+  items: OrderItem[];
+  vendor_total: number;
+}
+
 // API Response Wrapper (Django Pagination)
 export interface PaginatedResponse {
   count: number;

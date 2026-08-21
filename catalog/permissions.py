@@ -32,6 +32,47 @@ class IsProductVendorStaffOrReadOnly(permissions.BasePermission):
         return _is_vendor_staff(request.user, vendor)
 
 
+class IsOrderParticipant(permissions.BasePermission):
+    """create (guest checkout) and retrieve are open at this layer — retrieve's
+    real gating happens in has_object_permission, since order_number doubles
+    as a guest's bearer token for looking up their own just-placed order.
+    Everything else (list, update, destroy) requires authentication, and
+    update/destroy on the Order resource itself is staff-only: vendors change
+    fulfillment through OrderItem, never Order directly.
+    """
+
+    def has_permission(self, request, view):
+        if view.action in ("create", "retrieve"):
+            return True
+        return bool(request.user and request.user.is_authenticated)
+
+    def has_object_permission(self, request, view, obj):
+        if view.action == "retrieve":
+            user = request.user
+            if not (user and user.is_authenticated):
+                return True  # guest bearer-token lookup by order_number
+            if user.is_staff or obj.user_id == user.id:
+                return True
+            return VendorStaff.objects.filter(
+                user=user, vendor__products__order_items__order=obj
+            ).exists()
+        # update / partial_update / destroy on the Order resource itself.
+        return bool(request.user and request.user.is_staff)
+
+
+class IsOrderItemVendorStaffOrAdmin(permissions.BasePermission):
+    """Only the owning vendor's staff (or an admin) may update an OrderItem's
+    fulfillment status — resolved via obj.product.vendor, same shape as
+    IsProductVendorStaffOrReadOnly.
+    """
+
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated)
+
+    def has_object_permission(self, request, view, obj):
+        return _is_vendor_staff(request.user, obj.product.vendor)
+
+
 class IsVendorForCreateElseAdmin(permissions.BasePermission):
     """Shared master data (attributes/values): anyone can read, any vendor
     can add new ones, but only staff can change/remove existing ones — a

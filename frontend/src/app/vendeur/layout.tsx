@@ -1,24 +1,77 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { LayoutDashboard, LogOut, Package, Settings, ShoppingBag } from 'lucide-react';
 import PageHeader from '@/src/components/PageHeader';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
+import { useVendorOrders } from '@/src/hooks/useVendorOrders';
 
 const navItems = [
   { href: '/vendeur', label: 'Aperçu', icon: LayoutDashboard, exact: true },
   { href: '/vendeur/parametres', label: 'Paramètres', icon: Settings, exact: false },
   { href: '/vendeur/produits', label: 'Produits', icon: Package, exact: false },
-  { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag, comingSoon: true },
+  { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag, exact: false },
 ];
+
+function playNotificationBeep() {
+  try {
+    const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new AudioContextClass();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.3);
+  } catch {
+    // AudioContext unavailable/blocked — silently skip the sound, the badge still shows.
+  }
+}
 
 const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
   const { isLoading: sessionLoading, isAuthenticated, logout } = useSession();
   const { vendor, isLoading: vendorLoading } = useVendor();
+  const { orders, isLoading: ordersLoading } = useVendorOrders();
   const pathname = usePathname();
   const router = useRouter();
+
+  const [newOrderCount, setNewOrderCount] = useState(0);
+  const seenOrderNumbers = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+    // Wait for the session AND the first real orders fetch to resolve before
+    // ever touching seenOrderNumbers. useVendorOrders() only starts fetching
+    // once isAuthenticated is confirmed true — while the session check
+    // itself is still in flight, isAuthenticated is falsy and ordersLoading
+    // reports false too (nothing to load yet), which looks identical to "no
+    // orders exist". Seeding from that transient empty state, then seeing
+    // the real orders land a moment later, would look like a burst of new
+    // orders and fire a false alert.
+    if (sessionLoading || !isAuthenticated || ordersLoading) return;
+    if (!seenOrderNumbers.current) {
+      seenOrderNumbers.current = new Set(orders.map((o) => o.order_number));
+      return;
+    }
+    const unseen = orders.filter((o) => !seenOrderNumbers.current!.has(o.order_number));
+    if (unseen.length > 0) {
+      unseen.forEach((o) => seenOrderNumbers.current!.add(o.order_number));
+      // Already looking at the list — it'll show up there; don't also nag
+      // with a badge, but still cue the sound.
+      if (pathname !== '/vendeur/commandes') {
+        setNewOrderCount((c) => c + unseen.length);
+      }
+      playNotificationBeep();
+    }
+  }, [orders, ordersLoading, sessionLoading, isAuthenticated, pathname]);
+
+  useEffect(() => {
+    if (pathname === '/vendeur/commandes') setNewOrderCount(0);
+  }, [pathname]);
 
   const handleLogout = async () => {
     await logout();
@@ -88,19 +141,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
             {navItems.map((item) => {
               const active = item.exact ? pathname === item.href : pathname?.startsWith(item.href);
               const Icon = item.icon;
-              if (item.comingSoon) {
-                return (
-                  <span
-                    key={item.href}
-                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-[5px] text-sm font-medium text-body/50 whitespace-nowrap cursor-not-allowed"
-                    title="Bientôt disponible"
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    {item.label}
-                    <span className="text-[10px] font-semibold uppercase bg-[#f0f0f0] text-body/70 px-1.5 py-0.5 rounded">Bientôt</span>
-                  </span>
-                );
-              }
+              const showBadge = item.href === '/vendeur/commandes' && newOrderCount > 0;
               return (
                 <Link
                   key={item.href}
@@ -111,6 +152,11 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   {item.label}
+                  {showBadge && (
+                    <span className="bg-discount text-white text-[10px] font-semibold rounded-full px-1.5 py-0.5 min-w-4.5 text-center">
+                      {newOrderCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}

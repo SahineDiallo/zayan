@@ -7,6 +7,7 @@ from .views import (
     FournisseurViewSet,
     CartViewSet,
     OrderViewSet,
+    OrderItemViewSet,
     ProductImageViewSet,
     UnitViewSet,
     ProductAttributeViewSet,
@@ -24,6 +25,7 @@ router.register(r'variants', ProductVariantViewSet, basename='variant')
 router.register(r'suppliers', FournisseurViewSet, basename='supplier')
 router.register(r'cart', CartViewSet, basename='cart')
 router.register(r'orders', OrderViewSet, basename='order')
+router.register(r'order-items', OrderItemViewSet, basename='order-item')
 router.register(r'product-images', ProductImageViewSet, basename='product-image')
 router.register(r'units', UnitViewSet, basename='unit')
 router.register(r'product-attributes', ProductAttributeViewSet, basename='product-attribute')
