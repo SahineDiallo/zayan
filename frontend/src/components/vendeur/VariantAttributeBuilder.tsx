@@ -8,6 +8,7 @@ import { extractErrorMessage } from '@/src/lib/errors';
 import { inputClass, labelClass } from '@/src/lib/formStyles';
 import { useProductAttributes } from '@/src/hooks/useProductAttributes';
 import Select from '@/src/components/ui/select';
+import { hasRealImage } from '@/src/lib/utils';
 import type { ProductVariant } from '@/src/lib/api';
 
 interface VariantAttributeBuilderProps {
@@ -280,7 +281,7 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
               >
                 {uploadingVariantId === variant.pkId ? (
                   <Loader2 className="w-4 h-4 animate-spin text-body" />
-                ) : variant.image ? (
+                ) : hasRealImage(variant.image) ? (
                   <Image src={variant.image} alt="" fill sizes="44px" className="object-cover" />
                 ) : (
                   <Upload className="w-4 h-4 text-body" />

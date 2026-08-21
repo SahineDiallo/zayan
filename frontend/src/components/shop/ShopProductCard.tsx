@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Heart } from 'lucide-react';
 import { useCart } from '@/src/hooks/useCart';
+import { hasRealImage } from '@/src/lib/utils';
 import type { Product } from '@/src/lib/api';
 
 interface ShopProductCardProps {
@@ -47,7 +48,7 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
         slug: product.slug,
         price: promoPrice ?? price,
         original_price: promoPrice != null ? price : null,
-        image: displayVariant.image || product.image,
+        image: hasRealImage(displayVariant.image) ? displayVariant.image : product.image,
         variant_display: [displayVariant.size, displayVariant.color].filter(Boolean).join(' - ') || undefined,
         sku: displayVariant.sku || product.sku,
         stock: displayVariant.stock,

@@ -4,10 +4,11 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Minus, Plus, Trash2, ShoppingBag, ArrowLeft,
+  Trash2, ShoppingBag, ArrowLeft,
   Loader2, Package, ChevronRight, AlertCircle,
 } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
+import QuantityStepper from '@/src/components/ui/QuantityStepper';
 import { useCart } from '@/src/hooks/useCart';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -68,7 +69,7 @@ function CartItemRow({ item }: { item: any }) {
       className="flex gap-4 py-5 border-b border-border last:border-0"
     >
       {/* Thumbnail */}
-      <Link href={`/produit/${item.slug}`} className="shrink-0">
+      <Link href={`/produits/${item.slug}`} className="shrink-0">
         <div className="relative w-24 h-24 md:w-28 md:h-28 rounded-xl overflow-hidden bg-muted">
           {image ? (
             <Image
@@ -91,7 +92,7 @@ function CartItemRow({ item }: { item: any }) {
       <div className="flex-1 min-w-0 flex flex-col justify-between">
         <div>
           <Link
-            href={`/produit/${item.slug}`}
+            href={`/produits/${item.slug}`}
             className="font-medium text-sm md:text-base text-foreground hover:text-primary
                        transition-colors line-clamp-2 leading-snug"
           >
@@ -113,31 +114,13 @@ function CartItemRow({ item }: { item: any }) {
 
         <div className="flex items-center justify-between mt-3 flex-wrap gap-2">
           {/* Qty controls */}
-          <div className="flex items-center border border-border rounded-lg overflow-hidden">
-            <button
-              onClick={() => handleQuantityChange(item.quantity - 1)}
-              disabled={isUpdating || isRemoving || item.quantity <= 1}
-              aria-label="Diminuer la quantité"
-              className="w-9 h-9 flex items-center justify-center hover:bg-muted
-                         transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Minus className="w-3.5 h-3.5" />
-            </button>
-
-            <span className="w-9 text-center text-sm font-semibold select-none">
-              {item.quantity}
-            </span>
-
-            <button
-              onClick={() => handleQuantityChange(item.quantity + 1)}
-              disabled={isUpdating || isRemoving || item.quantity >= maxQty}
-              aria-label="Augmenter la quantité"
-              className="w-9 h-9 flex items-center justify-center hover:bg-muted
-                         transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
-          </div>
+          <QuantityStepper
+            value={item.quantity}
+            onChange={handleQuantityChange}
+            min={1}
+            max={maxQty}
+            disabled={isUpdating || isRemoving}
+          />
 
           {/* Line total + remove */}
           <div className="flex items-center gap-3">
