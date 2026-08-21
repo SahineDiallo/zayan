@@ -192,8 +192,14 @@ const ProductDetailsPage = () => {
   };
 
   const allImages = product
-    ? [product.image, ...(product.variants?.map((v) => v.image).filter(hasRealImage) || [])]
-        .filter((img, index, self) => img && self.indexOf(img) === index)
+    ? [
+        // The vendor's full uploaded gallery (real multi-image set) — falls
+        // back to the single cover image only if no gallery was uploaded.
+        ...(product.images && product.images.length > 0
+          ? [...product.images].sort((a, b) => a.position - b.position).map((img) => img.image)
+          : [product.image]),
+        ...(product.variants?.map((v) => v.image).filter(hasRealImage) || []),
+      ].filter((img, index, self) => img && self.indexOf(img) === index)
     : [];
 
   // Sync image with selected variant

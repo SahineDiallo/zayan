@@ -350,7 +350,7 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = [
             'pkId', 'order_number', 'customer_name', 'customer_email',
             'customer_phone', 'shipping_address', 'shipping_city',
-            'shipping_region', 'shipping_postal_code',
+            'shipping_region', 'shipping_postal_code', 'shipping_quartier',
             'status', 'status_display', 'payment_status', 'payment_status_display',
             'payment_method', 'subtotal', 'shipping_cost', 'tax',
             'discount', 'total', 'notes', 'tracking_number',
@@ -390,7 +390,7 @@ class VendorOrderSerializer(serializers.ModelSerializer):
         model = Order
         fields = [
             'pkId', 'order_number', 'customer_name', 'customer_phone',
-            'shipping_address', 'shipping_city', 'shipping_region',
+            'shipping_address', 'shipping_city', 'shipping_region', 'shipping_quartier',
             'payment_method', 'status', 'status_display', 'created_at',
             'items', 'vendor_total',
         ]

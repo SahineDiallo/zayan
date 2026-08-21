@@ -505,6 +505,12 @@ class Order(TimeStampedModel):
     shipping_city = models.CharField(max_length=100)
     shipping_region = models.CharField(max_length=100, blank=True)
     shipping_postal_code = models.CharField(max_length=20, blank=True)
+    # Neighborhood ("quartier") picked from the shared Dakar list — plain
+    # CharField (not a choices-enforced field) since both the checkout and
+    # vendor delivery-zone forms already constrain the UI to the same shared
+    # frontend list; keeping the backend loose avoids a migration every time
+    # that list changes.
+    shipping_quartier = models.CharField(max_length=100, blank=True)
     
     # Billing Address (optional, can be same as shipping)
     billing_address = models.TextField(blank=True)

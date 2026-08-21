@@ -960,6 +960,7 @@ class OrderViewSet(viewsets.ModelViewSet):
             shipping_address=request.data.get('shipping_address', 'À confirmer'),
             shipping_city=request.data.get('shipping_city', 'Dakar'),
             shipping_region=request.data.get('shipping_region', 'Dakar'),
+            shipping_quartier=request.data.get('shipping_quartier', ''),
             payment_method=payment_method,
             notes=request.data.get('notes', ''),
             subtotal=request.data.get('subtotal', 0),

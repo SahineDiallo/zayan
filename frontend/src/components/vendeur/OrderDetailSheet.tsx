@@ -60,7 +60,10 @@ const OrderDetailSheet = ({ order, open, onOpenChange, onChange }: OrderDetailSh
             <h3 className="text-xs font-bold uppercase tracking-wide text-body mb-2">Client</h3>
             <p className="text-sm text-foreground font-medium">{order.customer_name}</p>
             <p className="text-sm text-body">{order.customer_phone}</p>
-            <p className="text-sm text-body">{order.shipping_address}, {order.shipping_city}</p>
+            <p className="text-sm text-body">
+              {order.shipping_quartier && `${order.shipping_quartier}, `}
+              {order.shipping_address}, {order.shipping_city}
+            </p>
           </div>
 
           <div>

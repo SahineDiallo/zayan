@@ -7,6 +7,8 @@ import { useVendor } from '@/src/hooks/useVendor';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { inputClass, labelClass } from '@/src/lib/formStyles';
+import Select from '@/src/components/ui/select';
+import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
 
 const VendeurParametresPage = () => {
   const { vendor, refresh } = useVendor();
@@ -249,14 +251,17 @@ const VendeurParametresPage = () => {
         )}
 
         <form onSubmit={handleAddZone} className="flex flex-col sm:flex-row gap-3">
-          <input
-            type="text"
+          <Select
             required
-            placeholder="Nom de la zone (ex : Plateau)"
             value={zoneName}
             onChange={(e) => setZoneName(e.target.value)}
-            className={`${inputClass} sm:flex-1`}
-          />
+            wrapperClassName="sm:flex-1"
+          >
+            <option value="">Sélectionner un quartier...</option>
+            {DAKAR_QUARTIERS.filter((q) => !vendor.delivery_zones.some((z) => z.zone_name === q)).map((q) => (
+              <option key={q} value={q}>{q}</option>
+            ))}
+          </Select>
           <input
             type="number"
             required

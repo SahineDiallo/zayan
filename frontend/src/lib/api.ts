@@ -133,6 +133,7 @@ export interface VendorOrder {
   shipping_address: string;
   shipping_city: string;
   shipping_region: string;
+  shipping_quartier: string;
   payment_method: string;
   status: OrderStatus;
   status_display: string;

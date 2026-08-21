@@ -16,6 +16,7 @@ interface OrderDetails {
   customer_phone: string;
   shipping_address: string;
   shipping_city: string;
+  shipping_quartier: string;
   total: number;
   status: string;
   payment_method: string;
@@ -124,7 +125,10 @@ function SuccessContent() {
 
             <div className="flex justify-between gap-4">
               <span className="text-muted-foreground shrink-0">Adresse de livraison</span>
-              <span className="font-medium text-right">{order.shipping_address}, {order.shipping_city}</span>
+              <span className="font-medium text-right">
+                {order.shipping_quartier && `${order.shipping_quartier}, `}
+                {order.shipping_address}, {order.shipping_city}
+              </span>
             </div>
 
             <div className="flex justify-between">

@@ -9,7 +9,9 @@ import {
   CreditCard, Smartphone, X, CheckCircle
 } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
+import Select from '@/src/components/ui/select';
 import { useCart } from '@/src/hooks/useCart';
+import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
 import Link from 'next/link';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
@@ -152,8 +154,9 @@ export default function CheckoutPage() {
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [quartier, setQuartier] = useState('');
   const [address, setAddress] = useState('');
-  const [errors, setErrors] = useState<{ name?: string; phone?: string; address?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; phone?: string; quartier?: string; address?: string }>({});
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -187,6 +190,10 @@ export default function CheckoutPage() {
       newErrors.phone = 'Le téléphone est requis';
     } else if (!validatePhone(phone)) {
       newErrors.phone = 'Numéro invalide (ex: 771234567)';
+    }
+
+    if (!quartier) {
+      newErrors.quartier = 'Le quartier est requis';
     }
 
     if (!address.trim()) {
@@ -227,6 +234,7 @@ export default function CheckoutPage() {
         })),
         total: total,
         shipping_address: address.trim(),
+        shipping_quartier: quartier,
         shipping_city: 'Dakar',
       }),
     });
@@ -344,6 +352,30 @@ export default function CheckoutPage() {
               </p>
             </div>
 
+            {/* Quartier */}
+            <div>
+              <label htmlFor="quartier" className="block text-sm font-medium mb-1.5">
+                Quartier <span className="text-discount">*</span>
+              </label>
+              <Select
+                id="quartier"
+                value={quartier}
+                onChange={(e) => {
+                  setQuartier(e.target.value);
+                  if (errors.quartier) setErrors({ ...errors, quartier: undefined });
+                }}
+                className={errors.quartier ? 'border-discount' : ''}
+              >
+                <option value="">Sélectionner votre quartier...</option>
+                {DAKAR_QUARTIERS.map((q) => (
+                  <option key={q} value={q}>{q}</option>
+                ))}
+              </Select>
+              {errors.quartier && (
+                <p className="text-xs text-discount mt-1.5">{errors.quartier}</p>
+              )}
+            </div>
+
             {/* Address */}
             <div>
               <label htmlFor="address" className="block text-sm font-medium mb-1.5">
@@ -356,7 +388,7 @@ export default function CheckoutPage() {
                   setAddress(e.target.value);
                   if (errors.address) setErrors({ ...errors, address: undefined });
                 }}
-                placeholder="Quartier, rue, numéro de villa, point de repère..."
+                placeholder="Rue, numéro de villa, point de repère..."
                 rows={3}
                 className={`w-full px-4 py-3 bg-white border rounded-xl resize-none
                          focus:outline-none focus:ring-2 focus:ring-primary/20
