@@ -1,7 +1,7 @@
 // app/commander/page.tsx
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -149,17 +149,24 @@ function PaymentModal({
 export default function CheckoutPage() {
   const router = useRouter();
   const { items, total, clearCart } = useCart();
-  
+
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
+  const [address, setAddress] = useState('');
+  const [errors, setErrors] = useState<{ name?: string; phone?: string; address?: string }>({});
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // clearCart() after a successful order also empties `items`, which would
+  // otherwise trip the "cart is empty, bounce to /panier" guard below and
+  // race it against the redirect to the success page — every customer who
+  // completed checkout landed back on their empty cart instead of their
+  // order confirmation. This flag tells the guard the emptiness is expected.
+  const orderCompletedRef = useRef(false);
 
   // Redirect if cart is empty
   useEffect(() => {
-    if (items.length === 0) {
+    if (items.length === 0 && !orderCompletedRef.current) {
       router.push('/panier');
     }
   }, [items.length, router]);
@@ -181,7 +188,11 @@ export default function CheckoutPage() {
     } else if (!validatePhone(phone)) {
       newErrors.phone = 'Numéro invalide (ex: 771234567)';
     }
-    
+
+    if (!address.trim()) {
+      newErrors.address = 'L\'adresse de livraison est requise';
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -215,8 +226,7 @@ export default function CheckoutPage() {
           price: item.price
         })),
         total: total,
-        // Optional fields with defaults
-        shipping_address: 'À confirmer',
+        shipping_address: address.trim(),
         shipping_city: 'Dakar',
       }),
     });
@@ -229,6 +239,7 @@ export default function CheckoutPage() {
     }
 
     // Success - clear cart and redirect
+    orderCompletedRef.current = true;
     clearCart();
     router.push(`/commande/succes?order_number=${data.order_number}`);
     
@@ -271,7 +282,7 @@ export default function CheckoutPage() {
 
           {/* Error message */}
           {error && (
-            <div className="mb-6 px-4 py-3 bg-destructive/10 text-destructive rounded-xl
+            <div className="mb-6 px-4 py-3 bg-discount/10 text-discount rounded-xl
                           text-sm font-medium flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
@@ -283,7 +294,7 @@ export default function CheckoutPage() {
             {/* Name */}
             <div>
               <label htmlFor="name" className="block text-sm font-medium mb-1.5">
-                Nom complet <span className="text-destructive">*</span>
+                Nom complet <span className="text-discount">*</span>
               </label>
               <input
                 type="text"
@@ -294,21 +305,21 @@ export default function CheckoutPage() {
                   if (errors.name) setErrors({ ...errors, name: undefined });
                 }}
                 placeholder="Jean Dupont"
-                className={`w-full px-4 py-3 bg-background border rounded-xl 
-                         focus:outline-none focus:ring-2 focus:ring-primary/20 
+                className={`w-full px-4 py-3 bg-white border rounded-xl
+                         focus:outline-none focus:ring-2 focus:ring-primary/20
                          transition-all ${
-                  errors.name ? 'border-destructive' : 'border-border'
+                  errors.name ? 'border-discount' : 'border-[#e0e0e0]'
                 }`}
               />
               {errors.name && (
-                <p className="text-xs text-destructive mt-1.5">{errors.name}</p>
+                <p className="text-xs text-discount mt-1.5">{errors.name}</p>
               )}
             </div>
 
             {/* Phone */}
             <div>
               <label htmlFor="phone" className="block text-sm font-medium mb-1.5">
-                Téléphone <span className="text-destructive">*</span>
+                Téléphone <span className="text-discount">*</span>
               </label>
               <input
                 type="tel"
@@ -319,17 +330,45 @@ export default function CheckoutPage() {
                   if (errors.phone) setErrors({ ...errors, phone: undefined });
                 }}
                 placeholder="771234567"
-                className={`w-full px-4 py-3 bg-background border rounded-xl 
-                         focus:outline-none focus:ring-2 focus:ring-primary/20 
+                className={`w-full px-4 py-3 bg-white border rounded-xl
+                         focus:outline-none focus:ring-2 focus:ring-primary/20
                          transition-all ${
-                  errors.phone ? 'border-destructive' : 'border-border'
+                  errors.phone ? 'border-discount' : 'border-[#e0e0e0]'
                 }`}
               />
               {errors.phone && (
-                <p className="text-xs text-destructive mt-1.5">{errors.phone}</p>
+                <p className="text-xs text-discount mt-1.5">{errors.phone}</p>
               )}
-              <p className="text-xs text-muted-foreground mt-1.5">
+              <p className="text-xs text-body mt-1.5">
                 Format: 771234567 (77, 78, 76, 70, 75, 33)
+              </p>
+            </div>
+
+            {/* Address */}
+            <div>
+              <label htmlFor="address" className="block text-sm font-medium mb-1.5">
+                Adresse de livraison <span className="text-discount">*</span>
+              </label>
+              <textarea
+                id="address"
+                value={address}
+                onChange={(e) => {
+                  setAddress(e.target.value);
+                  if (errors.address) setErrors({ ...errors, address: undefined });
+                }}
+                placeholder="Quartier, rue, numéro de villa, point de repère..."
+                rows={3}
+                className={`w-full px-4 py-3 bg-white border rounded-xl resize-none
+                         focus:outline-none focus:ring-2 focus:ring-primary/20
+                         transition-all ${
+                  errors.address ? 'border-discount' : 'border-[#e0e0e0]'
+                }`}
+              />
+              {errors.address && (
+                <p className="text-xs text-discount mt-1.5">{errors.address}</p>
+              )}
+              <p className="text-xs text-body mt-1.5">
+                Soyez précis pour faciliter la livraison (quartier, points de repère...)
               </p>
             </div>
 

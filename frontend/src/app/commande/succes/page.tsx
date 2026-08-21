@@ -14,6 +14,8 @@ interface OrderDetails {
   order_number: string;
   customer_name: string;
   customer_phone: string;
+  shipping_address: string;
+  shipping_city: string;
   total: number;
   status: string;
   payment_method: string;
@@ -119,7 +121,12 @@ function SuccessContent() {
               <span className="text-muted-foreground">Téléphone</span>
               <span className="font-medium">{order.customer_phone}</span>
             </div>
-            
+
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground shrink-0">Adresse de livraison</span>
+              <span className="font-medium text-right">{order.shipping_address}, {order.shipping_city}</span>
+            </div>
+
             <div className="flex justify-between">
               <span className="text-muted-foreground">Mode de paiement</span>
               <span className="font-medium">
