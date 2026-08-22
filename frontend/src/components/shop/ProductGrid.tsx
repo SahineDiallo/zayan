@@ -11,6 +11,7 @@ import {
   PaginationPrevious,
 } from '@/src/components/ui/pagination';
 import ShopProductCard from './ShopProductCard';
+import { getPageNumbers } from '@/src/lib/pagination';
 import type { Product } from '@/src/lib/api';
 
 interface ProductGridProps {
@@ -37,39 +38,6 @@ const ProductGrid = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   
-  // Generate page numbers to display
-  const getPageNumbers = () => {
-    const pages: (number | 'ellipsis')[] = [];
-    
-    if (totalPages <= 7) {
-      // Show all pages if 7 or fewer
-      return Array.from({ length: totalPages }, (_, i) => i + 1);
-    }
-    
-    // Always show first page
-    pages.push(1);
-    
-    if (currentPage > 3) {
-      pages.push('ellipsis');
-    }
-    
-    // Show current page and neighbors
-    for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) {
-      pages.push(i);
-    }
-    
-    if (currentPage < totalPages - 2) {
-      pages.push('ellipsis');
-    }
-    
-    // Always show last page
-    if (totalPages > 1) {
-      pages.push(totalPages);
-    }
-    
-    return pages;
-  };
-  
   // Loading skeleton - shown when isLoading is true
   if (isLoading) {
     return (
@@ -93,7 +61,7 @@ const ProductGrid = ({
     return null;
   }
 
-  const pageNumbers = getPageNumbers();
+  const pageNumbers = getPageNumbers(currentPage, totalPages);
 
   return (
     <div>

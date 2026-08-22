@@ -462,11 +462,50 @@ class ProductViewSet(viewsets.ModelViewSet):
         products = Product.objects.filter(vendor__staff__user=request.user).distinct().select_related(
             'category', 'fournisseur', 'vendor', 'unit'
         ).prefetch_related('variants', 'images').order_by('-created_at')
+
+        is_active_param = request.query_params.get('is_active')
+        if is_active_param in ('true', 'True', '1'):
+            products = products.filter(is_active=True)
+        elif is_active_param in ('false', 'False', '0'):
+            products = products.filter(is_active=False)
+
+        # This viewset's SearchFilter/OrderingFilter (search_fields/ordering_fields
+        # above) only apply automatically to list() — a custom @action has to opt
+        # in explicitly. Deliberately not routed through self.get_queryset(): that
+        # applies the public-catalog visibility/category/price machinery, which
+        # has nothing to do with "my products" and could react to stray params.
+        products = self.filter_queryset(products)
+
         page = self.paginate_queryset(products)
         serializer = self.get_serializer(page if page is not None else products, many=True)
         if page is not None:
             return self.get_paginated_response(serializer.data)
         return Response(serializer.data)
+
+    @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated])
+    def bulk(self, request):
+        """Bulk activate/deactivate/delete, scoped to the requester's own products.
+        Ownership is enforced by construction — any id that isn't one of the
+        requester's own products is silently dropped from the batch, not 403'd."""
+        action_name = request.data.get('action')
+        product_ids = request.data.get('product_ids') or []
+        if action_name not in ('activate', 'deactivate', 'delete'):
+            raise ValidationError("action doit être 'activate', 'deactivate' ou 'delete'.")
+        if not isinstance(product_ids, list) or not product_ids:
+            raise ValidationError("product_ids doit être une liste non vide.")
+
+        qs = Product.objects.filter(id__in=product_ids, vendor__staff__user=request.user).distinct()
+
+        if action_name == 'delete':
+            with transaction.atomic():
+                affected = qs.count()
+                qs.delete()
+        else:
+            # QuerySet.update() bypasses Model.save(), so the auto_now
+            # updated_at field (only touched by save()) needs setting explicitly.
+            affected = qs.update(is_active=(action_name == 'activate'), updated_at=timezone.now())
+
+        return Response({'action': action_name, 'affected': affected})
 
     MAX_GENERATED_VARIANTS = 150
 

@@ -206,6 +206,8 @@ export type VendorStatsRange = '7' | '30' | '90' | 'all';
 // API Response Wrapper (Django Pagination)
 export interface PaginatedResponse {
   count: number;
+  total_pages?: number;
+  current_page?: number;
   next: string | null;
   previous: string | null;
   results: Product[];
