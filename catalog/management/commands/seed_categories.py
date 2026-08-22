@@ -37,6 +37,9 @@ class Command(BaseCommand):
                     "Soins anti-âge",
                     "Soins anti-acné",
                     "Peelings visage",
+                    "Cosméceutique",
+                    "Éclat",
+                    "Vitamine C",
                 ],
                 "Masques": ["Masques visage", "Masques tissu", "Masques yeux"],
                 "Contour des Yeux": [
@@ -59,6 +62,7 @@ class Command(BaseCommand):
                     "Highlighter",
                     "Bases de maquillage",
                     "Sprays fixants",
+                    "Poudre & anti-cernes",
                 ],
                 "Yeux": [
                     "Mascara",

@@ -66,12 +66,12 @@ export interface HomeCategory {
 }
 
 export const popularCategories: HomeCategory[] = [
-  { id: "foundation", name: "Fond de teint", image: "/template06/categories/cat04.jpg", count: 15, bgColor: "#c5c0e9" },
-  { id: "concealer", name: "Anti-cernes", image: "/template06/categories/cat05.jpg", count: 13, bgColor: "#ebc6c0" },
-  { id: "serum", name: "Sérum", image: "/template06/categories/cat03.jpg", count: 16, bgColor: "#ebd8ca" },
-  { id: "moisturiser", name: "Hydratant", image: "/template06/categories/cat02.jpg", count: 15, bgColor: "#c1e5d7" },
-  { id: "creams", name: "Crèmes", image: "/template06/categories/cat01.jpg", count: 15, bgColor: "#b2dce8" },
-  { id: "vitamin-c", name: "Vitamine C", image: "/template06/categories/cat06.jpg", count: 8, bgColor: "#98c1dd" },
+  { id: "fond-de-teint", name: "Fond de teint", image: "/template06/categories/cat04.jpg", count: 15, bgColor: "#c5c0e9" },
+  { id: "correcteurs", name: "Anti-cernes", image: "/template06/categories/cat05.jpg", count: 13, bgColor: "#ebc6c0" },
+  { id: "serums-visage", name: "Sérum", image: "/template06/categories/cat03.jpg", count: 16, bgColor: "#ebd8ca" },
+  { id: "cremes-hydratantes", name: "Hydratant", image: "/template06/categories/cat02.jpg", count: 15, bgColor: "#c1e5d7" },
+  { id: "cremes-de-nuit", name: "Crèmes", image: "/template06/categories/cat01.jpg", count: 15, bgColor: "#b2dce8" },
+  { id: "vitamine-c", name: "Vitamine C", image: "/template06/categories/cat06.jpg", count: 8, bgColor: "#98c1dd" },
 ];
 
 export const departments = [

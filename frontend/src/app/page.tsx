@@ -8,10 +8,10 @@ import LatestNews from "../components/home/LatestNews";
 import { topSellingProducts, highlightProducts } from "../data/homeContent";
 
 const categoryTabs = [
-  { label: "Sérum", href: "/boutique?categories=serum" },
-  { label: "Fond de teint", href: "/boutique?categories=foundation" },
-  { label: "Anti-cernes", href: "/boutique?categories=concealer" },
-  { label: "Hydratant", href: "/boutique?categories=moisturiser" },
+  { label: "Sérum", href: "/boutique?categories=serums-visage" },
+  { label: "Fond de teint", href: "/boutique?categories=fond-de-teint" },
+  { label: "Anti-cernes", href: "/boutique?categories=correcteurs" },
+  { label: "Hydratant", href: "/boutique?categories=cremes-hydratantes" },
 ];
 
 const Index = () => {

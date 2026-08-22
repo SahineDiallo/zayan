@@ -22,9 +22,9 @@ export const navLinks: NavLink[] = [
         links: [
           { label: 'Soins du visage', href: '/boutique?categories=soins-du-visage' },
           { label: 'Maquillage', href: '/boutique?categories=maquillage' },
-          { label: 'Cheveux', href: '/boutique?categories=cheveux' },
+          { label: 'Cheveux', href: '/boutique?categories=produits-cheveux' },
           { label: 'Parfums', href: '/boutique?categories=parfums' },
-          { label: 'Corps & bain', href: '/boutique?categories=corps-bain' },
+          { label: 'Corps & bain', href: '/boutique?categories=bain-corps' },
         ],
       },
       {
@@ -54,18 +54,18 @@ export const navLinks: NavLink[] = [
       {
         heading: 'Soin du visage',
         links: [
-          { label: 'Poudre & anti-cernes', href: '/boutique?categories=powder-concealer' },
-          { label: 'Éclat', href: '/boutique?categories=brightening' },
-          { label: 'Vitamine C', href: '/boutique?categories=vitamin-c' },
-          { label: 'Hydratants', href: '/boutique?categories=moisturiser' },
+          { label: 'Poudre & anti-cernes', href: '/boutique?categories=poudre-anti-cernes' },
+          { label: 'Éclat', href: '/boutique?categories=eclat' },
+          { label: 'Vitamine C', href: '/boutique?categories=vitamine-c' },
+          { label: 'Hydratants', href: '/boutique?categories=cremes-hydratantes' },
         ],
       },
       {
         heading: 'Soin ciblé',
         links: [
-          { label: 'Crèmes', href: '/boutique?categories=creams' },
-          { label: 'Anti-cernes', href: '/boutique?categories=concealer' },
-          { label: 'Sérums', href: '/boutique?categories=serum' },
+          { label: 'Crèmes', href: '/boutique?categories=cremes-hydratantes' },
+          { label: 'Anti-cernes', href: '/boutique?categories=correcteurs' },
+          { label: 'Sérums', href: '/boutique?categories=serums-visage' },
         ],
       },
     ],
@@ -94,14 +94,14 @@ export const navLinks: NavLink[] = [
       {
         heading: 'Par catégorie',
         categoryItems: [
-          { label: 'Anti-cernes', href: '/boutique?categories=concealer', image: '/template/categories/cat-01.jpg' },
-          { label: 'Crèmes', href: '/boutique?categories=creams', image: '/template/categories/cat-02.jpg' },
-          { label: 'Sérum', href: '/boutique?categories=serum', image: '/template/categories/cat-03.jpg' },
-          { label: 'Hydratant', href: '/boutique?categories=moisturiser', image: '/template/categories/cat-04.jpg' },
-          { label: 'Exfoliant', href: '/boutique?categories=exfoliating', image: '/template/categories/cat-05.jpg' },
-          { label: 'Fond de teint', href: '/boutique?categories=foundation', image: '/template/categories/cat-06.jpg' },
-          { label: 'Cosméceutique', href: '/boutique?categories=cosmeceutical', image: '/template/categories/cat-07.jpg' },
-          { label: 'Crèmes de nuit', href: '/boutique?categories=night-creams', image: '/template/categories/cat-08.jpg' },
+          { label: 'Anti-cernes', href: '/boutique?categories=correcteurs', image: '/template/categories/cat-01.jpg' },
+          { label: 'Crèmes', href: '/boutique?categories=cremes-hydratantes', image: '/template/categories/cat-02.jpg' },
+          { label: 'Sérum', href: '/boutique?categories=serums-visage', image: '/template/categories/cat-03.jpg' },
+          { label: 'Hydratant', href: '/boutique?categories=cremes-hydratantes', image: '/template/categories/cat-04.jpg' },
+          { label: 'Exfoliant', href: '/boutique?categories=exfoliants', image: '/template/categories/cat-05.jpg' },
+          { label: 'Fond de teint', href: '/boutique?categories=fond-de-teint', image: '/template/categories/cat-06.jpg' },
+          { label: 'Cosméceutique', href: '/boutique?categories=cosmeceutique', image: '/template/categories/cat-07.jpg' },
+          { label: 'Crèmes de nuit', href: '/boutique?categories=cremes-de-nuit', image: '/template/categories/cat-08.jpg' },
         ],
       },
       {
