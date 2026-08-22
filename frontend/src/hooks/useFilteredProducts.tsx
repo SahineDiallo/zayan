@@ -12,6 +12,7 @@ export interface Filters {
   maxPrice: number;
   sortBy: 'featured' | 'price-asc' | 'price-desc' | 'newest' | 'rating';
   promo?: boolean;
+  vendor?: string;
 }
 
 interface ProductsResponse {
@@ -92,6 +93,10 @@ export function useProducts(
 
   if (activeFilters.promo) {
     apiFilters.promo = true;
+  }
+
+  if (activeFilters.vendor) {
+    apiFilters.vendor = activeFilters.vendor;
   }
 
   // ✅ Always create a valid cache key

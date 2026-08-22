@@ -87,6 +87,23 @@ class Vendor(TimeStampedModel):
         return self.name
 
 
+class VendorBanner(TimeStampedModel):
+    """Rotating hero images for a vendor's storefront — supplementary to the
+    single Vendor.banner field, which stays untouched as a fallback for
+    vendors who haven't uploaded any of these yet."""
+    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name="banners")
+    image = models.ImageField(upload_to="vendors/storefront_banners/")
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Bannière de boutique"
+        verbose_name_plural = "Bannières de boutique"
+        ordering = ["position", "created_at"]
+
+    def __str__(self):
+        return f"{self.vendor.name} — bannière {self.position}"
+
+
 class VendorStaffRole(models.TextChoices):
     OWNER = "OWNER", "Propriétaire"
     STAFF = "STAFF", "Employé"

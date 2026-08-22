@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import FeaturedProductCard from './FeaturedProductCard';
 import VendorContactStrip from './VendorContactStrip';
+import VendorBannerCarousel from './VendorBannerCarousel';
 import type { Vendor } from '@/src/hooks/useVendor';
 import { hasRealImage } from '@/src/lib/utils';
 
@@ -22,10 +23,10 @@ const StorefrontTemplateMinimal = ({ vendor }: { vendor: Vendor }) => {
         )}
       </section>
 
-      {hasRealImage(vendor.banner) && (
+      {(vendor.banners.length > 0 || hasRealImage(vendor.banner)) && (
         <section className="site-container px-4 mb-14">
           <div className="relative w-full h-[220px] md:h-[280px] rounded-[5px] overflow-hidden bg-[#f8f8f8]">
-            <Image src={vendor.banner} alt="" fill className="object-cover" />
+            <VendorBannerCarousel vendor={vendor} />
           </div>
         </section>
       )}

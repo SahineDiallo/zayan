@@ -8,6 +8,7 @@ import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { inputClass, labelClass } from '@/src/lib/formStyles';
 import FeaturedProductsPicker from '@/src/components/vendeur/FeaturedProductsPicker';
+import VendorBannerGallery from '@/src/components/vendeur/VendorBannerGallery';
 
 const TEMPLATES: { id: StorefrontTemplateId; name: string; description: string }[] = [
   { id: 'MINIMAL', name: 'Minimal', description: 'Centré, typographique, épuré.' },
@@ -163,6 +164,10 @@ const VendeurBoutiquePage = () => {
           {saving ? 'Enregistrement...' : 'Enregistrer'}
         </button>
       </form>
+
+      <div className="border border-[#e0e0e0] rounded-[5px] p-5">
+        <VendorBannerGallery vendorId={vendor.id} banners={vendor.banners} onChange={refresh} />
+      </div>
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import FeaturedProductCard from './FeaturedProductCard';
 import VendorContactStrip from './VendorContactStrip';
+import VendorBannerCarousel from './VendorBannerCarousel';
 import type { Vendor } from '@/src/hooks/useVendor';
 import { hasRealImage } from '@/src/lib/utils';
 
@@ -11,9 +12,7 @@ const StorefrontTemplateSplit = ({ vendor }: { vendor: Vendor }) => {
       <section className="site-container px-4 pt-8 pb-12">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
           <div className="relative h-[280px] lg:h-auto rounded-[5px] overflow-hidden bg-[#f8f8f8]">
-            {hasRealImage(vendor.banner) ? (
-              <Image src={vendor.banner} alt="" fill className="object-cover" />
-            ) : null}
+            <VendorBannerCarousel vendor={vendor} priority />
           </div>
 
           <div className="border border-[#e0e0e0] rounded-[5px] p-8 flex flex-col justify-center">

@@ -218,6 +218,7 @@ export interface ProductFilters {
   max_price?: number;
   ordering?: string;
   promo?: boolean;
+  vendor?: string;
   // Don't include category here - it's separate
 }
 
@@ -281,6 +282,11 @@ export const getProducts = async (
   // ✅ Promotions / discounted only
   if (filters.promo) {
     queryParams.append('promo', '1');
+  }
+
+  // ✅ Scope to one vendor's storefront catalog
+  if (filters.vendor) {
+    queryParams.append('vendor', filters.vendor);
   }
 
   const url = `${API_URL}/products/?${queryParams.toString()}`;

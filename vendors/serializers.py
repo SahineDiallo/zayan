@@ -7,13 +7,32 @@ from rest_framework import serializers
 # which nests a full VendorPublicSerializer and would recurse forever.
 from catalog.models import Product
 
-from .models import Vendor, VendorDeliveryZone
+from .models import Vendor, VendorDeliveryZone, VendorBanner
 
 
 class VendorDeliveryZoneSerializer(serializers.ModelSerializer):
     class Meta:
         model = VendorDeliveryZone
         fields = ["id", "zone_name", "fee"]
+
+
+class VendorBannerSerializer(serializers.ModelSerializer):
+    """Read-only shape nested into VendorPublicSerializer/VendorSelfSerializer."""
+
+    class Meta:
+        model = VendorBanner
+        fields = ["id", "image", "position"]
+
+
+class VendorBannerWriteSerializer(serializers.ModelSerializer):
+    """CRUD for a vendor's own storefront banners — `vendor` is write-only
+    input, ownership is enforced in the view (mirrors
+    VendorDeliveryZoneWriteSerializer's pattern exactly), not by trusting
+    this field alone."""
+
+    class Meta:
+        model = VendorBanner
+        fields = ["id", "vendor", "image", "position"]
 
 
 class FeaturedProductMiniSerializer(serializers.ModelSerializer):
@@ -38,6 +57,7 @@ class VendorPublicSerializer(serializers.ModelSerializer):
     """What buyers see: the unified catalog's vendor facet and shop pages."""
     delivery_zones = VendorDeliveryZoneSerializer(many=True, read_only=True)
     featured_products = FeaturedProductMiniSerializer(many=True, read_only=True)
+    banners = VendorBannerSerializer(many=True, read_only=True)
 
     class Meta:
         model = Vendor
@@ -45,7 +65,7 @@ class VendorPublicSerializer(serializers.ModelSerializer):
             "id", "name", "slug", "logo", "banner", "description",
             "phone", "whatsapp_number", "wave_number", "default_delivery_fee", "delivery_zones",
             "storefront_template", "storefront_headline", "storefront_subheadline",
-            "featured_products",
+            "featured_products", "banners",
         ]
 
 
@@ -57,6 +77,7 @@ class VendorSelfSerializer(serializers.ModelSerializer):
         source="featured_products", queryset=Product.objects.all(),
         many=True, write_only=True, required=False,
     )
+    banners = VendorBannerSerializer(many=True, read_only=True)
 
     class Meta:
         model = Vendor
@@ -66,7 +87,7 @@ class VendorSelfSerializer(serializers.ModelSerializer):
             "default_delivery_fee", "is_active", "delivery_zones",
             "status", "rejection_reason", "commission_rate",
             "storefront_template", "storefront_headline", "storefront_subheadline",
-            "featured_products", "featured_product_ids",
+            "featured_products", "featured_product_ids", "banners",
             "created_at", "updated_at",
         ]
         read_only_fields = ["slug", "status", "rejection_reason", "commission_rate", "created_at", "updated_at"]

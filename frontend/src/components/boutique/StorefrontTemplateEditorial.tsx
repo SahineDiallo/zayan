@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import FeaturedProductCard from './FeaturedProductCard';
 import VendorContactStrip from './VendorContactStrip';
+import VendorBannerCarousel from './VendorBannerCarousel';
 import type { Vendor } from '@/src/hooks/useVendor';
 import { hasRealImage } from '@/src/lib/utils';
 
@@ -9,9 +10,9 @@ const StorefrontTemplateEditorial = ({ vendor }: { vendor: Vendor }) => {
     <div>
       {/* Hero — full-bleed magazine banner with overlaid logo + headline */}
       <section className="relative w-full h-[320px] md:h-[440px] bg-[#f8f8f8] overflow-hidden">
-        {hasRealImage(vendor.banner) && (
-          <Image src={vendor.banner} alt="" fill priority className="object-cover" />
-        )}
+        <div className="absolute inset-0">
+          <VendorBannerCarousel vendor={vendor} priority />
+        </div>
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
         <div className="absolute inset-0 flex items-end">
           <div className="site-container px-4 pb-8 flex items-center gap-4">

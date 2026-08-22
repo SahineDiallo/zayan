@@ -3,14 +3,15 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
-from .models import Vendor, VendorDeliveryZone, VendorStaff, VendorStaffRole
+from .models import Vendor, VendorBanner, VendorDeliveryZone, VendorStaff, VendorStaffRole
 from .permissions import IsVendorStaffOrReadOnly
 from .serializers import (
     VendorApplicationSerializer,
+    VendorBannerWriteSerializer,
     VendorDeliveryZoneWriteSerializer,
     VendorPublicSerializer,
     VendorSelfSerializer,
@@ -99,6 +100,42 @@ class VendorDeliveryZoneViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         vendor = get_object_or_404(Vendor, pk=self.request.data.get("vendor"))
         self._check_vendor_ownership(vendor)
+        serializer.save(vendor=vendor)
+
+    def perform_update(self, serializer):
+        self._check_vendor_ownership(serializer.instance.vendor)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._check_vendor_ownership(instance.vendor)
+        instance.delete()
+
+
+class VendorBannerViewSet(viewsets.ModelViewSet):
+    """A vendor's own storefront hero banners — capped at 5, mirroring the
+    ProductVideo cap for the same "supplementary media list" role."""
+
+    MAX_BANNERS_PER_VENDOR = 5
+    serializer_class = VendorBannerWriteSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff:
+            return VendorBanner.objects.all()
+        return VendorBanner.objects.filter(vendor__staff__user=user)
+
+    def _check_vendor_ownership(self, vendor):
+        user = self.request.user
+        if user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists():
+            return
+        raise PermissionDenied("Vous n'êtes pas autorisé à modifier cette boutique.")
+
+    def perform_create(self, serializer):
+        vendor = get_object_or_404(Vendor, pk=self.request.data.get("vendor"))
+        self._check_vendor_ownership(vendor)
+        if vendor.banners.count() >= self.MAX_BANNERS_PER_VENDOR:
+            raise ValidationError(f"Maximum {self.MAX_BANNERS_PER_VENDOR} bannières par boutique.")
         serializer.save(vendor=vendor)
 
     def perform_update(self, serializer):

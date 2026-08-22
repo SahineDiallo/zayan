@@ -262,6 +262,13 @@ class ProductViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(is_active=True)
 
         # ============================================
+        # 0b. VENDOR FILTER (for a vendor's public storefront catalog)
+        # ============================================
+        vendor_slug = self.request.query_params.get('vendor')
+        if vendor_slug:
+            queryset = queryset.filter(vendor__slug=vendor_slug)
+
+        # ============================================
         # 1. BASE CATEGORY FILTER (from URL)
         # ============================================
         base_category_slug = self.request.query_params.get('category')

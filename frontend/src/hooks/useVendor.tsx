@@ -20,6 +20,12 @@ export interface FeaturedProductMini {
   min_price: number | string | null;
 }
 
+export interface VendorBannerMini {
+  id: string;
+  image: string;
+  position: number;
+}
+
 export interface Vendor {
   id: string;
   name: string;
@@ -41,6 +47,7 @@ export interface Vendor {
   storefront_headline: string;
   storefront_subheadline: string;
   featured_products: FeaturedProductMini[];
+  banners: VendorBannerMini[];
   created_at: string;
   updated_at: string;
 }

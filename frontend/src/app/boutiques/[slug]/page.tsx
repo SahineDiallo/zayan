@@ -6,6 +6,7 @@ import { useVendorStorefront } from '@/src/hooks/useVendorStorefront';
 import StorefrontTemplateMinimal from '@/src/components/boutique/StorefrontTemplateMinimal';
 import StorefrontTemplateSplit from '@/src/components/boutique/StorefrontTemplateSplit';
 import StorefrontTemplateEditorial from '@/src/components/boutique/StorefrontTemplateEditorial';
+import VendorProductCatalog from '@/src/components/boutique/VendorProductCatalog';
 
 const VendorStorefrontPage = () => {
   const params = useParams();
@@ -57,14 +58,18 @@ const VendorStorefrontPage = () => {
     );
   }
 
-  switch (vendor.storefront_template) {
-    case 'SPLIT':
-      return <StorefrontTemplateSplit vendor={vendor} />;
-    case 'EDITORIAL':
-      return <StorefrontTemplateEditorial vendor={vendor} />;
-    default:
-      return <StorefrontTemplateMinimal vendor={vendor} />;
-  }
+  return (
+    <div>
+      {vendor.storefront_template === 'SPLIT' ? (
+        <StorefrontTemplateSplit vendor={vendor} />
+      ) : vendor.storefront_template === 'EDITORIAL' ? (
+        <StorefrontTemplateEditorial vendor={vendor} />
+      ) : (
+        <StorefrontTemplateMinimal vendor={vendor} />
+      )}
+      <VendorProductCatalog vendorSlug={vendor.slug} />
+    </div>
+  );
 };
 
 export default VendorStorefrontPage;
