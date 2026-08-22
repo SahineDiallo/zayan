@@ -870,6 +870,88 @@ class OrderViewSet(viewsets.ModelViewSet):
             return self.get_paginated_response(serializer.data)
         return Response(serializer.data)
 
+    @staticmethod
+    def _period_metrics(items):
+        """Aggregate one OrderItem queryset (already vendor- and date-scoped)
+        into the dashboard's KPI set. Shared by the current-period and
+        previous-period (trend comparison) computations below."""
+        total_orders = items.values('order_id').distinct().count()
+        total_revenue = items.aggregate(total=Sum('line_total'))['total'] or 0
+        pending_orders = items.filter(status=OrderStatus.PENDING).values('order_id').distinct().count()
+        average_order_value = (total_revenue / total_orders) if total_orders else 0
+
+        # Guest checkout is the norm here, so customer_phone (required at
+        # order creation) is the only reliable per-customer identifier. Known
+        # limitation: the same person using two phone numbers counts twice —
+        # not fixable without a real customer-identity system, out of scope.
+        total_customers = (
+            items.exclude(order__customer_phone='')
+            .values('order__customer_phone').distinct().count()
+        )
+
+        total_returns = (
+            items.filter(status=OrderStatus.REFUNDED).aggregate(total=Sum('line_total'))['total'] or 0
+        )
+
+        # Order.discount/tax/shipping_cost are whole-order fields, but one
+        # Order can span multiple vendors — so give this vendor a
+        # proportional share of each, based on its share of that order's
+        # subtotal. Two queries total, independent of vendor count per order.
+        vendor_totals = items.values('order_id').annotate(vendor_line_total=Sum('line_total'))
+        vendor_line_total_by_order = {r['order_id']: r['vendor_line_total'] for r in vendor_totals}
+        order_financials = Order.objects.filter(id__in=vendor_line_total_by_order.keys()).values(
+            'id', 'subtotal', 'discount', 'tax', 'shipping_cost'
+        )
+        total_discounts = total_tax = total_shipping = 0
+        for row in order_financials:
+            subtotal = row['subtotal']
+            if not subtotal:
+                continue
+            share = vendor_line_total_by_order[row['id']] / subtotal
+            total_discounts += row['discount'] * share
+            total_tax += row['tax'] * share
+            total_shipping += row['shipping_cost'] * share
+
+        status_breakdown = [
+            {
+                'status': row['status'],
+                'status_display': OrderStatus(row['status']).label,
+                'count': row['count'],
+            }
+            for row in items.values('status').annotate(count=Count('id')).order_by('status')
+        ]
+
+        return {
+            'total_orders': total_orders,
+            'total_revenue': total_revenue,
+            'pending_orders': pending_orders,
+            'average_order_value': average_order_value,
+            'total_customers': total_customers,
+            'total_discounts': total_discounts,
+            'total_tax': total_tax,
+            'total_shipping': total_shipping,
+            'total_returns': total_returns,
+            'status_breakdown': status_breakdown,
+        }
+
+    @staticmethod
+    def _change_pct(current, previous):
+        if not previous:
+            return None
+        return round((current - previous) / previous * 100, 1)
+
+    @staticmethod
+    def _capped_breakdown(rows, key, limit=8):
+        top = rows[:limit]
+        rest = rows[limit:]
+        result = [
+            {'label': row[key] or 'Non renseigné', 'revenue': row['revenue']}
+            for row in top
+        ]
+        if rest:
+            result.append({'label': 'Autres', 'revenue': sum(row['revenue'] for row in rest)})
+        return result
+
     @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
     def stats(self, request):
         """Vendor-scoped order/sales stats for the dashboard. An Order can span
@@ -900,39 +982,57 @@ class OrderViewSet(viewsets.ModelViewSet):
                     days = 30
                 start_date = today - timedelta(days=max(days, 1) - 1)
 
-        items = OrderItem.objects.filter(
+        base_items = OrderItem.objects.filter(
             product__vendor_id__in=vendor_ids
         ).exclude(status=OrderStatus.CANCELLED)
-        if not all_time:
-            items = items.filter(
+
+        if all_time:
+            items = base_items
+        else:
+            items = base_items.filter(
                 order__created_at__date__gte=start_date,
                 order__created_at__date__lte=end_date,
             )
 
-        total_orders = items.values('order_id').distinct().count()
-        total_revenue = items.aggregate(total=Sum('line_total'))['total'] or 0
-        pending_orders = items.filter(status=OrderStatus.PENDING).values('order_id').distinct().count()
-        average_order_value = (total_revenue / total_orders) if total_orders else 0
+        metrics = self._period_metrics(items)
 
-        status_breakdown = [
-            {
-                'status': row['status'],
-                'status_display': OrderStatus(row['status']).label,
-                'count': row['count'],
+        trends = None
+        if not all_time:
+            length_days = (end_date - start_date).days + 1
+            prev_end = start_date - timedelta(days=1)
+            prev_start = prev_end - timedelta(days=length_days - 1)
+            prev_items = base_items.filter(
+                order__created_at__date__gte=prev_start,
+                order__created_at__date__lte=prev_end,
+            )
+            prev_metrics = self._period_metrics(prev_items)
+            trends = {
+                key: {'change_pct': self._change_pct(metrics[key], prev_metrics[key])}
+                for key in (
+                    'total_orders', 'total_revenue', 'average_order_value', 'total_customers',
+                    'total_discounts', 'total_tax', 'total_returns', 'total_shipping',
+                )
             }
-            for row in items.values('status').annotate(count=Count('id')).order_by('status')
-        ]
 
         daily_rows = {
             row['day']: row
             for row in items.annotate(day=TruncDate('order__created_at'))
                 .values('day')
-                .annotate(order_count=Count('order_id', distinct=True), revenue=Sum('line_total'))
+                .annotate(
+                    order_count=Count('order_id', distinct=True),
+                    revenue=Sum('line_total'),
+                    customer_count=Count('order__customer_phone', distinct=True),
+                )
                 .order_by('day')
         }
         if all_time:
             daily = [
-                {'date': day.isoformat(), 'order_count': row['order_count'], 'revenue': row['revenue']}
+                {
+                    'date': day.isoformat(),
+                    'order_count': row['order_count'],
+                    'revenue': row['revenue'],
+                    'customer_count': row['customer_count'],
+                }
                 for day, row in sorted(daily_rows.items())
             ]
             real_dates = list(daily_rows.keys())
@@ -947,20 +1047,35 @@ class OrderViewSet(viewsets.ModelViewSet):
                     'date': cursor.isoformat(),
                     'order_count': row['order_count'] if row else 0,
                     'revenue': row['revenue'] if row else 0,
+                    'customer_count': row['customer_count'] if row else 0,
                 })
                 cursor += timedelta(days=1)
             response_start = start_date.isoformat()
             response_end = end_date.isoformat()
 
+        by_quartier = self._capped_breakdown(
+            list(
+                items.values('order__shipping_quartier')
+                .annotate(revenue=Sum('line_total')).order_by('-revenue')
+            ),
+            'order__shipping_quartier',
+        )
+        by_category = self._capped_breakdown(
+            list(
+                items.values('product__category__name')
+                .annotate(revenue=Sum('line_total')).order_by('-revenue')
+            ),
+            'product__category__name',
+        )
+
         return Response({
             'start_date': response_start,
             'end_date': response_end,
-            'total_orders': total_orders,
-            'total_revenue': total_revenue,
-            'pending_orders': pending_orders,
-            'average_order_value': average_order_value,
-            'status_breakdown': status_breakdown,
+            **metrics,
             'daily': daily,
+            'by_quartier': by_quartier,
+            'by_category': by_category,
+            'trends': trends,
         })
 
     @transaction.atomic

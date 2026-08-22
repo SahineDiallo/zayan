@@ -159,6 +159,27 @@ export interface VendorDailyStat {
   date: string;
   order_count: number;
   revenue: number;
+  customer_count: number;
+}
+
+export interface VendorDimensionSlice {
+  label: string;
+  revenue: number;
+}
+
+export interface VendorTrendEntry {
+  change_pct: number | null;
+}
+
+export interface VendorTrends {
+  total_orders: VendorTrendEntry;
+  total_revenue: VendorTrendEntry;
+  average_order_value: VendorTrendEntry;
+  total_customers: VendorTrendEntry;
+  total_discounts: VendorTrendEntry;
+  total_tax: VendorTrendEntry;
+  total_returns: VendorTrendEntry;
+  total_shipping: VendorTrendEntry;
 }
 
 export interface VendorStats {
@@ -168,8 +189,16 @@ export interface VendorStats {
   total_revenue: number;
   pending_orders: number;
   average_order_value: number;
+  total_customers: number;
+  total_discounts: number;
+  total_tax: number;
+  total_shipping: number;
+  total_returns: number;
   status_breakdown: VendorStatusBreakdownEntry[];
   daily: VendorDailyStat[];
+  by_quartier: VendorDimensionSlice[];
+  by_category: VendorDimensionSlice[];
+  trends: VendorTrends | null;
 }
 
 export type VendorStatsRange = '7' | '30' | '90' | 'all';

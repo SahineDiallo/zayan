@@ -137,7 +137,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
       <PageHeader title={vendor.name} />
 
       <section className="py-8 md:py-10">
-        <div className="container mx-auto px-4 grid grid-cols-1 md:grid-cols-[220px_1fr] gap-8">
+        <div className="site-container px-4 grid grid-cols-1 md:grid-cols-[220px_1fr] gap-8">
           <nav className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible border-b md:border-b-0 md:border-r border-[#e0e0e0] pb-2 md:pb-0 md:pr-4">
             {navItems.map((item) => {
               const active = item.exact ? pathname === item.href : pathname?.startsWith(item.href);

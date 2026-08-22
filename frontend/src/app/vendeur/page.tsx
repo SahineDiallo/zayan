@@ -1,12 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, Clock, Settings, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, XCircle } from 'lucide-react';
 import { useVendor, type VendorStatus } from '@/src/hooks/useVendor';
 import { useVendorStats } from '@/src/hooks/useVendorStats';
-import VendorStatsCards from '@/src/components/vendeur/VendorStatsCards';
+import VendorStatsCards, { VendorSecondaryStatsCards } from '@/src/components/vendeur/VendorStatsCards';
 import VendorStatsCharts from '@/src/components/vendeur/VendorStatsCharts';
 import type { VendorStatsRange } from '@/src/lib/api';
 
@@ -64,52 +62,9 @@ const VendeurOverviewPage = () => {
         </div>
       </div>
 
-      <div className="border border-[#e0e0e0] rounded-[5px] p-5">
-        <div className="flex items-center gap-4">
-          <div className="relative w-16 h-16 rounded-full overflow-hidden bg-[#f8f8f8] shrink-0">
-            {vendor.logo ? (
-              <Image src={vendor.logo} alt={vendor.name} fill className="object-cover" />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-body text-lg font-semibold">
-                {vendor.name.charAt(0).toUpperCase()}
-              </div>
-            )}
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold text-foreground truncate">{vendor.name}</h2>
-            <p className="text-sm text-body line-clamp-2">{vendor.description}</p>
-          </div>
-        </div>
-
-        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5 pt-5 border-t border-[#eee] text-sm">
-          <div>
-            <dt className="text-body">Téléphone</dt>
-            <dd className="text-foreground font-medium">{vendor.phone || '—'}</dd>
-          </div>
-          <div>
-            <dt className="text-body">E-mail</dt>
-            <dd className="text-foreground font-medium">{vendor.email || '—'}</dd>
-          </div>
-          <div>
-            <dt className="text-body">Numéro Wave</dt>
-            <dd className="text-foreground font-medium">{vendor.wave_number || '—'}</dd>
-          </div>
-          <div>
-            <dt className="text-body">Numéro WhatsApp</dt>
-            <dd className="text-foreground font-medium">{vendor.whatsapp_number || '—'}</dd>
-          </div>
-        </dl>
-
-        <Link
-          href="/vendeur/parametres"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline mt-5"
-        >
-          <Settings className="w-4 h-4" />
-          Modifier les informations de la boutique
-        </Link>
-      </div>
-
       <VendorStatsCards stats={stats} isLoading={statsLoading} />
+
+      <VendorSecondaryStatsCards stats={stats} isLoading={statsLoading} />
 
       <VendorStatsCharts stats={stats} range={range} onRangeChange={setRange} isLoading={statsLoading} />
     </div>
