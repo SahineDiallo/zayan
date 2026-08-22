@@ -1,0 +1,170 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { CheckCircle2, ExternalLink } from 'lucide-react';
+import { useVendor, type StorefrontTemplateId } from '@/src/hooks/useVendor';
+import { apiClient } from '@/src/lib/apiClient';
+import { extractErrorMessage } from '@/src/lib/errors';
+import { inputClass, labelClass } from '@/src/lib/formStyles';
+import FeaturedProductsPicker from '@/src/components/vendeur/FeaturedProductsPicker';
+
+const TEMPLATES: { id: StorefrontTemplateId; name: string; description: string }[] = [
+  { id: 'MINIMAL', name: 'Minimal', description: 'Centré, typographique, épuré.' },
+  { id: 'SPLIT', name: 'Duo', description: 'Bannière et informations côte à côte.' },
+  { id: 'EDITORIAL', name: 'Éditorial', description: 'Grande bannière façon magazine.' },
+];
+
+const VendeurBoutiquePage = () => {
+  const { vendor, refresh } = useVendor();
+
+  const [template, setTemplate] = useState<StorefrontTemplateId>('MINIMAL');
+  const [headline, setHeadline] = useState('');
+  const [subheadline, setSubheadline] = useState('');
+  const [featuredIds, setFeaturedIds] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!vendor) return;
+    setTemplate(vendor.storefront_template);
+    setHeadline(vendor.storefront_headline);
+    setSubheadline(vendor.storefront_subheadline);
+    setFeaturedIds(vendor.featured_products.map((p) => p.pkId));
+  }, [vendor]);
+
+  if (!vendor) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSaved(false);
+    setSaving(true);
+    try {
+      await apiClient.patch(`/vendors/${vendor.slug}/`, {
+        storefront_template: template,
+        storefront_headline: headline,
+        storefront_subheadline: subheadline,
+        featured_product_ids: featuredIds,
+      });
+      await refresh();
+      setSaved(true);
+    } catch (err) {
+      setError(extractErrorMessage(err, "Une erreur est survenue lors de l'enregistrement."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div>
+          <h2 className="text-lg font-bold text-foreground">Ma boutique</h2>
+          <p className="text-sm text-body mt-1">
+            Personnalisez la page publique de votre boutique.
+          </p>
+        </div>
+        {vendor.status === 'APPROVED' && (
+          <Link
+            href={`/boutiques/${vendor.slug}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+          >
+            Voir la boutique
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        )}
+      </div>
+
+      {vendor.status !== 'APPROVED' && (
+        <p className="text-sm text-body bg-[#f8f8f8] border border-[#e0e0e0] rounded-[5px] px-4 py-3">
+          Votre boutique n&apos;est pas encore approuvée — cette page ne sera visible publiquement qu&apos;une fois votre boutique approuvée.
+        </p>
+      )}
+
+      <form onSubmit={handleSubmit} className="border border-[#e0e0e0] rounded-[5px] p-5 space-y-5">
+        {error && (
+          <p className="text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">{error}</p>
+        )}
+        {saved && (
+          <p className="flex items-center gap-1.5 text-sm text-[#27ae60] bg-[#27ae60]/10 border border-[#27ae60]/30 rounded-[3px] px-3 py-2">
+            <CheckCircle2 className="w-4 h-4" />
+            Modifications enregistrées.
+          </p>
+        )}
+
+        {/* Template picker */}
+        <div>
+          <label className={labelClass}>Modèle</label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {TEMPLATES.map((t) => {
+              const active = template === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTemplate(t.id)}
+                  className={`text-left border rounded-[5px] p-3.5 transition-colors ${
+                    active ? 'border-primary bg-primary/5' : 'border-[#e0e0e0] hover:border-primary/50'
+                  }`}
+                >
+                  <p className="text-sm font-semibold text-foreground">{t.name}</p>
+                  <p className="text-xs text-body mt-1">{t.description}</p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Headline / subheadline */}
+        <div>
+          <label htmlFor="storefront-headline" className={labelClass}>
+            Titre <span className="text-body font-normal">(optionnel — le nom de la boutique est utilisé par défaut)</span>
+          </label>
+          <input
+            id="storefront-headline"
+            type="text"
+            value={headline}
+            onChange={(e) => setHeadline(e.target.value)}
+            placeholder={vendor.name}
+            className={inputClass}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="storefront-subheadline" className={labelClass}>
+            Sous-titre <span className="text-body font-normal">(optionnel)</span>
+          </label>
+          <input
+            id="storefront-subheadline"
+            type="text"
+            value={subheadline}
+            onChange={(e) => setSubheadline(e.target.value)}
+            placeholder="Ex : Cosmétiques naturels faits à Dakar"
+            className={inputClass}
+          />
+        </div>
+
+        {/* Featured products */}
+        <FeaturedProductsPicker
+          value={featuredIds}
+          onChange={setFeaturedIds}
+          vendorSlug={vendor.slug}
+        />
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-[5px] disabled:opacity-60"
+        >
+          {saving ? 'Enregistrement...' : 'Enregistrer'}
+        </button>
+      </form>
+    </div>
+  );
+};
+
+export default VendeurBoutiquePage;

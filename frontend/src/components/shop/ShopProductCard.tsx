@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Heart } from 'lucide-react';
 import { useCart } from '@/src/hooks/useCart';
 import { hasRealImage } from '@/src/lib/utils';
@@ -14,6 +15,7 @@ interface ShopProductCardProps {
 
 const ShopProductCard = ({ product }: ShopProductCardProps) => {
   const { addToCart, isAddingItem } = useCart();
+  const router = useRouter();
   const [wishlisted, setWishlisted] = useState(false);
   const [adding, setAdding] = useState(false);
 
@@ -96,7 +98,17 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
       </div>
       <div className="relative p-3 pb-14 overflow-hidden">
         {product.vendor && (
-          <span className="block text-xs text-body uppercase tracking-wide mb-1">{product.vendor.name}</span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              router.push(`/boutiques/${product.vendor!.slug}`);
+            }}
+            className="block text-xs text-body uppercase tracking-wide mb-1 hover:text-primary transition-colors relative z-10"
+          >
+            {product.vendor.name}
+          </button>
         )}
         <h3 className="text-sm font-medium text-foreground line-clamp-2 min-h-10 group-hover:text-primary transition-colors">
           {product.name}

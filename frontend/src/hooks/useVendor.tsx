@@ -10,6 +10,16 @@ export interface VendorDeliveryZone {
   fee: string;
 }
 
+export type StorefrontTemplateId = 'MINIMAL' | 'SPLIT' | 'EDITORIAL';
+
+export interface FeaturedProductMini {
+  pkId: string;
+  name: string;
+  slug: string;
+  image: string | null;
+  min_price: number | string | null;
+}
+
 export interface Vendor {
   id: string;
   name: string;
@@ -27,6 +37,10 @@ export interface Vendor {
   status: VendorStatus;
   rejection_reason: string;
   commission_rate: string | null;
+  storefront_template: StorefrontTemplateId;
+  storefront_headline: string;
+  storefront_subheadline: string;
+  featured_products: FeaturedProductMini[];
   created_at: string;
   updated_at: string;
 }

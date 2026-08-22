@@ -13,6 +13,12 @@ class VendorStatus(models.TextChoices):
     SUSPENDED = "SUSPENDED", "Suspendue"
 
 
+class StorefrontTemplate(models.TextChoices):
+    MINIMAL = "MINIMAL", "Minimal"
+    SPLIT = "SPLIT", "Duo"
+    EDITORIAL = "EDITORIAL", "Éditorial"
+
+
 class Vendor(TimeStampedModel):
     name = models.CharField(
         max_length=150,
@@ -23,6 +29,17 @@ class Vendor(TimeStampedModel):
     logo = models.ImageField(upload_to="vendors/logos/", blank=True, null=True)
     banner = models.ImageField(upload_to="vendors/banners/", blank=True, null=True)
     description = models.TextField(blank=True)
+
+    # Public storefront (/boutiques/{slug}) customization — fixed slots only,
+    # no per-section reordering; see StorefrontTemplate for the 3 layouts.
+    storefront_template = models.CharField(
+        max_length=20, choices=StorefrontTemplate.choices, default=StorefrontTemplate.MINIMAL
+    )
+    storefront_headline = models.CharField(max_length=120, blank=True)
+    storefront_subheadline = models.CharField(max_length=200, blank=True)
+    featured_products = models.ManyToManyField(
+        "catalog.Product", blank=True, related_name="featured_in_vendors"
+    )
 
     phone = models.CharField(max_length=20, blank=True, validators=[senegal_phone_validator])
     email = models.EmailField(blank=True)

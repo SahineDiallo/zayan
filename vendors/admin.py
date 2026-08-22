@@ -25,6 +25,7 @@ class VendorAdmin(admin.ModelAdmin):
     inlines = [VendorStaffInline, VendorDeliveryZoneInline]
     actions = ["approve_vendors", "reject_vendors", "suspend_vendors"]
     prepopulated_fields = {"slug": ("name",)}
+    filter_horizontal = ["featured_products"]
 
     @display(description="Statut")
     def status_badge(self, obj):

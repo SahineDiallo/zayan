@@ -336,6 +336,17 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail> {
   return data;
 }
 
+export async function getVendorStorefront(slug: string): Promise<Vendor> {
+  const url = `${API_URL}/vendors/${slug}/`;
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch vendor: ${response.status}`);
+  }
+
+  return response.json();
+}
+
 export interface CartItem {
   pkId: string;
   product: {
