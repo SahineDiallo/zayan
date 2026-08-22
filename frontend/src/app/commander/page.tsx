@@ -8,7 +8,6 @@ import {
   ArrowLeft, ChevronRight, Loader2, AlertCircle,
   CreditCard, Smartphone, X, CheckCircle, Package,
 } from 'lucide-react';
-import { Button } from '@/src/components/ui/button';
 import Select from '@/src/components/ui/select';
 import PaymentTrustBadges from '@/src/components/PaymentTrustBadges';
 import { useCart } from '@/src/hooks/useCart';
@@ -138,10 +137,11 @@ function PaymentModal({
             })}
           </div>
 
-          <Button
+          <button
+            type="button"
             onClick={() => onSubmit(selectedMethod)}
             disabled={isSubmitting}
-            className="w-full h-12 text-base font-semibold"
+            className="w-full h-12 flex items-center justify-center bg-primary hover:bg-primary-dark transition-colors text-white text-base font-semibold rounded-[5px] disabled:opacity-60"
           >
             {isSubmitting ? (
               <>
@@ -151,7 +151,7 @@ function PaymentModal({
             ) : (
               'Confirmer la commande'
             )}
-          </Button>
+          </button>
         </motion.div>
       </div>
     </AnimatePresence>
@@ -181,12 +181,11 @@ function OrderReview() {
                     <Package className="w-4 h-4 text-body/30" />
                   </div>
                 )}
-                <span className="absolute -top-1.5 -right-1.5 w-4.5 h-4.5 bg-body text-white text-[10px] font-semibold rounded-full flex items-center justify-center">
-                  {item.quantity}
-                </span>
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-foreground line-clamp-1">{item.name}</p>
+                <p className="text-sm text-foreground line-clamp-1">
+                  {item.name} <span className="text-body">× {item.quantity}</span>
+                </p>
                 {item.variant_display && (
                   <p className="text-xs text-body">{item.variant_display}</p>
                 )}
@@ -500,13 +499,13 @@ export default function CheckoutPage() {
               </div>
 
               {/* Continue button */}
-              <Button
+              <button
+                type="button"
                 onClick={handleContinue}
-                size="lg"
-                className="w-full h-12 text-base font-semibold mt-4"
+                className="w-full h-12 bg-primary hover:bg-primary-dark transition-colors text-white text-base font-semibold rounded-[5px] mt-4"
               >
                 Continuer
-              </Button>
+              </button>
             </div>
 
             {/* Order review */}

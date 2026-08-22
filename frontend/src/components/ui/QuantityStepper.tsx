@@ -17,7 +17,7 @@ const QuantityStepper = ({ value, onChange, min = 1, max = 99, disabled, size = 
   const labelClass = size === 'lg' ? 'w-10' : 'w-9';
 
   return (
-    <div className="flex items-center border border-[#e0e0e0] rounded-lg overflow-hidden shrink-0">
+    <div className="inline-flex items-center border border-[#e0e0e0] rounded-lg overflow-hidden shrink-0">
       <button
         type="button"
         onClick={() => onChange(Math.max(min, value - 1))}
