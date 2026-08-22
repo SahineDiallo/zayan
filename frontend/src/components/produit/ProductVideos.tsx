@@ -1,3 +1,7 @@
+'use client';
+
+import { useState } from 'react';
+import { Play } from 'lucide-react';
 import type { ProductVideo } from '@/src/lib/api';
 
 interface ProductVideosProps {
@@ -13,38 +17,54 @@ const ProductVideos = ({ videos }: ProductVideosProps) => {
     .map((video) => ({ video, videoId: extractTikTokVideoId(video.tiktok_url) }))
     .filter((v): v is { video: ProductVideo; videoId: string } => Boolean(v.videoId));
 
+  const [activeId, setActiveId] = useState<string | null>(withIds[0]?.video.pkId ?? null);
+
   if (withIds.length === 0) return null;
 
   return (
     <section className="border-t border-[#eee] py-10 md:py-14">
       <h2 className="site-container px-4 text-2xl md:text-3xl font-bold text-foreground mb-6">Vidéos</h2>
 
-      {/* Desktop / tablet: a wrapped row of fixed-size players. No autoplay
-          here — several videos can be on screen at once in this layout, and
-          having them all start streaming simultaneously on page load is both
-          bad UX (a wall of noise) and the likely reason TikTok's embed
-          endpoint started throttling this site during testing (every
-          embed fires a real request to TikTok the moment it mounts).
-          loading="lazy" additionally defers that request until each player
-          actually scrolls near the viewport instead of all firing at once. */}
-      <div className="hidden md:flex site-container px-4 flex-wrap justify-center gap-6">
-        {withIds.map(({ video, videoId }) => (
-          <iframe
-            key={video.pkId}
-            src={`https://www.tiktok.com/embed/v2/${videoId}`}
-            loading="lazy"
-            // scrolling="no" is what actually hides the caption/action-bar
-            // area below the video: the iframe's own document is taller than
-            // its visible box, and without this a viewer can scroll inside
-            // the embed (mouse wheel while hovering it) to reveal it.
-            scrolling="no"
-            className="border-0 rounded-lg"
-            style={{ width: 325, height: 578, maxWidth: '100%' }}
-            allow="encrypted-media; picture-in-picture"
-            allowFullScreen
-            title={`Vidéo TikTok ${video.position + 1}`}
-          />
-        ))}
+      {/* Desktop / tablet: restyled from the original site's "Résultats Réels"
+          section — one active card, full-size and playing, the rest smaller
+          and dimmed; click one to make it active. Only the active card
+          autoplays (others load lazily, muted, no autoplay) — a wall of
+          simultaneously-streaming embeds is both bad UX and the likely
+          reason TikTok's embed endpoint throttled this site during testing. */}
+      <div className="hidden md:flex site-container px-4 items-center justify-center gap-4 overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {withIds.map(({ video, videoId }) => {
+          const isActive = activeId === video.pkId;
+          return (
+            <div
+              key={video.pkId}
+              className={`relative shrink-0 rounded-2xl overflow-hidden bg-foreground shadow-xl transition-all duration-500 ease-in-out aspect-[325/578] ${
+                isActive ? 'w-[300px] z-10' : 'w-[180px] opacity-60 grayscale hover:opacity-100'
+              }`}
+            >
+              <iframe
+                src={`https://www.tiktok.com/embed/v2/${videoId}?autoplay=${isActive ? 1 : 0}&muted=1`}
+                loading="lazy"
+                scrolling="no"
+                className={`w-full h-full border-0 ${isActive ? '' : 'pointer-events-none'}`}
+                allow="autoplay; encrypted-media; picture-in-picture"
+                allowFullScreen
+                title={`Vidéo TikTok ${video.position + 1}`}
+              />
+              {!isActive && (
+                <button
+                  type="button"
+                  onClick={() => setActiveId(video.pkId)}
+                  aria-label="Lire cette vidéo"
+                  className="absolute inset-0 flex items-center justify-center bg-black/10 hover:bg-black/5 transition-colors"
+                >
+                  <span className="w-12 h-12 rounded-full bg-white/90 flex items-center justify-center backdrop-blur-md">
+                    <Play className="w-5 h-5 text-foreground ml-0.5" />
+                  </span>
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {/* Mobile: TikTok-style vertical snap-scroll — one full-bleed video per
