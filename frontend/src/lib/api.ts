@@ -371,18 +371,6 @@ export const getProducts = async (
   return data;
 };
 
-/**
- * Helper to fetch initial home products (Best Sellers)
- */
-export async function getHomeProducts(): Promise<PaginatedResponse> {
-  // Assuming your backend has a query param for best sellers
-  // If not, we filter manually on frontend, but it's better if backend does it.
-  // Let's assume backend supports: ?is_best_seller=true
-  return await getProducts({ search: '' }); 
-}
-
-// src/lib/api.ts - ADD THIS
-
 export interface ProductDetail extends Product {
   variants: ProductVariant[];
   fournisseur: Supplier | null;

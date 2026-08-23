@@ -25,8 +25,8 @@ export interface Category {
   pkId: string;
   name: string;
   slug: string;
-  description: string;
-  image: string | null;
+  description?: string;
+  image?: string | null;
   children?: Category[];
   parent?: Category | null;
 }

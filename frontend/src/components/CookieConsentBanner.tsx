@@ -27,7 +27,7 @@ const CookieConsentBanner = () => {
       <p className="text-xs text-body mb-4">
         Afin de vous offrir une expérience d&apos;achat personnalisée, notre site utilise des cookies. En continuant
         à utiliser ce site, vous acceptez notre{' '}
-        <Link href="/confidentialite" className="text-primary underline">politique de cookies</Link>.
+        <Link href="/mentions-legales" className="text-primary underline">politique de cookies</Link>.
       </p>
       <button
         onClick={accept}
