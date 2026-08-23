@@ -37,7 +37,7 @@ from .permissions import (
 )
 from rest_framework import mixins
 from vendors.models import Vendor, VendorStaff
-from django.db.models import Q, Count, Min, Sum
+from django.db.models import Q, Count, Min, Sum, F
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 from datetime import timedelta, date
@@ -222,6 +222,11 @@ def build_category_tree_simple(categories, root_id):
     return build_tree(root_id)
 
 class ProductViewSet(viewsets.ModelViewSet):
+    # Mirrors the frontend's own LOW_STOCK_THRESHOLD (produits/page.tsx) — single
+    # source of truth for the inventory report's stock-health threshold.
+    LOW_STOCK_THRESHOLD = 5
+    INVENTORY_SALES_WINDOW_DAYS = 90
+
     serializer_class = ProductSerializer
     pagination_class = StandardResultsSetPagination
     # filterset_class = ProductFilter
@@ -506,6 +511,124 @@ class ProductViewSet(viewsets.ModelViewSet):
             affected = qs.update(is_active=(action_name == 'activate'), updated_at=timezone.now())
 
         return Response({'action': action_name, 'affected': affected})
+
+    @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
+    def inventory(self, request):
+        """Per-variant inventory report: stock, avg monthly sales velocity,
+        months of stock remaining, and stock value. Scoped to every vendor
+        shop the requester staffs, same idiom as mine()/bulk()."""
+        vendor_ids = set(Vendor.objects.filter(staff__user=request.user).values_list('id', flat=True))
+
+        qs = ProductVariant.objects.filter(
+            product__vendor_id__in=vendor_ids
+        ).select_related('product').prefetch_related('attribute_values__attribute')
+
+        search = request.query_params.get('search')
+        if search:
+            qs = qs.filter(Q(product__name__icontains=search) | Q(sku__icontains=search))
+
+        stock_status_param = request.query_params.get('stock_status', 'all')
+        if stock_status_param == 'out':
+            qs = qs.filter(stock=0)
+        elif stock_status_param == 'low':
+            qs = qs.filter(stock__gt=0, stock__lt=self.LOW_STOCK_THRESHOLD)
+
+        # stock_value is computable in SQL (both operands are model fields), so
+        # it's sortable — unlike avg_monthly_sales/months_remaining below, which
+        # depend on a separate aggregated OrderItem lookup and aren't offered as
+        # sort options; this report's useful sorts are "most urgent" (stock) and
+        # "most valuable" (stock_value).
+        qs = qs.annotate(computed_stock_value=F('stock') * F('price'))
+        ordering_map = {
+            'stock': 'stock', '-stock': '-stock',
+            'stock_value': 'computed_stock_value', '-stock_value': '-computed_stock_value',
+            'name': 'product__name', '-name': '-product__name',
+        }
+        qs = qs.order_by(ordering_map.get(request.query_params.get('ordering'), 'stock'))
+
+        # Summary over the full filtered queryset (search + stock_status
+        # applied, before pagination) so the summary tiles always match what
+        # the filtered table is currently showing.
+        summary_agg = qs.aggregate(
+            total_units=Sum('stock'),
+            total_value=Sum(F('stock') * F('price')),
+            out_of_stock=Count('id', filter=Q(stock=0)),
+            low_stock=Count('id', filter=Q(stock__gt=0, stock__lt=self.LOW_STOCK_THRESHOLD)),
+        )
+        summary = {
+            'total_units_in_stock': summary_agg['total_units'] or 0,
+            'total_stock_value': float(summary_agg['total_value'] or 0),
+            'out_of_stock_count': summary_agg['out_of_stock'],
+            'low_stock_count': summary_agg['low_stock'],
+        }
+
+        page = self.paginate_queryset(qs)
+        variants = page if page is not None else qs
+        variant_ids = [v.id for v in variants]
+
+        window_start = timezone.localdate() - timedelta(days=self.INVENTORY_SALES_WINDOW_DAYS - 1)
+        units_sold_by_variant = {
+            row['variant_id']: row['units']
+            for row in OrderItem.objects.filter(
+                variant_id__in=variant_ids,
+                product__vendor_id__in=vendor_ids,
+                order__created_at__date__gte=window_start,
+            ).exclude(status=OrderStatus.CANCELLED).values('variant_id').annotate(units=Sum('quantity'))
+        }
+
+        rows = []
+        for v in variants:
+            units_sold = units_sold_by_variant.get(v.id, 0)
+            avg_monthly_sales = round(units_sold / 3.0, 1)
+            if v.stock == 0:
+                months_remaining = 0
+            elif avg_monthly_sales > 0:
+                months_remaining = round(v.stock / avg_monthly_sales, 1)
+            else:
+                months_remaining = None
+
+            if v.stock == 0:
+                stock_status = 'out'
+            elif v.stock < self.LOW_STOCK_THRESHOLD:
+                stock_status = 'low'
+            else:
+                stock_status = 'ok'
+
+            details = []
+            if v.size:
+                details.append(f"Taille: {v.size}")
+            if v.color:
+                details.append(f"Couleur: {v.color}")
+            if not details:
+                attr_summary = v.attribute_summary()
+                if attr_summary:
+                    details.append(attr_summary)
+
+            rows.append({
+                'pkId': str(v.id),
+                'product_pkId': str(v.product_id),
+                'product_slug': v.product.slug,
+                'product_name': v.product.name,
+                'product_image': (
+                    request.build_absolute_uri(v.image.url) if v.image
+                    else request.build_absolute_uri(v.product.image.url) if v.product.image
+                    else None
+                ),
+                'sku': v.sku or '',
+                'variant_details': ", ".join(details),
+                'stock': v.stock,
+                'price': float(v.price),
+                'avg_monthly_sales': avg_monthly_sales,
+                'months_remaining': months_remaining,
+                'stock_value': float(v.stock * v.price),
+                'stock_status': stock_status,
+            })
+
+        if page is not None:
+            response = self.get_paginated_response(rows)
+            response.data['summary'] = summary
+            return response
+        return Response({'results': rows, 'summary': summary})
 
     MAX_GENERATED_VARIANTS = 150
 

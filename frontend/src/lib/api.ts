@@ -203,6 +203,41 @@ export interface VendorStats {
 
 export type VendorStatsRange = '7' | '30' | '90' | 'all';
 
+export type StockStatus = 'out' | 'low' | 'ok';
+
+export interface InventoryRow {
+  pkId: string;
+  product_pkId: string;
+  product_slug: string;
+  product_name: string;
+  product_image: string | null;
+  sku: string;
+  variant_details: string;
+  stock: number;
+  price: number;
+  avg_monthly_sales: number;
+  months_remaining: number | null;
+  stock_value: number;
+  stock_status: StockStatus;
+}
+
+export interface InventorySummary {
+  total_units_in_stock: number;
+  total_stock_value: number;
+  out_of_stock_count: number;
+  low_stock_count: number;
+}
+
+export interface InventoryResponse {
+  count: number;
+  total_pages?: number;
+  current_page?: number;
+  next: string | null;
+  previous: string | null;
+  results: InventoryRow[];
+  summary: InventorySummary;
+}
+
 // API Response Wrapper (Django Pagination)
 export interface PaginatedResponse {
   count: number;

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, LogOut, Package, Settings, ShoppingBag, Store } from 'lucide-react';
+import { Boxes, LayoutDashboard, LogOut, Package, Settings, ShoppingBag, Store } from 'lucide-react';
 import PageHeader from '@/src/components/PageHeader';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
@@ -14,6 +14,7 @@ const navItems = [
   { href: '/vendeur/parametres', label: 'Paramètres', icon: Settings, exact: false },
   { href: '/vendeur/boutique', label: 'Ma boutique', icon: Store, exact: false },
   { href: '/vendeur/produits', label: 'Produits', icon: Package, exact: false },
+  { href: '/vendeur/inventaire', label: 'Inventaire', icon: Boxes, exact: false },
   { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag, exact: false },
 ];
 
