@@ -146,6 +146,20 @@ body {
   opacity: 0.35 !important;
 }
 
+/* No hover on touch devices, so the hover-to-reveal behavior above would
+   leave the arrows permanently invisible on mobile - always show them there. */
+@media (max-width: 767px) {
+  .swiper-button-next:not(.swiper-button-disabled),
+  .swiper-button-prev:not(.swiper-button-disabled) {
+    opacity: 1 !important;
+  }
+
+  .swiper-button-next.swiper-button-disabled,
+  .swiper-button-prev.swiper-button-disabled {
+    opacity: 0.35 !important;
+  }
+}
+
 .swiper-button-prev {
   left: -6px !important;
 }

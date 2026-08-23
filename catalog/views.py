@@ -512,6 +512,14 @@ class ProductViewSet(viewsets.ModelViewSet):
 
         return Response({'action': action_name, 'affected': affected})
 
+    @staticmethod
+    def _has_real_image(image_field):
+        """ImageField.image defaults to a placeholder path rather than being
+        empty/null (same on ProductVariant.image and Product.image), so a bare
+        truthiness check always passes even when nothing real was uploaded.
+        Mirrors the frontend's hasRealImage() (frontend/src/lib/utils.ts)."""
+        return bool(image_field) and 'product-default.png' not in image_field.name
+
     @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
     def inventory(self, request):
         """Per-variant inventory report: stock, avg monthly sales velocity,
@@ -610,8 +618,8 @@ class ProductViewSet(viewsets.ModelViewSet):
                 'product_slug': v.product.slug,
                 'product_name': v.product.name,
                 'product_image': (
-                    request.build_absolute_uri(v.image.url) if v.image
-                    else request.build_absolute_uri(v.product.image.url) if v.product.image
+                    request.build_absolute_uri(v.image.url) if self._has_real_image(v.image)
+                    else request.build_absolute_uri(v.product.image.url) if self._has_real_image(v.product.image)
                     else None
                 ),
                 'sku': v.sku or '',
