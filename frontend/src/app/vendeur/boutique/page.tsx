@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, ExternalLink } from 'lucide-react';
+import { CheckCircle2, Share2 } from 'lucide-react';
 import { useVendor, type StorefrontTemplateId } from '@/src/hooks/useVendor';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { inputClass, labelClass } from '@/src/lib/formStyles';
 import FeaturedProductsPicker from '@/src/components/vendeur/FeaturedProductsPicker';
 import VendorBannerGallery from '@/src/components/vendeur/VendorBannerGallery';
+import ShareToast from '@/src/components/ui/ShareToast';
 
 const TEMPLATES: { id: StorefrontTemplateId; name: string; description: string }[] = [
   { id: 'MINIMAL', name: 'Minimal', description: 'Centré, typographique, épuré.' },
@@ -26,6 +27,7 @@ const VendeurBoutiquePage = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [showShareToast, setShowShareToast] = useState(false);
 
   useEffect(() => {
     if (!vendor) return;
@@ -36,6 +38,21 @@ const VendeurBoutiquePage = () => {
   }, [vendor]);
 
   if (!vendor) return null;
+
+  const handleShare = async () => {
+    const url = `${window.location.origin}/boutiques/${vendor.slug}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: vendor.name, url });
+      } catch {
+        // user cancelled — no-op
+      }
+    } else {
+      await navigator.clipboard.writeText(url);
+      setShowShareToast(true);
+      setTimeout(() => setShowShareToast(false), 2500);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,15 +85,22 @@ const VendeurBoutiquePage = () => {
           </p>
         </div>
         {vendor.status === 'APPROVED' && (
-          <Link
-            href={`/boutiques/${vendor.slug}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
-          >
-            Voir la boutique
-            <ExternalLink className="w-3.5 h-3.5" />
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href={`/boutiques/${vendor.slug}`}
+              className="text-sm font-semibold text-primary hover:underline"
+            >
+              Voir la boutique
+            </Link>
+            <button
+              type="button"
+              onClick={handleShare}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              Partager
+            </button>
+          </div>
         )}
       </div>
 
@@ -168,6 +192,8 @@ const VendeurBoutiquePage = () => {
       <div className="border border-[#e0e0e0] rounded-[5px] p-5">
         <VendorBannerGallery vendorId={vendor.id} banners={vendor.banners} onChange={refresh} />
       </div>
+
+      <ShareToast show={showShareToast} />
     </div>
   );
 };

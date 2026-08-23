@@ -6,9 +6,10 @@ import { useParams, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Heart, ChevronLeft, ChevronRight, Check, Truck, RotateCcw, Shield,
-  Loader2, ShoppingBag, AlertCircle, RefreshCw, Share2, Link2,
+  Loader2, ShoppingBag, AlertCircle, RefreshCw, Share2,
 } from 'lucide-react';
 import QuantityStepper from '@/src/components/ui/QuantityStepper';
+import ShareToast from '@/src/components/ui/ShareToast';
 import SimilarProducts from '@/src/components/produit/SimilarProducts';
 import ProductVideos from '@/src/components/produit/ProductVideos';
 import { useIsMobile } from '@/src/hooks/use-mobile';
@@ -108,23 +109,6 @@ const StockWarningToast = ({
       >
         <AlertCircle className="w-4 h-4 shrink-0" />
         <span className="text-sm font-medium">{message}</span>
-      </motion.div>
-    )}
-  </AnimatePresence>
-);
-
-const ShareToast = ({ show }: { show: boolean }) => (
-  <AnimatePresence>
-    {show && (
-      <motion.div
-        initial={{ opacity: 0, y: 40 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 20 }}
-        className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-foreground text-background
-                   px-5 py-3 rounded-full shadow-lg flex items-center gap-3 whitespace-nowrap"
-      >
-        <Link2 className="w-4 h-4 shrink-0" />
-        <span className="text-sm font-medium">Lien copié !</span>
       </motion.div>
     )}
   </AnimatePresence>
