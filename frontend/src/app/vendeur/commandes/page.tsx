@@ -2,9 +2,11 @@
 
 import { useState } from 'react';
 import { ShoppingBag } from 'lucide-react';
+import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorOrders } from '@/src/hooks/useVendorOrders';
 import OrderStatusBadge from '@/src/components/vendeur/OrderStatusBadge';
 import OrderDetailSheet from '@/src/components/vendeur/OrderDetailSheet';
+import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import type { VendorOrder, OrderStatus } from '@/src/lib/api';
 
 const formatDate = (iso: string) =>
@@ -19,6 +21,7 @@ const distinctItemStatuses = (order: VendorOrder): { status: OrderStatus; label:
 };
 
 const CommandesPage = () => {
+  const { vendor } = useVendor();
   const { orders, isLoading, refresh } = useVendorOrders();
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -31,6 +34,8 @@ const CommandesPage = () => {
     setSelectedOrderId(order.pkId);
     setSheetOpen(true);
   };
+
+  if (!vendor?.my_permissions?.orders) return <NoSectionAccess />;
 
   return (
     <div>

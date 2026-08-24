@@ -4,17 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Trash2 } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
-import { useVendorStaff } from '@/src/hooks/useVendorStaff';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { inputClass, labelClass } from '@/src/lib/formStyles';
 import Select from '@/src/components/ui/select';
 import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
-import VendorTeamManager from '@/src/components/vendeur/VendorTeamManager';
+import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 
 const VendeurParametresPage = () => {
   const { vendor, refresh } = useVendor();
-  const { staff, refresh: refreshStaff } = useVendorStaff();
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -56,6 +54,7 @@ const VendeurParametresPage = () => {
   }, [vendor]);
 
   if (!vendor) return null;
+  if (!vendor.my_permissions?.settings) return <NoSectionAccess />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -243,7 +242,7 @@ const VendeurParametresPage = () => {
         </div>
 
         <label className="flex items-center gap-2 text-sm text-foreground mb-5">
-          <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="w-4 h-4" />
+          <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="w-4 h-4 accent-black" />
           Boutique active (visible par les acheteurs si approuvée)
         </label>
 
@@ -315,14 +314,6 @@ const VendeurParametresPage = () => {
             {addingZone ? 'Ajout...' : 'Ajouter'}
           </button>
         </form>
-      </div>
-
-      <div className="border border-[#e0e0e0] rounded-[5px] p-5">
-        <h2 className="text-lg font-bold text-foreground mb-1">Équipe</h2>
-        <p className="text-sm text-body mb-4">
-          Ajoutez des personnes pour gérer votre boutique avec vous — jusqu&apos;à 3 membres au total.
-        </p>
-        <VendorTeamManager vendorId={vendor.id} staff={staff} onChange={refreshStaff} />
       </div>
 
       <form onSubmit={handleChangePassword} className="border border-[#e0e0e0] rounded-[5px] p-5">

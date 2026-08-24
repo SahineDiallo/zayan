@@ -268,7 +268,7 @@ const ModifierProduitPage = () => {
               checked={product.product_type === 'VARIABLE'}
               onChange={toggleHasVariants}
               disabled={statusSaving}
-              className="w-4 h-4"
+              className="w-4 h-4 accent-black"
             />
             Ce produit a des variantes (couleur, taille...)
           </label>

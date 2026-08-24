@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from accounts.models import Role
 from accounts.serializers import RegisterSerializer
 
+from .access import VendorPermission, require_vendor_access, require_vendor_owner
 from .models import Vendor, VendorBanner, VendorDeliveryZone, VendorStaff, VendorStaffRole
 from .permissions import IsVendorStaffOrReadOnly
 from .serializers import (
@@ -24,6 +25,7 @@ from .serializers import (
     VendorPublicSerializer,
     VendorSelfSerializer,
     VendorStaffInviteSerializer,
+    VendorStaffPermissionsSerializer,
     VendorStaffSerializer,
 )
 
@@ -58,15 +60,44 @@ class VendorViewSet(viewsets.ModelViewSet):
                 return VendorSelfSerializer
         return VendorPublicSerializer
 
+    # Vendor.update()/partial_update() write both Paramètres fields and Ma
+    # boutique fields through this one endpoint/serializer — split by which
+    # fields the request actually touches so each area's permission is
+    # required independently. Only PATCH is used by the frontend today; a
+    # full PUT would correctly require both.
+    _SETTINGS_FIELDS = {
+        "name", "description", "phone", "email", "wave_number", "whatsapp_number",
+        "is_active", "default_delivery_fee", "logo", "banner",
+    }
+    _STOREFRONT_FIELDS = {
+        "storefront_template", "storefront_headline", "storefront_subheadline", "featured_product_ids",
+    }
+
     def perform_create(self, serializer):
         vendor = serializer.save()
         VendorStaff.objects.create(
-            vendor=vendor, user=self.request.user, role=VendorStaffRole.OWNER, invited_by=self.request.user
+            vendor=vendor, user=self.request.user, role=VendorStaffRole.OWNER, invited_by=self.request.user,
+            can_manage_products=True, can_manage_orders=True, can_manage_settings=True, can_manage_storefront=True,
         )
         user = self.request.user
         if user.role != "VENDOR":
             user.role = "VENDOR"
             user.save(update_fields=["role"])
+
+    def perform_update(self, serializer):
+        vendor = serializer.instance
+        submitted = set(self.request.data.keys())
+        if submitted & self._SETTINGS_FIELDS:
+            require_vendor_access(
+                self.request.user, vendor, VendorPermission.SETTINGS,
+                message="Vous n'êtes pas autorisé à modifier les paramètres de cette boutique.",
+            )
+        if submitted & self._STOREFRONT_FIELDS:
+            require_vendor_access(
+                self.request.user, vendor, VendorPermission.STOREFRONT,
+                message="Vous n'êtes pas autorisé à modifier la vitrine de cette boutique.",
+            )
+        serializer.save()
 
     @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
     def mine(self, request):
@@ -106,10 +137,10 @@ class VendorDeliveryZoneViewSet(viewsets.ModelViewSet):
         return VendorDeliveryZone.objects.filter(vendor__staff__user=user)
 
     def _check_vendor_ownership(self, vendor):
-        user = self.request.user
-        if user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists():
-            return
-        raise PermissionDenied("Vous n'êtes pas autorisé à modifier cette boutique.")
+        require_vendor_access(
+            self.request.user, vendor, VendorPermission.SETTINGS,
+            message="Vous n'êtes pas autorisé à modifier cette boutique.",
+        )
 
     def perform_create(self, serializer):
         vendor = get_object_or_404(Vendor, pk=self.request.data.get("vendor"))
@@ -140,10 +171,10 @@ class VendorBannerViewSet(viewsets.ModelViewSet):
         return VendorBanner.objects.filter(vendor__staff__user=user)
 
     def _check_vendor_ownership(self, vendor):
-        user = self.request.user
-        if user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists():
-            return
-        raise PermissionDenied("Vous n'êtes pas autorisé à modifier cette boutique.")
+        require_vendor_access(
+            self.request.user, vendor, VendorPermission.STOREFRONT,
+            message="Vous n'êtes pas autorisé à modifier cette boutique.",
+        )
 
     def perform_create(self, serializer):
         vendor = get_object_or_404(Vendor, pk=self.request.data.get("vendor"))
@@ -162,15 +193,16 @@ class VendorBannerViewSet(viewsets.ModelViewSet):
 
 
 class VendorStaffViewSet(viewsets.ModelViewSet):
-    """A vendor's team — who can manage the store. v1 is deliberately flat:
-    every staff member gets identical full access (every ownership check in
-    this codebase is existence-only, not role-based); `role` exists purely
-    to label the founding owner and protect them from being removed."""
+    """A vendor's team — who can manage the store, and (as of the permissions
+    system) exactly what each non-owner member can access. Team management
+    itself (inviting, removing others, changing permissions) stays owner-only
+    always — never a toggleable permission, to avoid a member granting
+    themselves or others more access. Any member may still remove themselves."""
 
     MAX_STAFF_PER_VENDOR = 3
     serializer_class = VendorStaffSerializer
     permission_classes = [IsAuthenticated]
-    http_method_names = ["get", "post", "delete", "head", "options"]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
         user = self.request.user
@@ -179,15 +211,33 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
             return qs
         return qs.filter(vendor__staff__user=user)
 
-    def _check_vendor_ownership(self, vendor):
+    def get_serializer_class(self):
+        if self.action in ("update", "partial_update"):
+            return VendorStaffPermissionsSerializer
+        return VendorStaffSerializer
+
+    def _check_is_member(self, vendor):
+        """Coarse existence check — any member of this vendor (any role) is
+        in scope for this viewset at all. Used only for perform_destroy's
+        self-removal path; owner-exclusive actions use require_vendor_owner."""
         user = self.request.user
         if user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists():
             return
         raise PermissionDenied("Vous n'êtes pas autorisé à gérer l'équipe de cette boutique.")
 
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        require_vendor_owner(
+            self.request.user, instance.vendor,
+            message="Seul(e) le/la propriétaire peut modifier les permissions d'un membre.",
+        )
+        if instance.role == VendorStaffRole.OWNER:
+            raise PermissionDenied("Les permissions du/de la propriétaire ne peuvent pas être modifiées.")
+        serializer.save()
+
     def create(self, request, *args, **kwargs):
         vendor = get_object_or_404(Vendor, pk=request.data.get("vendor"))
-        self._check_vendor_ownership(vendor)
+        require_vendor_owner(request.user, vendor, message="Seul(e) le/la propriétaire peut ajouter un membre.")
 
         if vendor.staff.count() >= self.MAX_STAFF_PER_VENDOR:
             raise ValidationError(f"Maximum {self.MAX_STAFF_PER_VENDOR} membres par boutique.")
@@ -236,7 +286,7 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         vendor = instance.vendor
-        self._check_vendor_ownership(vendor)
+        self._check_is_member(vendor)
 
         user = self.request.user
         is_self = instance.user_id == user.id

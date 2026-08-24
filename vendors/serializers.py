@@ -9,7 +9,7 @@ from accounts.validators import senegal_phone_validator
 # which nests a full VendorPublicSerializer and would recurse forever.
 from catalog.models import Product
 
-from .models import Vendor, VendorDeliveryZone, VendorBanner, VendorStaff
+from .models import Vendor, VendorDeliveryZone, VendorBanner, VendorStaff, VendorStaffRole
 
 
 class VendorDeliveryZoneSerializer(serializers.ModelSerializer):
@@ -56,7 +56,21 @@ class VendorStaffSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = VendorStaff
-        fields = ["id", "user_id", "first_name", "last_name", "phone", "role", "created_at"]
+        fields = [
+            "id", "user_id", "first_name", "last_name", "phone", "role", "created_at",
+            "can_manage_products", "can_manage_orders", "can_manage_settings", "can_manage_storefront",
+        ]
+
+
+class VendorStaffPermissionsSerializer(serializers.ModelSerializer):
+    """Write path for PATCH /vendors/staff/{id}/ — only the four permission
+    flags are writable here, never role/user/vendor (enforced by only listing
+    these fields, not by read_only_fields, since there's nothing else to
+    exclude)."""
+
+    class Meta:
+        model = VendorStaff
+        fields = ["can_manage_products", "can_manage_orders", "can_manage_settings", "can_manage_storefront"]
 
 
 class VendorStaffInviteSerializer(serializers.Serializer):
@@ -107,6 +121,7 @@ class VendorSelfSerializer(serializers.ModelSerializer):
         many=True, write_only=True, required=False,
     )
     banners = VendorBannerSerializer(many=True, read_only=True)
+    my_permissions = serializers.SerializerMethodField()
 
     class Meta:
         model = Vendor
@@ -117,9 +132,33 @@ class VendorSelfSerializer(serializers.ModelSerializer):
             "status", "rejection_reason", "commission_rate",
             "storefront_template", "storefront_headline", "storefront_subheadline",
             "featured_products", "featured_product_ids", "banners",
-            "created_at", "updated_at",
+            "my_permissions", "created_at", "updated_at",
         ]
         read_only_fields = ["slug", "status", "rejection_reason", "commission_rate", "created_at", "updated_at"]
+
+    def get_my_permissions(self, obj):
+        """The requesting user's own access to this vendor — powers frontend
+        nav/page gating. None when there's no request context (e.g. the
+        admin-only approve/reject actions, which don't need it)."""
+        request = self.context.get("request")
+        user = getattr(request, "user", None) if request else None
+        if not user or not user.is_authenticated:
+            return None
+        full_access = {"is_owner": True, "products": True, "orders": True, "settings": True, "storefront": True}
+        if user.is_staff:
+            return full_access
+        staff = VendorStaff.objects.filter(vendor=obj, user=user).first()
+        if not staff:
+            return None
+        if staff.role == VendorStaffRole.OWNER:
+            return full_access
+        return {
+            "is_owner": False,
+            "products": staff.can_manage_products,
+            "orders": staff.can_manage_orders,
+            "settings": staff.can_manage_settings,
+            "storefront": staff.can_manage_storefront,
+        }
 
     def validate_featured_product_ids(self, value):
         if len(value) > 6:

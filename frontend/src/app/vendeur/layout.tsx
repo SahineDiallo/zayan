@@ -3,19 +3,22 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Boxes, LayoutDashboard, LogOut, Package, Settings, ShoppingBag, Store } from 'lucide-react';
+import { Boxes, LayoutDashboard, LogOut, Package, Settings, ShoppingBag, Store, Users } from 'lucide-react';
 import PageHeader from '@/src/components/PageHeader';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorOrders } from '@/src/hooks/useVendorOrders';
 
-const navItems = [
-  { href: '/vendeur', label: 'Aperçu', icon: LayoutDashboard, exact: true },
-  { href: '/vendeur/parametres', label: 'Paramètres', icon: Settings, exact: false },
-  { href: '/vendeur/boutique', label: 'Ma boutique', icon: Store, exact: false },
-  { href: '/vendeur/produits', label: 'Produits', icon: Package, exact: false },
-  { href: '/vendeur/inventaire', label: 'Inventaire', icon: Boxes, exact: false },
-  { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag, exact: false },
+type NavPermission = 'products' | 'orders' | 'settings' | 'storefront' | 'owner' | null;
+
+const navItems: { href: string; label: string; icon: typeof LayoutDashboard; exact: boolean; permission: NavPermission }[] = [
+  { href: '/vendeur', label: 'Aperçu', icon: LayoutDashboard, exact: true, permission: null },
+  { href: '/vendeur/parametres', label: 'Paramètres', icon: Settings, exact: false, permission: 'settings' },
+  { href: '/vendeur/equipe', label: 'Équipe', icon: Users, exact: false, permission: 'owner' },
+  { href: '/vendeur/boutique', label: 'Ma boutique', icon: Store, exact: false, permission: 'storefront' },
+  { href: '/vendeur/produits', label: 'Produits', icon: Package, exact: false, permission: 'products' },
+  { href: '/vendeur/inventaire', label: 'Inventaire', icon: Boxes, exact: false, permission: 'products' },
+  { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag, exact: false, permission: 'orders' },
 ];
 
 function playNotificationBeep() {
@@ -140,7 +143,12 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
       <section className="py-8 md:py-10">
         <div className="site-container px-4 grid grid-cols-1 md:grid-cols-[220px_1fr] gap-8">
           <nav className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible border-b md:border-b-0 md:border-r border-[#e0e0e0] pb-2 md:pb-0 md:pr-4">
-            {navItems.map((item) => {
+            {navItems.filter((item) => {
+              if (item.permission === null) return true;
+              const perms = vendor.my_permissions;
+              if (item.permission === 'owner') return perms?.is_owner ?? false;
+              return perms?.[item.permission] ?? false;
+            }).map((item) => {
               const active = item.exact ? pathname === item.href : pathname?.startsWith(item.href);
               const Icon = item.icon;
               const showBadge = item.href === '/vendeur/commandes' && newOrderCount > 0;

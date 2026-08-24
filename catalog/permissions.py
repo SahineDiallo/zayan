@@ -1,12 +1,7 @@
 from rest_framework import permissions
 
+from vendors.access import VendorPermission, has_vendor_access
 from vendors.models import VendorStaff
-
-
-def _is_vendor_staff(user, vendor):
-    if not vendor:
-        return False
-    return bool(user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists())
 
 
 class IsProductVendorStaffOrReadOnly(permissions.BasePermission):
@@ -29,7 +24,7 @@ class IsProductVendorStaffOrReadOnly(permissions.BasePermission):
         if vendor is None:
             product = getattr(obj, "product", None)
             vendor = getattr(product, "vendor", None)
-        return _is_vendor_staff(request.user, vendor)
+        return has_vendor_access(request.user, vendor, VendorPermission.PRODUCTS)
 
 
 class IsOrderParticipant(permissions.BasePermission):
@@ -70,7 +65,7 @@ class IsOrderItemVendorStaffOrAdmin(permissions.BasePermission):
         return bool(request.user and request.user.is_authenticated)
 
     def has_object_permission(self, request, view, obj):
-        return _is_vendor_staff(request.user, obj.product.vendor)
+        return has_vendor_access(request.user, obj.product.vendor, VendorPermission.ORDERS)
 
 
 class IsVendorForCreateElseAdmin(permissions.BasePermission):

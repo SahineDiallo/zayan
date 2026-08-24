@@ -9,6 +9,7 @@ import { extractErrorMessage } from '@/src/lib/errors';
 import { inputClass, labelClass } from '@/src/lib/formStyles';
 import FeaturedProductsPicker from '@/src/components/vendeur/FeaturedProductsPicker';
 import VendorBannerGallery from '@/src/components/vendeur/VendorBannerGallery';
+import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import ShareToast from '@/src/components/ui/ShareToast';
 
 const TEMPLATES: { id: StorefrontTemplateId; name: string; description: string }[] = [
@@ -38,6 +39,7 @@ const VendeurBoutiquePage = () => {
   }, [vendor]);
 
   if (!vendor) return null;
+  if (!vendor.my_permissions?.storefront) return <NoSectionAccess />;
 
   const handleShare = async () => {
     const url = `${window.location.origin}/boutiques/${vendor.slug}`;

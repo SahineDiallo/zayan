@@ -79,7 +79,7 @@ const FeaturedProductsPicker = ({ value, onChange, vendorSlug, max = 6 }: Featur
                         checked={checked}
                         disabled={disabled}
                         onChange={() => toggle(p.pkId)}
-                        className="w-4 h-4 shrink-0"
+                        className="w-4 h-4 shrink-0 accent-black"
                       />
                       <span className="relative w-9 h-9 rounded-[3px] overflow-hidden shrink-0 bg-[#f8f8f8]">
                         {hasRealImage(p.image) && (

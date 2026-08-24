@@ -36,6 +36,7 @@ from .permissions import (
     IsOrderItemVendorStaffOrAdmin,
 )
 from rest_framework import mixins
+from vendors.access import VendorPermission, permitted_vendor_ids, require_vendor_access
 from vendors.models import Vendor, VendorStaff
 from django.db.models import Q, Count, Min, Sum, F
 from django.db.models.functions import Coalesce, TruncDate
@@ -432,10 +433,10 @@ class ProductViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
 
     def _check_vendor_ownership(self, vendor):
-        user = self.request.user
-        if user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists():
-            return
-        raise PermissionDenied("Vous n'êtes pas autorisé à modifier ce produit.")
+        require_vendor_access(
+            self.request.user, vendor, VendorPermission.PRODUCTS,
+            message="Vous n'êtes pas autorisé à modifier ce produit.",
+        )
 
     def perform_create(self, serializer):
         vendor_id = self.request.data.get("vendor")
@@ -499,7 +500,9 @@ class ProductViewSet(viewsets.ModelViewSet):
         if not isinstance(product_ids, list) or not product_ids:
             raise ValidationError("product_ids doit être une liste non vide.")
 
-        qs = Product.objects.filter(id__in=product_ids, vendor__staff__user=request.user).distinct()
+        qs = Product.objects.filter(
+            id__in=product_ids, vendor_id__in=permitted_vendor_ids(request.user, VendorPermission.PRODUCTS)
+        ).distinct()
 
         if action_name == 'delete':
             with transaction.atomic():
@@ -525,7 +528,7 @@ class ProductViewSet(viewsets.ModelViewSet):
         """Per-variant inventory report: stock, avg monthly sales velocity,
         months of stock remaining, and stock value. Scoped to every vendor
         shop the requester staffs, same idiom as mine()/bulk()."""
-        vendor_ids = set(Vendor.objects.filter(staff__user=request.user).values_list('id', flat=True))
+        vendor_ids = set(permitted_vendor_ids(request.user, VendorPermission.PRODUCTS))
 
         qs = ProductVariant.objects.filter(
             product__vendor_id__in=vendor_ids
@@ -715,10 +718,10 @@ class ProductVariantViewSet(viewsets.ModelViewSet):
         return queryset.filter(is_active=True)
 
     def _check_vendor_ownership(self, vendor):
-        user = self.request.user
-        if vendor and (user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists()):
-            return
-        raise PermissionDenied("Vous n'êtes pas autorisé à modifier cette variante.")
+        require_vendor_access(
+            self.request.user, vendor, VendorPermission.PRODUCTS,
+            message="Vous n'êtes pas autorisé à modifier cette variante.",
+        )
 
     def perform_create(self, serializer):
         product_id = self.request.data.get("product_pkId")
@@ -744,10 +747,10 @@ class ProductImageViewSet(viewsets.ModelViewSet):
         return ProductImage.objects.select_related('product', 'product__vendor')
 
     def _check_vendor_ownership(self, vendor):
-        user = self.request.user
-        if vendor and (user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists()):
-            return
-        raise PermissionDenied("Vous n'êtes pas autorisé à modifier ces images.")
+        require_vendor_access(
+            self.request.user, vendor, VendorPermission.PRODUCTS,
+            message="Vous n'êtes pas autorisé à modifier ces images.",
+        )
 
     def perform_create(self, serializer):
         product_id = self.request.data.get("product_pkId")
@@ -781,10 +784,10 @@ class ProductVideoViewSet(viewsets.ModelViewSet):
         return ProductVideo.objects.select_related('product', 'product__vendor')
 
     def _check_vendor_ownership(self, vendor):
-        user = self.request.user
-        if vendor and (user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists()):
-            return
-        raise PermissionDenied("Vous n'êtes pas autorisé à modifier ces vidéos.")
+        require_vendor_access(
+            self.request.user, vendor, VendorPermission.PRODUCTS,
+            message="Vous n'êtes pas autorisé à modifier ces vidéos.",
+        )
 
     def perform_create(self, serializer):
         product_id = self.request.data.get("product_pkId")

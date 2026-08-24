@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import debounce from 'lodash/debounce';
 import { ChevronLeft, ChevronRight, Package, Plus, Search, Trash2 } from 'lucide-react';
+import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorProducts } from '@/src/hooks/useVendorProducts';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
@@ -13,6 +14,7 @@ import { inputClass } from '@/src/lib/formStyles';
 import { getPageNumbers } from '@/src/lib/pagination';
 import Select from '@/src/components/ui/select';
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from '@/src/components/ui/pagination';
+import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import type { Product } from '@/src/lib/api';
 
 type StatusFilter = 'all' | 'active' | 'draft';
@@ -41,6 +43,7 @@ const StockBadge = ({ stock }: { stock: number }) => {
 };
 
 const ProduitsPage = () => {
+  const { vendor } = useVendor();
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
@@ -149,6 +152,8 @@ const ProduitsPage = () => {
   };
 
   const pageNumbers = getPageNumbers(page, totalPages);
+
+  if (!vendor?.my_permissions?.products) return <NoSectionAccess />;
 
   return (
     <div>
@@ -279,7 +284,7 @@ const ProduitsPage = () => {
             <thead>
               <tr className="border-b border-[#f0f0f0] text-left text-xs font-semibold text-body uppercase tracking-wide">
                 <th className="w-10 px-3 py-3">
-                  <input ref={selectAllRef} type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAll} className="w-4 h-4" />
+                  <input ref={selectAllRef} type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAll} className="w-4 h-4 accent-black" />
                 </th>
                 <th className="px-3 py-3">Produit</th>
                 <th className="px-3 py-3">Catégorie</th>
@@ -297,7 +302,7 @@ const ProduitsPage = () => {
                       type="checkbox"
                       checked={selectedIds.has(product.pkId)}
                       onChange={() => toggleOne(product.pkId)}
-                      className="w-4 h-4"
+                      className="w-4 h-4 accent-black"
                     />
                   </td>
                   <td className="px-3 py-3">

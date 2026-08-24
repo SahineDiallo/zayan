@@ -4,12 +4,14 @@ import Image from 'next/image';
 import { useCallback, useMemo, useState } from 'react';
 import debounce from 'lodash/debounce';
 import { Boxes, ChevronLeft, ChevronRight, CircleDollarSign, PackageX, Search, TriangleAlert } from 'lucide-react';
+import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorInventory } from '@/src/hooks/useVendorInventory';
 import { hasRealImage } from '@/src/lib/utils';
 import { inputClass } from '@/src/lib/formStyles';
 import { getPageNumbers } from '@/src/lib/pagination';
 import Select from '@/src/components/ui/select';
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from '@/src/components/ui/pagination';
+import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import type { StockStatus } from '@/src/lib/api';
 
 type StatusFilter = 'all' | 'low' | 'out';
@@ -24,6 +26,7 @@ const STOCK_STATUS_CLASSES: Record<StockStatus, string> = {
 };
 
 const InventairePage = () => {
+  const { vendor } = useVendor();
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -66,6 +69,8 @@ const InventairePage = () => {
   };
 
   const pageNumbers = getPageNumbers(page, totalPages);
+
+  if (!vendor?.my_permissions?.products) return <NoSectionAccess />;
 
   return (
     <div>

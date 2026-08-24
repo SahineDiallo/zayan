@@ -11,6 +11,10 @@ export interface VendorStaffMember {
   phone: string;
   role: VendorStaffRole;
   created_at: string;
+  can_manage_products: boolean;
+  can_manage_orders: boolean;
+  can_manage_settings: boolean;
+  can_manage_storefront: boolean;
 }
 
 interface PaginatedStaff {

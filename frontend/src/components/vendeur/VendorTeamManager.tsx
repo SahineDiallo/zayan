@@ -16,6 +16,13 @@ interface VendorTeamManagerProps {
 
 const MAX_STAFF = 3;
 
+const PERMISSION_FIELDS: { key: 'can_manage_products' | 'can_manage_orders' | 'can_manage_storefront' | 'can_manage_settings'; label: string }[] = [
+  { key: 'can_manage_products', label: 'Produits & Inventaire' },
+  { key: 'can_manage_orders', label: 'Commandes' },
+  { key: 'can_manage_storefront', label: 'Ma boutique' },
+  { key: 'can_manage_settings', label: 'Paramètres' },
+];
+
 const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps) => {
   const { user } = useSession();
   const [phone, setPhone] = useState('');
@@ -69,6 +76,20 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
     }
   };
 
+  const handleTogglePermission = async (
+    member: VendorStaffMember,
+    field: (typeof PERMISSION_FIELDS)[number]['key'],
+    checked: boolean
+  ) => {
+    setError(null);
+    try {
+      await apiClient.patch(`/vendors/staff/${member.id}/`, { [field]: checked });
+      onChange();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Impossible de modifier les permissions.'));
+    }
+  };
+
   const handleCopy = async () => {
     if (!tempPassword) return;
     await navigator.clipboard.writeText(tempPassword.password);
@@ -79,7 +100,7 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
   return (
     <div>
       <label className={labelClass}>
-        Équipe <span className="text-body font-normal">({staff.length}/{MAX_STAFF})</span>
+        Membres <span className="text-body font-normal">({staff.length}/{MAX_STAFF})</span>
       </label>
 
       {error && (
@@ -122,30 +143,48 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
           const isSoleOwner = member.role === 'OWNER' && staff.filter((s) => s.role === 'OWNER').length === 1;
           const canRemove = !isSoleOwner && (isSelf || isOwner);
           return (
-            <div key={member.id} className="flex items-center gap-3 p-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-foreground truncate">
-                  {member.first_name || member.last_name ? `${member.first_name} ${member.last_name}`.trim() : member.phone}
-                </p>
-                <p className="text-xs text-body">{member.phone}</p>
-              </div>
-              <span
-                className={`text-xs font-semibold px-2 py-1 rounded shrink-0 ${
-                  member.role === 'OWNER' ? 'bg-primary/10 text-primary' : 'bg-[#f0f0f0] text-body'
-                }`}
-              >
-                {member.role === 'OWNER' ? 'Propriétaire' : 'Employé'}
-              </span>
-              {canRemove && (
-                <button
-                  type="button"
-                  onClick={() => handleRemove(member)}
-                  disabled={removingId === member.id}
-                  aria-label="Retirer"
-                  className="shrink-0 text-body hover:text-discount transition-colors disabled:opacity-50"
+            <div key={member.id} className="p-3">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-foreground truncate">
+                    {member.first_name || member.last_name ? `${member.first_name} ${member.last_name}`.trim() : member.phone}
+                  </p>
+                  <p className="text-xs text-body">{member.phone}</p>
+                </div>
+                <span
+                  className={`text-xs font-semibold px-2 py-1 rounded shrink-0 ${
+                    member.role === 'OWNER' ? 'bg-primary/10 text-primary' : 'bg-[#f0f0f0] text-body'
+                  }`}
                 >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                  {member.role === 'OWNER' ? 'Propriétaire' : 'Employé'}
+                </span>
+                {canRemove && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemove(member)}
+                    disabled={removingId === member.id}
+                    aria-label="Retirer"
+                    className="shrink-0 text-body hover:text-discount transition-colors disabled:opacity-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              {isOwner && member.role !== 'OWNER' && (
+                <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-2.5 pt-2.5 border-t border-[#f0f0f0]">
+                  {PERMISSION_FIELDS.map((field) => (
+                    <label key={field.key} className="flex items-center gap-1.5 text-xs text-body cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={member[field.key]}
+                        onChange={(e) => handleTogglePermission(member, field.key, e.target.checked)}
+                        className="w-3.5 h-3.5 accent-black"
+                      />
+                      {field.label}
+                    </label>
+                  ))}
+                </div>
               )}
             </div>
           );

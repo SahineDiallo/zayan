@@ -117,6 +117,15 @@ class VendorStaff(TimeStampedModel):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
 
+    # Ignored for OWNER rows (owner access always bypasses these — see
+    # vendors/access.py) but still set True on owner creation for display
+    # consistency. Default False so a freshly invited member starts with
+    # nothing until the owner grants access — least-privilege for new hires.
+    can_manage_products = models.BooleanField(default=False, verbose_name="Produits & Inventaire")
+    can_manage_orders = models.BooleanField(default=False, verbose_name="Commandes")
+    can_manage_settings = models.BooleanField(default=False, verbose_name="Paramètres")
+    can_manage_storefront = models.BooleanField(default=False, verbose_name="Ma boutique")
+
     class Meta:
         verbose_name = "Membre du vendeur"
         verbose_name_plural = "Membres du vendeur"

@@ -26,6 +26,14 @@ export interface VendorBannerMini {
   position: number;
 }
 
+export interface VendorMyPermissions {
+  is_owner: boolean;
+  products: boolean;
+  orders: boolean;
+  settings: boolean;
+  storefront: boolean;
+}
+
 export interface Vendor {
   id: string;
   name: string;
@@ -48,6 +56,7 @@ export interface Vendor {
   storefront_subheadline: string;
   featured_products: FeaturedProductMini[];
   banners: VendorBannerMini[];
+  my_permissions: VendorMyPermissions | null;
   created_at: string;
   updated_at: string;
 }
