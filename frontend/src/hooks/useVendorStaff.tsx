@@ -1,0 +1,37 @@
+import useSWR from 'swr';
+import { apiClient } from '@/src/lib/apiClient';
+
+export type VendorStaffRole = 'OWNER' | 'STAFF';
+
+export interface VendorStaffMember {
+  id: string;
+  user_id: number;
+  first_name: string;
+  last_name: string;
+  phone: string;
+  role: VendorStaffRole;
+  created_at: string;
+}
+
+interface PaginatedStaff {
+  count: number;
+  results: VendorStaffMember[];
+}
+
+async function fetchStaff(): Promise<VendorStaffMember[]> {
+  const data = await apiClient.get<PaginatedStaff | VendorStaffMember[]>('/vendors/staff/');
+  return Array.isArray(data) ? data : data.results;
+}
+
+export function useVendorStaff() {
+  const { data, error, isLoading, mutate } = useSWR('vendor-staff', fetchStaff, {
+    revalidateOnFocus: false,
+  });
+
+  return {
+    staff: data ?? [],
+    isLoading,
+    error,
+    refresh: () => mutate(),
+  };
+}

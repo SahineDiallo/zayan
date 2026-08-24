@@ -4,14 +4,24 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Trash2 } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
+import { useVendorStaff } from '@/src/hooks/useVendorStaff';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { inputClass, labelClass } from '@/src/lib/formStyles';
 import Select from '@/src/components/ui/select';
 import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
+import VendorTeamManager from '@/src/components/vendeur/VendorTeamManager';
 
 const VendeurParametresPage = () => {
   const { vendor, refresh } = useVendor();
+  const { staff, refresh: refreshStaff } = useVendorStaff();
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSaved, setPasswordSaved] = useState(false);
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -113,6 +123,31 @@ const VendeurParametresPage = () => {
       await refresh();
     } catch {
       setZoneError('Impossible de supprimer cette zone pour le moment.');
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordError(null);
+    setPasswordSaved(false);
+    if (newPassword !== confirmPassword) {
+      setPasswordError('Les nouveaux mots de passe ne correspondent pas.');
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      await apiClient.post('/accounts/change-password/', {
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordSaved(true);
+    } catch (err) {
+      setPasswordError(extractErrorMessage(err, 'Impossible de modifier le mot de passe.'));
+    } finally {
+      setChangingPassword(false);
     }
   };
 
@@ -281,6 +316,70 @@ const VendeurParametresPage = () => {
           </button>
         </form>
       </div>
+
+      <div className="border border-[#e0e0e0] rounded-[5px] p-5">
+        <h2 className="text-lg font-bold text-foreground mb-1">Équipe</h2>
+        <p className="text-sm text-body mb-4">
+          Ajoutez des personnes pour gérer votre boutique avec vous — jusqu&apos;à 3 membres au total.
+        </p>
+        <VendorTeamManager vendorId={vendor.id} staff={staff} onChange={refreshStaff} />
+      </div>
+
+      <form onSubmit={handleChangePassword} className="border border-[#e0e0e0] rounded-[5px] p-5">
+        <h2 className="text-lg font-bold text-foreground mb-4">Sécurité</h2>
+
+        {passwordError && (
+          <p className="mb-4 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">{passwordError}</p>
+        )}
+        {passwordSaved && (
+          <p className="mb-4 text-sm text-[#27ae60] bg-[#27ae60]/10 border border-[#27ae60]/30 rounded-[3px] px-3 py-2">
+            Mot de passe modifié.
+          </p>
+        )}
+
+        <label htmlFor="current-password" className={labelClass}>Mot de passe actuel</label>
+        <input
+          id="current-password"
+          type="password"
+          required
+          value={currentPassword}
+          onChange={(e) => setCurrentPassword(e.target.value)}
+          className={`${inputClass} mb-4`}
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+          <div>
+            <label htmlFor="new-password" className={labelClass}>Nouveau mot de passe</label>
+            <input
+              id="new-password"
+              type="password"
+              required
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label htmlFor="confirm-password" className={labelClass}>Confirmer le mot de passe</label>
+            <input
+              id="confirm-password"
+              type="password"
+              required
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={changingPassword}
+          className="bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-[5px] disabled:opacity-60"
+        >
+          {changingPassword ? 'Enregistrement...' : 'Modifier le mot de passe'}
+        </button>
+      </form>
     </div>
   );
 };

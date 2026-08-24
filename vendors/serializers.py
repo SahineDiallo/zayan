@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from accounts.validators import senegal_phone_validator
+
 # Import the model directly, not catalog.serializers — catalog/serializers.py
 # itself imports VendorPublicSerializer (Product.vendor), so importing back
 # from here would be circular. It also means featured products need their
@@ -7,7 +9,7 @@ from rest_framework import serializers
 # which nests a full VendorPublicSerializer and would recurse forever.
 from catalog.models import Product
 
-from .models import Vendor, VendorDeliveryZone, VendorBanner
+from .models import Vendor, VendorDeliveryZone, VendorBanner, VendorStaff
 
 
 class VendorDeliveryZoneSerializer(serializers.ModelSerializer):
@@ -42,6 +44,33 @@ class FeaturedProductMiniSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = ["pkId", "name", "slug", "image", "min_price"]
+
+
+class VendorStaffSerializer(serializers.ModelSerializer):
+    """Read-only shape for a vendor's team list."""
+
+    user_id = serializers.IntegerField(source="user.id", read_only=True)
+    first_name = serializers.CharField(source="user.first_name", read_only=True)
+    last_name = serializers.CharField(source="user.last_name", read_only=True)
+    phone = serializers.CharField(source="user.phone", read_only=True)
+
+    class Meta:
+        model = VendorStaff
+        fields = ["id", "user_id", "first_name", "last_name", "phone", "role", "created_at"]
+
+
+class VendorStaffInviteSerializer(serializers.Serializer):
+    """Input for inviting a team member by phone. Not a ModelSerializer —
+    the view decides whether this resolves to an existing User or creates a
+    new one, so there's no single model instance to build here."""
+
+    phone = serializers.CharField()
+    first_name = serializers.CharField(required=False, allow_blank=True, default="")
+    last_name = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate_phone(self, value):
+        senegal_phone_validator(value)
+        return value
 
 
 class VendorDeliveryZoneWriteSerializer(serializers.ModelSerializer):

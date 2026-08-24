@@ -56,3 +56,13 @@ class RegisterSerializer(serializers.ModelSerializer):
             candidate = f"{base}{random.randint(1000, 9999)}"
             if not User.objects.filter(username=candidate).exists():
                 return candidate
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True, validators=[validate_password])
+
+    def validate_current_password(self, value):
+        if not self.context["request"].user.check_password(value):
+            raise serializers.ValidationError("Mot de passe actuel incorrect.")
+        return value
