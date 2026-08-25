@@ -7,9 +7,9 @@ import { useVendor } from '@/src/hooks/useVendor';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { inputClass, labelClass } from '@/src/lib/formStyles';
-import Select from '@/src/components/ui/select';
 import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
+import QuartierMultiSelect from '@/src/components/vendeur/QuartierMultiSelect';
 
 const VendeurParametresPage = () => {
   const { vendor, refresh } = useVendor();
@@ -37,7 +37,7 @@ const VendeurParametresPage = () => {
   const logoInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
 
-  const [zoneName, setZoneName] = useState('');
+  const [selectedQuartiers, setSelectedQuartiers] = useState<string[]>([]);
   const [zoneFee, setZoneFee] = useState('');
   const [zoneError, setZoneError] = useState<string | null>(null);
   const [addingZone, setAddingZone] = useState(false);
@@ -99,18 +99,22 @@ const VendeurParametresPage = () => {
   const handleAddZone = async (e: React.FormEvent) => {
     e.preventDefault();
     setZoneError(null);
+    if (selectedQuartiers.length === 0) {
+      setZoneError('Sélectionnez au moins un quartier.');
+      return;
+    }
     setAddingZone(true);
     try {
-      await apiClient.post('/vendors/delivery-zones/', {
-        vendor: vendor.id,
-        zone_name: zoneName,
-        fee: zoneFee,
-      });
-      setZoneName('');
+      await Promise.all(
+        selectedQuartiers.map((zoneName) =>
+          apiClient.post('/vendors/delivery-zones/', { vendor: vendor.id, zone_name: zoneName, fee: zoneFee })
+        )
+      );
+      setSelectedQuartiers([]);
       setZoneFee('');
       await refresh();
     } catch (err) {
-      setZoneError(extractErrorMessage(err, "Une erreur est survenue lors de l'ajout de la zone."));
+      setZoneError(extractErrorMessage(err, "Une erreur est survenue lors de l'ajout des zones."));
     } finally {
       setAddingZone(false);
     }
@@ -264,9 +268,9 @@ const VendeurParametresPage = () => {
         )}
 
         {vendor.delivery_zones.length > 0 && (
-          <ul className="mb-4 divide-y divide-[#eee]">
+          <ul className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-x-8">
             {vendor.delivery_zones.map((zone) => (
-              <li key={zone.id} className="flex items-center justify-between py-2.5">
+              <li key={zone.id} className="flex items-center justify-between py-2.5 border-b border-[#eee]">
                 <span className="text-sm text-foreground">{zone.zone_name}</span>
                 <div className="flex items-center gap-3">
                   <span className="text-sm text-body">{Number(zone.fee).toLocaleString('fr-FR')} FCFA</span>
@@ -285,17 +289,13 @@ const VendeurParametresPage = () => {
         )}
 
         <form onSubmit={handleAddZone} className="flex flex-col sm:flex-row gap-3">
-          <Select
-            required
-            value={zoneName}
-            onChange={(e) => setZoneName(e.target.value)}
-            wrapperClassName="sm:flex-1"
-          >
-            <option value="">Sélectionner un quartier...</option>
-            {DAKAR_QUARTIERS.filter((q) => !vendor.delivery_zones.some((z) => z.zone_name === q)).map((q) => (
-              <option key={q} value={q}>{q}</option>
-            ))}
-          </Select>
+          <div className="sm:flex-1">
+            <QuartierMultiSelect
+              options={DAKAR_QUARTIERS.filter((q) => !vendor.delivery_zones.some((z) => z.zone_name === q))}
+              selected={selectedQuartiers}
+              onChange={setSelectedQuartiers}
+            />
+          </div>
           <input
             type="number"
             required
