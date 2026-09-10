@@ -4,11 +4,40 @@
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { CheckCircle, Package, ArrowRight, Home } from 'lucide-react';
+import { CheckCircle, Package, ArrowRight, Home, Clock, XCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
+import { Skeleton } from '@/src/components/ui/skeleton';
+import { apiClient } from '@/src/lib/apiClient';
 import Link from 'next/link';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
+const OrderSuccessSkeleton = () => (
+  <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="max-w-lg w-full">
+      <div className="text-center mb-8">
+        <Skeleton className="w-14 h-14 rounded-full mx-auto mb-4" />
+        <Skeleton className="h-7 w-64 mx-auto mb-3" />
+        <Skeleton className="h-5 w-48 mx-auto" />
+      </div>
+      <div className="bg-[#f8f8f8] rounded-2xl p-6 mb-6">
+        <div className="flex items-center gap-3 mb-4 pb-4 border-b border-[#e0e0e0]">
+          <Skeleton className="w-5 h-5 rounded-full shrink-0" />
+          <div className="space-y-1.5">
+            <Skeleton className="h-3 w-32" />
+            <Skeleton className="h-4 w-40" />
+          </div>
+        </div>
+        <div className="space-y-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="flex justify-between">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-3.5 w-32" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  </div>
+);
 
 interface OrderDetails {
   order_number: string;
@@ -17,9 +46,12 @@ interface OrderDetails {
   shipping_address: string;
   shipping_city: string;
   shipping_quartier: string;
+  subtotal: number;
+  shipping_cost: number;
   total: number;
   status: string;
   payment_method: string;
+  payment_status: string;
   created_at: string;
 }
 
@@ -27,9 +59,11 @@ function SuccessContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const orderNumber = searchParams.get('order_number');
-  
+  const waveParam = searchParams.get('wave'); // 'ok' | 'err' | null
+
   const [order, setOrder] = useState<OrderDetails | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     if (!orderNumber) {
@@ -37,25 +71,52 @@ function SuccessContent() {
       return;
     }
 
-    // Fetch order details
-    fetch(`${API_URL}/orders/${orderNumber}/`)
-      .then(res => res.json())
-      .then(data => {
-        setOrder(data);
-        setLoading(false);
-      })
-      .catch(err => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const detail = await apiClient.get<OrderDetails>(`/orders/${orderNumber}/`);
+        // Wave order not yet marked paid → reconcile against Wave directly
+        // (covers a webhook that hasn't landed yet).
+        if (detail.payment_method === 'WAVE' && detail.payment_status !== 'PAID') {
+          try {
+            const reco = await apiClient.get<{ payment_status: string; status: string }>(
+              `/checkout/wave/${orderNumber}/`,
+            );
+            detail.payment_status = reco.payment_status;
+            detail.status = reco.status;
+          } catch {
+            /* keep detail as-is */
+          }
+        }
+        if (!cancelled) {
+          setOrder(detail);
+          setLoading(false);
+        }
+      } catch (err) {
         console.error('Failed to load order:', err);
-        setLoading(false);
-      });
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
   }, [orderNumber, router]);
 
+  const retryWavePayment = async () => {
+    if (!orderNumber) return;
+    setRetrying(true);
+    try {
+      const { wave_launch_url } = await apiClient.post<{ wave_launch_url: string }>(
+        '/checkout/wave/',
+        { order_number: orderNumber },
+      );
+      window.location.href = wave_launch_url;
+    } catch (err) {
+      console.error('Retry failed:', err);
+      setRetrying(false);
+    }
+  };
+
   if (loading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
-      </div>
-    );
+    return <OrderSuccessSkeleton />;
   }
 
   if (!order) {
@@ -70,6 +131,51 @@ function SuccessContent() {
       </div>
     );
   }
+
+  const wavePending = order.payment_method === 'WAVE' && order.payment_status !== 'PAID';
+
+  if (wavePending) {
+    const failed = waveParam === 'err' || order.payment_status === 'FAILED';
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="container mx-auto px-4 py-12 max-w-lg text-center">
+          <div className="flex justify-center mb-6">
+            <div className={`w-20 h-20 rounded-full flex items-center justify-center ${failed ? 'bg-discount/10' : 'bg-amber-100'}`}>
+              {failed
+                ? <XCircle className="w-11 h-11 text-discount" />
+                : <Clock className="w-11 h-11 text-amber-500" />}
+            </div>
+          </div>
+          <h1 className="font-serif text-2xl font-semibold mb-2">
+            {failed ? 'Paiement non finalisé' : 'En attente de votre paiement'}
+          </h1>
+          <p className="text-muted-foreground mb-1">
+            Commande <span className="font-mono font-semibold">#{order.order_number}</span> ·{' '}
+            {parseFloat(String(order.subtotal ?? order.total)).toLocaleString('fr-FR')} FCFA à payer
+          </p>
+          <p className="text-sm text-muted-foreground mb-8">
+            {failed
+              ? 'Votre paiement Wave n\'a pas abouti. Vous pouvez réessayer — votre commande est conservée.'
+              : 'Si vous venez de payer, la confirmation peut prendre quelques instants. Sinon, relancez le paiement.'}
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Button onClick={retryWavePayment} disabled={retrying} className="h-12 gap-2">
+              {retrying ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+              Payer avec Wave
+            </Button>
+            <Button variant="outline" onClick={() => window.location.reload()} className="h-12 gap-2">
+              J&apos;ai déjà payé — actualiser
+            </Button>
+          </div>
+          <div className="mt-8">
+            <Link href="/boutique" className="text-sm text-primary hover:underline">Retour à la boutique</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const paidWithWave = order.payment_method === 'WAVE' && order.payment_status === 'PAID';
 
   return (
     <div className="min-h-screen bg-background">
@@ -95,7 +201,7 @@ function SuccessContent() {
           className="text-center mb-8"
         >
           <h1 className="font-serif text-3xl font-semibold mb-3">
-            Commande confirmée !
+            {paidWithWave ? 'Commande confirmée & payée !' : 'Commande confirmée !'}
           </h1>
           <p className="text-muted-foreground text-lg">
             Merci pour votre commande, {order.customer_name}
@@ -136,16 +242,24 @@ function SuccessContent() {
               <span className="font-medium">
                 {order.payment_method === 'CASH' && 'Paiement à la livraison'}
                 {order.payment_method === 'ORANGE_MONEY' && 'Orange Money'}
-                {order.payment_method === 'WAVE' && 'Wave'}
+                {order.payment_method === 'WAVE' && 'Wave (produits)'}
               </span>
             </div>
 
             <div className="flex justify-between pt-3 border-t border-border">
-              <span className="font-semibold">Total</span>
-              <span className="font-bold text-xl text-primary">
-                {parseFloat(order.total.toString()).toLocaleString('fr-FR')} FCFA
+              <span className="text-muted-foreground">Produits {paidWithWave ? '(payés)' : ''}</span>
+              <span className="font-medium">
+                {parseFloat(String(order.subtotal ?? order.total)).toLocaleString('fr-FR')} FCFA
               </span>
             </div>
+            {Number(order.shipping_cost) > 0 && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Livraison (à régler au livreur)</span>
+                <span className="font-medium">
+                  {parseFloat(String(order.shipping_cost)).toLocaleString('fr-FR')} FCFA
+                </span>
+              </div>
+            )}
           </div>
         </motion.div>
 
@@ -205,13 +319,13 @@ function SuccessContent() {
           className="text-center mt-8 text-sm text-muted-foreground"
         >
           <p>Une question ? Contactez-nous sur WhatsApp</p>
-          <a 
-            href="https://wa.me/221771234567" 
+          <a
+            href="https://wa.me/221781695704"
             className="text-primary hover:underline font-medium"
             target="_blank"
             rel="noopener noreferrer"
           >
-            +221 77 123 45 67
+            +221 78 169 57 04
           </a>
         </motion.div>
       </div>
@@ -221,11 +335,7 @@ function SuccessContent() {
 
 export default function OrderSuccessPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
-      </div>
-    }>
+    <Suspense fallback={<OrderSuccessSkeleton />}>
       <SuccessContent />
     </Suspense>
   );

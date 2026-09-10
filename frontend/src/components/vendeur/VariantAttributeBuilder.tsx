@@ -8,6 +8,7 @@ import { extractErrorMessage } from '@/src/lib/errors';
 import { inputClass, labelClass } from '@/src/lib/formStyles';
 import { useProductAttributes } from '@/src/hooks/useProductAttributes';
 import Select from '@/src/components/ui/select';
+import LocationPicker from '@/src/components/vendeur/LocationPicker';
 import { hasRealImage } from '@/src/lib/utils';
 import type { ProductVariant } from '@/src/lib/api';
 
@@ -137,6 +138,19 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
       onChange();
     } catch (err) {
       setError(extractErrorMessage(err, 'Impossible de mettre à jour la variante.'));
+    } finally {
+      setSavingVariantId(null);
+    }
+  };
+
+  const updateVariantLocation = async (variantId: string, locationPkId: string | null) => {
+    setSavingVariantId(variantId);
+    setError(null);
+    try {
+      await apiClient.patch(`/variants/${variantId}/`, { location_pkId: locationPkId });
+      onChange();
+    } catch (err) {
+      setError(extractErrorMessage(err, "Impossible de mettre à jour l'emplacement."));
     } finally {
       setSavingVariantId(null);
     }
@@ -319,6 +333,11 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
                 onBlur={(e) => e.target.value !== String(variant.stock) && updateVariantField(variant.pkId, 'stock', e.target.value)}
                 className={`${inputClass} w-24`}
                 placeholder="Stock"
+              />
+              <LocationPicker
+                value={variant.location?.pkId ?? null}
+                onChange={(locationPkId) => updateVariantLocation(variant.pkId, locationPkId)}
+                wrapperClassName="w-40"
               />
               {savingVariantId === variant.pkId && <Loader2 className="w-4 h-4 animate-spin text-body" />}
               <button type="button" onClick={() => deleteVariant(variant.pkId)} aria-label="Supprimer la variante" className="text-body hover:text-discount">

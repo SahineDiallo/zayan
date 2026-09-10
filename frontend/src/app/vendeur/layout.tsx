@@ -3,22 +3,29 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Boxes, LayoutDashboard, LogOut, Package, Settings, ShoppingBag, Store, Users } from 'lucide-react';
+import { Boxes, CreditCard, Layers, LayoutDashboard, LogOut, MapPin, Package, Receipt, Settings, ShoppingBag, Store, Truck, Users, Wallet } from 'lucide-react';
 import PageHeader from '@/src/components/PageHeader';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorOrders } from '@/src/hooks/useVendorOrders';
+import { Skeleton } from '@/src/components/ui/skeleton';
 
-type NavPermission = 'products' | 'orders' | 'settings' | 'storefront' | 'owner' | null;
+type NavPermission = 'products' | 'orders' | 'settings' | 'storefront' | 'pos' | 'owner' | null;
 
-const navItems: { href: string; label: string; icon: typeof LayoutDashboard; exact: boolean; permission: NavPermission }[] = [
+const navItems: { href: string; label: string; icon: typeof LayoutDashboard; exact: boolean; permission: NavPermission; hideOnPosOnly?: boolean }[] = [
   { href: '/vendeur', label: 'Aperçu', icon: LayoutDashboard, exact: true, permission: null },
+  { href: '/vendeur/caisse', label: 'Caisse', icon: Wallet, exact: false, permission: 'pos' },
   { href: '/vendeur/parametres', label: 'Paramètres', icon: Settings, exact: false, permission: 'settings' },
+  { href: '/vendeur/abonnement', label: 'Abonnement', icon: CreditCard, exact: false, permission: 'owner' },
   { href: '/vendeur/equipe', label: 'Équipe', icon: Users, exact: false, permission: 'owner' },
-  { href: '/vendeur/boutique', label: 'Ma boutique', icon: Store, exact: false, permission: 'storefront' },
+  { href: '/vendeur/boutique', label: 'Ma boutique', icon: Store, exact: false, permission: 'storefront', hideOnPosOnly: true },
   { href: '/vendeur/produits', label: 'Produits', icon: Package, exact: false, permission: 'products' },
-  { href: '/vendeur/inventaire', label: 'Inventaire', icon: Boxes, exact: false, permission: 'products' },
+  { href: '/vendeur/gammes', label: 'Gammes', icon: Layers, exact: false, permission: 'products', hideOnPosOnly: true },
+  { href: '/vendeur/inventaire', label: 'Inventaire', icon: Boxes, exact: false, permission: 'products', hideOnPosOnly: true },
+  { href: '/vendeur/emplacements', label: 'Emplacements', icon: MapPin, exact: false, permission: 'products', hideOnPosOnly: true },
   { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag, exact: false, permission: 'orders' },
+  { href: '/vendeur/livraisons', label: 'Livraisons', icon: Truck, exact: false, permission: 'orders' },
+  { href: '/vendeur/ventes', label: 'Ventes', icon: Receipt, exact: false, permission: 'orders' },
 ];
 
 function playNotificationBeep() {
@@ -87,7 +94,18 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
     return (
       <>
         <PageHeader title="Tableau de bord vendeur" />
-        <div className="container mx-auto px-4 py-16 text-center text-body">Chargement...</div>
+        <div className="container mx-auto px-4 py-8 flex gap-8">
+          <div className="hidden lg:block w-56 shrink-0 space-y-3">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <Skeleton key={i} className="h-8 w-full" />
+            ))}
+          </div>
+          <div className="flex-1 space-y-3">
+            <Skeleton className="h-6 w-40 mb-4" />
+            <Skeleton className="h-32 w-full" />
+            <Skeleton className="h-32 w-full" />
+          </div>
+        </div>
       </>
     );
   }
@@ -99,10 +117,10 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
         <div className="container mx-auto px-4 py-16 max-w-lg text-center">
           <p className="text-foreground mb-6">Vous devez être connecté pour accéder à votre tableau de bord.</p>
           <Link
-            href="/connexion"
-            className="inline-block bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-[5px]"
+            href="/devenir-vendeur"
+            className="inline-block bg-rose-brand hover:bg-rose-brand-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-full"
           >
-            Se connecter
+            Se connecter avec Google
           </Link>
         </div>
       </>
@@ -142,11 +160,20 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
 
       <section className="py-8 md:py-10">
         <div className="site-container px-4 grid grid-cols-1 md:grid-cols-[220px_1fr] gap-8">
-          <nav className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible border-b md:border-b-0 md:border-r border-[#e0e0e0] pb-2 md:pb-0 md:pr-4">
+          <nav className="flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto border-b md:border-b-0 md:border-r border-[#e0e0e0] pb-2 md:pb-0 md:pr-4 md:sticky md:top-14 md:self-start md:max-h-[calc(100vh-4.5rem)]">
+            <div className="hidden md:flex items-center gap-1.5 px-3 pb-3 mb-1 border-b border-[#e0e0e0]">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-rose-brand" />
+              <span className="text-xs font-semibold text-foreground">{vendor.plan_info.name}</span>
+              {vendor.subscription_status === 'TRIALING' && (
+                <span className="text-[10px] text-body">· essai {vendor.trial_days_left} j</span>
+              )}
+            </div>
             {navItems.filter((item) => {
+              if (item.hideOnPosOnly && vendor.plan_features.pos_only) return false;
               if (item.permission === null) return true;
               const perms = vendor.my_permissions;
               if (item.permission === 'owner') return perms?.is_owner ?? false;
+              if (item.permission === 'pos' && !vendor.plan_features.pos) return false;
               return perms?.[item.permission] ?? false;
             }).map((item) => {
               const active = item.exact ? pathname === item.href : pathname?.startsWith(item.href);

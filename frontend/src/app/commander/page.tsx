@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import Select from '@/src/components/ui/select';
 import PaymentTrustBadges from '@/src/components/PaymentTrustBadges';
+import { apiClient, ApiError } from '@/src/lib/apiClient';
 import { useCart } from '@/src/hooks/useCart';
 import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
 import Image from 'next/image';
@@ -40,36 +41,22 @@ function PaymentModal({
   onSubmit: (method: string) => void;
   isSubmitting: boolean;
 }) {
-  const [selectedMethod, setSelectedMethod] = useState<string>('CASH');
+  const [selectedMethod, setSelectedMethod] = useState<string>('WAVE');
 
   const paymentMethods = [
+    {
+      id: 'WAVE',
+      name: 'Payer avec Wave',
+      icon: Smartphone,
+      available: true,
+      description: 'Paiement sécurisé — redirection vers Wave'
+    },
     {
       id: 'CASH',
       name: 'Paiement à la livraison',
       icon: CreditCard,
       available: true,
       description: 'Payez en espèces à la réception'
-    },
-    {
-      id: 'ORANGE_MONEY',
-      name: 'Orange Money',
-      icon: Smartphone,
-      available: true,
-      description: 'Paiement mobile Orange Money'
-    },
-    {
-      id: 'WAVE',
-      name: 'Wave',
-      icon: Smartphone,
-      available: false,
-      description: 'Bientôt disponible'
-    },
-    {
-      id: 'FREEMONEY',
-      name: 'Free Money',
-      icon: Smartphone,
-      available: false,
-      description: 'Bientôt disponible'
     },
   ];
 
@@ -161,7 +148,7 @@ function PaymentModal({
 // ─── Order Review (right column) ───────────────────────────────────────────────
 
 function OrderReview() {
-  const { items, subtotal, shipping, total } = useCart();
+  const { items, subtotal, shipping } = useCart();
 
   return (
     <div className="border border-[#e0e0e0] rounded-[5px] p-5 md:p-6 space-y-5 lg:sticky lg:top-6">
@@ -198,22 +185,29 @@ function OrderReview() {
         })}
       </ul>
 
-      {/* Totals */}
+      {/* Totals — online payment covers the products; delivery is paid to the courier */}
       <div className="space-y-2.5 pt-1 border-t border-[#e0e0e0]">
         <div className="flex justify-between text-sm pt-3">
-          <span className="text-body">Sous-total</span>
+          <span className="text-body">Produits</span>
           <span className="font-medium">{fmt(subtotal)} FCFA</span>
         </div>
         <div className="flex justify-between text-sm">
-          <span className="text-body">Livraison</span>
+          <span className="text-body">
+            Livraison <span className="text-xs">(à régler au livreur)</span>
+          </span>
           <span className={shipping === 0 ? 'text-[#2a7a25] font-medium' : 'font-medium'}>
             {shipping === 0 ? 'Gratuite' : `${fmt(shipping)} FCFA`}
           </span>
         </div>
         <div className="pt-3 border-t border-[#e0e0e0] flex justify-between items-baseline">
-          <span className="font-semibold">Total</span>
-          <span className="text-xl font-bold">{fmt(total)} FCFA</span>
+          <span className="font-semibold">À payer maintenant</span>
+          <span className="text-xl font-bold">{fmt(subtotal)} FCFA</span>
         </div>
+        {shipping > 0 && (
+          <p className="text-xs text-body">
+            Vous réglez {fmt(shipping)} FCFA de livraison directement au livreur à la réception.
+          </p>
+        )}
       </div>
 
       <PaymentTrustBadges />
@@ -291,42 +285,48 @@ export default function CheckoutPage() {
     setError(null);
 
     try {
-      const response = await fetch(`${API_URL}/orders/`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          customer_name: name,
-          customer_phone: phone,
-          payment_method: paymentMethod,
-          items: items.map(item => ({
-            product_id: item.product_id,
-            variant_id: item.variant_id,
-            quantity: item.quantity,
-            price: item.price
-          })),
-          total: total,
-          shipping_address: address.trim(),
-          shipping_quartier: quartier,
-          shipping_city: 'Dakar',
-          notes: notes.trim(),
-        }),
+      const data = await apiClient.post<{ order_number: string }>('/orders/', {
+        customer_name: name,
+        customer_phone: phone,
+        payment_method: paymentMethod,
+        items: items.map(item => ({
+          product_id: item.product_id,
+          variant_id: item.variant_id,
+          quantity: item.quantity,
+          price: item.price
+        })),
+        total: total,
+        shipping_address: address.trim(),
+        shipping_quartier: quartier,
+        shipping_city: 'Dakar',
+        notes: notes.trim(),
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || data.details?.join(', ') || 'Erreur lors de la création de la commande');
+      if (paymentMethod === 'WAVE') {
+        // Order exists but is unpaid — start the Wave checkout and hand the
+        // browser to Wave's hosted page (must be a top-level navigation).
+        const { wave_launch_url } = await apiClient.post<{ wave_launch_url: string }>(
+          '/checkout/wave/',
+          { order_number: data.order_number },
+        );
+        orderCompletedRef.current = true;
+        clearCart();
+        window.location.href = wave_launch_url;
+        return;
       }
 
-      // Success - clear cart and redirect
+      // Cash on delivery — order is confirmed immediately.
       orderCompletedRef.current = true;
       clearCart();
       router.push(`/commande/succes?order_number=${data.order_number}`);
 
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Une erreur est survenue');
+      if (err instanceof ApiError) {
+        const body = err.body as { error?: string; details?: string[] } | undefined;
+        setError(body?.error || body?.details?.join(', ') || 'Erreur lors de la création de la commande');
+      } else {
+        setError(err instanceof Error ? err.message : 'Une erreur est survenue');
+      }
       console.error('Order error:', err);
     } finally {
       setIsSubmitting(false);

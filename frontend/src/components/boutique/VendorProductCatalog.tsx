@@ -52,8 +52,8 @@ const VendorProductCatalog = ({ vendorSlug }: VendorProductCatalogProps) => {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-8">
-        <div className="hidden md:block">
+      <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-8 items-start">
+        <div className="hidden md:block sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
           <ShopFilterPanel
             filters={filters}
             onFilterChange={updateFilters}

@@ -14,6 +14,9 @@ import SimilarProducts from '@/src/components/produit/SimilarProducts';
 import ProductVideos from '@/src/components/produit/ProductVideos';
 import { useIsMobile } from '@/src/hooks/use-mobile';
 import { useProductDetails } from '@/src/hooks/useProductDetails';
+import { realPromo } from '@/src/lib/pricing';
+import RichText from '@/src/components/RichText';
+import { isBlankRichText } from '@/src/lib/sanitizeHtml';
 import { useCart } from '@/src/hooks/useCart';
 import type { ProductVariant } from '@/src/lib/api';
 import Image from 'next/image';
@@ -23,12 +26,27 @@ import { hasRealImage } from '@/src/lib/utils';
 // ─── Attribute helpers ─────────────────────────────────────────────────────────
 // Real variants carry attribute_values (e.g. Couleur: Rouge Passion), not the
 // legacy size/color fields — every seeded/vendor-created variant uses this.
+//
+// A variant can end up with none at all (a data gap — e.g. created without
+// picking a value, or its attribute value got deleted after the fact): left
+// alone, it silently drops out of every group entirely, so a multi-variant
+// product can end up showing no selector at all, or losing the one button
+// that would get you back to whichever variant happened to load by default.
+// FALLBACK_ATTRIBUTE_NAME groups every such variant into its own always-
+// present section instead, labeled by its SKU, so there's always something
+// clickable — not as nice as a real attribute, but never invisible.
+const FALLBACK_ATTRIBUTE_NAME = 'Options';
 
 type AttributeGroups = Record<string, string[]>;
 
-const getSelectedAttrs = (variant: ProductVariant | null): Record<string, string> => {
-  if (!variant?.attribute_values) return {};
-  return Object.fromEntries(variant.attribute_values.map((av) => [av.attribute_name, av.value]));
+const fallbackLabel = (variant: ProductVariant, index: number) => variant.sku || `Variante ${index + 1}`;
+
+const getSelectedAttrs = (variant: ProductVariant | null, fallbackIndex?: number): Record<string, string> => {
+  if (!variant) return {};
+  if (variant.attribute_values?.length) {
+    return Object.fromEntries(variant.attribute_values.map((av) => [av.attribute_name, av.value]));
+  }
+  return { [FALLBACK_ATTRIBUTE_NAME]: fallbackLabel(variant, fallbackIndex ?? 0) };
 };
 
 // ─── Toasts ───────────────────────────────────────────────────────────────────
@@ -198,18 +216,19 @@ const ProductDetailsPage = () => {
   const getAttributeGroups = (): AttributeGroups | null => {
     if (!product?.variants?.length) return null;
     const groups: AttributeGroups = {};
-    product.variants.forEach((v) => {
-      (v.attribute_values || []).forEach((av) => {
-        if (!groups[av.attribute_name]) groups[av.attribute_name] = [];
-        if (!groups[av.attribute_name].includes(av.value)) groups[av.attribute_name].push(av.value);
+    product.variants.forEach((v, i) => {
+      const vAttrs = getSelectedAttrs(v, i);
+      Object.entries(vAttrs).forEach(([name, value]) => {
+        if (!groups[name]) groups[name] = [];
+        if (!groups[name].includes(value)) groups[name].push(value);
       });
     });
     return Object.keys(groups).length > 0 ? groups : null;
   };
 
   const findVariantByAttrs = (attrs: Record<string, string>): ProductVariant | undefined => {
-    return product?.variants?.find((v) => {
-      const vAttrs = getSelectedAttrs(v);
+    return product?.variants?.find((v, i) => {
+      const vAttrs = getSelectedAttrs(v, i);
       return Object.entries(attrs).every(([k, val]) => vAttrs[k] === val);
     });
   };
@@ -226,8 +245,9 @@ const ProductDetailsPage = () => {
       return;
     }
 
-    const currentPrice = selectedVariant?.promo_price ?? selectedVariant?.price ?? product.min_price;
-    const originalPrice = selectedVariant?.promo_price != null ? selectedVariant.price : null;
+    const addPromo = selectedVariant ? realPromo(selectedVariant.price, selectedVariant.promo_price) : null;
+    const currentPrice = addPromo ?? selectedVariant?.price ?? product.min_price;
+    const originalPrice = addPromo != null && selectedVariant ? selectedVariant.price : null;
 
     await addToCart({
       product_id: product.pkId,
@@ -336,13 +356,14 @@ const ProductDetailsPage = () => {
   const isSimpleProduct = product.product_type === 'SIMPLE';
   const attributeGroups = getAttributeGroups();
   const selectedAttrs = getSelectedAttrs(selectedVariant);
-  const currentPrice = selectedVariant?.promo_price ?? selectedVariant?.price ?? product.min_price;
-  const originalPrice = selectedVariant?.promo_price != null ? selectedVariant.price : null;
+  const effPromo = selectedVariant ? realPromo(selectedVariant.price, selectedVariant.promo_price) : null;
+  const currentPrice = effPromo ?? selectedVariant?.price ?? product.min_price;
+  const originalPrice = effPromo != null && selectedVariant ? selectedVariant.price : null;
   const inStock = selectedVariant
     ? selectedVariant.stock > 0
     : product.variants?.some((v) => v.stock > 0) ?? false;
-  const discountPct = selectedVariant?.promo_price != null
-    ? Math.round(((selectedVariant.price - selectedVariant.promo_price) / selectedVariant.price) * 100)
+  const discountPct = effPromo != null && selectedVariant
+    ? Math.round(((selectedVariant.price - effPromo) / selectedVariant.price) * 100)
     : 0;
 
   const itemInCart = selectedVariant ? isInCart(product.pkId, selectedVariant.pkId) : false;
@@ -553,8 +574,8 @@ const ProductDetailsPage = () => {
                 )}
               </div>
 
-              {product.description && (
-                <p className="text-sm text-body leading-relaxed">{product.description}</p>
+              {!isBlankRichText(product.description) && (
+                <RichText html={product.description} className="text-sm text-body leading-relaxed" />
               )}
 
               {/* ── Variants (VARIABLE product only) ── */}
@@ -718,9 +739,11 @@ const ProductDetailsPage = () => {
                   >
                     {activeTab === 'details' && (
                       <div className="space-y-5">
-                        <p className="text-sm text-body leading-relaxed">
-                          {product.description || 'Aucune description disponible.'}
-                        </p>
+                        {isBlankRichText(product.description) ? (
+                          <p className="text-sm text-body leading-relaxed">Aucune description disponible.</p>
+                        ) : (
+                          <RichText html={product.description} className="text-sm text-body leading-relaxed" />
+                        )}
                         <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
                           {[
                             { label: 'Catégorie', value: product.category.name },

@@ -7,9 +7,9 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import viewsets
-from rest_framework.decorators import action
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
 from accounts.models import Role
@@ -17,6 +17,7 @@ from accounts.serializers import RegisterSerializer
 
 from .access import VendorPermission, require_vendor_access, require_vendor_owner
 from .models import Vendor, VendorBanner, VendorDeliveryZone, VendorStaff, VendorStaffRole
+from .plans import public_plans
 from .permissions import IsVendorStaffOrReadOnly
 from .serializers import (
     VendorApplicationSerializer,
@@ -42,9 +43,13 @@ class VendorViewSet(viewsets.ModelViewSet):
         if user.is_authenticated:
             if user.is_staff:
                 return base
-            # A vendor can always see their own shop, even pending/rejected/suspended.
+            # A vendor can always see their own shop, even pending / rejected /
+            # suspended / lapsed subscription.
             return base.filter(Q(status="APPROVED") | Q(staff__user=user)).distinct()
-        return base.filter(status="APPROVED")
+        # Public: approved AND subscription not lapsed.
+        return base.filter(status="APPROVED").exclude(
+            subscription_status__in=["PAST_DUE", "CANCELED"]
+        )
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -157,10 +162,9 @@ class VendorDeliveryZoneViewSet(viewsets.ModelViewSet):
 
 
 class VendorBannerViewSet(viewsets.ModelViewSet):
-    """A vendor's own storefront hero banners — capped at 5, mirroring the
-    ProductVideo cap for the same "supplementary media list" role."""
+    """A vendor's own storefront hero banners — the cap comes from the plan
+    (vendors/plans.py: `banners`; None = unlimited)."""
 
-    MAX_BANNERS_PER_VENDOR = 5
     serializer_class = VendorBannerWriteSerializer
     permission_classes = [IsAuthenticated]
 
@@ -179,8 +183,12 @@ class VendorBannerViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         vendor = get_object_or_404(Vendor, pk=self.request.data.get("vendor"))
         self._check_vendor_ownership(vendor)
-        if vendor.banners.count() >= self.MAX_BANNERS_PER_VENDOR:
-            raise ValidationError(f"Maximum {self.MAX_BANNERS_PER_VENDOR} bannières par boutique.")
+        cap = vendor.plan_limit("banners")
+        if cap is not None and vendor.banners.count() >= cap:
+            raise ValidationError(
+                f"Votre offre {vendor.plan_config['name']} est limitée à {cap} bannière(s). "
+                "Passez à une offre supérieure pour en ajouter davantage."
+            )
         serializer.save(vendor=vendor)
 
     def perform_update(self, serializer):
@@ -199,7 +207,6 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
     always — never a toggleable permission, to avoid a member granting
     themselves or others more access. Any member may still remove themselves."""
 
-    MAX_STAFF_PER_VENDOR = 3
     serializer_class = VendorStaffSerializer
     permission_classes = [IsAuthenticated]
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
@@ -239,8 +246,17 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
         vendor = get_object_or_404(Vendor, pk=request.data.get("vendor"))
         require_vendor_owner(request.user, vendor, message="Seul(e) le/la propriétaire peut ajouter un membre.")
 
-        if vendor.staff.count() >= self.MAX_STAFF_PER_VENDOR:
-            raise ValidationError(f"Maximum {self.MAX_STAFF_PER_VENDOR} membres par boutique.")
+        seats = vendor.plan_limit("staff_seats")  # employees beyond the owner
+        used = vendor.staff.exclude(role=VendorStaffRole.OWNER).count()
+        if seats is not None and used >= seats:
+            if seats == 0:
+                raise ValidationError(
+                    f"L'offre {vendor.plan_config['name']} n'inclut pas de membres d'équipe. "
+                    "Passez à Dalincor ou Wurus pour inviter votre équipe."
+                )
+            raise ValidationError(
+                f"Votre offre {vendor.plan_config['name']} est limitée à {seats} membre(s) d'équipe."
+            )
 
         invite = VendorStaffInviteSerializer(data=request.data)
         invite.is_valid(raise_exception=True)
@@ -298,3 +314,10 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
             raise ValidationError("Impossible de retirer le dernier propriétaire de la boutique.")
 
         instance.delete()
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def plans_list(request):
+    """Public catalogue of subscription packages for the selection screen."""
+    return Response(public_plans())

@@ -1,4 +1,5 @@
 import { CircleDollarSign, Package, ShoppingBag, TrendingDown, TrendingUp, Users } from 'lucide-react';
+import { Skeleton } from '@/src/components/ui/skeleton';
 import type { VendorStats } from '@/src/lib/api';
 
 interface VendorStatsCardsProps {
@@ -50,17 +51,19 @@ interface StatCardProps {
 }
 
 const StatCard = ({ icon: Icon, label, value, changePct, goodWhenUp, isLoading, compact }: StatCardProps) => (
-  <div
-    className={`border border-[#e0e0e0] rounded-[5px] flex items-center gap-3 transition-opacity ${compact ? 'p-4' : 'p-5'} ${isLoading ? 'opacity-60' : ''}`}
-  >
+  <div className={`border border-[#e0e0e0] rounded-[5px] flex items-center gap-3 ${compact ? 'p-4' : 'p-5'}`}>
     <Icon className={`${compact ? 'w-6 h-6' : 'w-7 h-7'} text-primary shrink-0`} strokeWidth={1.5} />
-    <div className="min-w-0">
-      <p className={`${compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'} font-bold text-foreground leading-tight break-words`}>
-        {value}
-      </p>
+    <div className="min-w-0 w-full">
+      {isLoading ? (
+        <Skeleton className={compact ? 'h-4 w-16 mb-1.5' : 'h-5 w-20 mb-1.5'} />
+      ) : (
+        <p className={`${compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'} font-bold text-foreground leading-tight break-words`}>
+          {value}
+        </p>
+      )}
       <div className="flex items-center gap-1.5 flex-wrap">
         <p className="text-xs text-body">{label}</p>
-        {changePct !== undefined && <TrendIndicator changePct={changePct} goodWhenUp={goodWhenUp} />}
+        {!isLoading && changePct !== undefined && <TrendIndicator changePct={changePct} goodWhenUp={goodWhenUp} />}
       </div>
     </div>
   </div>

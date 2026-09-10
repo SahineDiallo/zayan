@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { Albert_Sans } from "next/font/google";
 import "./globals.css";
 import CookieConsentBanner from "../components/CookieConsentBanner";
-import DarkModeToggle from "../components/DarkModeToggle";
 import ExitIntentPopup from "../components/ExitIntentPopup";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
@@ -34,7 +33,6 @@ export default function RootLayout({
 
           <Footer />
 
-          <DarkModeToggle />
           <CookieConsentBanner />
           <ExitIntentPopup />
         </Providers>

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from itertools import product as cartesian_product
 
 from rest_framework import viewsets
@@ -8,8 +9,9 @@ from django.http import JsonResponse
 from rest_framework import status
 from django.shortcuts import get_object_or_404
 from .models import (
-    Category, Product, ProductVariant,
+    Category, Product, ProductVariant, Location,
     Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem, OrderStatus,
+    OrderChannel, PaymentMethod, PaymentStatus,
     Unit, ProductAttribute, ProductAttributeValue, ProductImage, ProductVideo,
 )
 from .serializers import (
@@ -18,6 +20,8 @@ from .serializers import (
     ProductVariantSerializer,
     FournisseurSerializer,
     GammeDeProduitSerializer,
+    GammeSelfSerializer,
+    GammePublicSerializer,
     CategoryTreeSerializer,
     CartSerializer,
     OrderSerializer,
@@ -28,10 +32,13 @@ from .serializers import (
     ProductAttributeValueSerializer,
     ProductImageSerializer,
     ProductVideoSerializer,
+    ProductSuggestionSerializer,
+    LocationSerializer,
 )
 from .permissions import (
     IsProductVendorStaffOrReadOnly,
     IsVendorForCreateElseAdmin,
+    IsAdminOrReadOnly,
     IsOrderParticipant,
     IsOrderItemVendorStaffOrAdmin,
 )
@@ -74,8 +81,111 @@ class FournisseurViewSet(viewsets.ModelViewSet):
     serializer_class = FournisseurSerializer
 
 class CategoryViewSet(viewsets.ModelViewSet):
-    queryset = Category.objects.all()
+    queryset = Category.objects.all().order_by('level', 'name')
     serializer_class = CategorySerializer
+    permission_classes = [IsAdminOrReadOnly]
+
+    @action(detail=False, methods=['get'])
+    def tree(self, request):
+        """Full nested category tree. Staff see inactive nodes too; everyone
+        else sees only active ones — for the /gestion category manager."""
+        include_inactive = bool(request.user and request.user.is_staff)
+        qs = Category.objects.all() if include_inactive else Category.objects.filter(is_active=True)
+        qs = qs.select_related('parent').prefetch_related('products').order_by('name')
+
+        by_parent = {}
+        counts = {}
+        for c in qs:
+            by_parent.setdefault(c.parent_id, []).append(c)
+            counts[c.id] = c.products.count()
+
+        def build(parent_id):
+            out = []
+            for c in by_parent.get(parent_id, []):
+                out.append({
+                    'pkId': str(c.id),
+                    'name': c.name,
+                    'slug': c.slug,
+                    'image': request.build_absolute_uri(c.image.url) if c.image else None,
+                    'is_active': c.is_active,
+                    'level': c.level,
+                    'product_count': counts.get(c.id, 0),
+                    'children': build(c.id),
+                })
+            return out
+
+        return Response(build(None))
+
+
+class LocationViewSet(viewsets.ModelViewSet):
+    """A vendor's own storage-layout tree (locations + sub-locations), used
+    to tag where a product variant physically sits. Vendor-scoped, unlike
+    Category — every vendor manages their own independent tree."""
+    serializer_class = LocationSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Location.objects.filter(
+            vendor__staff__user=self.request.user
+        ).select_related('parent').distinct()
+
+    def _vendor_from_request(self, data):
+        vendor_id = data.get('vendor')
+        if not vendor_id:
+            raise ValidationError({'vendor': 'Ce champ est requis.'})
+        vendor = get_object_or_404(Vendor, pk=vendor_id)
+        require_vendor_access(self.request.user, vendor, VendorPermission.PRODUCTS)
+        return vendor
+
+    def perform_create(self, serializer):
+        vendor = self._vendor_from_request(self.request.data)
+        serializer.save(vendor=vendor)
+
+    def perform_update(self, serializer):
+        require_vendor_access(self.request.user, serializer.instance.vendor, VendorPermission.PRODUCTS)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        require_vendor_access(self.request.user, instance.vendor, VendorPermission.PRODUCTS)
+        if instance.children.exists():
+            raise ValidationError("Supprimez d'abord les sous-emplacements de cet emplacement.")
+        variant_count = instance.variants.count()
+        if variant_count:
+            raise ValidationError(
+                f"Réaffectez d'abord les {variant_count} article(s) actuellement dans cet emplacement."
+            )
+        instance.delete()
+
+    @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
+    def tree(self, request):
+        """?vendor=<id>&parent=<id, optional> -> {parent, children} of the
+        given node (or root-level locations if no parent) — lazy per-level
+        fetch, same idiom as category_tree_view."""
+        vendor_id = request.query_params.get('vendor')
+        vendor = get_object_or_404(Vendor, pk=vendor_id)
+        require_vendor_access(request.user, vendor, VendorPermission.PRODUCTS)
+
+        parent_id = request.query_params.get('parent')
+        if parent_id:
+            parent = get_object_or_404(Location, pk=parent_id, vendor=vendor)
+            children = parent.children.select_related('parent').order_by('name')
+            return Response({
+                'parent': LocationSerializer(parent).data,
+                'children': LocationSerializer(children, many=True).data,
+            })
+        roots = Location.objects.filter(vendor=vendor, parent=None).select_related('parent').order_by('name')
+        return Response({'parent': None, 'children': LocationSerializer(roots, many=True).data})
+
+    @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
+    def flat(self, request):
+        """?vendor=<id> -> every one of the vendor's locations, flat — for
+        the variant-assignment picker's client-side indentation."""
+        vendor_id = request.query_params.get('vendor')
+        vendor = get_object_or_404(Vendor, pk=vendor_id)
+        require_vendor_access(request.user, vendor, VendorPermission.PRODUCTS)
+        locations = Location.objects.filter(vendor=vendor).select_related('parent').order_by('name')
+        return Response(LocationSerializer(locations, many=True).data)
+
 
 @api_view(['GET'])
 def category_tree_view(request):
@@ -267,6 +377,14 @@ class ProductViewSet(viewsets.ModelViewSet):
         else:
             queryset = queryset.filter(is_active=True)
 
+        # A lapsed subscription hides the shop from buyers (the vendor keeps
+        # dashboard access). Their own staff and admins still see everything.
+        if not (user.is_authenticated and user.is_staff):
+            hide = Q(vendor__subscription_status__in=["PAST_DUE", "CANCELED"])
+            if user.is_authenticated:
+                hide &= ~Q(vendor__staff__user=user)
+            queryset = queryset.exclude(hide).distinct()
+
         # ============================================
         # 0b. VENDOR FILTER (for a vendor's public storefront catalog)
         # ============================================
@@ -304,14 +422,14 @@ class ProductViewSet(viewsets.ModelViewSet):
                 for slug in category_slugs:
                     try:
                         filter_category = Category.objects.get(slug=slug, is_active=True)
-                        
-                        # If this is a Level 1 category, get all its descendants
-                        if filter_category.level == 0:  # Assuming level 0 is root/Level 1
-                            descendant_ids = filter_category.get_all_descendant_ids(include_self=True)
-                        else:
-                            # If it's a subcategory, just get its ID
-                            descendant_ids = [filter_category.id]
-                        
+
+                        # Always expand to descendants, at any depth — a leaf
+                        # category naturally has none, so this returns just
+                        # itself there; an intermediate node (e.g. "Yeux")
+                        # now correctly pulls in its own leaf-level products
+                        # (e.g. "Mascara") too, instead of matching nothing.
+                        descendant_ids = filter_category.get_all_descendant_ids(include_self=True)
+
                         all_filter_category_ids.update(descendant_ids)
                         print(f"📊 Filter category '{filter_category.name}' adds {len(descendant_ids)} category IDs")
                         
@@ -475,6 +593,17 @@ class ProductViewSet(viewsets.ModelViewSet):
         elif is_active_param in ('false', 'False', '0'):
             products = products.filter(is_active=False)
 
+        category_param = request.query_params.get('category')
+        if category_param:
+            products = products.filter(category__slug=category_param)
+
+        start_date = request.query_params.get('start_date')
+        if start_date:
+            products = products.filter(created_at__date__gte=start_date)
+        end_date = request.query_params.get('end_date')
+        if end_date:
+            products = products.filter(created_at__date__lte=end_date)
+
         # This viewset's SearchFilter/OrderingFilter (search_fields/ordering_fields
         # above) only apply automatically to list() — a custom @action has to opt
         # in explicitly. Deliberately not routed through self.get_queryset(): that
@@ -487,6 +616,53 @@ class ProductViewSet(viewsets.ModelViewSet):
         if page is not None:
             return self.get_paginated_response(serializer.data)
         return Response(serializer.data)
+
+    @action(detail=False, methods=["get"], permission_classes=[AllowAny])
+    def suggest(self, request):
+        """Search-as-you-type dropdown: a handful of matching products and
+        categories for the storefront search bar. Deliberately separate from
+        the full /products/ list (which uses the heavy ProductSerializer and
+        matches on name+description) — this fires on every keystroke, so it
+        stays cheap and narrowly matches on name only."""
+        q = (request.query_params.get('q') or '').strip()
+        if len(q) < 2:
+            return Response({'products': [], 'categories': [], 'vendors': []})
+
+        products = Product.objects.filter(is_active=True, name__icontains=q).select_related(
+            'category'
+        ).prefetch_related('variants', 'images').order_by('name')[:6]
+        categories = Category.objects.filter(is_active=True, name__icontains=q).order_by('name')[:4]
+        vendors = Vendor.objects.filter(status='APPROVED', name__icontains=q).order_by('name')[:3]
+
+        return Response({
+            'products': ProductSuggestionSerializer(products, many=True, context={'request': request}).data,
+            'categories': CategorySerializer(categories, many=True, context={'request': request}).data,
+            'vendors': [
+                {
+                    'name': v.name,
+                    'slug': v.slug,
+                    'logo': request.build_absolute_uri(v.logo.url) if v.logo else None,
+                }
+                for v in vendors
+            ],
+        })
+
+    @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
+    def categories_mine(self, request):
+        """Distinct categories among the requesting user's own products —
+        powers the POS category filter tabs. One indexed DISTINCT query
+        (join + dedupe), not a per-category existence check, so only
+        categories that actually have at least one of this vendor's products
+        show up — never an empty tab. Same shared-read scoping as mine()
+        (any vendor the user staffs, not gated to a specific permission)."""
+        is_active_param = request.query_params.get('is_active')
+        category_filter = {'products__vendor__staff__user': request.user}
+        if is_active_param in ('true', 'True', '1'):
+            category_filter['products__is_active'] = True
+        elif is_active_param in ('false', 'False', '0'):
+            category_filter['products__is_active'] = False
+        categories = Category.objects.filter(**category_filter).distinct().order_by('name')
+        return Response(CategorySerializer(categories, many=True).data)
 
     @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated])
     def bulk(self, request):
@@ -532,17 +708,30 @@ class ProductViewSet(viewsets.ModelViewSet):
 
         qs = ProductVariant.objects.filter(
             product__vendor_id__in=vendor_ids
-        ).select_related('product').prefetch_related('attribute_values__attribute')
+        ).select_related('product', 'location').prefetch_related('attribute_values__attribute')
 
         search = request.query_params.get('search')
         if search:
-            qs = qs.filter(Q(product__name__icontains=search) | Q(sku__icontains=search))
+            qs = qs.filter(
+                Q(product__name__icontains=search) | Q(sku__icontains=search) | Q(location__name__icontains=search)
+            )
 
         stock_status_param = request.query_params.get('stock_status', 'all')
         if stock_status_param == 'out':
             qs = qs.filter(stock=0)
         elif stock_status_param == 'low':
             qs = qs.filter(stock__gt=0, stock__lt=self.LOW_STOCK_THRESHOLD)
+
+        start_date = request.query_params.get('start_date')
+        if start_date:
+            qs = qs.filter(product__created_at__date__gte=start_date)
+        end_date = request.query_params.get('end_date')
+        if end_date:
+            qs = qs.filter(product__created_at__date__lte=end_date)
+
+        category_param = request.query_params.get('category')
+        if category_param:
+            qs = qs.filter(product__category__slug=category_param)
 
         # stock_value is computable in SQL (both operands are model fields), so
         # it's sortable — unlike avg_monthly_sales/months_remaining below, which
@@ -627,6 +816,7 @@ class ProductViewSet(viewsets.ModelViewSet):
                 ),
                 'sku': v.sku or '',
                 'variant_details': ", ".join(details),
+                'location': v.location.name if v.location else '',
                 'stock': v.stock,
                 'price': float(v.price),
                 'avg_monthly_sales': avg_monthly_sales,
@@ -833,6 +1023,78 @@ class GammeDeProduitViewSet(viewsets.ReadOnlyModelViewSet):
     search_fields = ['name', 'description']
 
 
+class GammeViewSet(viewsets.ModelViewSet):
+    """A vendor's own gammes (bundles). Owner-scoped writes; `mine` lists the
+    requesting vendor's gammes; `public` lists every visible gamme across all
+    shops for the storefront."""
+    lookup_field = 'slug'
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = GammeDeProduit.objects.prefetch_related('products__variants')
+        if self.action in ('public', 'retrieve') and (not user.is_authenticated):
+            return qs
+        if user.is_authenticated and user.is_staff:
+            return qs
+        return qs.filter(vendor__staff__user=user).distinct()
+
+    def get_serializer_class(self):
+        if self.action == 'public':
+            return GammePublicSerializer
+        return GammeSelfSerializer
+
+    def get_serializer_context(self):
+        ctx = super().get_serializer_context()
+        ctx['gamme_vendor'] = self._resolve_vendor(silent=True)
+        return ctx
+
+    def _resolve_vendor(self, silent=False):
+        v = Vendor.objects.filter(staff__user=self.request.user).distinct().first()
+        if not v and not silent:
+            raise ValidationError("Aucune boutique.")
+        return v
+
+    def perform_create(self, serializer):
+        vendor = self._resolve_vendor()
+        require_vendor_access(self.request.user, vendor, VendorPermission.PRODUCTS,
+                              message="Vous n'êtes pas autorisé à gérer les gammes.")
+        serializer.save(vendor=vendor)
+
+    def perform_update(self, serializer):
+        require_vendor_access(self.request.user, serializer.instance.vendor, VendorPermission.PRODUCTS,
+                              message="Vous n'êtes pas autorisé à gérer cette gamme.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        require_vendor_access(self.request.user, instance.vendor, VendorPermission.PRODUCTS,
+                              message="Vous n'êtes pas autorisé à supprimer cette gamme.")
+        instance.delete()
+
+    @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
+    def mine(self, request):
+        vendor = self._resolve_vendor()
+        gammes = GammeDeProduit.objects.filter(vendor=vendor).prefetch_related('products__variants')
+        return Response(GammeSelfSerializer(gammes, many=True, context=self.get_serializer_context()).data)
+
+    @action(detail=False, methods=['get'], permission_classes=[AllowAny])
+    def public(self, request):
+        qs = (GammeDeProduit.objects
+              .filter(is_active=True, show_on_boutique=True, vendor__status='APPROVED')
+              .exclude(vendor__subscription_status__in=['PAST_DUE', 'CANCELED'])
+              .select_related('vendor').prefetch_related('products__variants')
+              .order_by('-created_at'))
+        return Response(GammePublicSerializer(qs, many=True, context={'request': request}).data)
+
+    @action(detail=True, methods=['get'], permission_classes=[AllowAny], url_path='public')
+    def public_detail(self, request, slug=None):
+        gamme = get_object_or_404(
+            GammeDeProduit.objects.select_related('vendor').prefetch_related('products__variants'),
+            slug=slug, is_active=True, show_on_boutique=True,
+        )
+        return Response(GammePublicSerializer(gamme, context={'request': request}).data)
+
+
 class CartViewSet(viewsets.ModelViewSet):
     serializer_class = CartSerializer
     permission_classes = [AllowAny]
@@ -986,6 +1248,10 @@ class OrderViewSet(viewsets.ModelViewSet):
     serializer_class = OrderSerializer
     permission_classes = [IsOrderParticipant]
     lookup_field = 'order_number'
+    pagination_class = StandardResultsSetPagination
+    filter_backends = [SearchFilter, OrderingFilter]
+    search_fields = ['order_number', 'customer_name', 'customer_phone']
+    ordering_fields = ['created_at']
 
     def get_queryset(self):
         base = Order.objects.select_related('user').prefetch_related(
@@ -1019,6 +1285,15 @@ class OrderViewSet(viewsets.ModelViewSet):
             )
             if not vendor_ids:
                 raise PermissionDenied("Vous n'avez pas accès à cette commande.")
+            # Unpaid online orders aren't visible to the vendor yet (mirrors the
+            # `mine` list filter).
+            visible = (
+                order.payment_status == PaymentStatus.PAID
+                or order.payment_method == PaymentMethod.CASH
+                or order.channel == OrderChannel.POS
+            )
+            if not visible:
+                raise PermissionDenied("Cette commande n'est pas encore payée.")
             serializer = VendorOrderSerializer(
                 order, context={'request': request, 'vendor_ids': vendor_ids}
             )
@@ -1031,9 +1306,51 @@ class OrderViewSet(viewsets.ModelViewSet):
         vendor_ids = set(
             Vendor.objects.filter(staff__user=request.user).values_list('id', flat=True)
         )
-        orders = Order.objects.filter(items__product__vendor_id__in=vendor_ids).distinct() \
+        # status filters on the same joined item as the vendor scope (a single
+        # .filter() call), so a match can't come from a different item than the
+        # one that satisfies vendor scoping in a multi-vendor order.
+        item_filter = {'items__product__vendor_id__in': vendor_ids}
+        status_param = request.query_params.get('status')
+        if status_param:
+            item_filter['items__status'] = status_param
+        category_param = request.query_params.get('category')
+        if category_param:
+            item_filter['items__product__category__slug'] = category_param
+        orders = Order.objects.filter(**item_filter).distinct() \
             .select_related('user').prefetch_related('items__product__vendor', 'items__variant') \
             .order_by('-created_at')
+        # A vendor only sees an online order once the buyer has actually paid.
+        # Cash-on-delivery orders show immediately (the buyer committed to pay
+        # the courier). POS sales are always the vendor's own.
+        orders = orders.filter(
+            Q(payment_status=PaymentStatus.PAID)
+            | Q(payment_method=PaymentMethod.CASH)
+            | Q(channel=OrderChannel.POS)
+        )
+        # channel is a plain Order-level field (not per-item), so it doesn't
+        # need the same single-.filter()-call scoping the status param above
+        # requires to avoid matching a different item than the vendor scope.
+        channel_param = request.query_params.get('channel')
+        if channel_param:
+            orders = orders.filter(channel=channel_param)
+        payment_method_param = request.query_params.get('payment_method')
+        if payment_method_param:
+            orders = orders.filter(payment_method=payment_method_param)
+        # Tolerant date-range filter — an invalid/missing value is just
+        # ignored rather than erroring, matching status/channel above.
+        start_param = request.query_params.get('start_date')
+        if start_param:
+            try:
+                orders = orders.filter(created_at__date__gte=date.fromisoformat(start_param))
+            except ValueError:
+                pass
+        end_param = request.query_params.get('end_date')
+        if end_param:
+            try:
+                orders = orders.filter(created_at__date__lte=date.fromisoformat(end_param))
+            except ValueError:
+                pass
+        orders = self.filter_queryset(orders)
         page = self.paginate_queryset(orders)
         serializer = VendorOrderSerializer(
             page if page is not None else orders, many=True,
@@ -1042,6 +1359,62 @@ class OrderViewSet(viewsets.ModelViewSet):
         if page is not None:
             return self.get_paginated_response(serializer.data)
         return Response(serializer.data)
+
+    @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
+    def sales_summary(self, request):
+        """Revenue/count summary for the Ventes page, split by channel —
+        mirrors mine()'s exact filter set (search/status/channel/date range)
+        so the summary never disagrees with what the table below it shows.
+        Unlike stats() (the dashboard KPI endpoint), nothing is excluded by
+        default: Ventes is a full history, not a "current health" snapshot."""
+        vendor_ids = set(
+            Vendor.objects.filter(staff__user=request.user).values_list('id', flat=True)
+        )
+        items = OrderItem.objects.filter(product__vendor_id__in=vendor_ids)
+
+        status_param = request.query_params.get('status')
+        if status_param:
+            items = items.filter(status=status_param)
+        channel_param = request.query_params.get('channel')
+        if channel_param:
+            items = items.filter(order__channel=channel_param)
+        payment_method_param = request.query_params.get('payment_method')
+        if payment_method_param:
+            items = items.filter(order__payment_method=payment_method_param)
+        category_param = request.query_params.get('category')
+        if category_param:
+            items = items.filter(product__category__slug=category_param)
+        search_param = request.query_params.get('search')
+        if search_param:
+            items = items.filter(
+                Q(order__order_number__icontains=search_param) |
+                Q(order__customer_name__icontains=search_param) |
+                Q(order__customer_phone__icontains=search_param)
+            )
+        start_param = request.query_params.get('start_date')
+        if start_param:
+            try:
+                items = items.filter(order__created_at__date__gte=date.fromisoformat(start_param))
+            except ValueError:
+                pass
+        end_param = request.query_params.get('end_date')
+        if end_param:
+            try:
+                items = items.filter(order__created_at__date__lte=date.fromisoformat(end_param))
+            except ValueError:
+                pass
+
+        def channel_metrics(qs):
+            return {
+                'revenue': qs.aggregate(total=Sum('line_total'))['total'] or 0,
+                'count': qs.values('order_id').distinct().count(),
+            }
+
+        return Response({
+            'total': channel_metrics(items),
+            'online': channel_metrics(items.filter(order__channel=OrderChannel.ONLINE)),
+            'pos': channel_metrics(items.filter(order__channel=OrderChannel.POS)),
+        })
 
     @staticmethod
     def _period_metrics(items):
@@ -1381,23 +1754,165 @@ class OrderViewSet(viewsets.ModelViewSet):
         else:
             order.save()
 
-        # 4. 🔥 ENVOI DE LA NOTIFICATION WHATSAPP 🔥
-        try:
-            whatsapp_sent = whatsapp_service.send_new_order_notification(order)
-            if whatsapp_sent:
-                logger.info(f"WhatsApp notification sent successfully for order {order.order_number}")
-            else:
-                logger.warning(f"WhatsApp notification failed for order {order.order_number}")
-        except Exception as e:
-            logger.error(f"Error sending WhatsApp notification: {str(e)}")
-                # Ne pas bloquer la réponse même si WhatsApp échoue
-        
+        # 4. 🔥 NOTIFICATIONS WHATSAPP (vendeur(s) + client) 🔥
+        # One message per distinct vendor represented in the order (each
+        # scoped to just their own items), plus one confirmation to the
+        # client. Best-effort: never blocks the order response.
+        #
+        # WAVE orders are still unpaid at this point — their notifications
+        # fire from the Wave webhook once payment succeeds
+        # (catalog/wave_views.py). Everything else (CASH / COD) confirms now.
+        if payment_method != 'WAVE':
+            vendor_ids = OrderItem.objects.filter(order=order).values_list('product__vendor_id', flat=True).distinct()
+            for vendor in Vendor.objects.filter(id__in=vendor_ids):
+                try:
+                    whatsapp_service.notify_new_order_vendor(order, vendor)
+                except Exception as e:
+                    logger.error(f"WhatsApp vendor notification failed for {order.order_number}/{vendor.id}: {e}")
+            try:
+                whatsapp_service.notify_new_order_client(order)
+            except Exception as e:
+                logger.error(f"WhatsApp client notification failed for {order.order_number}: {e}")
+            # Cash-on-delivery orders enter the delivery queue immediately
+            # (the buyer committed to pay the courier). WAVE orders get their
+            # Delivery row from the payment webhook instead.
+            try:
+                from catalog.services import delivery as delivery_svc
+                delivery_svc.ensure_delivery(order)
+            except Exception as e:
+                logger.error(f"ensure_delivery failed for {order.order_number}: {e}")
+
         # 8. Return success response with warnings if any
         response_data = OrderSerializer(order).data
         if errors:
             response_data['warnings'] = errors
-            
+
         return Response(response_data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=['post'], permission_classes=[IsAuthenticated])
+    @transaction.atomic
+    def pos_sale(self, request):
+        """In-person checkout for a vendor's own physical shop. Unlike
+        create() (the public online cart, which can span any vendor and
+        starts PENDING/unpaid), this is scoped to ONE vendor's own items and
+        is recorded paid + delivered immediately, since cash changes hands
+        and the product leaves with the customer on the spot. Mirrors
+        create()'s select_for_update() stock-locking loop, but rejects any
+        item that isn't this vendor's own product — a cashier can only sell
+        their own shop's stock, unlike the multi-vendor online cart."""
+        vendor_id = request.data.get('vendor')
+        if not vendor_id:
+            return Response({'error': 'Le champ vendor est requis'}, status=status.HTTP_400_BAD_REQUEST)
+        vendor = get_object_or_404(Vendor, pk=vendor_id)
+        require_vendor_access(request.user, vendor, VendorPermission.POS)
+
+        items_data = request.data.get('items') or []
+        if not items_data:
+            return Response({'error': 'Panier vide'}, status=status.HTTP_400_BAD_REQUEST)
+
+        valid_pos_methods = {PaymentMethod.CASH, PaymentMethod.ORANGE_MONEY, PaymentMethod.WAVE}
+        payment_method = request.data.get('payment_method') or PaymentMethod.CASH
+        if payment_method not in valid_pos_methods:
+            return Response({'error': 'Mode de paiement invalide'}, status=status.HTTP_400_BAD_REQUEST)
+
+        order = Order.objects.create(
+            user=request.user,
+            channel=OrderChannel.POS,
+            customer_name=request.data.get('customer_name') or 'Client au comptoir',
+            customer_phone=request.data.get('customer_phone') or '',
+            shipping_address='Vente en magasin',
+            shipping_city=vendor.name,
+            payment_method=payment_method,
+            payment_status=PaymentStatus.PAID,
+            status=OrderStatus.DELIVERED,
+        )
+
+        errors = []
+        processed_items = []
+
+        for item_data in items_data:
+            product_id = item_data.get('product_id')
+            variant_id = item_data.get('variant_id')
+            quantity = int(item_data.get('quantity', 1))
+            price = Decimal(str(item_data.get('price', 0)))
+
+            try:
+                product = Product.objects.select_for_update().get(id=product_id, is_active=True)
+                if product.vendor_id != vendor.id:
+                    errors.append(f"{product.name} n'appartient pas à cette boutique")
+                    continue
+
+                variant = None
+                if variant_id:
+                    variant = ProductVariant.objects.select_for_update().get(id=variant_id, is_active=True)
+
+                if variant:
+                    if variant.stock < quantity:
+                        errors.append(f"Stock insuffisant pour {product.name} (variante)")
+                        continue
+                    variant.stock -= quantity
+                    variant.save()
+                else:
+                    if product.stock < quantity:
+                        errors.append(f"Stock insuffisant pour {product.name}")
+                        continue
+                    product.stock -= quantity
+                    product.save()
+
+                order_item = OrderItem.objects.create(
+                    order=order, product=product, variant=variant,
+                    unit_price=price, quantity=quantity, status=OrderStatus.DELIVERED,
+                )
+                processed_items.append(order_item)
+
+            except Product.DoesNotExist:
+                errors.append(f"Produit introuvable: {product_id}")
+            except ProductVariant.DoesNotExist:
+                errors.append(f"Variante introuvable: {variant_id}")
+            except Exception as e:
+                errors.append(f"Erreur lors du traitement: {str(e)}")
+
+        if not processed_items:
+            transaction.set_rollback(True)
+            return Response(
+                {'error': "Aucun article n'a pu être vendu", 'details': errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        order.subtotal = sum((i.line_total for i in processed_items), Decimal('0'))
+        order.shipping_cost = 0
+        order.total = order.subtotal
+        order.save()
+
+        # Diankh Bi (commission plan): the vendor took the cash in-shop, so the
+        # 6% is recorded as owed and billed later. No-op for 0-commission plans.
+        try:
+            from catalog.services import commission
+            commission.record_pos_commission(order)
+        except Exception as e:  # noqa: BLE001
+            logger.error(f"POS commission record failed for {order.order_number}: {e}")
+
+        response_data = VendorOrderSerializer(order, context={'request': request, 'vendor_ids': {vendor.id}}).data
+        if errors:
+            response_data['warnings'] = errors
+        return Response(response_data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
+    def send_receipt(self, request, order_number=None):
+        """On-demand: sends the vendor's own slice of this order to the
+        customer's WhatsApp number, as an alternative/addition to printing."""
+        order = self.get_object()
+        vendor_id = request.data.get('vendor')
+        if not vendor_id:
+            return Response({'error': 'Le champ vendor est requis'}, status=status.HTTP_400_BAD_REQUEST)
+        vendor = get_object_or_404(Vendor, pk=vendor_id)
+        require_vendor_access(request.user, vendor, VendorPermission.POS)
+
+        if not order.customer_phone:
+            return Response({'error': 'Aucun numéro client enregistré pour cette vente'}, status=status.HTTP_400_BAD_REQUEST)
+
+        sent = whatsapp_service.notify_receipt(order, vendor)
+        return Response({'sent': sent})
 
 
 def _restock_item(item):
@@ -1433,7 +1948,7 @@ class OrderItemViewSet(mixins.RetrieveModelMixin, mixins.UpdateModelMixin, views
     queryset = OrderItem.objects.select_related('order', 'product', 'product__vendor', 'variant')
     serializer_class = OrderItemStatusSerializer
     permission_classes = [IsOrderItemVendorStaffOrAdmin]
-    http_method_names = ['patch', 'options']
+    http_method_names = ['patch', 'post', 'options']
     lookup_field = 'pk'
 
     @transaction.atomic
@@ -1447,6 +1962,45 @@ class OrderItemViewSet(mixins.RetrieveModelMixin, mixins.UpdateModelMixin, views
         elif old_status == OrderStatus.CANCELLED and new_status != OrderStatus.CANCELLED:
             _consume_stock_for_item(instance)
         instance.order.sync_status_from_items()
+
+    @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated])
+    def bulk(self, request):
+        """Bulk fulfillment-status update, scoped to the requester's own vendor
+        items within the given orders. Ownership enforced by construction —
+        any order/item outside the requester's vendor scope contributes
+        nothing to the batch, not a 403. Mirrors ProductViewSet.bulk."""
+        new_status = request.data.get('status')
+        order_ids = request.data.get('order_ids') or []
+        valid_statuses = {c[0] for c in OrderStatus.choices}
+        if new_status not in valid_statuses:
+            raise ValidationError("status invalide.")
+        if not isinstance(order_ids, list) or not order_ids:
+            raise ValidationError("order_ids doit être une liste non vide.")
+
+        items = OrderItem.objects.filter(
+            order_id__in=order_ids,
+            product__vendor_id__in=permitted_vendor_ids(request.user, VendorPermission.ORDERS),
+        ).select_related('order')
+
+        affected = 0
+        touched_orders = {}
+        with transaction.atomic():
+            for item in items:
+                old_status = item.status
+                if old_status == new_status:
+                    continue
+                item.status = new_status
+                item.save(update_fields=['status', 'updated_at'])
+                if new_status == OrderStatus.CANCELLED and old_status != OrderStatus.CANCELLED:
+                    _restock_item(item)
+                elif old_status == OrderStatus.CANCELLED and new_status != OrderStatus.CANCELLED:
+                    _consume_stock_for_item(item)
+                touched_orders[item.order_id] = item.order
+                affected += 1
+            for order in touched_orders.values():
+                order.sync_status_from_items()
+
+        return Response({'action': 'set_status', 'affected': affected})
 
 
 @api_view(['POST'])

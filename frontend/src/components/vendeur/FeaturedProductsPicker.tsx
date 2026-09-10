@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { Loader2 } from 'lucide-react';
 import { useVendorProducts } from '@/src/hooks/useVendorProducts';
 import { hasRealImage } from '@/src/lib/utils';
 import { labelClass } from '@/src/lib/formStyles';
+import { Skeleton } from '@/src/components/ui/skeleton';
 
 interface FeaturedProductsPickerProps {
   value: string[];
@@ -61,8 +61,14 @@ const FeaturedProductsPicker = ({ value, onChange, vendorSlug, max = 6 }: Featur
       ) : (
         <div className="border border-[#e0e0e0] rounded-[5px] p-3">
           {isLoading ? (
-            <div className="flex items-center justify-center py-6 text-body">
-              <Loader2 className="w-4 h-4 animate-spin" />
+            <div className="divide-y divide-[#f0f0f0]">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-3 py-2">
+                  <Skeleton className="w-4 h-4 shrink-0" />
+                  <Skeleton className="w-9 h-9 shrink-0 rounded-[3px]" />
+                  <Skeleton className="h-3.5 w-32" />
+                </div>
+              ))}
             </div>
           ) : ownProducts.length === 0 ? (
             <p className="text-sm text-body py-3 text-center">Aucun produit disponible.</p>

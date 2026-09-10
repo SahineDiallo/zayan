@@ -1,12 +1,24 @@
 'use client';
 
 import { useState } from 'react';
-import { Facebook, Instagram, Mail, MapPin, Phone, Twitter } from 'lucide-react';
+import { Facebook, Instagram, Mail, MapPin, Phone } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 
-const CONTACT_PHONE = '+221 78 821 02 21';
+const CONTACT_PHONE = '+221 78 169 57 04';
 const CONTACT_EMAIL = 'contact@zayan-sn.com';
+
+const SOCIAL_LINKS = {
+  tiktok: 'https://www.tiktok.com/@zayan_sn',
+  instagram: 'https://www.instagram.com/zayan_sn',
+  facebook: 'https://www.facebook.com/profile.php?id=61587126665201',
+};
+
+const TikTokIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+    <path d="M16.5 3c.3 2.1 1.5 3.9 3.5 4.4v3.1c-1.3.1-2.6-.2-3.8-.8v5.9c0 3.4-2.7 6.1-6.1 6.1S4 21 4 17.6c0-3.2 2.4-5.8 5.6-6.1v3.2c-1.4.3-2.4 1.5-2.4 2.9 0 1.6 1.3 2.9 2.9 2.9s2.9-1.3 2.9-2.9V3h1.6z" />
+  </svg>
+);
 
 const footerLinks = {
   getToKnowUs: [
@@ -115,14 +127,14 @@ const Footer = () => {
             </form>
           )}
           <div className="flex items-center gap-3">
-            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="text-gray-400 hover:text-white transition-colors">
-              <Facebook className="w-4 h-4" />
-            </a>
-            <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" aria-label="X (Twitter)" className="text-gray-400 hover:text-white transition-colors">
-              <Twitter className="w-4 h-4" />
-            </a>
-            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="text-gray-400 hover:text-white transition-colors">
+            <a href={SOCIAL_LINKS.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="text-gray-400 hover:text-white transition-colors">
               <Instagram className="w-4 h-4" />
+            </a>
+            <a href={SOCIAL_LINKS.tiktok} target="_blank" rel="noopener noreferrer" aria-label="TikTok" className="text-gray-400 hover:text-white transition-colors">
+              <TikTokIcon className="w-4 h-4" />
+            </a>
+            <a href={SOCIAL_LINKS.facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="text-gray-400 hover:text-white transition-colors">
+              <Facebook className="w-4 h-4" />
             </a>
           </div>
         </div>

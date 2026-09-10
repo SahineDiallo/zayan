@@ -313,7 +313,12 @@ class Product(TimeStampedModel):
             is_active=True
         ).aggregate(Min("price"))["price__min"]
 
-        return promo if promo else normal
+        # A promo must never *raise* the displayed price — take whichever is
+        # lower. (Stale promo_price values higher than the base price were
+        # showing up as the product price.)
+        if promo is not None and normal is not None:
+            return min(promo, normal)
+        return promo if promo is not None else normal
     
     @property
     def is_currently_new(self):
@@ -324,10 +329,40 @@ class Product(TimeStampedModel):
             return False
         return True
 
+class Location(TimeStampedModel):
+    """A vendor's own storage layout node (e.g. 'Étagère B'), optionally
+    nested under another Location for sub-locations (e.g. 'Rangée 3' under
+    'Étagère B'). Vendor-scoped, unlike Category which is marketplace-wide."""
+    vendor = models.ForeignKey('vendors.Vendor', on_delete=models.CASCADE, related_name='locations')
+    name = models.CharField(max_length=255)
+    parent = models.ForeignKey(
+        'self',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='children',
+        verbose_name="Emplacement parent",
+    )
+
+    class Meta:
+        verbose_name = "Emplacement"
+        verbose_name_plural = "Emplacements"
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+    def get_all_descendant_ids(self, include_self=True):
+        ids = [self.id] if include_self else []
+        for child in self.children.all():
+            ids.extend(child.get_all_descendant_ids())
+        return ids
+
+
 class ProductVariant(TimeStampedModel):
     product = models.ForeignKey(
-        Product, 
-        on_delete=models.CASCADE, 
+        Product,
+        on_delete=models.CASCADE,
         related_name="variants"
     )
     sku = models.CharField(max_length=100, unique=True, blank=True, null=True)
@@ -342,6 +377,10 @@ class ProductVariant(TimeStampedModel):
     )
     image = models.ImageField(upload_to="products/", default='/media/product-default.png', blank=True, null=True)
     is_active = models.BooleanField(default=True)
+    location = models.ForeignKey(
+        Location, on_delete=models.SET_NULL, null=True, blank=True, related_name='variants',
+        help_text="Emplacement dans la boutique",
+    )
 
     class Meta:
         verbose_name = "Variante de produit"
@@ -430,51 +469,75 @@ class ProductVideo(TimeStampedModel):
         return f"{self.product.name} — vidéo {self.position}"
 
 class GammeDeProduit(TimeStampedModel):
-    """
-    A bundle/combination of different product variants.
-    Can be a supplier curated kit (fournisseur filled) 
-    or a store curated dropship bundle (fournisseur null).
-    """
+    """A "Gamme" — a vendor's curated bundle of several of their own products,
+    with its own normal + promo price and an independent storefront toggle."""
     name = models.CharField(max_length=255)
     slug = models.SlugField(unique=True, blank=True, null=True)
     description = models.TextField(blank=True)
-    
-    # Image for the bundle itself
     image = models.ImageField(upload_to="gammes/", blank=True, null=True)
-    
-    # The specific variants included in this bundle
-    variants = models.ManyToManyField(
-        ProductVariant, 
-        related_name="gammes",
-        blank=True
-    )
-    
-    # Special price for the bundle (usually cheaper than sum of parts)
-    price = models.DecimalField(max_digits=10, decimal_places=2)
-    
-    # If filled, this is a "Supplier Kit". If null, it's a "Store Kit".
-    fournisseur = models.ForeignKey(
-        Fournisseur,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="gammes",
-        verbose_name="Curated by (Optional)"
-    )
 
+    # The shop this gamme belongs to. Null only for legacy supplier kits.
+    vendor = models.ForeignKey(
+        "vendors.Vendor", on_delete=models.CASCADE, related_name="gammes",
+        null=True, blank=True,
+    )
+    # The products in the bundle (a vendor picks from their own catalogue).
+    products = models.ManyToManyField("catalog.Product", related_name="in_gammes", blank=True)
+    # Legacy — kept so old rows/serializers don't break.
+    variants = models.ManyToManyField(ProductVariant, related_name="gammes", blank=True)
+
+    price = models.DecimalField(max_digits=10, decimal_places=2)              # normal
+    promo_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+
+    show_on_boutique = models.BooleanField(default=True)
     is_active = models.BooleanField(default=True)
+
+    fournisseur = models.ForeignKey(
+        Fournisseur, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="gammes", verbose_name="Curated by (Optional)",
+    )
 
     class Meta:
         verbose_name = "Gamme de Produit (Bundle)"
         verbose_name_plural = "Gammes de Produit"
+        ordering = ["-created_at"]
 
     def save(self, *args, **kwargs):
         if not self.slug:
-            self.slug = slugify(self.name)
+            base = slugify(self.name) or "gamme"
+            slug, i = base, 2
+            while GammeDeProduit.objects.exclude(pk=self.pk).filter(slug=slug).exists():
+                slug = f"{base}-{i}"
+                i += 1
+            self.slug = slug
         super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
+
+    # --- derived ---------------------------------------------------------
+
+    @property
+    def effective_price(self):
+        if self.promo_price is not None and self.promo_price < self.price:
+            return self.promo_price
+        return self.price
+
+    @property
+    def components_total(self):
+        """Sum of the component products' current prices — the 'valeur' before
+        the bundle discount."""
+        return sum((p.min_price or 0) for p in self.products.all())
+
+    @property
+    def available_stock(self):
+        """How many bundles can be assembled — limited by the least-stocked
+        component. 0 if any component is out of stock or there are none."""
+        stocks = []
+        for p in self.products.all():
+            variant_stock = sum(v.stock for v in p.variants.all())
+            stocks.append(variant_stock or (p.stock or 0))
+        return min(stocks) if stocks else 0
     
 
 # models.py - ADD THESE MODELS
@@ -505,12 +568,28 @@ class PaymentMethod(models.TextChoices):
     CARD = "CARD", "Carte bancaire"
     MOBILE = "MOBILE", "Mobile Money"
     TRANSFER = "TRANSFER", "Virement bancaire"
+    ORANGE_MONEY = "ORANGE_MONEY", "Orange Money"
+    WAVE = "WAVE", "Wave"
+
+class OrderChannel(models.TextChoices):
+    ONLINE = "ONLINE", "En ligne"
+    POS = "POS", "Vente en magasin"
+
+class FulfilmentMode(models.TextChoices):
+    # Zayan collects payment, picks up from each vendor and delivers. The
+    # default and, for now, only path. VENDOR_DELIVERS is a seam for later.
+    ZAYAN_DELIVERS = "ZAYAN_DELIVERS", "Livraison par Zayan"
+    VENDOR_DELIVERS = "VENDOR_DELIVERS", "Livraison par le vendeur"
 
 class Order(TimeStampedModel):
     """Main order model"""
     order_number = models.CharField(max_length=50, unique=True, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="orders", null=True, blank=True)
-    
+    # Distinguishes an in-person POS sale from a real online order — matters
+    # because CASH already means "cash on delivery" for an online order, a
+    # different thing from a POS sale paid on the spot (see OrderViewSet.pos_sale).
+    channel = models.CharField(max_length=10, choices=OrderChannel.choices, default=OrderChannel.ONLINE)
+
     # Customer Information
     customer_name = models.CharField(max_length=200)
     customer_email = models.EmailField(blank=True, null=True)
@@ -559,7 +638,27 @@ class Order(TimeStampedModel):
     # Additional Information
     notes = models.TextField(blank=True, help_text="Notes de la commande")
     tracking_number = models.CharField(max_length=100, blank=True)
-    
+
+    # Fulfilment & escrow
+    fulfilment_mode = models.CharField(
+        max_length=20, choices=FulfilmentMode.choices, default=FulfilmentMode.ZAYAN_DELIVERS
+    )
+    # Zayan's cut of an order = the delivery fee the buyer paid (stored in
+    # shipping_cost) + this. 0 for now, kept as a seam.
+    zayan_commission = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+    # Wave checkout (buyer -> Zayan wallet)
+    wave_checkout_session_id = models.CharField(max_length=32, blank=True)   # cos-...
+    wave_transaction_id = models.CharField(max_length=32, blank=True)        # T...
+    wave_launch_url = models.URLField(blank=True)
+    wave_checkout_expires_at = models.DateTimeField(null=True, blank=True)
+    payment_error_code = models.CharField(max_length=64, blank=True)
+
+    # Cancellation / refund
+    cancel_reason = models.CharField(max_length=255, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by_role = models.CharField(max_length=10, blank=True)  # BUYER / VENDOR / STAFF
+
     # Timestamps
     paid_at = models.DateTimeField(null=True, blank=True)
     shipped_at = models.DateTimeField(null=True, blank=True)
@@ -698,6 +797,145 @@ class OrderItem(TimeStampedModel):
     def __str__(self):
         return f"{self.product_name} x{self.quantity}"
 
+
+class WaveWebhookEvent(models.Model):
+    """One row per Wave webhook event id (EV_… / AE_…). Its existence is the
+    idempotency guard — Wave may deliver the same event many times."""
+    event_id = models.CharField(max_length=64, unique=True)
+    event_type = models.CharField(max_length=64, blank=True)
+    payload = models.JSONField(default=dict)
+    received_at = models.DateTimeField(auto_now_add=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+    process_error = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "Événement webhook Wave"
+        verbose_name_plural = "Événements webhook Wave"
+        ordering = ["-received_at"]
+
+    def __str__(self):
+        return f"{self.event_type} {self.event_id}"
+
+
+class SettlementStatus(models.TextChoices):
+    PENDING = "PENDING", "À régler"
+    PROCESSING = "PROCESSING", "En cours"
+    PAID = "PAID", "Payé"
+    FAILED = "FAILED", "Échoué"
+    REVERSED = "REVERSED", "Annulé"
+
+
+class VendorSettlement(TimeStampedModel):
+    """One vendor's share of one paid order, paid out via a Wave payout to the
+    vendor's Wave number. `idempotency_key` is generated once here and reused
+    on every payout attempt — a different key with the same body would send
+    the money twice."""
+
+    order = models.ForeignKey("catalog.Order", on_delete=models.CASCADE, related_name="settlements")
+    vendor = models.ForeignKey("vendors.Vendor", on_delete=models.PROTECT, related_name="settlements")
+
+    gross_amount = models.DecimalField(max_digits=10, decimal_places=2)   # vendor's line totals
+    fee_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)  # commission (0 for now)
+    net_amount = models.DecimalField(max_digits=10, decimal_places=2)     # what we pay the vendor
+
+    status = models.CharField(max_length=12, choices=SettlementStatus.choices, default=SettlementStatus.PENDING)
+    idempotency_key = models.UUIDField(default=uuid.uuid4, editable=False)
+    wave_payout_id = models.CharField(max_length=32, blank=True)          # pt-...
+    wave_fee = models.CharField(max_length=16, blank=True)
+    error_code = models.CharField(max_length=64, blank=True)
+    error_message = models.TextField(blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Règlement vendeur"
+        verbose_name_plural = "Règlements vendeur"
+        unique_together = ("order", "vendor")
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.vendor.name} · {self.order.order_number} · {self.net_amount} ({self.status})"
+
+
+class CommissionSource(models.TextChoices):
+    ESCROW = "ESCROW", "Prélevée au règlement"   # withheld from the Wave payout
+    POS = "POS", "Vente en caisse"               # vendor holds the cash → owed
+
+
+class CommissionStatus(models.TextChoices):
+    COLLECTED = "COLLECTED", "Encaissée"
+    OWED = "OWED", "À régler"
+    WAIVED = "WAIVED", "Annulée"
+
+
+class CommissionEntry(TimeStampedModel):
+    """One commission line for one (order, vendor). For online / cash-on-
+    delivery orders Zayan holds the money, so the % is withheld from the
+    vendor's payout (source=ESCROW, status=COLLECTED). For in-shop POS sales
+    the vendor keeps the cash, so the % is recorded as OWED and billed later."""
+
+    vendor = models.ForeignKey("vendors.Vendor", on_delete=models.CASCADE, related_name="commission_entries")
+    order = models.ForeignKey("catalog.Order", on_delete=models.CASCADE, related_name="commission_entries")
+    settlement = models.ForeignKey(
+        "catalog.VendorSettlement", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="commission_entries",
+    )
+    basis_amount = models.DecimalField(max_digits=12, decimal_places=2)   # vendor's product subtotal
+    rate = models.DecimalField(max_digits=5, decimal_places=2)            # e.g. 6.00
+    amount = models.DecimalField(max_digits=12, decimal_places=2)         # basis * rate / 100
+    source = models.CharField(max_length=10, choices=CommissionSource.choices)
+    status = models.CharField(max_length=10, choices=CommissionStatus.choices, default=CommissionStatus.OWED)
+    collected_at = models.DateTimeField(null=True, blank=True)
+    collected_ref = models.CharField(max_length=64, blank=True)   # Wave txn / checkout id
+    idempotency_key = models.UUIDField(default=uuid.uuid4, editable=False)
+
+    class Meta:
+        verbose_name = "Commission"
+        verbose_name_plural = "Commissions"
+        unique_together = ("order", "vendor")
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.vendor_id} · {self.order.order_number} · {self.amount} ({self.status})"
+
+
+class CommissionPaymentStatus(models.TextChoices):
+    PENDING = "PENDING", "En attente"
+    COMPLETED = "COMPLETED", "Payé"
+    FAILED = "FAILED", "Échoué"
+
+
+class CommissionPayment(TimeStampedModel):
+    """A vendor settling their outstanding POS commission via a Wave checkout.
+    `entry_ids` snapshots which CommissionEntry rows this payment covers."""
+
+    vendor = models.ForeignKey("vendors.Vendor", on_delete=models.CASCADE, related_name="commission_payments")
+    amount = models.PositiveIntegerField(help_text="FCFA, whole")
+    entry_ids = models.JSONField(default=list)
+    status = models.CharField(
+        max_length=12, choices=CommissionPaymentStatus.choices, default=CommissionPaymentStatus.PENDING
+    )
+    wave_checkout_session_id = models.CharField(max_length=32, blank=True)
+    wave_launch_url = models.URLField(blank=True)
+    wave_transaction_id = models.CharField(max_length=32, blank=True)
+    wave_checkout_expires_at = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    payout_status = models.CharField(
+        max_length=12, choices=CommissionPaymentStatus.choices, default=CommissionPaymentStatus.PENDING
+    )
+    payout_idempotency_key = models.UUIDField(default=uuid.uuid4, editable=False)
+    payout_wave_id = models.CharField(max_length=32, blank=True)
+    payout_error = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "Paiement de commission"
+        verbose_name_plural = "Paiements de commission"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.vendor_id} · {self.amount} ({self.status})"
+
+
 class Cart(TimeStampedModel):
     """Shopping cart for anonymous and authenticated users"""
     user = models.OneToOneField(User, on_delete=models.CASCADE, null=True, blank=True, related_name="cart")
@@ -747,7 +985,10 @@ class CartItem(TimeStampedModel):
     def unit_price(self):
         """Get current price of the variant or product"""
         if self.variant:
-            return self.variant.promo_price or self.variant.price
+            promo = self.variant.promo_price
+            base = self.variant.price
+            # Promo only applies when it's actually cheaper.
+            return min(promo, base) if promo is not None else base
         return self.product.min_price
     
     @property
@@ -770,3 +1011,211 @@ class CartItem(TimeStampedModel):
             if summary:
                 details.append(summary)
         return ", ".join(details)
+
+
+# ===========================================================================
+# Delivery operations — each vendor runs their own livreurs; a multi-vendor
+# order is split into one Delivery per vendor. Zayan staff see everything.
+# ===========================================================================
+
+class VehicleType(models.TextChoices):
+    MOTO = "MOTO", "Moto (2 roues)"
+    TRICYCLE = "TRICYCLE", "Tricycle (3 roues)"
+    CAR = "CAR", "Voiture"
+    VAN = "VAN", "Camionnette"
+    BICYCLE = "BICYCLE", "Vélo"
+    ON_FOOT = "ON_FOOT", "À pied"
+
+
+class Driver(TimeStampedModel):
+    """A livreur owned by one vendor. No login / user account. The vendor adds
+    and manages their own; Zayan staff can view every vendor's roster."""
+    vendor = models.ForeignKey(
+        "vendors.Vendor", on_delete=models.CASCADE, related_name="drivers"
+    )
+    name = models.CharField(max_length=150, help_text="Nom d'affichage")
+    full_name = models.CharField(max_length=200, blank=True, help_text="Nom complet")
+    phone = models.CharField(max_length=20)
+    vehicle_type = models.CharField(
+        max_length=12, choices=VehicleType.choices, default=VehicleType.MOTO
+    )
+    is_active = models.BooleanField(default=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "Livreur"
+        verbose_name_plural = "Livreurs"
+        ordering = ["-is_active", "name"]
+
+    def __str__(self):
+        return f"{self.name} ({self.phone})"
+
+
+class DeliveryStatus(models.TextChoices):
+    UNASSIGNED = "UNASSIGNED", "À assigner"
+    ASSIGNED = "ASSIGNED", "Assignée"
+    PREPARING = "PREPARING", "En préparation"
+    PICKED_UP = "PICKED_UP", "Colis récupéré"
+    OUT_FOR_DELIVERY = "OUT_FOR_DELIVERY", "En livraison"
+    DELIVERED = "DELIVERED", "Livrée"
+    FAILED = "FAILED", "Échec"
+
+
+class Delivery(TimeStampedModel):
+    """One vendor's slice of one order, physically delivered by that vendor's
+    livreur. Marking it DELIVERED advances that vendor's items to DELIVERED and
+    releases that vendor's payout — independently of the other vendors on the
+    same order."""
+
+    order = models.ForeignKey("catalog.Order", on_delete=models.CASCADE, related_name="deliveries")
+    vendor = models.ForeignKey(
+        "vendors.Vendor", on_delete=models.CASCADE, related_name="deliveries"
+    )
+    driver = models.ForeignKey(
+        Driver, on_delete=models.SET_NULL, null=True, blank=True, related_name="deliveries"
+    )
+    status = models.CharField(
+        max_length=20, choices=DeliveryStatus.choices, default=DeliveryStatus.UNASSIGNED
+    )
+    # Copied from the order at creation so deliveries can be grouped/filtered by
+    # quartier without a join, and survive a later order edit.
+    quartier = models.CharField(max_length=100, blank=True)
+
+    assigned_at = models.DateTimeField(null=True, blank=True)
+    preparing_at = models.DateTimeField(null=True, blank=True)
+    picked_up_at = models.DateTimeField(null=True, blank=True)
+    out_at = models.DateTimeField(null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    failed_at = models.DateTimeField(null=True, blank=True)
+
+    # Proof of delivery
+    recipient_name = models.CharField(max_length=150, blank=True)
+    proof_photo = models.ImageField(upload_to="delivery_proofs/", null=True, blank=True)
+    delivery_note = models.TextField(blank=True)
+    failure_reason = models.TextField(blank=True)
+
+    # Cash the courier collects on hand-off (delivery fee — paid in cash, never
+    # online). Informational; reconciled by the vendor / staff.
+    cod_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    cod_collected = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name = "Livraison"
+        verbose_name_plural = "Livraisons"
+        ordering = ["-created_at"]
+        unique_together = ("order", "vendor")
+
+    def __str__(self):
+        return f"Livraison {self.order.order_number} · {self.vendor_id} ({self.status})"
+
+
+class VendorQuartierDefault(TimeStampedModel):
+    """Default livreur for a quartier, per vendor. A new order in that quartier
+    is auto-assigned to this livreur (the vendor can still reassign)."""
+    vendor = models.ForeignKey(
+        "vendors.Vendor", on_delete=models.CASCADE, related_name="quartier_defaults"
+    )
+    quartier = models.CharField(max_length=100)
+    driver = models.ForeignKey(Driver, on_delete=models.CASCADE, related_name="quartier_defaults")
+
+    class Meta:
+        verbose_name = "Livreur par défaut (quartier)"
+        verbose_name_plural = "Livreurs par défaut (quartier)"
+        unique_together = ("vendor", "quartier")
+        ordering = ["quartier"]
+
+    def __str__(self):
+        return f"{self.vendor_id} · {self.quartier} → {self.driver.name}"
+
+
+# ===========================================================================
+# Refunds & disputes — buyer protection around the escrow.
+# ===========================================================================
+
+class RefundStatus(models.TextChoices):
+    PENDING = "PENDING", "En cours"
+    DONE = "DONE", "Effectué"
+    FAILED = "FAILED", "Échoué"
+
+
+class RefundChannel(models.TextChoices):
+    CHECKOUT_REFUND = "CHECKOUT_REFUND", "Remboursement Wave (checkout)"
+    PAYOUT_REVERSAL = "PAYOUT_REVERSAL", "Reprise du versement vendeur"
+    MANUAL = "MANUAL", "Manuel / hors ligne"
+
+
+class Refund(TimeStampedModel):
+    order = models.ForeignKey("catalog.Order", on_delete=models.CASCADE, related_name="refunds")
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    reason = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=10, choices=RefundStatus.choices, default=RefundStatus.PENDING)
+    channel = models.CharField(
+        max_length=20, choices=RefundChannel.choices, default=RefundChannel.CHECKOUT_REFUND
+    )
+    idempotency_key = models.UUIDField(default=uuid.uuid4, editable=False)
+    wave_refund_id = models.CharField(max_length=64, blank=True)
+    error = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        verbose_name = "Remboursement"
+        verbose_name_plural = "Remboursements"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Remboursement {self.amount} · {self.order.order_number} ({self.status})"
+
+
+class ClaimReason(models.TextChoices):
+    NOT_RECEIVED = "NOT_RECEIVED", "Commande non reçue"
+    DAMAGED = "DAMAGED", "Produit endommagé"
+    WRONG_ITEM = "WRONG_ITEM", "Mauvais produit"
+    NOT_AS_DESCRIBED = "NOT_AS_DESCRIBED", "Non conforme à la description"
+    CHANGED_MIND = "CHANGED_MIND", "Changement d'avis"
+    VENDOR_REJECTED = "VENDOR_REJECTED", "Refusée par le vendeur"
+    OTHER = "OTHER", "Autre"
+
+
+class ClaimStatus(models.TextChoices):
+    OPEN = "OPEN", "Ouvert"
+    RESOLVED_REFUND = "RESOLVED_REFUND", "Résolu — remboursé"
+    RESOLVED_REPLACED = "RESOLVED_REPLACED", "Résolu — renvoyé"
+    RESOLVED_REJECTED = "RESOLVED_REJECTED", "Rejeté"
+    CANCELLED = "CANCELLED", "Annulé"
+
+
+class ClaimRole(models.TextChoices):
+    BUYER = "BUYER", "Acheteur"
+    VENDOR = "VENDOR", "Vendeur"
+    STAFF = "STAFF", "Équipe Zayan"
+
+
+class Claim(TimeStampedModel):
+    """A dispute on an order — opened by the buyer (bearer token), a vendor, or
+    staff. Resolved by staff in /gestion, which may trigger a refund and/or a
+    manual reversal of an already-paid vendor settlement."""
+
+    order = models.ForeignKey("catalog.Order", on_delete=models.CASCADE, related_name="claims")
+    opened_by_role = models.CharField(max_length=10, choices=ClaimRole.choices)
+    opened_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    contact_phone = models.CharField(max_length=20, blank=True)
+    reason = models.CharField(max_length=20, choices=ClaimReason.choices)
+    detail = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=ClaimStatus.choices, default=ClaimStatus.OPEN)
+    resolution_note = models.TextField(blank=True)
+    resolved_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Litige"
+        verbose_name_plural = "Litiges"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Litige {self.order.order_number} · {self.reason} ({self.status})"

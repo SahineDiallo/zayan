@@ -4,10 +4,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { Heart, Search, ShoppingCart, User } from 'lucide-react';
+import { Search, ShoppingCart, Store } from 'lucide-react';
 import { useCart } from '@/src/hooks/useCart';
 import { useSession } from '@/src/hooks/useSession';
 import Select from '@/src/components/ui/select';
+import SearchInputWithSuggestions from '@/src/components/search/SearchInputWithSuggestions';
 import TopUtilityBar from './TopUtilityBar';
 import MainNav from './MainNav';
 import MobileMenu from './MobileMenu';
@@ -23,16 +24,21 @@ const categories = [
 
 const Header = () => {
   const { itemCount: totalItems } = useCart();
-  const { isAuthenticated } = useSession();
+  const { isAuthenticated, user } = useSession();
+  const isStaff = Boolean(user?.is_staff || user?.role === 'ADMIN');
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [category, setCategory] = useState(categories[0]);
 
+  const submitSearch = (query: string) => {
+    if (query.trim()) {
+      router.push(`/boutique?search=${encodeURIComponent(query)}`);
+    }
+  };
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (searchQuery.trim()) {
-      router.push(`/boutique?search=${encodeURIComponent(searchQuery)}`);
-    }
+    submitSearch(searchQuery);
   };
 
   return (
@@ -60,12 +66,12 @@ const Header = () => {
                 <option key={c} value={c}>{c}</option>
               ))}
             </Select>
-            <input
-              type="text"
+            <SearchInputWithSuggestions
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={setSearchQuery}
+              onSubmit={submitSearch}
               placeholder="Rechercher des produits..."
-              className="flex-1 px-3 py-2.5 text-sm outline-none"
+              className="w-full px-3 py-2.5 text-sm outline-none"
             />
             <button type="submit" aria-label="Rechercher" className="bg-primary hover:bg-primary-dark transition-colors px-4 py-2.5">
               <Search className="w-4 h-4 text-white" />
@@ -73,23 +79,18 @@ const Header = () => {
           </form>
 
           <div className="flex items-center gap-4 md:gap-5 shrink-0">
+            {isStaff && (
+              <Link href="/gestion" className="hidden md:block text-sm font-semibold text-rose-brand hover:underline whitespace-nowrap">
+                Admin
+              </Link>
+            )}
             <Link
-              href={isAuthenticated ? '/vendeur' : '/connexion'}
-              aria-label={isAuthenticated ? 'Mon espace vendeur (connecté)' : 'Mon compte'}
-              className="relative text-foreground"
+              href={isAuthenticated ? '/vendeur' : '/devenir-vendeur'}
+              className="hidden sm:flex items-center gap-1.5 rounded-md bg-rose-brand hover:bg-rose-brand-dark px-3.5 py-2 text-sm font-semibold text-white transition-colors whitespace-nowrap"
             >
-              <User className="w-5 h-5 md:w-6 md:h-6" />
-              {isAuthenticated && (
-                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-[#2a7a25] rounded-full ring-2 ring-white" />
-              )}
+              <Store className="w-4 h-4" />
+              {isAuthenticated ? 'Ma boutique' : 'Vendre sur Zayan'}
             </Link>
-
-            <button type="button" aria-label="Mes favoris" className="relative text-foreground">
-              <Heart className="w-5 h-5 md:w-6 md:h-6" />
-              <span className="absolute -top-2 -right-2 min-w-4.5 h-4.5 px-1 bg-discount text-white text-[10px] font-semibold rounded-full flex items-center justify-center">
-                0
-              </span>
-            </button>
 
             <Link href="/panier" aria-label="Panier" className="relative text-foreground">
               <ShoppingCart className="w-5 h-5 md:w-6 md:h-6" />

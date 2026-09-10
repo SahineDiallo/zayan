@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Heart } from 'lucide-react';
 import { useCart } from '@/src/hooks/useCart';
 import { hasRealImage } from '@/src/lib/utils';
+import { realPromo } from '@/src/lib/pricing';
 import type { Product } from '@/src/lib/api';
 
 interface ShopProductCardProps {
@@ -22,13 +23,14 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
   const primaryImage = product.images?.[0]?.image ?? product.image;
   const hoverImage = product.images?.[1]?.image ?? null;
 
-  const promoVariant = product.variants?.find((v) => v.promo_price != null);
+  const promoVariant = product.variants?.find((v) => realPromo(v.price, v.promo_price) != null);
   const displayVariant = promoVariant ?? product.variants?.[0];
   const price = displayVariant ? Number(displayVariant.price) : Number(product.min_price);
-  const promoPrice = displayVariant?.promo_price != null ? Number(displayVariant.promo_price) : null;
+  const promoPrice = displayVariant ? realPromo(displayVariant.price, displayVariant.promo_price) : null;
   const discountPct = promoPrice != null && price > 0 ? Math.round(((price - promoPrice) / price) * 100) : 0;
 
   const isMultiVariant = (product.variants?.length ?? 0) > 1;
+  const inStock = (displayVariant?.stock ?? 0) > 0;
 
   const toggleWishlist = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -39,7 +41,7 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
   const handleAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!displayVariant || adding) return;
+    if (!displayVariant || adding || !inStock) return;
     setAdding(true);
     try {
       await addToCart({
@@ -131,10 +133,10 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
           <button
             type="button"
             onClick={handleAddToCart}
-            disabled={adding || isAddingItem}
-            className="absolute left-3 right-3 bottom-3 block text-center bg-primary group-hover:bg-primary-dark transition-all duration-300 ease-out text-white text-sm font-semibold py-2.5 rounded-md md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0 disabled:opacity-60"
+            disabled={adding || isAddingItem || !inStock}
+            className="absolute left-3 right-3 bottom-3 block text-center bg-primary group-hover:bg-primary-dark transition-all duration-300 ease-out text-white text-sm font-semibold py-2.5 rounded-md md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0 disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            {adding ? 'Ajout...' : 'Ajouter au panier'}
+            {!inStock ? 'Rupture de stock' : adding ? 'Ajout...' : 'Ajouter au panier'}
           </button>
         )}
       </div>

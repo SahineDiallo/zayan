@@ -1,0 +1,254 @@
+"""Subscription packages for vendors.
+
+Kept as an in-code config (not DB rows) for now: limits and prices change
+rarely and a redeploy is acceptable. If admins later need to edit prices
+live, promote this to a `Plan` model with the same shape.
+
+`None` in `limits` means "unlimited".
+"""
+
+from django.db import models
+
+
+class VendorPlan(models.TextChoices):
+    DIANKH_BI = "DIANKH_BI", "Diankh Bi"
+    LINGUERE = "LINGUERE", "La Linguère"
+    DALINCOR = "DALINCOR", "Dalincor"
+    WURUS = "WURUS", "Wurus"
+
+
+class SubscriptionStatus(models.TextChoices):
+    TRIALING = "TRIALING", "Période d'essai"
+    ACTIVE = "ACTIVE", "Actif"
+    PAST_DUE = "PAST_DUE", "Paiement en retard"
+    CANCELED = "CANCELED", "Annulé"
+
+
+TRIAL_DAYS = 7
+
+# Ordered entry → recommended → top. The frontend selection screen renders
+# them in this order.
+PLANS = {
+    VendorPlan.DIANKH_BI: {
+        "code": VendorPlan.DIANKH_BI,
+        "name": "Diankh Bi",
+        "tagline": "Inscription unique, commission à la vente",
+        "billing": "ONCE",
+        "price_once": 9900,       # paid one time at signup, account never expires
+        "price_month": None,
+        "price_year": None,
+        "annual_months_billed": None,
+        "recommended": False,
+        "accent": "rose",
+        "trial_days": 0,          # no trial — pay the 9 900 to go live
+        "commission_rate": 6,     # Zayan takes 6% of every registered sale
+        "limits": {
+            "products": 60,
+            "staff_seats": 2,     # so the shop can operate the till
+            "storefront_templates": ["MINIMAL"],
+            "banners": 1,
+            "featured_products": 0,
+            "stock_locations": 1,
+            "delivery_zones": None,
+        },
+        "features": {
+            "analytics": "basic",
+            "pos": True,          # they get the caisse — every sale flows through Zayan
+            "pos_only": True,     # the dashboard hides storefront / gammes / inventory
+            "advanced_analytics": False,
+            "export": False,
+            "custom_domain": False,
+            "marketplace_boost": False,
+        },
+        "support": "WhatsApp",
+        "highlights": [
+            "9 900 F une seule fois — pas d'abonnement mensuel",
+            "Commission de 6% par vente enregistrée",
+            "Caisse (point de vente) pour enregistrer toutes vos ventes",
+            "Commandes en ligne + livraison Zayan",
+            "60 produits",
+        ],
+    },
+    VendorPlan.LINGUERE: {
+        "code": VendorPlan.LINGUERE,
+        "name": "La Linguère",
+        "tagline": "Pour se lancer",
+        "billing": "RECURRING",
+        "price_once": None,
+        "price_month": 16900,
+        "price_year": None,  # mensuel uniquement
+        "annual_months_billed": None,
+        "recommended": False,
+        "accent": "rose",
+        "trial_days": TRIAL_DAYS,
+        "commission_rate": 0,
+        "limits": {
+            "products": 15,
+            "staff_seats": 0,
+            "storefront_templates": ["MINIMAL"],
+            "banners": 1,
+            "featured_products": 0,
+            "stock_locations": 1,
+            "delivery_zones": 1,
+        },
+        "features": {
+            "analytics": "basic",
+            "pos": False,
+            "advanced_analytics": False,
+            "export": False,
+            "custom_domain": False,
+            "marketplace_boost": False,
+        },
+        "support": "Communauté",
+        "highlights": [
+            "15 produits",
+            "Boutique en ligne (modèle Minimal)",
+            "Commandes sur WhatsApp + paiement Wave",
+            "Ventes des 30 derniers jours",
+            "1 zone de livraison",
+        ],
+    },
+    VendorPlan.DALINCOR: {
+        "code": VendorPlan.DALINCOR,
+        "name": "Dalincor",
+        "tagline": "Pour une boutique qui tourne",
+        "billing": "RECURRING",
+        "price_once": None,
+        "price_month": 22900,
+        "price_year": 229000,   # 10 mois
+        "annual_months_billed": 10,
+        "recommended": True,
+        "accent": "rose",
+        "trial_days": TRIAL_DAYS,
+        "commission_rate": 0,
+        "limits": {
+            "products": 150,
+            "staff_seats": 3,
+            "storefront_templates": ["MINIMAL", "SPLIT", "EDITORIAL"],
+            "banners": 5,
+            "featured_products": 6,
+            "stock_locations": 3,
+            "delivery_zones": None,
+        },
+        "features": {
+            "analytics": "full",
+            "pos": True,
+            "advanced_analytics": False,
+            "export": False,
+            "custom_domain": False,
+            "marketplace_boost": False,
+        },
+        "support": "E-mail (48 h)",
+        "highlights": [
+            "150 produits",
+            "3 membres d'équipe avec permissions",
+            "Les 3 modèles de boutique, 5 bannières, 6 produits en vedette",
+            "Tableau de bord complet + rapport d'inventaire",
+            "Caisse (point de vente)",
+            "3 emplacements de stock, zones de livraison illimitées",
+        ],
+    },
+    VendorPlan.WURUS: {
+        "code": VendorPlan.WURUS,
+        "name": "Wurus",
+        "tagline": "Pour une marque établie",
+        "billing": "RECURRING",
+        "price_once": None,
+        "price_month": 37500,
+        "price_year": 412500,   # 11 mois
+        "annual_months_billed": 11,
+        "recommended": False,
+        "accent": "gold",
+        "trial_days": TRIAL_DAYS,
+        "commission_rate": 0,
+        "limits": {
+            "products": None,
+            "staff_seats": 10,
+            "storefront_templates": ["MINIMAL", "SPLIT", "EDITORIAL"],
+            "banners": None,
+            "featured_products": None,
+            "stock_locations": None,
+            "delivery_zones": None,
+        },
+        "features": {
+            "analytics": "full",
+            "pos": True,
+            "advanced_analytics": True,
+            "export": True,
+            "custom_domain": True,
+            "marketplace_boost": True,
+        },
+        "support": "WhatsApp prioritaire + appel d'accompagnement",
+        "highlights": [
+            "Produits illimités",
+            "10 membres d'équipe",
+            "Tout Dalincor, plus :",
+            "URL de boutique personnalisée",
+            "Mise en avant sur l'accueil et les catégories",
+            "Analytics avancées + export",
+            "Emplacements de stock illimités",
+        ],
+    },
+}
+
+
+def plan_config(plan_code: str) -> dict:
+    """Config for a plan code, falling back to the entry plan for anything
+    unrecognised (defensive — an old row, a bad import)."""
+    return PLANS.get(plan_code, PLANS[VendorPlan.LINGUERE])
+
+
+def plan_limit(plan_code: str, key: str):
+    """A single limit. Returns None for 'unlimited'."""
+    return plan_config(plan_code)["limits"].get(key)
+
+
+def plan_has_feature(plan_code: str, key: str) -> bool:
+    return bool(plan_config(plan_code)["features"].get(key))
+
+
+def plan_price(plan_code: str, billing_period: str):
+    """Whole-FCFA price for a plan + period. Returns None if that period isn't
+    offered (e.g. La Linguère has no annual, recurring plans have no ONCE)."""
+    cfg = plan_config(plan_code)
+    if billing_period == "ONCE":
+        return cfg.get("price_once")
+    if billing_period == "YEAR":
+        return cfg["price_year"]
+    return cfg["price_month"]
+
+
+def plan_billing(plan_code: str) -> str:
+    """'ONCE' for a one-time-inscription plan, 'RECURRING' otherwise."""
+    return plan_config(plan_code).get("billing", "RECURRING")
+
+
+def plan_commission_rate(plan_code: str):
+    """Commission % Zayan keeps on each sale for this plan (0 for the
+    subscription plans, 6 for Diankh Bi)."""
+    return plan_config(plan_code).get("commission_rate", 0)
+
+
+def public_plans() -> list[dict]:
+    """Shape served at GET /api/plans/ for the selection screen."""
+    return [
+        {
+            "code": p["code"],
+            "name": p["name"],
+            "tagline": p["tagline"],
+            "billing": p.get("billing", "RECURRING"),
+            "price_once": p.get("price_once"),
+            "price_month": p["price_month"],
+            "price_year": p["price_year"],
+            "annual_months_billed": p["annual_months_billed"],
+            "commission_rate": p["commission_rate"],
+            "recommended": p["recommended"],
+            "accent": p["accent"],
+            "trial_days": p["trial_days"],
+            "support": p["support"],
+            "highlights": p["highlights"],
+            "limits": p["limits"],
+            "features": p["features"],
+        }
+        for p in PLANS.values()
+    ]

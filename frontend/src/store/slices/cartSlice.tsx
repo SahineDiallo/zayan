@@ -2,8 +2,7 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import { persistReducer } from 'redux-persist';
 import storage from 'redux-persist/lib/storage';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
+import { apiClient, ApiError } from '@/src/lib/apiClient';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 export interface CartItem {
@@ -46,20 +45,12 @@ export const validateStock = createAsyncThunk(
     quantity: number;
   }, { rejectWithValue }) => {
     try {
-      const response = await fetch(`${API_URL}/products-check/validate-stock/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ product_id, variant_id, quantity })
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        return rejectWithValue(error.error || 'Stock insuffisant');
-      }
-
-      const data = await response.json();
-      return data;
+      return await apiClient.post('/products-check/validate-stock/', { product_id, variant_id, quantity });
     } catch (error) {
+      if (error instanceof ApiError) {
+        const body = error.body as { error?: string } | undefined;
+        return rejectWithValue(body?.error || 'Stock insuffisant');
+      }
       return rejectWithValue('Erreur de connexion au serveur');
     }
   }
@@ -72,20 +63,12 @@ export const validateCartStock = createAsyncThunk(
   'cart/validateCartStock',
   async (items: CartItem[], { rejectWithValue }) => {
     try {
-      const response = await fetch(`${API_URL}/products-check/validate-cart/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items })
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        return rejectWithValue(error.error || 'Stock insuffisant');
-      }
-
-      const data = await response.json();
-      return data;
+      return await apiClient.post('/products-check/validate-cart/', { items });
     } catch (error) {
+      if (error instanceof ApiError) {
+        const body = error.body as { error?: string } | undefined;
+        return rejectWithValue(body?.error || 'Stock insuffisant');
+      }
       return rejectWithValue('Erreur de connexion au serveur');
     }
   }

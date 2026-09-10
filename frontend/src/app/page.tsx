@@ -5,7 +5,6 @@ import PromoBannerStrip from "../components/home/PromoBannerStrip";
 import ShopByDiscounts from "../components/home/ShopByDiscounts";
 import PopularCategories from "../components/home/PopularCategories";
 import LatestNews from "../components/home/LatestNews";
-import { topSellingProducts, highlightProducts } from "../data/homeContent";
 
 const categoryTabs = [
   { label: "Sérum", href: "/boutique?categories=serums-visage" },
@@ -19,11 +18,11 @@ const Index = () => {
     <>
       <HeroSection />
       <TrustBadges />
-      <ProductCarousel title="Meilleures ventes" products={topSellingProducts} categoryTabs={categoryTabs} />
+      <ProductCarousel title="Meilleures ventes" categoryTabs={categoryTabs} />
       <PromoBannerStrip />
       <ShopByDiscounts />
       <PopularCategories />
-      <ProductCarousel title="Nouveautés" products={highlightProducts} categoryTabs={categoryTabs} />
+      <ProductCarousel title="Nouveautés" sortBy="newest" categoryTabs={categoryTabs} />
       <LatestNews />
     </>
   );

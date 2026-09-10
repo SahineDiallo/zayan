@@ -32,6 +32,40 @@ export interface VendorMyPermissions {
   orders: boolean;
   settings: boolean;
   storefront: boolean;
+  pos: boolean;
+}
+
+export type PlanCode = 'DIANKH_BI' | 'LINGUERE' | 'DALINCOR' | 'WURUS';
+export type SubscriptionStatus = 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED';
+
+export interface VendorPlanInfo {
+  code: PlanCode;
+  name: string;
+  tagline: string;
+  accent: 'rose' | 'gold';
+  price_month: number;
+  price_year: number | null;
+  support: string;
+}
+
+export interface VendorPlanFeatures {
+  analytics: 'basic' | 'full';
+  pos: boolean;
+  pos_only?: boolean;
+  advanced_analytics: boolean;
+  export: boolean;
+  custom_domain: boolean;
+  marketplace_boost: boolean;
+}
+
+export interface VendorPlanLimits {
+  products: number | null;
+  staff_seats: number | null;
+  storefront_templates: string[];
+  banners: number | null;
+  featured_products: number | null;
+  stock_locations: number | null;
+  delivery_zones: number | null;
 }
 
 export interface Vendor {
@@ -51,6 +85,17 @@ export interface Vendor {
   status: VendorStatus;
   rejection_reason: string;
   commission_rate: string | null;
+  plan: PlanCode;
+  subscription_status: SubscriptionStatus;
+  plan_billing_period: 'MONTH' | 'YEAR';
+  trial_ends_at: string | null;
+  trial_days_left: number;
+  paid_until: string | null;
+  inscription_paid_at: string | null;
+  commission_owed: number;
+  plan_info: VendorPlanInfo;
+  plan_features: VendorPlanFeatures;
+  plan_limits: VendorPlanLimits;
   storefront_template: StorefrontTemplateId;
   storefront_headline: string;
   storefront_subheadline: string;

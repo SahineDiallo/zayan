@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/src/components/ui/dialog';
 import { useCategories, type Category } from '@/src/hooks/useCategoryData';
+import { Skeleton } from '@/src/components/ui/skeleton';
 
 interface CategoryBrowseModalProps {
   open: boolean;
@@ -46,8 +47,13 @@ const CategoryBrowseModal = ({ open, onOpenChange }: CategoryBrowseModalProps) =
         </div>
 
         {isLoading ? (
-          <div className="flex items-center justify-center py-10 text-body">
-            <Loader2 className="w-5 h-5 animate-spin" />
+          <div className="divide-y divide-[#f0f0f0]">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 py-2.5">
+                <Skeleton className="w-9 h-9 rounded-full shrink-0" />
+                <Skeleton className="h-3.5 w-32" />
+              </div>
+            ))}
           </div>
         ) : availableCategories.length === 0 ? (
           <p className="text-sm text-body py-8 text-center">Aucune sous-catégorie ici.</p>

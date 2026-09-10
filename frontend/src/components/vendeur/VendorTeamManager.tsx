@@ -16,11 +16,12 @@ interface VendorTeamManagerProps {
 
 const MAX_STAFF = 3;
 
-const PERMISSION_FIELDS: { key: 'can_manage_products' | 'can_manage_orders' | 'can_manage_storefront' | 'can_manage_settings'; label: string }[] = [
+const PERMISSION_FIELDS: { key: 'can_manage_products' | 'can_manage_orders' | 'can_manage_storefront' | 'can_manage_settings' | 'can_use_pos'; label: string }[] = [
   { key: 'can_manage_products', label: 'Produits & Inventaire' },
   { key: 'can_manage_orders', label: 'Commandes' },
   { key: 'can_manage_storefront', label: 'Ma boutique' },
   { key: 'can_manage_settings', label: 'Paramètres' },
+  { key: 'can_use_pos', label: 'Caisse' },
 ];
 
 const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps) => {

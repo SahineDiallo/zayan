@@ -1,272 +1,479 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { CheckCircle2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, ArrowRight, Check, ImageIcon, Loader2, Rocket, ShieldCheck, Store, Wallet } from 'lucide-react';
+import { AnimatePresence } from 'framer-motion';
 import PageHeader from '@/src/components/PageHeader';
-import AccountFormFields from '@/src/components/auth/AccountFormFields';
+import GoogleSignInButton from '@/src/components/auth/GoogleSignInButton';
+import AuthLoadingScreen from '@/src/components/auth/AuthLoadingScreen';
+import PlanSelector from '@/src/components/vendeur/PlanSelector';
 import { useSession } from '@/src/hooks/useSession';
-import { useAccountRegistration } from '@/src/hooks/useAccountRegistration';
+import { useVendor } from '@/src/hooks/useVendor';
+import { usePlans, type BillingPeriod, type PlanCode } from '@/src/hooks/usePlans';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { inputClass, labelClass } from '@/src/lib/formStyles';
 
-type Step = 'account' | 'shop' | 'success';
+const STEPS = ['Identité', 'Visuels', 'Paiement'] as const;
 
-const DevenirVendeurPage = () => {
-  const { user, isLoading, isAuthenticated } = useSession();
-  const [step, setStep] = useState<Step>('account');
-  const [showPassword, setShowPassword] = useState(false);
+const SELLING_POINTS = [
+  { icon: Rocket, title: 'En ligne en 2 minutes', text: 'Pas de validation, pas d’attente. Votre boutique est visible dès la création.' },
+  { icon: Wallet, title: 'Paiements directs', text: 'Les acheteurs vous règlent sur votre numéro Wave. Zayan ne touche pas à votre argent.' },
+  { icon: ShieldCheck, title: 'Commandes sur WhatsApp', text: 'Chaque commande vous arrive directement sur votre WhatsApp, prête à préparer.' },
+];
 
-  const account = useAccountRegistration(() => setStep('shop'));
+/* ---------- Intro / sign-up ---------- */
 
-  useEffect(() => {
-    if (!isLoading && isAuthenticated) setStep('shop');
-  }, [isLoading, isAuthenticated]);
+function IntroScreen({ onCredential, error }: { onCredential: (c: string) => void; error: string | null }) {
+  return (
+    <div className="grid gap-10 md:grid-cols-2 md:gap-14 items-center">
+      <div>
+        <span className="inline-flex items-center gap-2 rounded-full bg-rose-brand/10 px-3 py-1 text-xs font-semibold text-rose-brand">
+          <Store className="h-3.5 w-3.5" />
+          Espace vendeur
+        </span>
+        <h2 className="mt-4 text-3xl font-bold leading-tight text-foreground md:text-[34px]">
+          Vendez vos produits sur Zayan
+        </h2>
+        <p className="mt-3 text-body">
+          Créez votre boutique gratuitement et commencez à recevoir des commandes dès aujourd’hui.
+          Connectez-vous avec Google pour démarrer.
+        </p>
 
+        <div className="mt-8">
+          <GoogleSignInButton onCredential={onCredential} text="signup_with" width={320} />
+          {error && <p className="mt-3 text-sm text-discount">{error}</p>}
+          <p className="mt-3 text-xs text-body">
+            En continuant, vous acceptez les conditions d’utilisation de Zayan.
+          </p>
+        </div>
+      </div>
+
+      <ul className="space-y-5 rounded-2xl border border-[#eee] bg-[#fafafa] p-6 md:p-8">
+        {SELLING_POINTS.map(({ icon: Icon, title, text }) => (
+          <li key={title} className="flex gap-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-brand/10 text-rose-brand">
+              <Icon className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="font-semibold text-foreground">{title}</p>
+              <p className="text-sm text-body">{text}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/* ---------- Step indicator ---------- */
+
+function StepIndicator({ current }: { current: number }) {
+  return (
+    <div className="mb-8">
+      <div className="flex items-center justify-between">
+        {STEPS.map((label, i) => {
+          const done = i < current;
+          const active = i === current;
+          return (
+            <div key={label} className="flex flex-1 items-center last:flex-none">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border text-sm font-semibold transition-colors ${
+                    done
+                      ? 'border-rose-brand bg-rose-brand text-white'
+                      : active
+                        ? 'border-rose-brand text-rose-brand'
+                        : 'border-[#ddd] text-body'
+                  }`}
+                >
+                  {done ? <Check className="h-4 w-4" /> : i + 1}
+                </span>
+                <span className={`hidden text-sm font-medium sm:block ${active || done ? 'text-foreground' : 'text-body'}`}>
+                  {label}
+                </span>
+              </div>
+              {i < STEPS.length - 1 && (
+                <span className={`mx-3 h-px flex-1 ${done ? 'bg-rose-brand' : 'bg-[#e0e0e0]'}`} />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Image picker ---------- */
+
+function ImagePicker({
+  id, label, hint, shape, file, onChange, required,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  shape: 'circle' | 'wide';
+  file: File | null;
+  onChange: (f: File | null) => void;
+  required?: boolean;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  return (
+    <div>
+      <label htmlFor={id} className={labelClass}>
+        {label} {required ? <span className="text-discount">*</span> : <span className="font-normal text-body">(optionnel)</span>}
+      </label>
+      <div className="flex items-center gap-4">
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          className={`relative flex shrink-0 items-center justify-center overflow-hidden border border-dashed border-[#ccc] bg-[#fafafa] text-body transition-colors hover:border-rose-brand ${
+            shape === 'circle' ? 'h-20 w-20 rounded-full' : 'h-20 w-36 rounded-lg'
+          }`}
+        >
+          {preview ? (
+            <Image src={preview} alt="" fill className="object-cover" unoptimized />
+          ) : (
+            <ImageIcon className="h-6 w-6" />
+          )}
+        </button>
+        <div className="min-w-0 text-sm text-body">
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="font-semibold text-rose-brand hover:underline"
+          >
+            {file ? 'Changer' : 'Choisir un fichier'}
+          </button>
+          {file && (
+            <button type="button" onClick={() => onChange(null)} className="ml-3 hover:underline">
+              Retirer
+            </button>
+          )}
+          <p className="mt-1 text-xs">{hint}</p>
+        </div>
+      </div>
+      <input
+        ref={inputRef}
+        id={id}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => onChange(e.target.files?.[0] ?? null)}
+      />
+    </div>
+  );
+}
+
+/* ---------- Onboarding wizard ---------- */
+
+function OnboardingWizard({
+  firstName, plan, billing, planName, onChangePlan,
+}: {
+  firstName: string;
+  plan: PlanCode;
+  billing: BillingPeriod;
+  planName: string;
+  onChangePlan: () => void;
+}) {
+  const router = useRouter();
+  const { refresh: refreshVendor } = useVendor();
+
+  const [step, setStep] = useState(0);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  const [logo, setLogo] = useState<File | null>(null);
+  const [banner, setBanner] = useState<File | null>(null);
   const [waveNumber, setWaveNumber] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
-  const [sameAsPhone, setSameAsPhone] = useState(true);
-  const [shopError, setShopError] = useState<string | null>(null);
-  const [shopLoading, setShopLoading] = useState(false);
-  const [submittedShopName, setSubmittedShopName] = useState<string | null>(null);
+  const [sameNumber, setSameNumber] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Prefill the shop's contact phone with the one just used to create the account.
-  useEffect(() => {
-    if (step === 'shop' && !phone && account.phone) setPhone(account.phone);
-  }, [step, phone, account.phone]);
+  const cleanPhone = (v: string) => v.replace(/[\s.-]/g, '');
+  const effectiveWhatsapp = sameNumber ? waveNumber : whatsappNumber;
 
-  const handleShopSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setShopError(null);
-    setShopLoading(true);
+  const stepValid = [
+    name.trim().length >= 2 && description.trim().length >= 10,
+    Boolean(logo),
+    cleanPhone(waveNumber).length >= 9 && cleanPhone(effectiveWhatsapp).length >= 9,
+  ][step];
+
+  const handleSubmit = async () => {
+    setError(null);
+    setSubmitting(true);
     try {
-      const vendor = await apiClient.post<{ name: string }>('/vendors/', {
-        name,
-        description,
-        phone,
-        email,
-        wave_number: waveNumber,
-        whatsapp_number: sameAsPhone ? phone : whatsappNumber,
-      });
-      setSubmittedShopName(vendor.name);
-      setStep('success');
+      const fd = new FormData();
+      fd.append('name', name.trim());
+      fd.append('description', description.trim());
+      if (logo) fd.append('logo', logo);
+      if (banner) fd.append('banner', banner);
+      fd.append('wave_number', cleanPhone(waveNumber));
+      fd.append('whatsapp_number', cleanPhone(effectiveWhatsapp));
+      fd.append('plan', plan);
+      fd.append('plan_billing_period', billing);
+      await apiClient.post('/vendors/', fd);
+      await refreshVendor();
+      router.replace('/vendeur');
     } catch (err) {
-      setShopError(extractErrorMessage(err, "Une erreur est survenue lors de l'envoi de votre demande."));
-    } finally {
-      setShopLoading(false);
+      setError(extractErrorMessage(err, 'Une erreur est survenue lors de la création de votre boutique.'));
+      setSubmitting(false);
     }
   };
 
-  if (isLoading) {
-    return (
-      <>
-        <PageHeader title="Devenir vendeur" />
-        <div className="container mx-auto px-4 py-16 text-center text-body">Chargement...</div>
-      </>
-    );
-  }
+  const next = () => {
+    if (step < STEPS.length - 1) setStep((s) => s + 1);
+    else void handleSubmit();
+  };
 
-  if (step === 'success') {
-    return (
-      <>
-        <PageHeader title="Devenir vendeur" />
-        <div className="container mx-auto px-4 py-16 max-w-lg text-center">
-          <CheckCircle2 className="w-12 h-12 text-primary mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-foreground mb-2">Demande envoyée !</h2>
-          <p className="text-body mb-6">
-            Votre boutique <span className="font-semibold text-foreground">{submittedShopName}</span> a bien été
-            créée et est en attente de validation par notre équipe. Vous recevrez une notification dès qu&apos;elle
-            sera approuvée et visible sur Zayan.
-          </p>
-          <Link href="/" className="text-primary hover:underline text-sm font-semibold">
-            Retour à l&apos;accueil
-          </Link>
+  return (
+    <div className="mx-auto max-w-xl">
+      <p className="text-sm text-body">Bonjour {firstName || 'et bienvenue'} 👋</p>
+      <h2 className="mt-1 text-2xl font-bold text-foreground">Créons votre boutique</h2>
+      <p className="mt-1 text-sm text-body">Trois étapes rapides. Vous pourrez tout modifier plus tard.</p>
+
+      <p className="mt-3 text-sm text-body">
+        Offre&nbsp;: <span className="font-semibold text-foreground">{planName}</span>
+        <span className="mx-1.5">·</span>
+        {plan === 'DIANKH_BI'
+          ? 'inscription unique + 6% par vente'
+          : `${billing === 'YEAR' ? 'annuel' : 'mensuel'} · 7 j d’essai`}
+        <button type="button" onClick={onChangePlan} className="ml-2 font-semibold text-rose-brand hover:underline">
+          Modifier
+        </button>
+      </p>
+
+      <div className="mt-8 rounded-2xl border border-[#eee] bg-white p-6 md:p-8">
+        <StepIndicator current={step} />
+
+        {step === 0 && (
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="shop-name" className={labelClass}>
+                Nom de la boutique <span className="text-discount">*</span>
+              </label>
+              <input
+                id="shop-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ex : Awa Cosmetics"
+                className={inputClass}
+                autoFocus
+              />
+            </div>
+            <div>
+              <label htmlFor="shop-desc" className={labelClass}>
+                Description courte <span className="text-discount">*</span>
+              </label>
+              <textarea
+                id="shop-desc"
+                value={description}
+                onChange={(e) => setDescription(e.target.value.slice(0, 200))}
+                rows={3}
+                placeholder="Présentez votre boutique en une phrase ou deux."
+                className={`${inputClass} h-auto resize-none py-2`}
+              />
+              <p className="mt-1 text-right text-xs text-body">{description.length}/200</p>
+            </div>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="space-y-6">
+            <ImagePicker
+              id="shop-logo"
+              label="Logo de la boutique"
+              hint="Carré, format JPG ou PNG. Visible partout sur Zayan."
+              shape="circle"
+              file={logo}
+              onChange={setLogo}
+              required
+            />
+            <ImagePicker
+              id="shop-banner"
+              label="Bannière"
+              hint="Image large affichée en haut de votre boutique."
+              shape="wide"
+              file={banner}
+              onChange={setBanner}
+            />
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="wave-number" className={labelClass}>
+                Numéro Wave <span className="text-discount">*</span>
+              </label>
+              <input
+                id="wave-number"
+                type="tel"
+                value={waveNumber}
+                onChange={(e) => setWaveNumber(e.target.value)}
+                placeholder="77 123 45 67"
+                className={inputClass}
+                autoFocus
+              />
+              <p className="mt-1 text-xs text-body">C’est sur ce numéro que les acheteurs vous paient.</p>
+            </div>
+            <label className="flex items-center gap-2 text-sm text-body">
+              <input
+                type="checkbox"
+                checked={sameNumber}
+                onChange={(e) => setSameNumber(e.target.checked)}
+                className="h-4 w-4 accent-rose-brand"
+              />
+              Mon numéro WhatsApp est le même
+            </label>
+            {!sameNumber && (
+              <div>
+                <label htmlFor="whatsapp-number" className={labelClass}>
+                  Numéro WhatsApp <span className="text-discount">*</span>
+                </label>
+                <input
+                  id="whatsapp-number"
+                  type="tel"
+                  value={whatsappNumber}
+                  onChange={(e) => setWhatsappNumber(e.target.value)}
+                  placeholder="77 123 45 67"
+                  className={inputClass}
+                />
+                <p className="mt-1 text-xs text-body">Vous recevrez vos commandes ici.</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {error && <p className="mt-4 text-sm text-discount">{error}</p>}
+
+        <div className="mt-8 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => setStep((s) => Math.max(0, s - 1))}
+            disabled={step === 0 || submitting}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-body transition-colors hover:text-foreground disabled:invisible"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Retour
+          </button>
+          <button
+            type="button"
+            onClick={next}
+            disabled={!stepValid || submitting}
+            className="inline-flex items-center gap-2 rounded-full bg-rose-brand px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {submitting ? (
+              <><Loader2 className="h-4 w-4 animate-spin" /> Création...</>
+            ) : step === STEPS.length - 1 ? (
+              <>Créer ma boutique <Check className="h-4 w-4" /></>
+            ) : (
+              <>Continuer <ArrowRight className="h-4 w-4" /></>
+            )}
+          </button>
         </div>
-      </>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Page ---------- */
+
+const DevenirVendeurPage = () => {
+  const router = useRouter();
+  const { isLoading: sessionLoading, isAuthenticated, user, loginWithGoogle } = useSession();
+  const { vendor, isLoading: vendorLoading } = useVendor();
+  const { plans, isLoading: plansLoading } = usePlans();
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [choice, setChoice] = useState<{ plan: PlanCode; billing: BillingPeriod } | null>(null);
+  // Full-screen splash shown from the moment Google returns a credential until
+  // we've loaded the user's context and know where to send them.
+  const [authenticating, setAuthenticating] = useState(false);
+
+  // Already a vendor → straight to the dashboard.
+  useEffect(() => {
+    if (!sessionLoading && !vendorLoading && isAuthenticated && vendor) {
+      router.replace('/vendeur');
+    }
+  }, [sessionLoading, vendorLoading, isAuthenticated, vendor, router]);
+
+  // Drop the splash once the onboarding data is ready. If they already have a
+  // shop the redirect effect above is taking them to /vendeur — keep the
+  // splash up until that navigation unmounts the page.
+  useEffect(() => {
+    if (!authenticating || vendor) return;
+    if (isAuthenticated && !vendorLoading && !plansLoading) {
+      const t = setTimeout(() => setAuthenticating(false), 600); // avoid a flash
+      return () => clearTimeout(t);
+    }
+  }, [authenticating, isAuthenticated, vendorLoading, plansLoading, vendor]);
+
+  const handleCredential = async (credential: string) => {
+    setAuthError(null);
+    setAuthenticating(true);
+    try {
+      const { needsOnboarding } = await loginWithGoogle(credential);
+      if (!needsOnboarding) {
+        router.replace('/vendeur'); // splash stays until navigation
+      }
+      // else: the splash clears via the effect above → plan selection.
+    } catch (err) {
+      setAuthenticating(false);
+      setAuthError(extractErrorMessage(err, 'La connexion Google a échoué. Réessayez.'));
+    }
+  };
+
+  const loading = sessionLoading || (isAuthenticated && vendorLoading);
+  const chosenPlanName = choice ? plans.find((p) => p.code === choice.plan)?.name ?? choice.plan : '';
+
+  let body: React.ReactNode;
+  if (loading || (isAuthenticated && vendor)) {
+    body = (
+      <div className="flex justify-center py-16">
+        <Loader2 className="h-6 w-6 animate-spin text-body" />
+      </div>
+    );
+  } else if (!isAuthenticated) {
+    body = (
+      <div className="mx-auto max-w-4xl">
+        <IntroScreen onCredential={handleCredential} error={authError} />
+      </div>
+    );
+  } else if (!choice) {
+    body = plansLoading ? (
+      <div className="flex justify-center py-16">
+        <Loader2 className="h-6 w-6 animate-spin text-body" />
+      </div>
+    ) : (
+      <div className="mx-auto max-w-5xl">
+        <PlanSelector plans={plans} onSelect={(plan, billing) => setChoice({ plan, billing })} />
+      </div>
+    );
+  } else {
+    body = (
+      <OnboardingWizard
+        firstName={user?.first_name ?? ''}
+        plan={choice.plan}
+        billing={choice.billing}
+        planName={chosenPlanName}
+        onChangePlan={() => setChoice(null)}
+      />
     );
   }
 
   return (
     <>
       <PageHeader title="Devenir vendeur" />
-
-      <section className="py-10 md:py-14">
-        <div className="container mx-auto px-4 max-w-2xl">
-          <p className="text-xs font-semibold text-primary mb-2">
-            {step === 'account' ? 'Étape 1 sur 2 — Votre compte' : 'Étape 2 sur 2 — Votre boutique'}
-          </p>
-
-          {step === 'account' ? (
-            <>
-              <p className="text-body mb-6">
-                Créez votre compte Zayan pour commencer. L&apos;étape suivante vous permettra de renseigner les
-                informations de votre boutique.
-              </p>
-
-              <form onSubmit={account.submit} className="border border-[#e0e0e0] rounded-[5px] p-5">
-                {account.error && (
-                  <p className="mb-4 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
-                    {account.error}
-                  </p>
-                )}
-
-                <AccountFormFields
-                  firstName={account.firstName}
-                  setFirstName={account.setFirstName}
-                  lastName={account.lastName}
-                  setLastName={account.setLastName}
-                  phone={account.phone}
-                  setPhone={account.setPhone}
-                  password={account.password}
-                  setPassword={account.setPassword}
-                  showPassword={showPassword}
-                  setShowPassword={setShowPassword}
-                />
-
-                <button
-                  type="submit"
-                  disabled={account.loading}
-                  className="bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-[5px] disabled:opacity-60"
-                >
-                  {account.loading ? 'Création...' : 'Continuer'}
-                </button>
-
-                <p className="text-xs text-body mt-4">
-                  Déjà un compte ?{' '}
-                  <Link href="/connexion" className="text-primary hover:underline">
-                    Connectez-vous
-                  </Link>
-                  , puis revenez sur cette page.
-                </p>
-              </form>
-            </>
-          ) : (
-            <>
-              <p className="text-body mb-6">
-                Bonjour {user?.first_name || account.firstName}, complétez les informations de votre boutique. Une
-                fois validée par notre équipe, elle sera visible par les acheteurs sur Zayan.
-              </p>
-
-              <form onSubmit={handleShopSubmit} className="border border-[#e0e0e0] rounded-[5px] p-5">
-                {shopError && (
-                  <p className="mb-4 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
-                    {shopError}
-                  </p>
-                )}
-
-                <label htmlFor="vendor-name" className={labelClass}>
-                  Nom de la boutique <span className="text-discount">*</span>
-                </label>
-                <input
-                  id="vendor-name"
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Ex : Boutique Awa Cosmetics"
-                  className={`${inputClass} mb-4`}
-                />
-
-                <label htmlFor="vendor-description" className={labelClass}>
-                  Description de la boutique <span className="text-discount">*</span>
-                </label>
-                <textarea
-                  id="vendor-description"
-                  required
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  rows={4}
-                  placeholder="Présentez votre boutique et vos produits en quelques phrases..."
-                  className={`${inputClass} h-auto py-2 mb-4 resize-none`}
-                />
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-                  <div>
-                    <label htmlFor="vendor-phone" className={labelClass}>
-                      Téléphone <span className="text-discount">*</span>
-                    </label>
-                    <input
-                      id="vendor-phone"
-                      type="tel"
-                      required
-                      placeholder="77 123 45 67"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="vendor-email" className={labelClass}>
-                      E-mail de la boutique <span className="text-body font-normal">(optionnel)</span>
-                    </label>
-                    <input
-                      id="vendor-email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
-
-                <label htmlFor="vendor-wave" className={labelClass}>
-                  Numéro Wave (pour recevoir vos paiements) <span className="text-discount">*</span>
-                </label>
-                <input
-                  id="vendor-wave"
-                  type="tel"
-                  required
-                  placeholder="77 123 45 67"
-                  value={waveNumber}
-                  onChange={(e) => setWaveNumber(e.target.value)}
-                  className={`${inputClass} mb-4`}
-                />
-
-                <label htmlFor="vendor-whatsapp" className={labelClass}>
-                  Numéro WhatsApp (pour recevoir vos commandes)
-                </label>
-                <label className="flex items-center gap-2 text-sm text-body mb-2">
-                  <input
-                    type="checkbox"
-                    checked={sameAsPhone}
-                    onChange={(e) => setSameAsPhone(e.target.checked)}
-                    className="w-4 h-4"
-                  />
-                  Identique au numéro de téléphone
-                </label>
-                {!sameAsPhone && (
-                  <input
-                    id="vendor-whatsapp"
-                    type="tel"
-                    placeholder="77 123 45 67"
-                    value={whatsappNumber}
-                    onChange={(e) => setWhatsappNumber(e.target.value)}
-                    className={`${inputClass} mb-4`}
-                  />
-                )}
-
-                <p className="text-xs text-body mb-4 mt-4">
-                  Votre boutique sera examinée par notre équipe avant d&apos;être publiée sur Zayan. Ce délai nous
-                  permet de garantir la qualité et la fiabilité des vendeurs sur la plateforme.
-                </p>
-
-                <button
-                  type="submit"
-                  disabled={shopLoading}
-                  className="bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-[5px] disabled:opacity-60"
-                >
-                  {shopLoading ? 'Envoi...' : 'Envoyer ma demande'}
-                </button>
-              </form>
-            </>
-          )}
-        </div>
+      <section className="py-12 md:py-16">
+        <div className="container mx-auto px-4">{body}</div>
       </section>
+      <AnimatePresence>{authenticating && <AuthLoadingScreen key="auth-splash" />}</AnimatePresence>
     </>
   );
 };

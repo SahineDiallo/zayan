@@ -15,6 +15,7 @@ import {
   YAxis,
 } from 'recharts';
 import Select from '@/src/components/ui/select';
+import { Skeleton } from '@/src/components/ui/skeleton';
 import { STATUS_COLORS } from './OrderStatusBadge';
 import type { VendorDimensionSlice, VendorStats, VendorStatsRange } from '@/src/lib/api';
 
@@ -120,8 +121,10 @@ const DonutChart = ({ slices }: DonutChartProps) => (
 const ChartCard = ({ title, isEmpty, isLoading, children }: { title: string; isEmpty: boolean; isLoading: boolean; children: React.ReactNode }) => (
   <div className="border border-[#e0e0e0] rounded-[5px] p-5">
     <p className="text-xs font-bold uppercase tracking-wide text-body mb-4">{title}</p>
-    <div className={`h-64 transition-opacity ${isLoading ? 'opacity-50' : ''}`}>
-      {isEmpty ? (
+    <div className="h-64">
+      {isLoading ? (
+        <Skeleton className="h-full w-full" />
+      ) : isEmpty ? (
         <div className="h-full flex items-center justify-center text-sm text-body">Aucune donnée</div>
       ) : (
         children

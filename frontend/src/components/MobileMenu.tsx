@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ChevronDown, Menu, Phone, Search, Store, User } from 'lucide-react';
+import { ChevronDown, Menu, Phone, Search, Store } from 'lucide-react';
 import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/src/components/ui/sheet';
 import { navLinks } from '@/src/data/navigation';
+import SearchInputWithSuggestions from '@/src/components/search/SearchInputWithSuggestions';
+import { useSession } from '@/src/hooks/useSession';
 import TopOffersDrawer from './TopOffersDrawer';
 
 const CONTACT_PHONE = '+221 78 821 02 21';
@@ -17,13 +19,18 @@ const MobileMenu = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [offersOpen, setOffersOpen] = useState(false);
   const router = useRouter();
+  const { isAuthenticated } = useSession();
+
+  const submitSearch = (query: string) => {
+    if (query.trim()) {
+      setOpen(false);
+      router.push(`/boutique?search=${encodeURIComponent(query)}`);
+    }
+  };
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (searchQuery.trim()) {
-      setOpen(false);
-      router.push(`/boutique?search=${encodeURIComponent(searchQuery)}`);
-    }
+    submitSearch(searchQuery);
   };
 
   return (
@@ -44,12 +51,13 @@ const MobileMenu = () => {
         </div>
 
         <form onSubmit={handleSearch} className="flex items-center border border-[#ddd] rounded-md overflow-hidden m-4">
-          <input
-            type="text"
+          <SearchInputWithSuggestions
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={setSearchQuery}
+            onSubmit={submitSearch}
+            onNavigate={() => setOpen(false)}
             placeholder="Rechercher des produits..."
-            className="flex-1 px-3 py-2.5 text-sm outline-none"
+            className="w-full px-3 py-2.5 text-sm outline-none"
           />
           <button type="submit" aria-label="Rechercher" className="bg-primary px-3 py-2.5">
             <Search className="w-4 h-4 text-white" />
@@ -169,15 +177,12 @@ const MobileMenu = () => {
 
         <div className="border-t border-[#eee] p-4 space-y-3">
           <SheetClose asChild>
-            <Link href="/connexion" className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <User className="w-4 h-4 text-primary" />
-              Mon compte / Connexion
-            </Link>
-          </SheetClose>
-          <SheetClose asChild>
-            <Link href="/devenir-vendeur" className="flex items-center gap-2 text-sm font-semibold text-primary">
-              <Store className="w-4 h-4 text-primary" />
-              Devenir vendeur
+            <Link
+              href={isAuthenticated ? '/vendeur' : '/devenir-vendeur'}
+              className="flex items-center justify-center gap-2 rounded-md bg-rose-brand hover:bg-rose-brand-dark px-4 py-2.5 text-sm font-semibold text-white transition-colors"
+            >
+              <Store className="w-4 h-4" />
+              {isAuthenticated ? 'Ma boutique' : 'Vendre sur Zayan'}
             </Link>
           </SheetClose>
           <a href={`tel:${CONTACT_PHONE.replace(/\s/g, '')}`} className="flex items-center gap-2 text-sm text-body">

@@ -1,13 +1,16 @@
 import useSWR, { useSWRConfig } from 'swr';
 import { apiClient } from '@/src/lib/apiClient';
 import { useSession } from '@/src/hooks/useSession';
-import type { Product, PaginatedResponse } from '@/src/lib/api';
+import type { Product, PaginatedResponse, Category } from '@/src/lib/api';
 
 interface UseVendorProductsParams {
   page?: number;
   search?: string;
   ordering?: string;
   isActive?: boolean;
+  category?: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 interface FetchMineResult {
@@ -22,6 +25,9 @@ async function fetchMine(params: UseVendorProductsParams): Promise<FetchMineResu
   if (params.search) qs.set('search', params.search);
   if (params.ordering) qs.set('ordering', params.ordering);
   if (params.isActive !== undefined) qs.set('is_active', String(params.isActive));
+  if (params.category) qs.set('category', params.category);
+  if (params.startDate) qs.set('start_date', params.startDate);
+  if (params.endDate) qs.set('end_date', params.endDate);
   const query = qs.toString();
 
   const data = await apiClient.get<PaginatedResponse | Product[]>(`/products/mine/${query ? `?${query}` : ''}`);
@@ -35,7 +41,12 @@ export function useVendorProducts(params: UseVendorProductsParams = {}) {
   const { isAuthenticated } = useSession();
   const { mutate: globalMutate } = useSWRConfig();
   const { data, error, isLoading, mutate } = useSWR(
-    isAuthenticated ? ['products-mine', params.page, params.search, params.ordering, params.isActive] : null,
+    isAuthenticated
+      ? [
+          'products-mine', params.page, params.search, params.ordering, params.isActive, params.category,
+          params.startDate, params.endDate,
+        ]
+      : null,
     () => fetchMine(params),
     { revalidateOnFocus: false, shouldRetryOnError: false }
   );
@@ -55,4 +66,21 @@ export function useVendorProducts(params: UseVendorProductsParams = {}) {
       return globalMutate((key) => Array.isArray(key) && key[0] === 'products-mine');
     },
   };
+}
+
+// Distinct categories among the requester's own products — only ever
+// categories that actually have at least one product, so a filter tab is
+// never empty. Powers the POS category tabs.
+export function useVendorProductCategories(isActive?: boolean) {
+  const { isAuthenticated } = useSession();
+  const { data, isLoading } = useSWR<Category[]>(
+    isAuthenticated ? ['products-categories-mine', isActive] : null,
+    () => {
+      const qs = isActive !== undefined ? `?is_active=${isActive}` : '';
+      return apiClient.get<Category[]>(`/products/categories_mine/${qs}`);
+    },
+    { revalidateOnFocus: false, shouldRetryOnError: false }
+  );
+
+  return { categories: data ?? [], isLoading: isAuthenticated ? isLoading : false };
 }

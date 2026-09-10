@@ -4,6 +4,12 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import include
 from catalog.views import category_tree_view, category_subtree_view
+from vendors.views import plans_list
+from vendors.subscription_views import (
+    subscription_state, subscription_pay, subscription_reconcile,
+    commission_pay, commission_reconcile,
+)
+from vendors import analytics_views as av
 
 
 urlpatterns = [
@@ -11,6 +17,18 @@ urlpatterns = [
     path('zayan-administrateur/', admin.site.urls),
     path("api/", include("catalog.urls")),
     path("api/accounts/", include("accounts.urls")),
+    path("api/plans/", plans_list, name="plans-list"),
+    path("api/subscription/", subscription_state, name="subscription-state"),
+    path("api/subscription/pay/", subscription_pay, name="subscription-pay"),
+    path("api/subscription/reconcile/<str:payment_id>/", subscription_reconcile, name="subscription-reconcile"),
+    path("api/commission/pay/", commission_pay, name="commission-pay"),
+    path("api/commission/reconcile/<str:payment_id>/", commission_reconcile, name="commission-reconcile"),
+    path("api/admin/analytics/overview/", av.analytics_overview),
+    path("api/admin/analytics/timeseries/", av.analytics_timeseries),
+    path("api/admin/analytics/relances/", av.analytics_relances),
+    path("api/admin/analytics/payments/", av.analytics_payments),
+    path("api/admin/analytics/relance/<str:vendor_id>/", av.analytics_relance),
+    path("api/admin/analytics/sweep/<str:payment_id>/", av.analytics_sweep_retry),
     path("api/vendors/", include("vendors.urls")),
     path("api/cart/", include("cart.urls")),
     path("cart/", include("cart.urls")),

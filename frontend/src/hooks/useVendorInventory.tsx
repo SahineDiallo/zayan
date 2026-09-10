@@ -8,6 +8,9 @@ interface UseVendorInventoryParams {
   search?: string;
   stockStatus?: 'all' | 'low' | 'out';
   ordering?: string;
+  startDate?: string;
+  endDate?: string;
+  category?: string;
 }
 
 async function fetchInventory(params: UseVendorInventoryParams): Promise<InventoryResponse> {
@@ -16,6 +19,9 @@ async function fetchInventory(params: UseVendorInventoryParams): Promise<Invento
   if (params.search) qs.set('search', params.search);
   if (params.stockStatus) qs.set('stock_status', params.stockStatus);
   if (params.ordering) qs.set('ordering', params.ordering);
+  if (params.startDate) qs.set('start_date', params.startDate);
+  if (params.endDate) qs.set('end_date', params.endDate);
+  if (params.category) qs.set('category', params.category);
   const query = qs.toString();
 
   return apiClient.get<InventoryResponse>(`/products/inventory/${query ? `?${query}` : ''}`);
@@ -25,7 +31,12 @@ export function useVendorInventory(params: UseVendorInventoryParams = {}) {
   const { isAuthenticated } = useSession();
   const { mutate: globalMutate } = useSWRConfig();
   const { data, error, isLoading, mutate } = useSWR(
-    isAuthenticated ? ['inventory', params.page, params.search, params.stockStatus, params.ordering] : null,
+    isAuthenticated
+      ? [
+          'inventory', params.page, params.search, params.stockStatus, params.ordering,
+          params.startDate, params.endDate, params.category,
+        ]
+      : null,
     () => fetchInventory(params),
     { revalidateOnFocus: false, shouldRetryOnError: false }
   );

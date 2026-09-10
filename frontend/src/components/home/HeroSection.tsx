@@ -44,11 +44,12 @@ const HeroSection = () => {
             <SwiperSlide key={slide.id}>
               <div className="relative bg-[#f7d9e6] h-[300px] md:h-[404px] flex items-center overflow-hidden">
                 <Image src={slide.image} alt={slide.title} fill className="object-cover" priority={slide.id === 1} />
-                <div className="relative z-10 px-6 md:px-10 max-w-sm">
+                <div className="relative z-10 px-6 md:px-10 max-w-[210px] md:max-w-sm">
                   <h1 className="text-2xl md:text-[32px] md:leading-[38px] font-bold text-foreground mb-3">{slide.title}</h1>
                   <p className="text-xs md:text-sm text-body mb-4">{slide.subtitle}</p>
-                  <Link href="/boutique" className="inline-block bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-6 py-3 rounded-md">
-                    Acheter maintenant
+                  <Link href="/boutique" className="inline-block bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-6 py-3 rounded-md whitespace-nowrap">
+                    <span className="md:hidden">Acheter</span>
+                    <span className="hidden md:inline">Acheter maintenant</span>
                   </Link>
                 </div>
               </div>

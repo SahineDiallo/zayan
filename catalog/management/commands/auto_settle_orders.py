@@ -1,0 +1,52 @@
+"""Safety-net sweep: auto-settle any Wave-paid, single-vendor order that
+hasn't been paid out yet (covers a webhook thread that died mid-payout, or a
+payout that stayed PROCESSING on insufficient-funds and can now go through).
+
+    python manage.py auto_settle_orders
+    python manage.py auto_settle_orders --since-hours 48
+
+Run it from cron every few minutes alongside the (future) daily multi-vendor
+batch.
+"""
+
+from datetime import timedelta
+
+from django.core.management.base import BaseCommand
+from django.utils import timezone
+
+from catalog.models import Order, OrderStatus, PaymentMethod, PaymentStatus, SettlementStatus
+from catalog.services import settlement
+
+
+class Command(BaseCommand):
+    help = "Auto-settle Wave-paid single-vendor orders that aren't paid out yet."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--since-hours", type=int, default=72)
+
+    def handle(self, *args, **opts):
+        cutoff = timezone.now() - timedelta(hours=opts["since_hours"])
+        candidates = (
+            Order.objects.filter(
+                payment_method=PaymentMethod.WAVE,
+                payment_status=PaymentStatus.PAID,
+                status=OrderStatus.DELIVERED,
+                paid_at__gte=cutoff,
+            )
+            .exclude(settlements__status=SettlementStatus.PAID)
+            .distinct()
+        )
+        done = skipped = 0
+        for order in candidates:
+            rows = settlement.auto_settle_order(order.order_number)
+            if rows is None:
+                skipped += 1
+                continue
+            for r in rows:
+                tag = self.style.SUCCESS if r.status == "PAID" else self.style.WARNING
+                self.stdout.write(tag(
+                    f"  {order.order_number}  {r.vendor.name:<18} {r.net_amount:>8} -> {r.status}"
+                    f"  {r.wave_payout_id or ''} {r.error_code or ''}"
+                ))
+            done += 1
+        self.stdout.write(f"settled {done} order(s), skipped {skipped} (multi-vendor / none).")

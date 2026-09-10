@@ -137,6 +137,13 @@ else:
     CSRF_COOKIE_SECURE = True
     CSRF_COOKIE_HTTPONLY = False
 
+# TLS is terminated at nginx; it forwards the real scheme in this header
+# (set unconditionally in the site config, so a client can't spoof it).
+# Without this Django sees every request as http → request.is_secure() is
+# False → the admin's CSRF referer/origin check compares against http://…
+# and fails with "CSRF verification failed" over HTTPS.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 
 CORS_ALLOW_CREDENTIALS = True
 CORS_EXPOSE_HEADERS = ['Set-Cookie']
@@ -357,7 +364,65 @@ UNFOLD = {
 }
 
 
-TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID")
-TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN")
-TWILIO_WHATSAPP_FROM = os.getenv("TWILIO_WHATSAPP_FROM")
-OWNER_WHATSAPP_NUMBER = os.getenv("OWNER_WHATSAPP_NUMBER")
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
+
+# Anthropic (Claude) — powers the vendor "Suggérer avec l'IA" product-description
+# button. When unset the endpoint returns 503 and the UI simply hides / errors
+# gracefully; nothing else depends on it.
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
+
+# Ops alerting — a WhatsApp number that gets pinged on money-path failures
+# (failed payout / webhook / refund) and new disputes.
+ZAYAN_OPS_MSISDN = os.getenv("ZAYAN_OPS_MSISDN")
+
+# Days a lapsed subscription keeps its storefront visible before it's hidden.
+SUBSCRIPTION_GRACE_DAYS = int(os.getenv("SUBSCRIPTION_GRACE_DAYS", "3"))
+
+# Sentry — optional. Only initialised when SENTRY_DSN is set.
+SENTRY_DSN = os.getenv("SENTRY_DSN")
+if SENTRY_DSN:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.django import DjangoIntegration
+        from sentry_sdk.integrations.logging import LoggingIntegration
+
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            environment=os.getenv("SENTRY_ENV", "production"),
+            integrations=[
+                DjangoIntegration(),
+                LoggingIntegration(level=None, event_level="ERROR"),
+            ],
+            traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0")),
+            send_default_pii=False,
+        )
+    except Exception:  # noqa: BLE001 — never let telemetry break boot
+        pass
+
+SENDMAKO_API_KEY = os.getenv("SENDMAKO_API_KEY")
+SENDMAKO_API_URL = os.getenv("SENDMAKO_API_URL", "https://sendmako.com/api/send-message")
+SENDMAKO_SESSION_ID = os.getenv("SENDMAKO_SESSION_ID")
+
+# Public URL of the Next.js frontend — used to build Wave success/error redirect
+# URLs (Wave requires https for those in production).
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
+
+# Subscription revenue lands in the API-key wallet (shared), then is swept to
+# this Wave number. Set to a dedicated Zayan number until Zayan has its own
+# Wave Business account / aggregated-merchant id.
+ZAYAN_SUBSCRIPTION_PAYOUT_MSISDN = os.getenv("ZAYAN_SUBSCRIPTION_PAYOUT_MSISDN", "761786151")
+
+# Wave — orders escrow flow. WAVE_API_KEY is a *_prod_* key: it moves real money.
+WAVE_API_BASE = os.getenv("WAVE_API_BASE", "https://api.wave.com")
+WAVE_API_KEY = os.getenv("WAVE_API_KEY")
+WAVE_REQUEST_SIGNING_SECRET = os.getenv("WAVE_REQUEST_SIGNING_SECRET")
+WAVE_WEBHOOK_SECRET = os.getenv("WAVE_WEBHOOK_SECRET")
+
+# Wave's fixed set of webhook source IPs (all /32). Requests to the webhook
+# endpoint from anything else are rejected.
+WAVE_WEBHOOK_IPS = {
+    "104.155.43.220", "34.140.23.175", "34.22.138.147", "34.76.157.22",
+    "34.78.253.137", "34.79.119.200", "35.189.207.30", "35.195.255.192",
+    "35.205.122.113", "35.205.190.121", "35.233.61.130", "35.240.61.196",
+    "35.240.75.65", "35.241.190.127", "35.241.219.1",
+}

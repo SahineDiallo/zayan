@@ -1,9 +1,13 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.utils.text import slugify
 
 from accounts.validators import senegal_phone_validator
 from catalog.models import TimeStampedModel
+
+from .plans import SubscriptionStatus, VendorPlan
 
 
 class VendorStatus(models.TextChoices):
@@ -67,8 +71,29 @@ class Vendor(TimeStampedModel):
     )
     rejection_reason = models.TextField(blank=True)
 
-    # Monetization seam — not enforced anywhere yet, deliberately undecided.
-    commission_rate = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    # Subscription package — see vendors/plans.py for what each one unlocks.
+    plan = models.CharField(max_length=20, choices=VendorPlan.choices, default=VendorPlan.LINGUERE)
+    subscription_status = models.CharField(
+        max_length=20, choices=SubscriptionStatus.choices, default=SubscriptionStatus.TRIALING
+    )
+    trial_ends_at = models.DateTimeField(null=True, blank=True)
+    plan_billing_period = models.CharField(
+        max_length=10,
+        choices=[("MONTH", "Mensuel"), ("YEAR", "Annuel")],
+        default="MONTH",
+    )
+    plan_selected_at = models.DateTimeField(null=True, blank=True)
+    # Paid access runs until here. While TRIALING it mirrors trial_ends_at.
+    # Not used by Diankh Bi (one-time inscription — see inscription_paid_at).
+    paid_until = models.DateTimeField(null=True, blank=True)
+    last_reminded_at = models.DateTimeField(null=True, blank=True)  # dunning
+
+    # Diankh Bi: the 9 900 F inscription is paid once and the account never
+    # expires. Set on first successful payment; None means "not activated yet".
+    inscription_paid_at = models.DateTimeField(null=True, blank=True)
+
+    # % Zayan keeps on each sale. 0 on the subscription plans, 6 on Diankh Bi.
+    commission_rate = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, default=0)
 
     default_delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     is_active = models.BooleanField(default=True, help_text="Interrupteur du vendeur lui-même (indépendant de l'approbation admin)")
@@ -83,8 +108,95 @@ class Vendor(TimeStampedModel):
             self.slug = slugify(self.name)
         super().save(*args, **kwargs)
 
+    # --- Plan helpers -------------------------------------------------------
+
+    @property
+    def plan_config(self):
+        from .plans import plan_config
+        return plan_config(self.plan)
+
+    def plan_limit(self, key):
+        """A numeric limit for the current plan, or None for unlimited."""
+        from .plans import plan_limit
+        return plan_limit(self.plan, key)
+
+    def plan_has_feature(self, key):
+        from .plans import plan_has_feature
+        return plan_has_feature(self.plan, key)
+
+    @property
+    def trial_days_left(self):
+        import math
+
+        from django.utils import timezone
+
+        if not self.trial_ends_at:
+            return 0
+        remaining = (self.trial_ends_at - timezone.now()).total_seconds()
+        return max(0, math.ceil(remaining / 86400))
+
+    @property
+    def access_until(self):
+        """The later of trial end and paid-through — when the shop goes dark
+        if nothing is paid."""
+        dates = [d for d in (self.trial_ends_at, self.paid_until) if d]
+        return max(dates) if dates else None
+
     def __str__(self):
         return self.name
+
+
+class SubscriptionPaymentStatus(models.TextChoices):
+    PENDING = "PENDING", "En attente"
+    COMPLETED = "COMPLETED", "Payé"
+    FAILED = "FAILED", "Échoué"
+    CANCELLED = "CANCELLED", "Annulé"
+
+
+class SubscriptionPayment(TimeStampedModel):
+    """One vendor subscription charge, collected via a Wave checkout to Zayan's
+    wallet (client_reference = "sub-<id>"). On success it extends
+    Vendor.paid_until by one billing period."""
+    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name="subscription_payments")
+    plan = models.CharField(max_length=20, choices=VendorPlan.choices)
+    billing_period = models.CharField(
+        max_length=10,
+        choices=[("MONTH", "Mensuel"), ("YEAR", "Annuel"), ("ONCE", "Unique")],
+    )
+    amount = models.PositiveIntegerField(help_text="FCFA, whole")
+
+    status = models.CharField(
+        max_length=12, choices=SubscriptionPaymentStatus.choices,
+        default=SubscriptionPaymentStatus.PENDING,
+    )
+    wave_checkout_session_id = models.CharField(max_length=32, blank=True)  # cos-...
+    wave_launch_url = models.URLField(blank=True)
+    wave_transaction_id = models.CharField(max_length=32, blank=True)
+    wave_checkout_expires_at = models.DateTimeField(null=True, blank=True)
+
+    period_start = models.DateTimeField(null=True, blank=True)
+    period_end = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    is_renewal = models.BooleanField(default=False)
+
+    # Sweep of this revenue out of the shared wallet to Zayan's number.
+    payout_status = models.CharField(
+        max_length=12, choices=SubscriptionPaymentStatus.choices,
+        default=SubscriptionPaymentStatus.PENDING,
+    )
+    payout_idempotency_key = models.UUIDField(default=uuid.uuid4, editable=False)
+    payout_wave_id = models.CharField(max_length=32, blank=True)   # pt-...
+    payout_msisdn = models.CharField(max_length=20, blank=True)
+    payout_error = models.CharField(max_length=200, blank=True)
+    payout_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Paiement d'abonnement"
+        verbose_name_plural = "Paiements d'abonnement"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.vendor.name} · {self.plan} · {self.amount} ({self.status})"
 
 
 class VendorBanner(TimeStampedModel):
@@ -125,6 +237,7 @@ class VendorStaff(TimeStampedModel):
     can_manage_orders = models.BooleanField(default=False, verbose_name="Commandes")
     can_manage_settings = models.BooleanField(default=False, verbose_name="Paramètres")
     can_manage_storefront = models.BooleanField(default=False, verbose_name="Ma boutique")
+    can_use_pos = models.BooleanField(default=False, verbose_name="Caisse")
 
     class Meta:
         verbose_name = "Membre du vendeur"

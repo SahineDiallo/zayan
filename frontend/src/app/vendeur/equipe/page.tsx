@@ -4,10 +4,11 @@ import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorStaff } from '@/src/hooks/useVendorStaff';
 import VendorTeamManager from '@/src/components/vendeur/VendorTeamManager';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
+import { Skeleton } from '@/src/components/ui/skeleton';
 
 const VendeurEquipePage = () => {
   const { vendor } = useVendor();
-  const { staff, refresh } = useVendorStaff();
+  const { staff, isLoading, refresh } = useVendorStaff();
 
   if (!vendor) return null;
   if (!vendor.my_permissions?.is_owner) return <NoSectionAccess />;
@@ -23,7 +24,21 @@ const VendeurEquipePage = () => {
       </p>
 
       <div className="border border-[#e0e0e0] rounded-[5px] p-5">
-        <VendorTeamManager vendorId={vendor.id} staff={staff} onChange={refresh} />
+        {isLoading ? (
+          <div className="space-y-4">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <div key={i} className="flex items-center justify-between gap-3">
+                <div className="space-y-1.5">
+                  <Skeleton className="h-3.5 w-32" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+                <Skeleton className="h-6 w-20 rounded-full" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <VendorTeamManager vendorId={vendor.id} staff={staff} onChange={refresh} />
+        )}
       </div>
     </div>
   );

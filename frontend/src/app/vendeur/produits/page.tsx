@@ -6,14 +6,16 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import debounce from 'lodash/debounce';
 import { ChevronLeft, ChevronRight, Package, Plus, Search, Trash2 } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
-import { useVendorProducts } from '@/src/hooks/useVendorProducts';
+import { useVendorProducts, useVendorProductCategories } from '@/src/hooks/useVendorProducts';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { hasRealImage } from '@/src/lib/utils';
-import { inputClass } from '@/src/lib/formStyles';
+import { inputClass, labelClass } from '@/src/lib/formStyles';
 import { getPageNumbers } from '@/src/lib/pagination';
 import Select from '@/src/components/ui/select';
+import DateField from '@/src/components/ui/dateField';
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from '@/src/components/ui/pagination';
+import { SkeletonTableRows } from '@/src/components/ui/skeleton';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import type { Product } from '@/src/lib/api';
 
@@ -47,7 +49,10 @@ const ProduitsPage = () => {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
+  const [category, setCategory] = useState('');
   const [ordering, setOrdering] = useState('-created_at');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
@@ -55,8 +60,12 @@ const ProduitsPage = () => {
   const [error, setError] = useState<string | null>(null);
 
   const isActive = status === 'all' ? undefined : status === 'active';
-  const { products, totalPages, isLoading, refresh } = useVendorProducts({ page, search, ordering, isActive });
-  const hasFiltersApplied = search !== '' || status !== 'all';
+  const { products, totalPages, isLoading, refresh } = useVendorProducts({
+    page, search, ordering, isActive, startDate, endDate, category,
+  });
+  const { categories } = useVendorProductCategories();
+  const hasFiltersApplied =
+    search !== '' || status !== 'all' || startDate !== '' || endDate !== '' || category !== '';
 
   const debouncedSetSearch = useMemo(
     () =>
@@ -78,6 +87,12 @@ const ProduitsPage = () => {
 
   const handleStatusChange = (value: StatusFilter) => {
     setStatus(value);
+    setPage(1);
+    setSelectedIds(new Set());
+  };
+
+  const handleCategoryChange = (value: string) => {
+    setCategory(value);
     setPage(1);
     setSelectedIds(new Set());
   };
@@ -233,6 +248,16 @@ const ProduitsPage = () => {
             <option value="draft">Brouillons</option>
           </Select>
           <Select
+            value={category}
+            onChange={(e) => handleCategoryChange(e.target.value)}
+            wrapperClassName="w-full sm:w-48 shrink-0"
+          >
+            <option value="">Toutes les catégories</option>
+            {categories.map((c) => (
+              <option key={c.pkId} value={c.slug}>{c.name}</option>
+            ))}
+          </Select>
+          <Select
             value={ordering}
             onChange={(e) => handleOrderingChange(e.target.value)}
             wrapperClassName="w-full sm:w-48 shrink-0"
@@ -245,8 +270,55 @@ const ProduitsPage = () => {
         </div>
       )}
 
+      {selectedIds.size === 0 && (
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
+          <div className="flex items-center gap-2">
+            <label className={`${labelClass} mb-0 shrink-0`}>Du</label>
+            <DateField
+              value={startDate}
+              onChange={(e) => { setStartDate(e.target.value); setPage(1); }}
+              wrapperClassName="w-auto"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <label className={`${labelClass} mb-0 shrink-0`}>Au</label>
+            <DateField
+              value={endDate}
+              onChange={(e) => { setEndDate(e.target.value); setPage(1); }}
+              wrapperClassName="w-auto"
+            />
+          </div>
+          {(startDate || endDate) && (
+            <button
+              type="button"
+              onClick={() => { setStartDate(''); setEndDate(''); setPage(1); }}
+              className="text-sm text-body hover:text-foreground transition-colors"
+            >
+              Effacer les dates
+            </button>
+          )}
+        </div>
+      )}
+
       {isLoading ? (
-        <p className="text-body text-sm py-10 text-center">Chargement...</p>
+        <div className="border border-[#e0e0e0] rounded-[5px] overflow-x-auto">
+          <table className="w-full text-sm min-w-[720px]">
+            <thead>
+              <tr className="border-b border-[#f0f0f0] text-left text-xs font-semibold text-body uppercase tracking-wide">
+                <th className="w-10 px-3 py-3" />
+                <th className="px-3 py-3">Produit</th>
+                <th className="px-3 py-3">Catégorie</th>
+                <th className="px-3 py-3">Prix</th>
+                <th className="px-3 py-3">Stock</th>
+                <th className="px-3 py-3">Statut</th>
+                <th className="px-3 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#f0f0f0]">
+              <SkeletonTableRows rows={6} columns={7} />
+            </tbody>
+          </table>
+        </div>
       ) : products.length === 0 ? (
         <div className="border border-dashed border-[#e0e0e0] rounded-[5px] py-16 text-center">
           <Package className="w-10 h-10 text-body mx-auto mb-3" />
@@ -259,6 +331,9 @@ const ProduitsPage = () => {
                   setSearchInput('');
                   setSearch('');
                   setStatus('all');
+                  setCategory('');
+                  setStartDate('');
+                  setEndDate('');
                   setPage(1);
                 }}
                 className="text-sm font-semibold text-primary hover:underline"

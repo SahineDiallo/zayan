@@ -128,6 +128,31 @@ const MainNav = ({ sticky = false }: MainNavProps) => {
             <div key={column.heading} className={column.links ? 'min-w-[160px]' : 'min-w-[220px]'}>
               <h4 className="text-xs font-bold uppercase tracking-wide text-primary mb-3">{column.heading}</h4>
 
+              {column.cta && (
+                <div>
+                  <Link
+                    href={column.cta.href}
+                    onClick={() => setOpenItem(null)}
+                    className="block text-center bg-foreground hover:bg-foreground/90 transition-colors text-white text-sm font-semibold py-2.5 rounded-md mb-3"
+                  >
+                    {column.cta.label}
+                  </Link>
+                  {column.bannerImage && (
+                    <span
+                      role="img"
+                      aria-label={column.bannerImage.alt}
+                      className="block w-full h-32 rounded-md bg-[#f8f8f8]"
+                      style={{
+                        backgroundImage: `url(${column.bannerImage.src})`,
+                        backgroundSize: '480% auto',
+                        backgroundPosition: '73% 22%',
+                        backgroundRepeat: 'no-repeat',
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+
               {column.links && (
                 <ul className="space-y-2">
                   {column.links.map((item) => (

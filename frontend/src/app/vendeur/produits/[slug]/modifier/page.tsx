@@ -13,8 +13,36 @@ import DescriptionEditor from '@/src/components/vendeur/DescriptionEditor';
 import ImageGallery from '@/src/components/vendeur/ImageGallery';
 import VideoGallery from '@/src/components/vendeur/VideoGallery';
 import VariantAttributeBuilder from '@/src/components/vendeur/VariantAttributeBuilder';
+import LocationPicker from '@/src/components/vendeur/LocationPicker';
 import Select from '@/src/components/ui/select';
+import { Skeleton, SkeletonFormField } from '@/src/components/ui/skeleton';
 import type { Product } from '@/src/lib/api';
+
+const ModifierProduitSkeleton = () => (
+  <div className="max-w-2xl">
+    <Skeleton className="h-6 w-56 mb-6" />
+    <div className="border border-[#e0e0e0] rounded-[5px] p-5 space-y-1">
+      <SkeletonFormField />
+      <SkeletonFormField wide />
+      <div className="grid grid-cols-2 gap-4">
+        <SkeletonFormField />
+        <SkeletonFormField />
+      </div>
+      <Skeleton className="h-3.5 w-24 mb-1.5 mt-4" />
+      <div className="flex gap-3 mb-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="w-20 h-20 rounded-[5px]" />
+        ))}
+      </div>
+      <Skeleton className="h-3.5 w-32 mb-1.5" />
+      <div className="space-y-2">
+        {Array.from({ length: 2 }).map((_, i) => (
+          <Skeleton key={i} className="h-10 w-full" />
+        ))}
+      </div>
+    </div>
+  </div>
+);
 
 const ModifierProduitPage = () => {
   const params = useParams<{ slug: string }>();
@@ -116,21 +144,34 @@ const ModifierProduitPage = () => {
     }
   };
 
-  const handlePriceStockSave = async (variantId: string, priceValue: string, stockValue: string) => {
+  const patchVariant = async (variantId: string, fields: Record<string, string | number | null>) => {
     setPriceStockSaving(true);
     setError(null);
     try {
-      await apiClient.patch(`/variants/${variantId}/`, { price: priceValue, stock: stockValue });
+      await apiClient.patch(`/variants/${variantId}/`, fields);
       await fetchProduct();
     } catch (err) {
-      setError(extractErrorMessage(err, 'Impossible de mettre à jour le prix/stock.'));
+      setError(extractErrorMessage(err, 'Impossible de mettre à jour la variante.'));
+    } finally {
+      setPriceStockSaving(false);
+    }
+  };
+
+  const handleLocationSave = async (variantId: string, locationPkId: string | null) => {
+    setPriceStockSaving(true);
+    setError(null);
+    try {
+      await apiClient.patch(`/variants/${variantId}/`, { location_pkId: locationPkId });
+      await fetchProduct();
+    } catch (err) {
+      setError(extractErrorMessage(err, "Impossible de mettre à jour l'emplacement."));
     } finally {
       setPriceStockSaving(false);
     }
   };
 
   if (loading) {
-    return <p className="text-body text-sm py-10 text-center">Chargement...</p>;
+    return <ModifierProduitSkeleton />;
   }
 
   if (notFound || !product) {
@@ -192,7 +233,11 @@ const ModifierProduitPage = () => {
           />
         </div>
 
-        <DescriptionEditor value={description} onChange={setDescription} />
+        <DescriptionEditor
+          value={description}
+          onChange={setDescription}
+          aiContext={{ name, category: category?.name }}
+        />
 
         <div>
           <label className={labelClass} htmlFor="product-ingredients">
@@ -280,7 +325,7 @@ const ModifierProduitPage = () => {
           <div className="flex flex-wrap items-end gap-3">
             <div>
               <label className={labelClass} htmlFor="variant-price">
-                Prix (FCFA)
+                Prix normal (FCFA)
               </label>
               <input
                 id="variant-price"
@@ -290,8 +335,27 @@ const ModifierProduitPage = () => {
                 defaultValue={defaultVariant.price}
                 onBlur={(e) =>
                   e.target.value !== String(defaultVariant.price) &&
-                  handlePriceStockSave(defaultVariant.pkId, e.target.value, String(defaultVariant.stock))
+                  patchVariant(defaultVariant.pkId, { price: e.target.value })
                 }
+                className={`${inputClass} w-32`}
+              />
+            </div>
+            <div>
+              <label className={labelClass} htmlFor="variant-promo">
+                Prix promo <span className="font-normal text-body">(optionnel)</span>
+              </label>
+              <input
+                id="variant-promo"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="—"
+                defaultValue={defaultVariant.promo_price ?? ''}
+                onBlur={(e) => {
+                  const raw = e.target.value.trim();
+                  if (raw === String(defaultVariant.promo_price ?? '')) return;
+                  patchVariant(defaultVariant.pkId, { promo_price: raw === '' ? null : raw });
+                }}
                 className={`${inputClass} w-32`}
               />
             </div>
@@ -307,9 +371,20 @@ const ModifierProduitPage = () => {
                 defaultValue={defaultVariant.stock}
                 onBlur={(e) =>
                   e.target.value !== String(defaultVariant.stock) &&
-                  handlePriceStockSave(defaultVariant.pkId, String(defaultVariant.price), e.target.value)
+                  patchVariant(defaultVariant.pkId, { stock: e.target.value })
                 }
                 className={`${inputClass} w-28`}
+              />
+            </div>
+            <div>
+              <label className={labelClass} htmlFor="variant-location">
+                Emplacement
+              </label>
+              <LocationPicker
+                id="variant-location"
+                value={defaultVariant.location?.pkId ?? null}
+                onChange={(locationPkId) => handleLocationSave(defaultVariant.pkId, locationPkId)}
+                wrapperClassName="w-40"
               />
             </div>
             {priceStockSaving && <Loader2 className="w-4 h-4 animate-spin text-body mb-2.5" />}

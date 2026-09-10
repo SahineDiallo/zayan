@@ -1,11 +1,29 @@
 from decimal import Decimal
 from rest_framework import serializers
 from .models import (
-    Category, Product, ProductVariant,
+    Category, Product, ProductVariant, Location,
     Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem,
     Unit, ProductAttribute, ProductAttributeValue, ProductImage, ProductVideo,
 )
 from vendors.serializers import VendorPublicSerializer
+
+
+def resolve_product_image(product, request):
+    """Shared fallback chain: the product's own image, then a variant's
+    image, then the category's image, then a default placeholder. Used by
+    both the full ProductSerializer and the lightweight suggestion one so
+    they never drift apart."""
+    if product.image:
+        return request.build_absolute_uri(product.image.url) if request else None
+    variant_with_image = product.variants.filter(image__isnull=False).first()
+    if variant_with_image and variant_with_image.image:
+        return request.build_absolute_uri(variant_with_image.image.url) if request else None
+    if product.category and product.category.image:
+        return request.build_absolute_uri(product.category.image.url) if request else None
+    if request:
+        return request.build_absolute_uri('/images/default-product.png')
+    return None
+
 
 class FournisseurSerializer(serializers.ModelSerializer):
     pkId = serializers.UUIDField(source='id', read_only=True) # ✅ Rename ID
@@ -16,10 +34,26 @@ class FournisseurSerializer(serializers.ModelSerializer):
 
 class CategorySerializer(serializers.ModelSerializer):
     pkId = serializers.UUIDField(source='id', read_only=True) # ✅ Rename ID
-    
+    parent_pkId = serializers.PrimaryKeyRelatedField(
+        source='parent', queryset=Category.objects.all(),
+        required=False, allow_null=True, write_only=True,
+    )
+    parent = serializers.PrimaryKeyRelatedField(read_only=True)
+    level = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = Category
-        fields = ['pkId', 'name', 'slug', 'description', 'image', 'is_active']
+        fields = ['pkId', 'name', 'slug', 'description', 'image', 'is_active',
+                  'parent', 'parent_pkId', 'level']
+
+    def validate(self, attrs):
+        parent = attrs.get('parent', getattr(self.instance, 'parent', None))
+        if parent:
+            if self.instance and parent.id == self.instance.id:
+                raise serializers.ValidationError({'parent_pkId': "Une catégorie ne peut pas être son propre parent."})
+            if parent.level >= 2:
+                raise serializers.ValidationError({'parent_pkId': "3 niveaux maximum."})
+        return attrs
 
 # catalog/serializers.py
 class CategoryTreeSerializer(serializers.ModelSerializer):
@@ -144,6 +178,54 @@ class ProductVideoSerializer(serializers.ModelSerializer):
         return ProductVideo.objects.create(product=product, **validated_data)
 
 
+class LocationSerializer(serializers.ModelSerializer):
+    pkId = serializers.UUIDField(source='id', read_only=True)
+    parent_pkId = serializers.UUIDField(write_only=True, required=False, allow_null=True)
+    parent = serializers.SerializerMethodField()
+    has_children = serializers.SerializerMethodField()
+    variant_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Location
+        fields = ['pkId', 'name', 'parent', 'parent_pkId', 'has_children', 'variant_count']
+
+    def get_parent(self, obj):
+        if not obj.parent_id:
+            return None
+        return {'pkId': str(obj.parent_id), 'name': obj.parent.name}
+
+    def get_has_children(self, obj):
+        return obj.children.exists()
+
+    def get_variant_count(self, obj):
+        return obj.variants.count()
+
+    def _resolve_parent(self, validated_data, vendor):
+        if 'parent_pkId' not in validated_data:
+            return
+        parent_id = validated_data.pop('parent_pkId')
+        if parent_id is None:
+            validated_data['parent'] = None
+            return
+        try:
+            validated_data['parent'] = Location.objects.get(id=parent_id, vendor=vendor)
+        except Location.DoesNotExist:
+            raise serializers.ValidationError({"parent_pkId": "Emplacement parent introuvable."})
+
+    def create(self, validated_data):
+        # vendor is injected by the view (perform_create), already present
+        # in validated_data by the time DRF calls this.
+        self._resolve_parent(validated_data, validated_data.get('vendor'))
+        return Location.objects.create(**validated_data)
+
+    def update(self, instance, validated_data):
+        self._resolve_parent(validated_data, instance.vendor)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        return instance
+
+
 class ProductVariantSerializer(serializers.ModelSerializer):
     pkId = serializers.UUIDField(source='id', read_only=True)
     image = serializers.SerializerMethodField()
@@ -152,6 +234,8 @@ class ProductVariantSerializer(serializers.ModelSerializer):
     # which DRF can't also accept file uploads through.
     image_upload = serializers.ImageField(source='image', write_only=True, required=False, allow_null=True)
     attribute_values = ProductAttributeValueSerializer(many=True, read_only=True)
+    location = LocationSerializer(read_only=True)
+    location_pkId = serializers.UUIDField(write_only=True, required=False, allow_null=True)
 
     # ✅ WRITE FIELD: Accept product_pkId on POST
     product_pkId = serializers.UUIDField(write_only=True, required=False)
@@ -162,7 +246,7 @@ class ProductVariantSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProductVariant
         fields = [
-            'pkId', 'sku', 'price', 'promo_price', 'stock', 'size', 'color',
+            'pkId', 'sku', 'price', 'promo_price', 'stock', 'size', 'color', 'location', 'location_pkId',
             'attribute_values', 'attribute_value_ids', 'image', 'image_upload', 'is_active', 'product_pkId',
         ]
 
@@ -176,11 +260,26 @@ class ProductVariantSerializer(serializers.ModelSerializer):
         values = ProductAttributeValue.objects.filter(id__in=value_ids)
         instance.attribute_values.set(values)
 
+    def _resolve_location(self, validated_data):
+        """location_pkId is write-only sentinel-free: absent means 'leave
+        unchanged' (update) or 'none' (create); present-but-null clears it."""
+        if 'location_pkId' not in validated_data:
+            return
+        location_id = validated_data.pop('location_pkId')
+        if location_id is None:
+            validated_data['location'] = None
+            return
+        try:
+            validated_data['location'] = Location.objects.get(id=location_id)
+        except Location.DoesNotExist:
+            raise serializers.ValidationError({"location_pkId": "Emplacement introuvable."})
+
     # ✅ Handle the Create logic for ProductVariant
     def create(self, validated_data):
         value_ids = validated_data.pop('attribute_value_ids', None)
         product_id = validated_data.pop('product_pkId', None)
         product = validated_data.pop('product', None)
+        self._resolve_location(validated_data)
         if product is None:
             if not product_id:
                 raise serializers.ValidationError({"product_pkId": "Ce champ est requis."})
@@ -198,6 +297,7 @@ class ProductVariantSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         value_ids = validated_data.pop('attribute_value_ids', None)
         validated_data.pop('product_pkId', None)
+        self._resolve_location(validated_data)
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()
@@ -238,30 +338,14 @@ class ProductSerializer(serializers.ModelSerializer):
         extra_kwargs = {'id': {'write_only': True}}
 
     def get_image(self, obj):
-        # Strategy 1: Check variants with images
-        if obj.image:
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(obj.image.url)
-        variant_with_image = obj.variants.filter(image__isnull=False).first()
-        if variant_with_image and variant_with_image.image:
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(variant_with_image.image.url)
-        
-        # Strategy 2: Check category image
-        if obj.category and obj.category.image:
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(obj.category.image.url)
-        
-        # Strategy 3: Use a default placeholder
-        request = self.context.get('request')
-        if request:
-            print("we are returning default image for product:", obj.name)
-            # Return a default image URL
-            return request.build_absolute_uri('/images/default-product.png')
-        
+        return resolve_product_image(obj, self.context.get('request'))
+
+    def validate_description(self, value):
+        # Rich text from the Tiptap editor — keep only allow-listed formatting
+        # tags, drop everything else (defense in depth; the front-end also
+        # sanitizes on render).
+        from .sanitize import sanitize_rich_text
+        return sanitize_rich_text(value)
 
     # ✅ Handle the Create logic for Product
     def create(self, validated_data):
@@ -321,6 +405,23 @@ class ProductSerializer(serializers.ModelSerializer):
             setattr(instance, attr, value)
         instance.save()
         return instance
+
+
+class ProductSuggestionSerializer(serializers.ModelSerializer):
+    """Minimal shape for the search-as-you-type dropdown — just enough to
+    render a row (thumbnail, name, price) and link to the product. Deliberately
+    not ProductSerializer: no nested variants/images/videos/vendor payload,
+    since this fires on every keystroke and needs to stay fast."""
+    min_price = serializers.ReadOnlyField()
+    image = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Product
+        fields = ['name', 'slug', 'min_price', 'image']
+
+    def get_image(self, obj):
+        return resolve_product_image(obj, self.context.get('request'))
+
 
  # serializers.py - ADD THESE
 
@@ -412,13 +513,14 @@ class VendorOrderSerializer(serializers.ModelSerializer):
     items = serializers.SerializerMethodField()
     vendor_total = serializers.SerializerMethodField()
     status_display = serializers.CharField(source='get_status_display', read_only=True)
+    channel_display = serializers.CharField(source='get_channel_display', read_only=True)
 
     class Meta:
         model = Order
         fields = [
             'pkId', 'order_number', 'customer_name', 'customer_phone',
             'shipping_address', 'shipping_city', 'shipping_region', 'shipping_quartier',
-            'payment_method', 'status', 'status_display', 'created_at',
+            'payment_method', 'status', 'status_display', 'channel', 'channel_display', 'created_at',
             'items', 'vendor_total',
         ]
         read_only_fields = fields
@@ -466,4 +568,90 @@ class GammeDeProduitSerializer(serializers.ModelSerializer):
         first_variant = obj.variants.first()
         if first_variant and request:
             return request.build_absolute_uri(first_variant.image.url)
+        return None
+
+# ── Gammes (vendor bundles) ─────────────────────────────────────────────────
+
+class GammeProductMiniSerializer(serializers.ModelSerializer):
+    pkId = serializers.UUIDField(source='id', read_only=True)
+    min_price = serializers.ReadOnlyField()
+    image = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Product
+        fields = ['pkId', 'name', 'slug', 'image', 'min_price']
+
+    def get_image(self, obj):
+        request = self.context.get('request')
+        if obj.image and hasattr(obj.image, 'url'):
+            return request.build_absolute_uri(obj.image.url) if request else obj.image.url
+        return None
+
+
+class GammeSelfSerializer(serializers.ModelSerializer):
+    """A vendor reading / writing one of their own gammes."""
+    pkId = serializers.UUIDField(source='id', read_only=True)
+    products = GammeProductMiniSerializer(many=True, read_only=True)
+    product_ids = serializers.PrimaryKeyRelatedField(
+        source='products', queryset=Product.objects.all(), many=True, write_only=True, required=False,
+    )
+    effective_price = serializers.ReadOnlyField()
+    components_total = serializers.ReadOnlyField()
+    available_stock = serializers.ReadOnlyField()
+    image = serializers.ImageField(required=False, allow_null=True)
+
+    class Meta:
+        model = GammeDeProduit
+        fields = [
+            'pkId', 'name', 'slug', 'description', 'image',
+            'products', 'product_ids', 'price', 'promo_price',
+            'show_on_boutique', 'is_active',
+            'effective_price', 'components_total', 'available_stock',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = ['slug', 'created_at', 'updated_at']
+
+    def validate(self, attrs):
+        promo = attrs.get('promo_price', getattr(self.instance, 'promo_price', None))
+        price = attrs.get('price', getattr(self.instance, 'price', None))
+        if promo is not None and price is not None and promo >= price:
+            raise serializers.ValidationError({'promo_price': "Le prix promo doit être inférieur au prix normal."})
+        return attrs
+
+    def validate_product_ids(self, value):
+        vendor = self.context.get('gamme_vendor') or getattr(self.instance, 'vendor', None)
+        if vendor:
+            foreign = [p for p in value if p.vendor_id != vendor.id]
+            if foreign:
+                raise serializers.ValidationError("Une gamme ne peut contenir que vos propres produits.")
+        if not value and not self.instance:
+            raise serializers.ValidationError("Sélectionnez au moins un produit.")
+        return value
+
+
+class GammePublicSerializer(serializers.ModelSerializer):
+    pkId = serializers.UUIDField(source='id', read_only=True)
+    products = GammeProductMiniSerializer(many=True, read_only=True)
+    effective_price = serializers.ReadOnlyField()
+    components_total = serializers.ReadOnlyField()
+    available_stock = serializers.ReadOnlyField()
+    image = serializers.SerializerMethodField()
+    vendor_name = serializers.CharField(source='vendor.name', read_only=True)
+    vendor_slug = serializers.CharField(source='vendor.slug', read_only=True)
+
+    class Meta:
+        model = GammeDeProduit
+        fields = [
+            'pkId', 'name', 'slug', 'description', 'image',
+            'vendor_name', 'vendor_slug', 'products',
+            'price', 'promo_price', 'effective_price', 'components_total', 'available_stock',
+        ]
+
+    def get_image(self, obj):
+        request = self.context.get('request')
+        if obj.image and hasattr(obj.image, 'url'):
+            return request.build_absolute_uri(obj.image.url) if request else obj.image.url
+        first = obj.products.first()
+        if first and first.image and hasattr(first.image, 'url'):
+            return request.build_absolute_uri(first.image.url) if request else first.image.url
         return None

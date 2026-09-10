@@ -8,8 +8,22 @@ import ShopToolbar from '@/src/components/shop/ShopToolbar';
 import ShopFilterPanel from '@/src/components/shop/ShopFilterPanel';
 import MobileFilterDrawer from '@/src/components/shop/MobileFilterDrawer';
 import ProductGrid from '@/src/components/shop/ProductGrid';
-import { useCategories } from '@/src/hooks/useCategoryData';
+import { useCategories, type Category } from '@/src/hooks/useCategoryData';
 import { useProducts, type Filters } from '@/src/hooks/useFilteredProducts';
+
+// availableCategories is a tree (each category can carry its own nested
+// children) — a plain top-level .find() misses anything selected below the
+// root, so this walks down into children too.
+const findCategoryBySlug = (categories: Category[], slug: string): Category | undefined => {
+  for (const category of categories) {
+    if (category.slug === slug) return category;
+    if (category.children) {
+      const found = findCategoryBySlug(category.children, slug);
+      if (found) return found;
+    }
+  }
+  return undefined;
+};
 
 export default function ShopPage() {
   const searchParams = useSearchParams();
@@ -56,7 +70,7 @@ export default function ShopPage() {
   const { products, totalPages, totalCount, isLoading: isLoadingProducts } = useProducts('', filters);
 
   const activeCategoryName = filters.categories.length === 1
-    ? availableCategories.find((c) => c.slug === filters.categories[0])?.name
+    ? findCategoryBySlug(availableCategories, filters.categories[0])?.name
     : undefined;
 
   return (
@@ -72,7 +86,7 @@ export default function ShopPage() {
         />
 
         <div className="lg:flex lg:gap-10 lg:items-start">
-          <aside className="hidden lg:block w-64 shrink-0 sticky top-24">
+          <aside className="hidden lg:block w-64 shrink-0 sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
             <ShopFilterPanel
               filters={filters}
               onFilterChange={updateFilters}

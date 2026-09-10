@@ -12,10 +12,14 @@ class Role(models.TextChoices):
 
 class User(AbstractUser):
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.CUSTOMER)
+    # Nullable so Google sign-up users (who never provide a phone) don't all
+    # collide on a single blank string. Postgres allows many NULLs under a
+    # unique constraint; blank strings would not be unique.
     phone = models.CharField(
         max_length=20,
         unique=True,
         blank=True,
+        null=True,
         validators=[senegal_phone_validator],
     )
 

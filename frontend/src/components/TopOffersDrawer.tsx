@@ -2,9 +2,9 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { Loader2 } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/src/components/ui/sheet';
 import { useProducts } from '@/src/hooks/useFilteredProducts';
+import { Skeleton } from '@/src/components/ui/skeleton';
 
 interface TopOffersDrawerProps {
   open: boolean;
@@ -32,9 +32,18 @@ const TopOffersDrawer = ({ open, onOpenChange }: TopOffersDrawerProps) => {
 
         <div className="flex-1 overflow-y-auto p-5">
           {isLoading ? (
-            <div className="flex items-center justify-center py-10 text-body">
-              <Loader2 className="w-5 h-5 animate-spin" />
-            </div>
+            <ul className="space-y-4">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <li key={i} className="flex items-center gap-3">
+                  <Skeleton className="w-16 h-16 shrink-0 rounded-md" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-3.5 w-full" />
+                    <Skeleton className="h-3.5 w-2/3" />
+                    <Skeleton className="h-3.5 w-16" />
+                  </div>
+                </li>
+              ))}
+            </ul>
           ) : products.length === 0 ? (
             <p className="text-sm text-body py-8 text-center">Aucune offre en ce moment.</p>
           ) : (

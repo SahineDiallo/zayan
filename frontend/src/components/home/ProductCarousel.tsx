@@ -1,24 +1,41 @@
 'use client';
 
-import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Eye, Heart, Star } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { Heart } from 'lucide-react';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/navigation';
 
-import type { HomeProduct } from '@/src/data/homeContent';
-import CountdownTimer from './CountdownTimer';
+import { useProducts, type Filters } from '@/src/hooks/useFilteredProducts';
+import { hasRealImage } from '@/src/lib/utils';
+import { realPromo } from '@/src/lib/pricing';
+import { SkeletonProductCard } from '@/src/components/ui/skeleton';
+import type { Product } from '@/src/lib/api';
 
 interface ProductCarouselProps {
   title: string;
-  products: HomeProduct[];
+  sortBy?: Filters['sortBy'];
   categoryTabs?: { label: string; href: string }[];
 }
 
-const ProductCarousel = ({ title, products, categoryTabs }: ProductCarouselProps) => {
+const priceInfo = (product: Product) => {
+  const promoVariant = product.variants?.find((v) => realPromo(v.price, v.promo_price) != null);
+  const displayVariant = promoVariant ?? product.variants?.[0];
+  const price = displayVariant ? Number(displayVariant.price) : Number(product.min_price);
+  const promoPrice = displayVariant ? realPromo(displayVariant.price, displayVariant.promo_price) : null;
+  const discountPct = promoPrice != null && price > 0 ? Math.round(((price - promoPrice) / price) * 100) : 0;
+  return { price, promoPrice, discountPct };
+};
+
+const ProductCarousel = ({ title, sortBy = 'featured', categoryTabs }: ProductCarouselProps) => {
+  const router = useRouter();
+  const { products, isLoading } = useProducts(null, {
+    search: '', page: 1, categories: [], subcategories: [], minPrice: 0, maxPrice: 0, sortBy,
+  });
   const [wishlisted, setWishlisted] = useState<Set<string>>(new Set());
 
   const toggleWishlist = (e: React.MouseEvent, key: string) => {
@@ -31,6 +48,8 @@ const ProductCarousel = ({ title, products, categoryTabs }: ProductCarouselProps
       return next;
     });
   };
+
+  if (!isLoading && products.length === 0) return null;
 
   return (
     <section className="py-10 md:py-14">
@@ -55,6 +74,13 @@ const ProductCarousel = ({ title, products, categoryTabs }: ProductCarouselProps
           </div>
         </div>
 
+        {isLoading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <SkeletonProductCard key={i} />
+            ))}
+          </div>
+        ) : (
         <Swiper
           modules={[Navigation]}
           navigation
@@ -68,12 +94,12 @@ const ProductCarousel = ({ title, products, categoryTabs }: ProductCarouselProps
           }}
         >
           {products.map((product) => {
-            const key = `${title}-${product.id}-${product.name}`;
-            const discountPct = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
+            const key = product.pkId;
+            const { price, promoPrice, discountPct } = priceInfo(product);
             const isWishlisted = wishlisted.has(key);
             return (
               <SwiperSlide key={key}>
-                <Link href="/boutique" className="group block overflow-hidden border border-[#e0e0e0] rounded-[5px]">
+                <Link href={`/produits/${product.slug}`} className="group block overflow-hidden border border-[#e0e0e0] rounded-[5px]">
                   <div className="relative aspect-square bg-[#f8f8f8] overflow-hidden">
                     {discountPct > 0 && (
                       <span className="absolute top-2 left-2 z-10 bg-discount text-white text-xs font-semibold px-2 py-1 rounded">
@@ -89,45 +115,42 @@ const ProductCarousel = ({ title, products, categoryTabs }: ProductCarouselProps
                     >
                       <Heart className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-discount text-discount' : 'text-foreground'}`} />
                     </button>
-                    <span
-                      className="absolute top-11 right-2 z-10 w-7 h-7 rounded-full bg-white shadow flex items-center justify-center md:opacity-0 md:group-hover:opacity-100 transition-opacity"
-                      aria-hidden="true"
-                    >
-                      <Eye className="w-3.5 h-3.5 text-foreground" />
-                    </span>
-                    <Image
-                      src={product.image}
-                      alt={product.name}
-                      fill
-                      sizes="(max-width: 768px) 50vw, 20vw"
-                      className="object-cover group-hover:opacity-0 transition-opacity duration-300"
-                    />
-                    <Image
-                      src={product.hoverImage}
-                      alt=""
-                      fill
-                      sizes="(max-width: 768px) 50vw, 20vw"
-                      className="object-cover opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                    />
+                    {hasRealImage(product.image) && (
+                      <Image
+                        src={product.image!}
+                        alt={product.name}
+                        fill
+                        sizes="(max-width: 768px) 50vw, 20vw"
+                        className="object-cover transition-opacity duration-300"
+                      />
+                    )}
                   </div>
                   <div className="relative p-3 pb-14 overflow-hidden">
-                    <CountdownTimer targetDate={product.targetDate} />
-                    <h3 className="text-sm font-medium text-foreground line-clamp-2 min-h-10 mt-2 group-hover:text-primary transition-colors">
+                    {product.vendor && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          router.push(`/boutiques/${product.vendor!.slug}`);
+                        }}
+                        className="block text-xs text-body uppercase tracking-wide mb-1 hover:text-primary transition-colors relative z-10"
+                      >
+                        {product.vendor.name}
+                      </button>
+                    )}
+                    <h3 className="text-sm font-medium text-foreground line-clamp-2 min-h-10 group-hover:text-primary transition-colors">
                       {product.name}
                     </h3>
-                    <div className="flex items-center gap-0.5 mt-1.5">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-3.5 h-3.5 ${i < product.rating ? 'fill-star text-star' : 'text-[#e0e0e0]'}`}
-                        />
-                      ))}
-                    </div>
                     <div className="mt-2">
-                      {discountPct > 0 && (
-                        <span className="text-body text-sm line-through mr-2">{product.originalPrice.toLocaleString('fr-FR')} FCFA</span>
+                      {promoPrice != null ? (
+                        <>
+                          <span className="text-body text-sm line-through mr-2">{price.toLocaleString('fr-FR')} FCFA</span>
+                          <span className="text-foreground text-base font-semibold">{promoPrice.toLocaleString('fr-FR')} FCFA</span>
+                        </>
+                      ) : (
+                        <span className="text-foreground text-base font-semibold">{price.toLocaleString('fr-FR')} FCFA</span>
                       )}
-                      <span className="text-foreground text-base font-semibold">{product.price.toLocaleString('fr-FR')} FCFA</span>
                     </div>
                     <span className="absolute left-3 right-3 bottom-3 block text-center bg-primary group-hover:bg-primary-dark transition-all duration-300 ease-out text-white text-sm font-semibold py-2.5 rounded-md md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0">
                       Ajouter au panier
@@ -138,6 +161,7 @@ const ProductCarousel = ({ title, products, categoryTabs }: ProductCarouselProps
             );
           })}
         </Swiper>
+        )}
       </div>
     </section>
   );

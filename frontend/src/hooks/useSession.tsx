@@ -12,6 +12,7 @@ export interface SessionUser {
   last_name: string;
   phone: string;
   role: UserRole;
+  is_staff: boolean;
 }
 
 async function fetchMe(): Promise<SessionUser | null> {
@@ -25,12 +26,18 @@ async function fetchMe(): Promise<SessionUser | null> {
   }
 }
 
+interface GoogleAuthResult {
+  user: SessionUser;
+  needsOnboarding: boolean;
+}
+
 interface UseSessionReturn {
   user: SessionUser | null;
   isLoading: boolean;
   isAuthenticated: boolean;
   error: Error | undefined;
   login: (username: string, password: string) => Promise<SessionUser>;
+  loginWithGoogle: (credential: string) => Promise<GoogleAuthResult>;
   logout: () => Promise<void>;
   refresh: () => Promise<SessionUser | null | undefined>;
 }
@@ -47,6 +54,16 @@ export function useSession(): UseSessionReturn {
     return user;
   };
 
+  const loginWithGoogle = async (credential: string): Promise<GoogleAuthResult> => {
+    const data = await apiClient.post<SessionUser & { needs_onboarding: boolean }>(
+      '/accounts/google/',
+      { credential },
+    );
+    const { needs_onboarding, ...user } = data;
+    await mutate(user, false);
+    return { user, needsOnboarding: needs_onboarding };
+  };
+
   const logout = async () => {
     await apiClient.post('/accounts/logout/');
     await mutate(null, false);
@@ -58,6 +75,7 @@ export function useSession(): UseSessionReturn {
     isAuthenticated: Boolean(data),
     error,
     login,
+    loginWithGoogle,
     logout,
     refresh: () => mutate(),
   };

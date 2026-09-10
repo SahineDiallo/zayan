@@ -1,0 +1,87 @@
+from decimal import Decimal
+from unittest.mock import patch
+
+from django.test import TestCase
+
+from catalog.models import (
+    OrderStatus, PaymentMethod, PaymentStatus, SettlementStatus, VendorSettlement,
+)
+from catalog.services import settlement
+from .factories import make_order, make_product, make_vendor
+
+
+class BuildSettlementsTests(TestCase):
+    def setUp(self):
+        self.v1 = make_vendor("Shop One")
+        self.v2 = make_vendor("Shop Two")
+        self.p1 = make_product(self.v1, price="1000")
+        self.p2 = make_product(self.v2, price="2500")
+
+    def test_requires_paid(self):
+        order = make_order(vendors_products=[(self.p1, 1)], payment_status=PaymentStatus.PENDING)
+        with self.assertRaises(settlement.SettlementError):
+            settlement.build_settlements(order, require_delivered=False)
+
+    def test_requires_delivered_by_default(self):
+        order = make_order(vendors_products=[(self.p1, 1)], status=OrderStatus.CONFIRMED)
+        with self.assertRaises(settlement.SettlementError):
+            settlement.build_settlements(order, require_delivered=True)
+
+    def test_single_vendor_amount(self):
+        order = make_order(vendors_products=[(self.p1, 3)], status=OrderStatus.DELIVERED)
+        rows = settlement.build_settlements(order, require_delivered=True)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].gross_amount, Decimal("3000"))
+        self.assertEqual(rows[0].net_amount, Decimal("3000"))  # commission 0
+        self.assertEqual(rows[0].fee_amount, Decimal("0"))
+
+    def test_multi_vendor_split(self):
+        order = make_order(
+            vendors_products=[(self.p1, 2), (self.p2, 1)], status=OrderStatus.DELIVERED
+        )
+        rows = {r.vendor_id: r for r in settlement.build_settlements(order, require_delivered=True)}
+        self.assertEqual(rows[self.v1.id].net_amount, Decimal("2000"))
+        self.assertEqual(rows[self.v2.id].net_amount, Decimal("2500"))
+
+    def test_idempotent(self):
+        order = make_order(vendors_products=[(self.p1, 1)], status=OrderStatus.DELIVERED)
+        settlement.build_settlements(order, require_delivered=True)
+        settlement.build_settlements(order, require_delivered=True)
+        self.assertEqual(VendorSettlement.objects.filter(order=order).count(), 1)
+
+
+class SettleOnDeliveryTests(TestCase):
+    def setUp(self):
+        self.vendor = make_vendor(wave_number="771112233")
+        self.product = make_product(self.vendor, price="5000")
+
+    @patch("catalog.services.wave.create_payout")
+    def test_paid_wave_order_pays_out(self, mock_payout):
+        mock_payout.return_value = {"id": "pt-1", "status": "succeeded", "fee": "50"}
+        order = make_order(vendors_products=[(self.product, 1)], status=OrderStatus.DELIVERED)
+        rows = settlement.settle_on_delivery(order)
+        self.assertEqual(rows[0].status, SettlementStatus.PAID)
+        mock_payout.assert_called_once()
+
+    @patch("catalog.services.wave.create_payout")
+    def test_cash_order_no_auto_payout(self, mock_payout):
+        order = make_order(
+            vendors_products=[(self.product, 1)],
+            payment_status=PaymentStatus.PENDING, payment_method=PaymentMethod.CASH,
+            status=OrderStatus.DELIVERED,
+        )
+        rows = settlement.settle_on_delivery(order)
+        self.assertEqual(rows, [])
+        mock_payout.assert_not_called()
+
+    @patch("catalog.services.wave.create_payout")
+    def test_auto_settle_order_needs_delivered(self, mock_payout):
+        mock_payout.return_value = {"id": "pt-2", "status": "succeeded"}
+        order = make_order(vendors_products=[(self.product, 1)], status=OrderStatus.CONFIRMED)
+        self.assertIsNone(settlement.auto_settle_order(order.order_number))
+        mock_payout.assert_not_called()
+
+        order.status = OrderStatus.DELIVERED
+        order.save(update_fields=["status"])
+        settlement.auto_settle_order(order.order_number)
+        mock_payout.assert_called_once()

@@ -88,6 +88,14 @@ export interface Product {
   is_active?: boolean;
 }
 
+export interface Location {
+  pkId: string;
+  name: string;
+  parent: { pkId: string; name: string } | null;
+  has_children: boolean;
+  variant_count: number;
+}
+
 export interface ProductVariant {
   pkId: string;
   sku: string;
@@ -96,6 +104,7 @@ export interface ProductVariant {
   stock: number;
   size: string | null;
   color: string | null;
+  location: Location | null;
   attribute_values?: ProductAttributeValue[];
   image: string | null;
   is_active?: boolean;
@@ -117,6 +126,13 @@ export type OrderStatus =
   | 'DELIVERED'
   | 'CANCELLED'
   | 'REFUNDED';
+
+export type OrderChannel = 'ONLINE' | 'POS';
+
+// The subset of PaymentMethod values the POS/Ventes UI actually offers —
+// the model has a couple of legacy values (CARD/MOBILE/TRANSFER) never
+// exposed in any current UI, online or in-person.
+export type PosPaymentMethod = 'CASH' | 'ORANGE_MONEY' | 'WAVE';
 
 export interface OrderItem {
   pkId: string;
@@ -144,6 +160,8 @@ export interface VendorOrder {
   payment_method: string;
   status: OrderStatus;
   status_display: string;
+  channel: OrderChannel;
+  channel_display: string;
   created_at: string;
   items: OrderItem[];
   vendor_total: number;
@@ -213,6 +231,7 @@ export interface InventoryRow {
   product_image: string | null;
   sku: string;
   variant_details: string;
+  location: string;
   stock: number;
   price: number;
   avg_monthly_sales: number;

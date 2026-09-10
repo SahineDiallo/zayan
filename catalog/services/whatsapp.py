@@ -1,114 +1,283 @@
-
-from twilio.rest import Client
-from django.conf import settings
+import re
 import logging
+
+import requests
+from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
-class WhatsAppNotificationService:
-    """
-    Service to send WhatsApp notifications via Twilio.
-    """
-    
+PAYMENT_METHOD_TEXT = {
+    'CASH': '💵 Paiement à la livraison',
+    'ORANGE_MONEY': '📱 Orange Money',
+    'WAVE': '📱 Wave',
+    'MOBILE': '📱 Mobile Money',
+    'CARD': '💳 Carte bancaire',
+    'TRANSFER': '🏦 Virement',
+}
+
+
+def normalize_senegal_phone(phone):
+    """Local 9-digit Senegal numbers (as stored on Order/Vendor) -> Sendmako's
+    expected '221XXXXXXXXX' format (country code, no +). Returns None for
+    anything that doesn't resolve to a plausible Senegalese number."""
+    if not phone:
+        return None
+    digits = re.sub(r'\D', '', phone)
+    if len(digits) == 9:
+        return f'221{digits}'
+    if len(digits) == 12 and digits.startswith('221'):
+        return digits
+    return None
+
+
+def _format_items(items):
+    lines = []
+    for item in items:
+        variant_info = f" ({item.variant_details})" if item.variant_details else ""
+        lines.append(
+            f"  • {item.product_name}{variant_info}\n"
+            f"    Qté: {item.quantity} × {item.unit_price:,.0f} FCFA"
+        )
+    return "\n".join(lines)
+
+
+class SendmakoService:
+    """Sends transactional WhatsApp messages via Sendmako
+    (https://sendmako.com/api/send-message)."""
+
     def __init__(self):
-        self.client = None
-        try:
-            account_sid = settings.TWILIO_ACCOUNT_SID
-            auth_token = settings.TWILIO_AUTH_TOKEN
-            self.from_whatsapp = settings.TWILIO_WHATSAPP_FROM  # e.g., 'whatsapp:+14155238886'
-            self.to_whatsapp = settings.OWNER_WHATSAPP_NUMBER    # e.g., 'whatsapp:+221771234567'
-            
-            if account_sid and auth_token:
-                self.client = Client(account_sid, auth_token)
-            else:
-                logger.warning("Twilio credentials not configured")
-        except Exception as e:
-            logger.error(f"Failed to initialize Twilio client: {e}")
-    
-    def send_new_order_notification(self, order):
-        """
-        Send WhatsApp notification to owner about new order.
-        
-        Args:
-            order: Order instance
-        """
-        if not self.client:
-            logger.warning("Twilio client not initialized, skipping WhatsApp notification")
+        self.api_key = settings.SENDMAKO_API_KEY
+        self.api_url = settings.SENDMAKO_API_URL
+        self.session_id = settings.SENDMAKO_SESSION_ID
+
+    def _send(self, to_raw, text):
+        if not self.api_key:
+            logger.warning("Sendmako API key not configured, skipping WhatsApp send")
             return False
-        
+
+        to = normalize_senegal_phone(to_raw)
+        if not to:
+            logger.warning(f"Cannot send WhatsApp message: invalid phone number '{to_raw}'")
+            return False
+
+        payload = {'to': to, 'type': 'text', 'text': text}
+        if self.session_id:
+            payload['session_id'] = self.session_id
+
         try:
-            # Format order message
-            message = self._format_order_message(order)
-            # Send WhatsApp message
-            message_instance = self.client.messages.create(
-                from_=f"whatsapp:{self.from_whatsapp}",
-                to=f"whatsapp:{self.to_whatsapp}",
-                body=message
+            response = requests.post(
+                self.api_url,
+                json=payload,
+                headers={'Authorization': f'Bearer {self.api_key}'},
+                timeout=10,
             )
-            
-            logger.info(f"WhatsApp notification sent for order {order.order_number}: {message_instance.sid}")
+            response.raise_for_status()
+            logger.info(f"WhatsApp message sent to {to}")
             return True
-            
         except Exception as e:
-            logger.error(f"Failed to send WhatsApp notification for order {order.order_number}: {e}")
+            logger.error(f"Failed to send WhatsApp message to {to}: {e}")
             return False
-    
-    def _format_order_message(self, order):
-        """
-        Format order details into a WhatsApp message.
-        
-        Args:
-            order: Order instance
-            
-        Returns:
-            Formatted message string
-        """
-        items_list = []
-        for item in order.items.all():
-            variant_info = f" ({item.variant_details})" if item.variant_details else ""
-            items_list.append(
-                f"  • {item.product_name}{variant_info}\n"
-                f"    Qté: {item.quantity} × {item.unit_price:,.0f} FCFA"
-            )
-        
-        items_text = "\n".join(items_list)
-        
-        payment_method_text = {
-            'CASH': '💵 Paiement à la livraison',
-            'ORANGE_MONEY': '📱 Orange Money',
-            'WAVE': '📱 Wave',
-            'MOBILE': '📱 Mobile Money',
-            'CARD': '💳 Carte bancaire',
-        }.get(order.payment_method, order.payment_method)
-        
+
+    def notify_new_order_vendor(self, order, vendor):
+        """Notifies a vendor about their own slice of a new online order —
+        only their items and their portion of the total, mirroring
+        VendorOrderSerializer's scoping."""
+        if not vendor.whatsapp_number:
+            return False
+
+        items = [i for i in order.items.all() if i.product.vendor_id == vendor.id]
+        if not items:
+            return False
+        vendor_total = sum((i.line_total for i in items), 0)
+
         message = f"""🎉 *NOUVELLE COMMANDE*
 
-            📦 Commande: #{order.order_number}
+📦 Commande: #{order.order_number}
 
-            👤 *Client*
-            {order.customer_name}
-            📞 {order.customer_phone}
+👤 *Client*
+{order.customer_name}
+📞 {order.customer_phone}
 
-            🛍️ *Articles*
-            {items_text}
+🛍️ *Vos articles*
+{_format_items(items)}
 
-            💰 *Montant*
-            Sous-total: {order.subtotal:,.0f} FCFA
-            Livraison: {order.shipping_cost:,.0f} FCFA
-            *Total: {order.total:,.0f} FCFA*
+💰 *Montant*
+Total: {vendor_total:,.0f} FCFA
 
-            💳 *Paiement*
-            {payment_method_text}
+📍 *Livraison*
+{order.shipping_address}
+{order.shipping_city}
 
-            📍 *Livraison*
-            {order.shipping_address}
-            {order.shipping_city}
+---
+Connectez-vous à votre espace vendeur pour traiter cette commande."""
+        return self._send(vendor.whatsapp_number, message)
 
-            ---
-            Connectez-vous à l'admin pour traiter cette commande.
-            """
-        return message
+    def notify_new_order_client(self, order):
+        """Order-confirmation message to the customer who just checked out."""
+        if not order.customer_phone:
+            return False
+
+        item_count = order.items.count()
+        delivery_line = (
+            f"🚚 Livraison: {order.shipping_cost:,.0f} FCFA — à régler au livreur à la réception\n"
+            if order.shipping_cost and order.shipping_cost > 0 else ""
+        )
+        message = f"""✅ *Commande confirmée*
+
+Merci {order.customer_name}, votre commande #{order.order_number} a bien été reçue !
+
+🛍️ {item_count} article{'s' if item_count > 1 else ''}
+💰 Produits payés: {order.subtotal:,.0f} FCFA
+{delivery_line}
+📍 Livraison
+{order.shipping_address}
+{order.shipping_city}
+
+Nous vous recontacterons bientôt pour la suite. Merci de votre confiance !"""
+        return self._send(order.customer_phone, message)
+
+    def notify_subscription_active(self, payment):
+        """Confirms a vendor's subscription payment and the new paid-through date."""
+        vendor = payment.vendor
+        to = vendor.whatsapp_number or vendor.phone
+        if not to:
+            return False
+        try:
+            plan_name = vendor.plan_config["name"]
+        except Exception:  # noqa: BLE001
+            plan_name = payment.plan
+        until = payment.period_end.strftime("%d/%m/%Y") if payment.period_end else "—"
+        message = f"""✅ *Abonnement {plan_name} actif*
+
+Paiement de {payment.amount:,.0f} FCFA reçu.
+Votre boutique reste active jusqu'au *{until}*.
+
+Merci de faire partie de Zayan !"""
+        return self._send(to, message)
+
+    def notify_subscription_reminder(self, vendor, days_left, pay_url):
+        to = vendor.whatsapp_number or vendor.phone
+        if not to:
+            return False
+        try:
+            plan_name = vendor.plan_config["name"]
+        except Exception:  # noqa: BLE001
+            plan_name = vendor.plan
+        when = "aujourd'hui" if days_left <= 0 else f"dans {days_left} jour{'s' if days_left > 1 else ''}"
+        message = f"""⏳ *Abonnement {plan_name}*
+
+Votre accès expire {when}. Renouvelez pour garder votre boutique visible :
+{pay_url}"""
+        return self._send(to, message)
+
+    def notify_subscription_lapsed(self, vendor, pay_url):
+        to = vendor.whatsapp_number or vendor.phone
+        if not to:
+            return False
+        message = f"""🔴 *Abonnement expiré*
+
+Votre boutique n'est plus visible par les acheteurs. Réactivez-la :
+{pay_url}"""
+        return self._send(to, message)
+
+    def notify_vendor_paid(self, settlement):
+        """Tells a vendor their Wave payout for an order went through."""
+        vendor = settlement.vendor
+        if not vendor.whatsapp_number:
+            return False
+        order = settlement.order
+        message = f"""💰 *Paiement reçu*
+
+Commande #{order.order_number}
+Montant versé sur votre Wave : *{settlement.net_amount:,.0f} FCFA*
+{f"Réf. transaction : {settlement.wave_payout_id}" if settlement.wave_payout_id else ""}
+
+Zayan s'est chargé de la livraison. Merci !"""
+        return self._send(vendor.whatsapp_number, message)
+
+    def notify_order_cancelled(self, order, actor_role):
+        """Tells the buyer their order was cancelled (by them, a vendor, or staff)."""
+        if not order.customer_phone:
+            return False
+        by = {
+            "BUYER": "à votre demande",
+            "VENDOR": "par le vendeur",
+            "STAFF": "par l'équipe Zayan",
+        }.get(actor_role, "")
+        refunded = order.refunds.exists()
+        refund_line = (
+            "\n💸 Le remboursement de vos produits a été initié sur Wave."
+            if refunded else ""
+        )
+        message = f"""❌ *Commande annulée*
+
+Votre commande #{order.order_number} a été annulée {by}.{refund_line}
+
+Une question ? Répondez à ce message."""
+        return self._send(order.customer_phone, message)
+
+    def notify_delivery_assigned(self, delivery):
+        """Tells the buyer a courier is on the way."""
+        order = delivery.order
+        if not order.customer_phone:
+            return False
+        driver = delivery.driver
+        who = f"\n🛵 Livreur : {driver.name} ({driver.phone})" if driver else ""
+        message = f"""🚚 *Votre commande arrive*
+
+Commande #{order.order_number}{who}
+
+Pensez à préparer {order.shipping_cost:,.0f} FCFA en espèces pour la livraison."""
+        return self._send(order.customer_phone, message)
+
+    def notify_delivery_completed(self, delivery):
+        order = delivery.order
+        if not order.customer_phone:
+            return False
+        message = f"""📦 *Commande livrée*
+
+Votre commande #{order.order_number} a bien été livrée. Merci de votre confiance !
+
+Un souci avec votre colis ? Répondez à ce message dans les 48 h."""
+        return self._send(order.customer_phone, message)
+
+    def notify_claim_opened(self, claim):
+        """Pings the ops number that a dispute was opened."""
+        number = getattr(settings, "ZAYAN_OPS_MSISDN", None)
+        if not number:
+            return False
+        order = claim.order
+        message = f"""⚠️ *Litige ouvert*
+
+Commande #{order.order_number}
+Par : {claim.get_opened_by_role_display()}
+Motif : {claim.get_reason_display()}
+{claim.detail[:300] if claim.detail else ''}
+
+À traiter dans /gestion/litiges."""
+        return self._send(number, message)
+
+    def notify_receipt(self, order, vendor):
+        """Sends a POS-style receipt (vendor's own items + total) to the
+        customer, as an alternative/addition to the printed receipt."""
+        if not order.customer_phone:
+            return False
+
+        items = [i for i in order.items.all() if i.product.vendor_id == vendor.id]
+        if not items:
+            return False
+        vendor_total = sum((i.line_total for i in items), 0)
+
+        message = f"""🧾 *Reçu — {vendor.name}*
+
+Commande {order.order_number}
+
+{_format_items(items)}
+
+*Total: {vendor_total:,.0f} FCFA*
+
+Merci de votre achat !"""
+        return self._send(order.customer_phone, message)
 
 
-# Global instance
-whatsapp_service = WhatsAppNotificationService()
+whatsapp_service = SendmakoService()

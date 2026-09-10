@@ -1,0 +1,861 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ChevronRight, Loader2, MapPin, Pencil, Phone, Plus, Printer, Trash2, Truck, UserRound, X,
+} from 'lucide-react';
+import { useVendor } from '@/src/hooks/useVendor';
+import {
+  useDeliveries, useDrivers, useDriverStats, useQuartierDefaults,
+  createDriver, updateDriver, deleteDriver,
+  setQuartierDefault, removeQuartierDefault,
+  assignDelivery, bulkAssignDeliveries, setDeliveryStatus, setDeliveryCod,
+  nextDeliveryStatus, STATUS_LABEL, VEHICLE_TYPES,
+  type Delivery, type Driver, type VehicleType,
+} from '@/src/hooks/useDelivery';
+import {
+  QuartierDot, QuartierTag, StatusPill, VehicleBadge, th, td,
+} from '@/src/components/delivery/deliveryUi';
+import Select from '@/src/components/ui/select';
+import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
+import { Skeleton } from '@/src/components/ui/skeleton';
+import { extractErrorMessage } from '@/src/lib/errors';
+import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
+
+const F = (n: string | number) => Math.round(Number(n)).toLocaleString('fr-FR');
+const TABS = ['livraisons', 'livreurs', 'quartiers'] as const;
+type Tab = (typeof TABS)[number];
+
+/* ============================ LIVREURS ============================ */
+
+function LivreursTab({ vendorId }: { vendorId: string }) {
+  const { drivers, isLoading, refresh } = useDrivers({ vendor: vendorId });
+  const { stats, refresh: refreshStats } = useDriverStats(vendorId);
+  const statById = useMemo(() => Object.fromEntries(stats.map((s) => [s.driver_id, s])), [stats]);
+
+  // null = closed, 'new' = create, Driver = edit
+  const [editing, setEditing] = useState<Driver | 'new' | null>(null);
+
+  const afterChange = () => { refresh(); refreshStats(); };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-body">{drivers.length} livreur(s)</p>
+        <button
+          type="button"
+          onClick={() => setEditing('new')}
+          className="inline-flex items-center gap-1.5 rounded-full bg-rose-brand px-4 py-2 text-sm font-semibold text-white hover:bg-rose-brand-dark"
+        >
+          <Plus className="h-4 w-4" /> Ajouter un livreur
+        </button>
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>
+      ) : drivers.length === 0 ? (
+        <p className="rounded-xl border border-[#eee] bg-white py-10 text-center text-sm text-body">
+          Aucun livreur. Cliquez « Ajouter un livreur ».
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-[#eee] bg-white">
+          <table className="w-full min-w-[860px] border-collapse">
+            <thead className="border-b border-[#eee] bg-[#fafafa]">
+              <tr>
+                <th className={th}>Livreur</th>
+                <th className={th}>Véhicule</th>
+                <th className={`${th} text-right`}>Charge</th>
+                <th className={`${th} text-right`}>Livrées 7j</th>
+                <th className={`${th} text-right`}>Livrées 30j</th>
+                <th className={`${th} text-right`}>Échecs 7j</th>
+                <th className={`${th} text-right`}>Réussite</th>
+                <th className={`${th} text-right`}>Délai moy.</th>
+                <th className={`${th} text-right`}>Encaissé 7j</th>
+                <th className={th}>Statut</th>
+                <th className={`${th} text-right`}>Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#f2f2f2]">
+              {drivers.map((d) => (
+                <DriverRow
+                  key={d.pkId}
+                  d={d}
+                  stat={statById[d.pkId]}
+                  onChanged={afterChange}
+                  onEdit={() => setEditing(d)}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <AnimatePresence>
+        {editing !== null && (
+          <DriverModal
+            vendorId={vendorId}
+            driver={editing === 'new' ? null : editing}
+            onClose={() => setEditing(null)}
+            onSaved={() => { setEditing(null); afterChange(); }}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/* ---------- create / edit modal ---------- */
+
+function DriverModal({ vendorId, driver, onClose, onSaved }: {
+  vendorId: string; driver: Driver | null; onClose: () => void; onSaved: () => void;
+}) {
+  const isEdit = driver !== null;
+  const [name, setName] = useState(driver?.name ?? '');
+  const [fullName, setFullName] = useState(driver?.full_name ?? '');
+  const [phone, setPhone] = useState(driver?.phone ?? '');
+  const [vehicle, setVehicle] = useState<VehicleType>(driver?.vehicle_type ?? 'MOTO');
+  const [isActive, setIsActive] = useState(driver?.is_active ?? true);
+  const [notes, setNotes] = useState(driver?.notes ?? '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [fieldErr, setFieldErr] = useState<{ name?: string; phone?: string }>({});
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const submit = async () => {
+    const fe: { name?: string; phone?: string } = {};
+    if (name.trim().length < 2) fe.name = 'Nom requis (2 caractères min.).';
+    if (phone.trim().replace(/\D/g, '').length < 8) fe.phone = 'Téléphone invalide.';
+    setFieldErr(fe);
+    if (Object.keys(fe).length) return;
+
+    setBusy(true); setErr(null);
+    try {
+      const body = {
+        name: name.trim(), full_name: fullName.trim(),
+        phone: phone.trim(), vehicle_type: vehicle,
+        is_active: isActive, notes: notes.trim(),
+      };
+      if (isEdit) await updateDriver(driver!.pkId, body);
+      else await createDriver({ vendor_id: vendorId, ...body });
+      onSaved();
+    } catch (e) {
+      setErr(extractErrorMessage(e, "Impossible d'enregistrer le livreur."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <motion.div
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        transition={{ duration: 0.15 }} onClick={onClose}
+        className="fixed inset-0 z-[80] bg-black/40 backdrop-blur-[2px]"
+      />
+      <motion.div
+        initial={{ opacity: 0, y: 16, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 16, scale: 0.98 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+        className="fixed left-1/2 top-1/2 z-[81] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-5 shadow-xl"
+        role="dialog" aria-modal="true"
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="text-base font-bold text-foreground">
+            {isEdit ? 'Modifier le livreur' : 'Nouveau livreur'}
+          </h3>
+          <button type="button" onClick={onClose} aria-label="Fermer"
+            className="rounded-full p-1.5 text-body hover:bg-[#f0f0f0] hover:text-foreground">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          <Field label="Nom d'affichage" error={fieldErr.name}>
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)}
+              className="h-9 w-full rounded-md border border-[#e0e0e0] px-3 text-sm outline-none focus:border-rose-brand" />
+          </Field>
+          <Field label="Nom complet" hint="facultatif">
+            <input value={fullName} onChange={(e) => setFullName(e.target.value)}
+              className="h-9 w-full rounded-md border border-[#e0e0e0] px-3 text-sm outline-none focus:border-rose-brand" />
+          </Field>
+          <Field label="Téléphone" error={fieldErr.phone}>
+            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="77 123 45 67"
+              className="h-9 w-full rounded-md border border-[#e0e0e0] px-3 text-sm outline-none focus:border-rose-brand" />
+          </Field>
+          <Field label="Type de véhicule">
+            <Select value={vehicle} onChange={(e) => setVehicle(e.target.value as VehicleType)}>
+              {VEHICLE_TYPES.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+            </Select>
+          </Field>
+          <Field label="Notes" hint="facultatif">
+            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
+              className="w-full resize-none rounded-md border border-[#e0e0e0] px-3 py-2 text-sm outline-none focus:border-rose-brand" />
+          </Field>
+          <label className="flex items-center gap-2 text-sm text-foreground">
+            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)}
+              className="h-4 w-4 accent-black" />
+            Livreur actif (disponible pour les assignations)
+          </label>
+          {err && <p className="text-xs text-discount">{err}</p>}
+        </div>
+
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose}
+            className="rounded-full px-4 py-2 text-sm font-semibold text-body hover:text-foreground">
+            Annuler
+          </button>
+          <button type="button" onClick={submit} disabled={busy}
+            className="inline-flex items-center gap-1.5 rounded-full bg-rose-brand px-5 py-2 text-sm font-semibold text-white hover:bg-rose-brand-dark disabled:opacity-60">
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isEdit ? 'Enregistrer' : 'Ajouter'}
+          </button>
+        </div>
+      </motion.div>
+    </>
+  );
+}
+
+function Field({ label, hint, error, children }: {
+  label: string; hint?: string; error?: string; children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <label className="mb-1 block text-xs font-semibold text-body">
+        {label}{hint && <span className="ml-1 font-normal text-body/70">({hint})</span>}
+      </label>
+      {children}
+      {error && <p className="mt-1 text-xs text-discount">{error}</p>}
+    </div>
+  );
+}
+
+function DriverRow({ d, stat, onChanged, onEdit }: {
+  d: Driver;
+  stat: import('@/src/hooks/useDelivery').DriverStat | undefined;
+  onChanged: () => void;
+  onEdit: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try { await fn(); onChanged(); } finally { setBusy(false); }
+  };
+  const num = (v: number | null | undefined) => (v == null ? '—' : v);
+  return (
+    <tr className={`hover:bg-[#fafafa] ${!d.is_active ? 'opacity-55' : ''}`}>
+      <td className={td}>
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f4f4f4]">
+            <UserRound className="h-4 w-4 text-body" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate font-medium text-foreground">{d.name}</p>
+            <p className="truncate text-xs text-body">{d.full_name || d.phone}</p>
+          </div>
+        </div>
+      </td>
+      <td className={td}><VehicleBadge type={d.vehicle_type} label={d.vehicle_type_display} /></td>
+      <td className={`${td} text-right font-bold text-foreground`}>{stat?.active_load ?? 0}</td>
+      <td className={`${td} text-right`}>{num(stat?.delivered_7d)}</td>
+      <td className={`${td} text-right`}>{num(stat?.delivered_30d)}</td>
+      <td className={`${td} text-right ${stat?.failed_7d ? 'text-discount' : ''}`}>{num(stat?.failed_7d)}</td>
+      <td className={`${td} text-right`}>{stat?.success_rate == null ? '—' : `${stat.success_rate}%`}</td>
+      <td className={`${td} text-right`}>{stat?.avg_hours_to_deliver == null ? '—' : `${stat.avg_hours_to_deliver} h`}</td>
+      <td className={`${td} text-right`}>{stat ? `${F(stat.cod_collected_7d)} F` : '—'}</td>
+      <td className={td}>
+        <button type="button" onClick={() => run(() => updateDriver(d.pkId, { is_active: !d.is_active }))}
+          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${d.is_active ? 'bg-[#1baf7a]/10 text-[#1baf7a]' : 'bg-[#f0f0f0] text-body'}`}>
+          {d.is_active ? 'Actif' : 'Inactif'}
+        </button>
+      </td>
+      <td className={`${td} text-right whitespace-nowrap`}>
+        {busy && <Loader2 className="mr-1 inline h-4 w-4 animate-spin text-body" />}
+        <button type="button" onClick={onEdit} title="Modifier"
+          className="rounded p-1.5 text-body hover:text-foreground"><Pencil className="h-4 w-4" /></button>
+        <button type="button" onClick={() => { if (confirm(`Supprimer ${d.name} ?`)) run(() => deleteDriver(d.pkId)); }}
+          className="rounded p-1.5 text-body hover:text-discount"><Trash2 className="h-4 w-4" /></button>
+      </td>
+    </tr>
+  );
+}
+
+/* ============================ LIVRAISONS ============================ */
+
+const STATUS_ORDER: Record<string, number> = {
+  UNASSIGNED: 0, PREPARING: 1, ASSIGNED: 2, PICKED_UP: 3, OUT_FOR_DELIVERY: 4, FAILED: 5, DELIVERED: 6,
+};
+
+function LivraisonsTab({ vendorId }: { vendorId: string }) {
+  const [filter, setFilter] = useState('open');
+  const [quartier, setQuartier] = useState('');
+  const [driver, setDriver] = useState('');
+  const [search, setSearch] = useState('');
+  const [bulkDriver, setBulkDriver] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { vendor } = useVendor();
+  const { deliveries, isLoading, refresh } = useDeliveries({
+    vendor: vendorId, status: filter === 'open' ? 'open' : filter, driver,
+  });
+  const { drivers } = useDrivers({ vendor: vendorId });
+  const activeDrivers = useMemo(() => drivers.filter((d) => d.is_active), [drivers]);
+  const selected = deliveries.find((d) => d.pkId === selectedId) ?? null;
+
+  const allQuartiers = useMemo(
+    () => [...new Set(deliveries.map((d) => d.quartier || d.order.shipping_quartier).filter(Boolean))].sort(),
+    [deliveries],
+  );
+
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return deliveries
+      .filter((d) => {
+        const key = d.quartier || d.order.shipping_quartier || '';
+        if (quartier && key !== quartier) return false;
+        if (q && !(`${d.order.order_number} ${d.order.customer_name} ${d.order.customer_phone}`.toLowerCase().includes(q))) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const qa = a.quartier || a.order.shipping_quartier || '';
+        const qb = b.quartier || b.order.shipping_quartier || '';
+        if (qa !== qb) return qa.localeCompare(qb);
+        const sa = STATUS_ORDER[a.status] ?? 9;
+        const sb = STATUS_ORDER[b.status] ?? 9;
+        if (sa !== sb) return sa - sb;
+        return b.created_at.localeCompare(a.created_at);
+      });
+  }, [deliveries, quartier, search]);
+
+  const assignable = rows.filter((d) => d.status !== 'DELIVERED' && d.status !== 'FAILED');
+  const bulkAssign = async () => {
+    if (!bulkDriver || assignable.length === 0) return;
+    setBulkBusy(true);
+    try { await bulkAssignDeliveries(assignable.map((d) => d.pkId), bulkDriver); refresh(); }
+    finally { setBulkBusy(false); setBulkDriver(''); }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {[['open', 'À traiter'], ['UNASSIGNED', 'À assigner'], ['OUT_FOR_DELIVERY', 'En livraison'],
+          ['DELIVERED', 'Livrées'], ['', 'Toutes']].map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setFilter(k)}
+            className={`rounded-full px-3 py-1.5 text-xs font-semibold ${filter === k ? 'bg-rose-brand text-white' : 'bg-[#f4f4f4] text-body hover:bg-[#ededed]'}`}>
+            {label}
+          </button>
+        ))}
+        <Select value={quartier} onChange={(e) => setQuartier(e.target.value)}
+          wrapperClassName="w-[160px]" className="h-8 rounded-full text-xs">
+          <option value="">Tous les quartiers</option>
+          {allQuartiers.map((q) => <option key={q} value={q}>{q}</option>)}
+        </Select>
+        <Select value={driver} onChange={(e) => setDriver(e.target.value)}
+          wrapperClassName="w-[160px]" className="h-8 rounded-full text-xs">
+          <option value="">Tous les livreurs</option>
+          {drivers.map((d) => (
+            <option key={d.pkId} value={d.pkId}>{d.name}{d.is_active ? '' : ' (inactif)'}</option>
+          ))}
+        </Select>
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="N° / client / téléphone"
+          className="ml-auto h-8 w-52 rounded-full border border-[#e0e0e0] px-3 text-xs outline-none focus:border-rose-brand" />
+      </div>
+
+      {/* bulk-assign the current view (after filtering by quartier / statut) */}
+      {assignable.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#eee] bg-[#fafafa] px-3 py-2">
+          <span className="text-xs text-body">
+            {assignable.length} livraison(s) à assigner{quartier ? ` · ${quartier}` : ''}
+          </span>
+          <div className="ml-auto flex items-center gap-1.5">
+            <Select value={bulkDriver} onChange={(e) => setBulkDriver(e.target.value)}
+              wrapperClassName="w-[190px]" className="h-8 text-xs">
+              <option value="">Assigner à…</option>
+              {activeDrivers.map((d) => <option key={d.pkId} value={d.pkId}>{d.name}</option>)}
+            </Select>
+            <button type="button" onClick={bulkAssign} disabled={!bulkDriver || bulkBusy}
+              className="rounded-full bg-rose-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-brand-dark disabled:opacity-50">
+              {bulkBusy ? '…' : `Assigner ${assignable.length}`}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-11" />)}</div>
+      ) : rows.length === 0 ? (
+        <p className="rounded-xl border border-[#eee] bg-white py-12 text-center text-sm text-body">Aucune livraison.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-[#eee] bg-white">
+          <table className="w-full min-w-[880px] border-collapse">
+            <thead className="border-b border-[#eee] bg-[#fafafa]">
+              <tr>
+                <th className={th}>Client</th>
+                <th className={th}>Quartier</th>
+                <th className={`${th} text-right`}>Articles</th>
+                <th className={`${th} text-right`}>À encaisser</th>
+                <th className={th}>Livreur</th>
+                <th className={th}>Statut</th>
+                <th className={`${th} text-right`}>Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#f2f2f2]">
+              {rows.map((d) => (
+                <DeliveryTr key={d.pkId} d={d} drivers={activeDrivers}
+                  onChanged={refresh} onOpen={setSelectedId} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <AnimatePresence>
+        {selected && (
+          <DeliveryDrawer
+            key={selected.pkId}
+            delivery={selected}
+            vendorName={vendor?.name ?? ''}
+            drivers={activeDrivers}
+            onClose={() => setSelectedId(null)}
+            onChanged={refresh}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function DeliveryTr({ d, drivers, onChanged, onOpen }: {
+  d: Delivery; drivers: Driver[]; onChanged: () => void; onOpen: (id: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try { await fn(); onChanged(); } finally { setBusy(false); }
+  };
+  const ns = nextDeliveryStatus(d.status);
+  const stop = (e: React.MouseEvent) => e.stopPropagation();
+
+  return (
+    <tr className="cursor-pointer hover:bg-[#fafafa]" onClick={() => onOpen(d.pkId)}>
+      <td className={td}>
+        <span className="font-semibold text-foreground">{d.order.customer_name}</span>
+        <span className="block font-mono text-xs text-body">{d.order.order_number}</span>
+      </td>
+      <td className={td}>
+        <QuartierTag name={d.quartier || d.order.shipping_quartier} />
+      </td>
+      <td className={`${td} text-right whitespace-nowrap`}>
+        {d.vendor_item_count}
+        <span className="block text-xs text-body">
+          {d.order.payment_status === 'PAID'
+            ? <span className="font-semibold text-[#1baf7a]">payé</span>
+            : `${F(d.vendor_total)} F`}
+        </span>
+      </td>
+      <td className={`${td} text-right whitespace-nowrap`}>{F(d.cod_amount)} F</td>
+      <td className={td} onClick={stop}>
+        <Select value={d.driver?.pkId ?? ''} disabled={busy || d.status === 'DELIVERED'}
+          onChange={(e) => e.target.value && run(() => assignDelivery(d.pkId, e.target.value))}
+          wrapperClassName="w-[150px]" className="h-8 text-xs">
+          <option value="">Livreur…</option>
+          {drivers.map((dr) => <option key={dr.pkId} value={dr.pkId}>{dr.name}</option>)}
+        </Select>
+      </td>
+      <td className={td}><StatusPill status={d.status} /></td>
+      <td className={`${td} text-right whitespace-nowrap`} onClick={stop}>
+        {d.status !== 'DELIVERED' && ns ? (
+          <button type="button"
+            onClick={() => (ns === 'DELIVERED' ? onOpen(d.pkId) : run(() => setDeliveryStatus(d.pkId, ns)))}
+            disabled={busy || (d.status === 'UNASSIGNED' && !d.driver)}
+            className="inline-flex items-center gap-1 rounded-full bg-rose-brand px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-rose-brand-dark disabled:opacity-50">
+            {busy && <Loader2 className="h-3 w-3 animate-spin" />}
+            {ns === 'DELIVERED' ? 'Livrer' : STATUS_LABEL[ns]}
+          </button>
+        ) : d.status === 'DELIVERED' ? (
+          <span className="text-[11px] font-medium text-[#1baf7a]">Livrée</span>
+        ) : null}
+        <ChevronRight className="ml-1 inline h-4 w-4 align-middle text-body" />
+      </td>
+    </tr>
+  );
+}
+
+/* ---------- order drawer ---------- */
+
+function printDeliveryReceipt(d: Delivery, vendorName: string) {
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string
+  ));
+  const fcfa = (n: string | number) => `${Math.round(Number(n)).toLocaleString('fr-FR')} FCFA`;
+  const driverId = d.driver ? d.driver.pkId.slice(0, 8).toUpperCase() : '—';
+  const rows = d.vendor_items.map((it) => `
+    <div class="row">
+      <span>${it.quantity} × ${esc(it.name)}${it.variant ? ` (${esc(it.variant)})` : ''}</span>
+      <span class="r">${fcfa(it.line_total)}</span>
+    </div>`).join('');
+
+  const html = `<!doctype html><html><head><meta charset="utf-8" />
+<title>Reçu ${esc(d.order.order_number)}</title>
+<style>
+  @page { margin: 4mm; }
+  body { font-family: -apple-system, Helvetica, Arial, sans-serif; width: 76mm; margin: 0; padding: 4mm; color: #171717; }
+  h1 { font-size: 14px; text-align: center; margin: 0 0 2px; }
+  .meta { text-align: center; font-size: 10px; color: #666; margin: 0 0 10px; }
+  .kv { font-size: 11px; margin: 1px 0; }
+  .kv b { display: inline-block; min-width: 62px; }
+  .sep { border-top: 1px dashed #999; margin: 8px 0; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #eee; font-size: 12px; }
+  .row .r { font-weight: 600; white-space: nowrap; }
+  .tot { display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; margin-top: 8px; }
+  .cod { display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px; }
+  .thanks { text-align: center; font-size: 10px; color: #666; margin-top: 14px; }
+</style></head><body>
+  <h1>${esc(vendorName)}</h1>
+  <p class="meta">${new Date().toLocaleString('fr-FR')}</p>
+  <p class="kv"><b>Commande</b> ${esc(d.order.order_number)}</p>
+  <p class="kv"><b>Client</b> ${esc(d.order.customer_name)}</p>
+  <p class="kv"><b>Téléphone</b> ${esc(d.order.customer_phone)}</p>
+  <p class="kv"><b>Quartier</b> ${esc(d.quartier || d.order.shipping_quartier || '—')}</p>
+  <p class="kv"><b>Adresse</b> ${esc(d.order.shipping_address)}, ${esc(d.order.shipping_city)}</p>
+  <p class="kv"><b>Livreur</b> ${esc(d.driver?.name ?? '—')} &nbsp; ID&nbsp;#${driverId}</p>
+  <div class="sep"></div>
+  ${rows}
+  <div class="tot"><span>Produits</span><span>${d.order.payment_status === 'PAID' ? 'PAYÉ ✓' : fcfa(d.vendor_total)}</span></div>
+  <div class="cod"><span>À encaisser (livraison)</span><span>${fcfa(d.cod_amount)}</span></div>
+  ${d.order.payment_status === 'PAID'
+    ? '<p class="kv" style="color:#1baf7a;margin-top:6px;">Produits déjà réglés (Wave) — collecter uniquement la livraison.</p>'
+    : ''}
+  <p class="thanks">Reçu de livraison — Zayan</p>
+</body></html>`;
+
+  const w = window.open('', '_blank', 'width=380,height=640');
+  if (!w) return;
+  w.document.write(html);
+  w.document.close();
+  w.onload = () => { w.focus(); w.print(); };
+}
+
+const TIMELINE: { key: keyof Delivery; label: string }[] = [
+  { key: 'assigned_at', label: 'Assignée' },
+  { key: 'preparing_at', label: 'En préparation' },
+  { key: 'picked_up_at', label: 'Colis récupéré' },
+  { key: 'out_at', label: 'En livraison' },
+  { key: 'delivered_at', label: 'Livrée' },
+  { key: 'failed_at', label: 'Échec' },
+];
+
+function DeliveryDrawer({ delivery: d, vendorName, drivers, onClose, onChanged }: {
+  delivery: Delivery; vendorName: string; drivers: Driver[];
+  onClose: () => void; onChanged: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [recipient, setRecipient] = useState(d.recipient_name ?? '');
+  const [proof, setProof] = useState<File | null>(null);
+  const [codDone, setCodDone] = useState(d.cod_collected ?? false);
+  const [cod, setCod] = useState(String(Math.round(Number(d.cod_amount))));
+  const [failReason, setFailReason] = useState('');
+  const paid = d.order.payment_status === 'PAID';
+  const codDirty = cod !== '' && Number(cod) !== Math.round(Number(d.cod_amount));
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', h);
+    return () => document.removeEventListener('keydown', h);
+  }, [onClose]);
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true); setErr(null);
+    try { await fn(); onChanged(); }
+    catch (e) { setErr(extractErrorMessage(e, 'Action impossible.')); }
+    finally { setBusy(false); }
+  };
+
+  const ns = nextDeliveryStatus(d.status);
+  const canPrepare = ['UNASSIGNED', 'ASSIGNED'].includes(d.status);
+
+  return (
+    <>
+      <motion.div
+        className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-[2px]"
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+        onClick={onClose}
+      />
+      <motion.aside
+        className="fixed inset-y-0 right-0 z-[71] flex w-full max-w-[640px] flex-col bg-white shadow-2xl"
+        initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
+        transition={{ type: 'spring', stiffness: 320, damping: 34 }}
+        role="dialog" aria-modal="true"
+      >
+        <header className="flex items-start justify-between border-b border-[#eee] p-5">
+          <div>
+            <h3 className="text-lg font-bold text-foreground">{d.order.customer_name}</h3>
+            <p className="font-mono text-xs text-body">{d.order.order_number}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Fermer"
+            className="rounded-full p-1.5 text-body transition-colors hover:bg-[#f0f0f0] hover:text-foreground">
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+
+        <div className="flex-1 space-y-5 overflow-y-auto p-5 text-sm">
+              {/* client */}
+              <section className="space-y-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wide text-body">Client</h4>
+                <a href={`tel:${d.order.customer_phone}`} className="flex items-center gap-2 text-foreground hover:text-rose-brand">
+                  <Phone className="h-4 w-4" />{d.order.customer_phone}
+                </a>
+                <p className="flex items-start gap-2 text-body">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
+                  {d.order.shipping_address}, {d.order.shipping_city}
+                </p>
+                <p className="flex items-center gap-2 text-body">
+                  <QuartierDot name={d.quartier || d.order.shipping_quartier} />
+                  {d.quartier || d.order.shipping_quartier || '—'}
+                </p>
+              </section>
+
+              {/* livreur */}
+              <section className="space-y-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wide text-body">Livreur</h4>
+                <Select value={d.driver?.pkId ?? ''} disabled={busy || d.status === 'DELIVERED'}
+                  onChange={(e) => e.target.value && run(() => assignDelivery(d.pkId, e.target.value))}>
+                  <option value="">— aucun —</option>
+                  {drivers.map((dr) => <option key={dr.pkId} value={dr.pkId}>{dr.name} · {dr.vehicle_type_display}</option>)}
+                </Select>
+                {d.driver && (
+                  <p className="text-xs text-body">
+                    {d.driver.phone} · ID <span className="font-mono">#{d.driver.pkId.slice(0, 8).toUpperCase()}</span>
+                  </p>
+                )}
+              </section>
+
+              {/* articles */}
+              <section className="space-y-1">
+                <h4 className="text-xs font-bold uppercase tracking-wide text-body">Articles</h4>
+                {d.vendor_items.map((it, i) => (
+                  <div key={i} className="flex justify-between gap-3 border-b border-[#f2f2f2] py-1.5">
+                    <span>{it.quantity} × {it.name}{it.variant ? ` (${it.variant})` : ''}</span>
+                    <span className="font-semibold text-foreground">{F(it.line_total)} F</span>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between pt-1.5 font-bold text-foreground">
+                  <span>Produits</span>
+                  {paid ? (
+                    <span className="inline-flex items-center gap-1.5 text-[#1baf7a]">
+                      Payé ✓ <span className="font-normal text-body">({F(d.vendor_total)} F)</span>
+                    </span>
+                  ) : (
+                    <span>{F(d.vendor_total)} F</span>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2 text-body">
+                  <span>À encaisser (livraison)</span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number" min="0" step="100" value={cod}
+                      onChange={(e) => setCod(e.target.value)}
+                      className="h-8 w-24 rounded-md border border-[#e0e0e0] px-2 text-right text-sm outline-none focus:border-rose-brand"
+                    />
+                    <span className="text-xs">F</span>
+                    {codDirty && (
+                      <button type="button" disabled={busy}
+                        onClick={() => run(async () => { await setDeliveryCod(d.pkId, Number(cod)); })}
+                        className="rounded-full bg-rose-brand px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50">
+                        OK
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {paid && (
+                  <p className="pt-0.5 text-[11px] text-[#1baf7a]">
+                    Produits déjà réglés par Wave — le livreur ne collecte que la livraison.
+                  </p>
+                )}
+              </section>
+
+              {/* statut / timeline */}
+              <section className="space-y-1.5">
+                <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-body">
+                  Statut <StatusPill status={d.status} />
+                </h4>
+                {TIMELINE.filter((t) => d[t.key]).map((t) => (
+                  <p key={t.key} className="text-xs text-body">
+                    {t.label} — {new Date(d[t.key] as string).toLocaleString('fr-FR')}
+                  </p>
+                ))}
+                {d.recipient_name && <p className="text-xs text-body">Reçu par : {d.recipient_name}</p>}
+                {d.failure_reason && <p className="text-xs text-discount">Échec : {d.failure_reason}</p>}
+                {d.proof_photo && (
+                  <a href={d.proof_photo} target="_blank" rel="noreferrer" className="text-xs font-medium text-rose-brand hover:underline">
+                    Voir la preuve de livraison
+                  </a>
+                )}
+              </section>
+
+              {/* proof form when out for delivery */}
+              {d.status === 'OUT_FOR_DELIVERY' && (
+                <section className="space-y-2 rounded-lg bg-[#fafafa] p-3">
+                  <input value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="Reçu par (nom)"
+                    className="h-8 w-full rounded-md border border-[#e0e0e0] px-2.5 text-sm outline-none focus:border-rose-brand" />
+                  <label className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md border border-[#e0e0e0] px-2.5 text-xs text-body">
+                    {proof ? '1 photo sélectionnée' : 'Photo de preuve'}
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => setProof(e.target.files?.[0] ?? null)} />
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-body">
+                    <input type="checkbox" checked={codDone} onChange={(e) => setCodDone(e.target.checked)} className="h-4 w-4 accent-black" />
+                    Frais de livraison encaissés ({F(d.cod_amount)} F)
+                  </label>
+                </section>
+              )}
+
+              {err && <p className="text-xs text-discount">{err}</p>}
+            </div>
+
+            {/* actions */}
+            <div className="space-y-2 border-t border-[#eee] p-4">
+              <div className="flex flex-wrap gap-2">
+                {canPrepare && (
+                  <button type="button" disabled={busy}
+                    onClick={() => run(() => setDeliveryStatus(d.pkId, 'PREPARING'))}
+                    className="rounded-full border border-orange-300 bg-orange-50 px-4 py-2 text-xs font-semibold text-orange-700 disabled:opacity-50">
+                    Marquer « en préparation »
+                  </button>
+                )}
+                {d.status !== 'DELIVERED' && ns && (
+                  <button type="button" disabled={busy || (d.status === 'UNASSIGNED' && !d.driver)}
+                    onClick={() => run(() => (
+                      ns === 'DELIVERED'
+                        ? setDeliveryStatus(d.pkId, 'DELIVERED', { recipient_name: recipient, proof_photo: proof, cod_collected: codDone })
+                        : setDeliveryStatus(d.pkId, ns)
+                    ))}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-rose-brand px-5 py-2 text-xs font-semibold text-white hover:bg-rose-brand-dark disabled:opacity-50">
+                    {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {ns === 'DELIVERED' ? 'Marquer livrée' : `→ ${STATUS_LABEL[ns]}`}
+                  </button>
+                )}
+                {d.status === 'OUT_FOR_DELIVERY' && (
+                  <button type="button" disabled={busy || !failReason.trim()}
+                    onClick={() => run(() => setDeliveryStatus(d.pkId, 'FAILED', { failure_reason: failReason }))}
+                    className="rounded-full border border-discount/40 px-3 py-2 text-xs font-semibold text-discount disabled:opacity-50">
+                    Échec
+                  </button>
+                )}
+              </div>
+              {d.status === 'OUT_FOR_DELIVERY' && (
+                <input value={failReason} onChange={(e) => setFailReason(e.target.value)} placeholder="Motif de l'échec (si échec)"
+                  className="h-8 w-full rounded-md border border-[#e0e0e0] px-2.5 text-xs outline-none" />
+              )}
+              <button type="button" onClick={() => printDeliveryReceipt(d, vendorName)}
+                className="flex w-full items-center justify-center gap-2 rounded-full border border-[#e0e0e0] px-4 py-2 text-xs font-semibold text-foreground hover:bg-[#f8f8f8]">
+                <Printer className="h-4 w-4" /> Imprimer le reçu
+              </button>
+        </div>
+      </motion.aside>
+    </>
+  );
+}
+
+/* ============================ QUARTIERS ============================ */
+
+function QuartiersTab({ vendorId }: { vendorId: string }) {
+  const { drivers } = useDrivers({ vendor: vendorId, activeOnly: true });
+  const { defaults, isLoading, refresh } = useQuartierDefaults(vendorId);
+  const { vendor } = useVendor();
+  const byQuartier = useMemo(
+    () => Object.fromEntries(defaults.map((d) => [d.quartier, d])),
+    [defaults],
+  );
+  // Prefer the quartiers the vendor actually serves; fall back to the full list.
+  const zones = vendor?.delivery_zones?.map((z) => z.zone_name) ?? [];
+  const quartiers = zones.length ? zones : DAKAR_QUARTIERS;
+
+  const [busy, setBusy] = useState<string | null>(null);
+  const set = async (quartier: string, driver: string) => {
+    setBusy(quartier);
+    try {
+      if (driver) await setQuartierDefault(quartier, driver);
+      else if (byQuartier[quartier]) await removeQuartierDefault(byQuartier[quartier].pkId);
+      refresh();
+    } finally { setBusy(null); }
+  };
+
+  return (
+    <div className="max-w-2xl space-y-2">
+      <p className="text-sm text-body">
+        Un nouveau commande dans un quartier est automatiquement assignée à son livreur par défaut (modifiable ensuite).
+      </p>
+      {isLoading ? (
+        <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
+      ) : (
+        <div className="divide-y divide-[#f0f0f0] rounded-xl border border-[#eee] bg-white">
+          {quartiers.map((q) => (
+            <div key={q} className="flex items-center gap-3 px-4 py-2.5">
+              <span className="flex flex-1 items-center gap-2 text-sm text-foreground">
+                <QuartierDot name={q} />{q}
+              </span>
+              {busy === q && <Loader2 className="h-4 w-4 animate-spin text-body" />}
+              <Select
+                value={byQuartier[q]?.driver ?? ''}
+                onChange={(e) => set(q, e.target.value)}
+                wrapperClassName="w-48"
+              >
+                <option value="">— aucun —</option>
+                {drivers.map((d) => <option key={d.pkId} value={d.pkId}>{d.name}</option>)}
+              </Select>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ============================ PAGE ============================ */
+
+const VendeurLivraisonsPage = () => {
+  const { vendor, isLoading } = useVendor();
+  const [tab, setTab] = useState<Tab>('livraisons');
+
+  if (isLoading) return <div className="max-w-6xl space-y-3"><Skeleton className="h-8 w-48" /><Skeleton className="h-64" /></div>;
+  if (!vendor) return null;
+  if (!vendor.my_permissions?.orders && !vendor.my_permissions?.is_owner) return <NoSectionAccess />;
+
+  return (
+    <div className="max-w-6xl space-y-5">
+      <div>
+        <h1 className="flex items-center gap-2 text-xl font-bold text-foreground">
+          <Truck className="h-5 w-5" /> Livraisons
+        </h1>
+        <p className="mt-1 text-sm text-body">
+          Vos livreurs, vos commandes à livrer groupées par quartier, et la charge de chaque livreur.
+        </p>
+      </div>
+
+      <div className="flex gap-2 border-b border-[#eee]">
+        {TABS.map((t) => (
+          <button key={t} type="button" onClick={() => setTab(t)}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold capitalize transition-colors ${
+              tab === t ? 'border-rose-brand text-rose-brand' : 'border-transparent text-body hover:text-foreground'
+            }`}>
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'livraisons' && <LivraisonsTab vendorId={vendor.id} />}
+      {tab === 'livreurs' && <LivreursTab vendorId={vendor.id} />}
+      {tab === 'quartiers' && <QuartiersTab vendorId={vendor.id} />}
+    </div>
+  );
+};
+
+export default VendeurLivraisonsPage;

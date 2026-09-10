@@ -12,6 +12,10 @@
   --color-body-bg: #f8f8f8;
   --color-star: #ffab00;
   --color-discount: #de1010;
+
+  /* Logo silhouette magenta — used only for the vendor CTA + Google button accent */
+  --brand-rose: #c81cc8;
+  --brand-rose-dark: #a814a8;
 }
 @layer utilities {
   .animate-marquee {
@@ -37,6 +41,8 @@
   --color-body: var(--color-body-text);
   --color-star: var(--color-star);
   --color-discount: var(--color-discount);
+  --color-rose-brand: var(--brand-rose);
+  --color-rose-brand-dark: var(--brand-rose-dark);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -123,10 +129,20 @@ body {
    reliable against its defaults. */
 .swiper-button-next,
 .swiper-button-prev {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   width: 28px !important;
   height: 28px !important;
+  /* Swiper renders its own chevron as a real inline <svg> child (this
+     version doesn't use an ::after icon-font glyph), sized to fill the
+     button box — padding here is what gives it breathing room from the
+     circle's edge. */
+  padding: 7px !important;
+  box-sizing: border-box !important;
   background-color: var(--color-brand-primary) !important;
   border-radius: 50% !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25) !important;
   color: #fff !important;
   opacity: 0 !important;
   transition: opacity 0.25s ease !important;
@@ -161,37 +177,27 @@ body {
 }
 
 .swiper-button-prev {
-  left: -6px !important;
+  left: 4px !important;
 }
 
 .swiper-button-next {
-  right: -6px !important;
-}
-
-/* Swiper's built-in icon font glyph has almost no internal padding, so it
-   reads as touching the circle's edge no matter how small --swiper-navigation-size
-   is set. Replace it with a small, precisely-sized chevron via CSS mask instead. */
-.swiper-button-next::after,
-.swiper-button-prev::after {
-  content: '' !important;
-  width: 6px;
-  height: 6px;
-  background-color: #fff;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
-  mask-size: contain;
-  mask-repeat: no-repeat;
-  mask-position: center;
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
-  -webkit-mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-}
-
-.swiper-button-prev::after {
-  transform: scaleX(-1);
+  right: 4px !important;
 }
 
 .swiper-button-next:hover,
 .swiper-button-prev:hover {
   background-color: var(--color-brand-primary-dark) !important;
+}
+
+/* DateField: hide the native date-picker glyph (we render our own Calendar
+   icon in its place) but keep the real control stretched over the whole
+   input so clicking anywhere still opens the native picker. */
+.date-field::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }

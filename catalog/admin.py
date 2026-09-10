@@ -14,7 +14,13 @@ from .models import (
     Cart,
     Order, OrderItem,
     Unit, ProductAttribute, ProductAttributeValue, ProductImage,
+    WaveWebhookEvent, VendorSettlement,
+    OrderStatus, PaymentStatus,
+    Driver, Delivery, DeliveryStatus, Refund, Claim, VendorQuartierDefault,
+    CommissionEntry, CommissionPayment,
 )
+from .services import settlement as settlement_service
+from .services import delivery as delivery_service
 
 
 @admin.register(Unit)
@@ -342,18 +348,22 @@ class ProductVariantAdmin(admin.ModelAdmin):
 class GammeDeProduitAdmin(admin.ModelAdmin):
     list_display = (
         "name",
-        "fournisseur_display",
+        "vendor",
         "variant_count",
         "price_display",
+        "promo_price",
+        "show_on_boutique",
         "is_active",
     )
     list_display_links = ("name",)
-    search_fields = ("name", "description")
+    search_fields = ("name", "description", "vendor__name")
     list_filter = (
         "is_active",
+        "show_on_boutique",
+        "vendor",
         "fournisseur",
     )
-    filter_horizontal = ("variants",)
+    filter_horizontal = ("variants", "products")
     list_per_page = 50
 
     @display(description="Fournisseur")
@@ -429,7 +439,7 @@ class OrderAdmin(admin.ModelAdmin):
     inlines = [OrderItemInline]
     list_per_page = 25
     date_hierarchy = 'created_at'
-    actions = ['mark_as_paid', 'mark_as_shipped', 'mark_as_delivered', 'mark_as_cancelled']
+    actions = ['mark_as_paid', 'mark_as_shipped', 'mark_as_delivered', 'mark_as_cancelled', 'settle_vendors']
     
     fieldsets = (
         ('🔢 INFORMATIONS DE COMMANDE', {
@@ -569,7 +579,7 @@ class OrderAdmin(admin.ModelAdmin):
     def mark_as_paid(self, request, queryset):
         from django.utils import timezone
         updated = queryset.update(
-            payment_status='paid',
+            payment_status=PaymentStatus.PAID,
             paid_at=timezone.now()
         )
         self.message_user(request, f"{updated} commande(s) marquée(s) comme payée(s).")
@@ -578,7 +588,7 @@ class OrderAdmin(admin.ModelAdmin):
     def mark_as_shipped(self, request, queryset):
         from django.utils import timezone
         updated = queryset.update(
-            status='shipped',
+            status=OrderStatus.SHIPPED,
             shipped_at=timezone.now()
         )
         self.message_user(request, f"{updated} commande(s) marquée(s) comme expédiée(s).")
@@ -587,15 +597,28 @@ class OrderAdmin(admin.ModelAdmin):
     def mark_as_delivered(self, request, queryset):
         from django.utils import timezone
         updated = queryset.update(
-            status='delivered',
+            status=OrderStatus.DELIVERED,
             delivered_at=timezone.now()
         )
         self.message_user(request, f"{updated} commande(s) marquée(s) comme livrée(s).")
 
     @admin.action(description='❌ Annuler les commandes')
     def mark_as_cancelled(self, request, queryset):
-        updated = queryset.update(status='cancelled')
+        updated = queryset.update(status=OrderStatus.CANCELLED)
         self.message_user(request, f"{updated} commande(s) annulée(s).")
+
+    @admin.action(description='💰 Régler les vendeurs (payout Wave)')
+    def settle_vendors(self, request, queryset):
+        ok = fail = 0
+        for order in queryset:
+            try:
+                rows = settlement_service.settle_order(order.order_number, require_delivered=False)
+                ok += sum(1 for r in rows if r.status == 'PAID')
+                fail += sum(1 for r in rows if r.status != 'PAID')
+            except Exception as e:  # noqa: BLE001
+                fail += 1
+                self.message_user(request, f"{order.order_number}: {e}", level='error')
+        self.message_user(request, f"Règlements payés: {ok} · à revoir: {fail}")
 
     # ------------------------- CUSTOMIZATIONS -------------------------
 
@@ -773,3 +796,124 @@ class OrderStatusFilter(SimpleListFilter):
                 delivered_at__isnull=True
             )
         return queryset
+
+@admin.register(WaveWebhookEvent)
+class WaveWebhookEventAdmin(admin.ModelAdmin):
+    list_display = ["event_type", "event_id", "received_at", "processed_at"]
+    list_filter = ["event_type", "received_at"]
+    search_fields = ["event_id"]
+    readonly_fields = ["event_id", "event_type", "payload", "received_at", "processed_at", "process_error"]
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(VendorSettlement)
+class VendorSettlementAdmin(admin.ModelAdmin):
+    list_display = ["order", "vendor", "net_amount", "status", "wave_payout_id", "paid_at", "created_at"]
+    list_filter = ["status", "created_at"]
+    search_fields = ["order__order_number", "vendor__name", "wave_payout_id"]
+    readonly_fields = ["idempotency_key", "wave_payout_id", "wave_fee", "error_code",
+                       "error_message", "paid_at", "created_at", "updated_at"]
+    actions = ["run_payout", "repoll"]
+
+    @admin.action(description="▶ Exécuter / relancer le paiement Wave")
+    def run_payout(self, request, queryset):
+        done = 0
+        for s in queryset:
+            settlement_service.execute_settlement(s)
+            done += 1
+        self.message_user(request, f"{done} règlement(s) traité(s).")
+
+    @admin.action(description="🔄 Rafraîchir le statut (payouts en cours)")
+    def repoll(self, request, queryset):
+        for s in queryset:
+            settlement_service.poll_settlement(s)
+        self.message_user(request, "Statuts rafraîchis.")
+
+
+@admin.register(CommissionEntry)
+class CommissionEntryAdmin(admin.ModelAdmin):
+    list_display = ["order", "vendor", "amount", "rate", "source", "status", "collected_at", "created_at"]
+    list_filter = ["status", "source", "created_at"]
+    search_fields = ["order__order_number", "vendor__name", "collected_ref"]
+    readonly_fields = ["idempotency_key", "created_at", "updated_at"]
+
+
+@admin.register(CommissionPayment)
+class CommissionPaymentAdmin(admin.ModelAdmin):
+    list_display = ["vendor", "amount", "status", "payout_status", "paid_at", "created_at"]
+    list_filter = ["status", "payout_status", "created_at"]
+    search_fields = ["vendor__name", "wave_transaction_id", "wave_checkout_session_id"]
+    readonly_fields = ["entry_ids", "wave_checkout_session_id", "wave_launch_url", "wave_transaction_id",
+                       "wave_checkout_expires_at", "paid_at", "payout_idempotency_key", "payout_wave_id",
+                       "payout_error", "created_at", "updated_at"]
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(Driver)
+class DriverAdmin(admin.ModelAdmin):
+    list_display = ["name", "vendor", "phone", "vehicle_type", "is_active", "created_at"]
+    list_filter = ["is_active", "vehicle_type"]
+    search_fields = ["name", "full_name", "phone", "vendor__name"]
+    autocomplete_fields = ["vendor"]
+
+
+@admin.register(VendorQuartierDefault)
+class VendorQuartierDefaultAdmin(admin.ModelAdmin):
+    list_display = ["vendor", "quartier", "driver", "created_at"]
+    list_filter = ["quartier"]
+    search_fields = ["vendor__name", "quartier", "driver__name"]
+    autocomplete_fields = ["vendor", "driver"]
+
+
+@admin.register(Delivery)
+class DeliveryAdmin(admin.ModelAdmin):
+    list_display = ["order", "vendor", "driver", "status", "quartier",
+                    "cod_amount", "cod_collected", "delivered_at", "created_at"]
+    list_filter = ["status", "cod_collected", "quartier", "created_at"]
+    search_fields = ["order__order_number", "order__customer_name", "driver__name", "vendor__name"]
+    autocomplete_fields = ["order", "driver", "vendor"]
+    readonly_fields = ["assigned_at", "picked_up_at", "out_at", "delivered_at",
+                       "failed_at", "created_at", "updated_at"]
+    actions = ["mark_out_for_delivery", "mark_delivered"]
+
+    @admin.action(description="🛵 Marquer « en livraison »")
+    def mark_out_for_delivery(self, request, queryset):
+        n = 0
+        for d in queryset:
+            try:
+                delivery_service.set_status(d, DeliveryStatus.OUT_FOR_DELIVERY)
+                n += 1
+            except delivery_service.DeliveryError as e:
+                self.message_user(request, f"{d.order.order_number}: {e}", level="error")
+        self.message_user(request, f"{n} livraison(s) mise(s) à jour.")
+
+    @admin.action(description="✅ Marquer « livrée » (déclenche le paiement vendeur)")
+    def mark_delivered(self, request, queryset):
+        n = 0
+        for d in queryset:
+            try:
+                delivery_service.set_status(d, DeliveryStatus.DELIVERED)
+                n += 1
+            except delivery_service.DeliveryError as e:
+                self.message_user(request, f"{d.order.order_number}: {e}", level="error")
+        self.message_user(request, f"{n} livraison(s) marquée(s) livrée(s).")
+
+
+@admin.register(Refund)
+class RefundAdmin(admin.ModelAdmin):
+    list_display = ["order", "amount", "channel", "status", "wave_refund_id", "created_at"]
+    list_filter = ["status", "channel", "created_at"]
+    search_fields = ["order__order_number", "wave_refund_id"]
+    readonly_fields = ["idempotency_key", "wave_refund_id", "created_at", "updated_at"]
+
+
+@admin.register(Claim)
+class ClaimAdmin(admin.ModelAdmin):
+    list_display = ["order", "opened_by_role", "reason", "status", "resolved_at", "created_at"]
+    list_filter = ["status", "reason", "opened_by_role", "created_at"]
+    search_fields = ["order__order_number", "contact_phone", "detail"]
+    readonly_fields = ["created_at", "updated_at", "resolved_at"]
