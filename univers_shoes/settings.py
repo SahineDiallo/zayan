@@ -40,9 +40,6 @@ INSTALLED_APPS = [
     'vendors',
     'catalog',
     'cart',
-    'orders',
-    'payments',
-    'dashboard',
     "pages",
 ]
 
@@ -260,7 +257,7 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 LOGIN_URL = "/admin/login/"
-LOGIN_REDIRECT_URL = "/dashboard/"
+LOGIN_REDIRECT_URL = "/zayan-administrateur/"
 LOGOUT_REDIRECT_URL = "/admin/login/"
 
 

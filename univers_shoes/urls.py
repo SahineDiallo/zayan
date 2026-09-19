@@ -32,9 +32,6 @@ urlpatterns = [
     path("api/vendors/", include("vendors.urls")),
     path("api/cart/", include("cart.urls")),
     path("cart/", include("cart.urls")),
-    path("orders/", include("orders.urls")),
-    path("payments/", include("payments.urls")),
-    path("dashboard/", include("dashboard.urls")),
     path('categories/tree/', category_tree_view, name='category-tree'),
     path('categories/<slug:slug>/subtree/', category_subtree_view, name='category-subtree'),
 ]
