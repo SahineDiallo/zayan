@@ -837,6 +837,55 @@ class WaveWebhookEvent(models.Model):
         return f"{self.event_type} {self.event_id}"
 
 
+class WhatsAppInboundEvent(models.Model):
+    """One row per Sendmako message_id — same idempotency guard as
+    WaveWebhookEvent, since Sendmako can redeliver the same message.received
+    webhook."""
+    message_id = models.CharField(max_length=64, unique=True)
+    from_number = models.CharField(max_length=20, blank=True)
+    payload = models.JSONField(default=dict)
+    received_at = models.DateTimeField(auto_now_add=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+    process_error = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "Événement WhatsApp entrant"
+        verbose_name_plural = "Événements WhatsApp entrants"
+        ordering = ["-received_at"]
+
+    def __str__(self):
+        return f"{self.from_number} {self.message_id}"
+
+
+class WhatsAppConversation(TimeStampedModel):
+    """One row per (vendor, phone) pair — holds the assistant's in-progress
+    slot-filling state between messages (e.g. "register_sale" waiting on a
+    payment method) so a multi-turn exchange doesn't need to fit in a single
+    WhatsApp message. `pending_action`/`slots` are cleared once the action is
+    confirmed or the vendor abandons it; `history` is a short rolling
+    transcript (role/content pairs) so Claude keeps conversational context
+    without re-reading the whole thread from Sendmako each time."""
+    vendor = models.ForeignKey("vendors.Vendor", on_delete=models.CASCADE, related_name="whatsapp_conversations")
+    phone = models.CharField(max_length=20)
+    pending_action = models.CharField(max_length=40, blank=True)
+    slots = models.JSONField(default=dict, blank=True)
+    history = models.JSONField(default=list, blank=True)
+    last_message_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Conversation WhatsApp"
+        verbose_name_plural = "Conversations WhatsApp"
+        unique_together = ("vendor", "phone")
+
+    def __str__(self):
+        return f"{self.vendor.name} · {self.phone}"
+
+    def reset_pending(self):
+        self.pending_action = ""
+        self.slots = {}
+        self.save(update_fields=["pending_action", "slots", "updated_at"])
+
+
 class SettlementStatus(models.TextChoices):
     PENDING = "PENDING", "À régler"
     PROCESSING = "PROCESSING", "En cours"

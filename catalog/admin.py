@@ -14,13 +14,14 @@ from .models import (
     Cart,
     Order, OrderItem,
     Unit, ProductAttribute, ProductAttributeValue, ProductImage,
-    WaveWebhookEvent, VendorSettlement,
+    WaveWebhookEvent, VendorSettlement, WhatsAppInboundEvent, WhatsAppConversation,
     OrderStatus, PaymentStatus,
     Driver, Delivery, DeliveryStatus, Refund, Claim, VendorQuartierDefault,
     CommissionEntry, CommissionPayment,
 )
 from .services import settlement as settlement_service
 from .services import delivery as delivery_service
+from .services import refund as refund_service
 
 
 @admin.register(Unit)
@@ -604,8 +605,25 @@ class OrderAdmin(admin.ModelAdmin):
 
     @admin.action(description='❌ Annuler les commandes')
     def mark_as_cancelled(self, request, queryset):
-        updated = queryset.update(status=OrderStatus.CANCELLED)
-        self.message_user(request, f"{updated} commande(s) annulée(s).")
+        # Routed through the real cancel service (not a bare status update) so
+        # stock is actually restored, the delivery is closed out, and an
+        # already-delivered/settled order is refused rather than silently
+        # corrupted.
+        cancelled = 0
+        skipped = []
+        for order in queryset.exclude(status=OrderStatus.CANCELLED):
+            try:
+                refund_service.cancel_order(
+                    order.order_number, reason="Annulée depuis l'admin", actor_role="STAFF", actor=request.user,
+                )
+                cancelled += 1
+            except refund_service.CancelBlocked as e:
+                skipped.append(f"{order.order_number}: {e}")
+            except refund_service.RefundError as e:
+                skipped.append(f"{order.order_number}: {e}")
+        self.message_user(request, f"{cancelled} commande(s) annulée(s).")
+        if skipped:
+            self.message_user(request, "Non annulées — " + " · ".join(skipped), level='warning')
 
     @admin.action(description='💰 Régler les vendeurs (payout Wave)')
     def settle_vendors(self, request, queryset):
@@ -803,6 +821,28 @@ class WaveWebhookEventAdmin(admin.ModelAdmin):
     list_filter = ["event_type", "received_at"]
     search_fields = ["event_id"]
     readonly_fields = ["event_id", "event_type", "payload", "received_at", "processed_at", "process_error"]
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(WhatsAppInboundEvent)
+class WhatsAppInboundEventAdmin(admin.ModelAdmin):
+    list_display = ["from_number", "message_id", "received_at", "processed_at"]
+    list_filter = ["received_at"]
+    search_fields = ["message_id", "from_number"]
+    readonly_fields = ["message_id", "from_number", "payload", "received_at", "processed_at", "process_error"]
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(WhatsAppConversation)
+class WhatsAppConversationAdmin(admin.ModelAdmin):
+    list_display = ["vendor", "phone", "pending_action", "last_message_at"]
+    list_filter = ["pending_action"]
+    search_fields = ["phone", "vendor__name"]
+    readonly_fields = ["vendor", "phone", "pending_action", "slots", "history", "last_message_at"]
 
     def has_add_permission(self, request):
         return False

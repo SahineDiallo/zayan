@@ -16,9 +16,11 @@ from .views import (
     ProductAttributeValueViewSet,
     LocationViewSet,
     validate_stock,
-    validate_cart_stock
+    validate_cart_stock,
+    shipping_estimate,
 )
 from .wave_views import create_wave_checkout, wave_checkout_status, wave_webhook
+from .whatsapp_views import sendmako_webhook
 from .ai_views import generate_product_description
 from .delivery_views import (
     DriverViewSet, DeliveryViewSet, QuartierDefaultViewSet, driver_stats,
@@ -54,6 +56,7 @@ urlpatterns = [
     path('', include(router.urls)),
     path('products-check/validate-stock/', validate_stock, name='validate-stock'),
     path('products-check/validate-cart/', validate_cart_stock, name='validate-cart'),
+    path('products-check/shipping-estimate/', shipping_estimate, name='shipping-estimate'),
     path('ai/product-description/', generate_product_description, name='ai-product-description'),
     path('delivery/driver-stats/', driver_stats, name='driver-stats'),
     path('orders/<str:order_number>/cancel/', cancel_order_view, name='order-cancel'),
@@ -65,4 +68,5 @@ urlpatterns = [
     path('webhooks/wave/', wave_webhook, name='wave-webhook'),
     # Alias — the Wave portal webhook is registered at /api/finance/webhooks/wave/
     path('finance/webhooks/wave/', wave_webhook, name='wave-webhook-finance-alias'),
+    path('webhooks/sendmako/', sendmako_webhook, name='sendmako-webhook'),
 ]

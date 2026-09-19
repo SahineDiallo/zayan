@@ -1,0 +1,199 @@
+"""catalog.services.assistant — the WhatsApp assistant's tool implementations
+and the confirm/commit slot-filling flow. Claude itself is never called here
+(no network): these tests exercise the tool functions and handle_message's
+pending-action branch directly, the same way the real webhook -> handle_message
+-> Claude tool-use loop would drive them."""
+from decimal import Decimal
+
+from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from catalog.models import (
+    Category, GammeDeProduit, Order, OrderChannel, OrderStatus, PaymentMethod,
+    Product, WhatsAppConversation,
+)
+from catalog.services import assistant
+from .factories import make_order, make_product, make_vendor
+
+
+class ReadToolTests(TestCase):
+    def setUp(self):
+        self.vendor = make_vendor()
+
+    def test_get_stock_status_lists_low_stock_only(self):
+        make_product(self.vendor, name="Faible", stock=3)
+        make_product(self.vendor, name="Sain", stock=50)
+        result = assistant._tool_get_stock_status(self.vendor, {})
+        self.assertIn("Faible", result)
+        self.assertNotIn("Sain", result)
+
+    def test_get_stock_status_empty(self):
+        result = assistant._tool_get_stock_status(self.vendor, {})
+        self.assertIn("Aucun", result)
+
+    def test_get_daily_sales_counts_todays_committed_orders(self):
+        product = make_product(self.vendor, price="5000")
+        make_order(vendors_products=[(product, 2)], payment_method=PaymentMethod.WAVE)
+        result = assistant._tool_get_daily_sales(self.vendor, {})
+        self.assertIn("10 000", result.replace(" ", " "))
+
+    def test_get_daily_sales_excludes_other_days(self):
+        product = make_product(self.vendor, price="5000")
+        order = make_order(vendors_products=[(product, 1)], payment_method=PaymentMethod.WAVE)
+        Order.objects.filter(pk=order.pk).update(created_at=timezone.now() - timezone.timedelta(days=2))
+        result = assistant._tool_get_daily_sales(self.vendor, {})
+        self.assertIn("Aucune vente", result)
+
+    def test_list_undelivered_orders_excludes_delivered(self):
+        product = make_product(self.vendor, price="1000")
+        make_order(vendors_products=[(product, 1)], payment_method=PaymentMethod.CASH, status=OrderStatus.DELIVERED)
+        undelivered = make_order(vendors_products=[(product, 1)], payment_method=PaymentMethod.CASH, status=OrderStatus.CONFIRMED)
+        result = assistant._tool_list_undelivered_orders(self.vendor, {})
+        self.assertIn(undelivered.order_number, result)
+
+    def test_find_product_matches_reworded_query(self):
+        """Real bug found via live testing: the model paraphrases the
+        vendor's words rather than quoting the catalog name verbatim, so a
+        plain icontains substring match misses real hits."""
+        make_product(self.vendor, name="Gel Douche Karité & Miel")
+        found = assistant._find_product(self.vendor, "Gel de douche")
+        self.assertIsNotNone(found)
+        self.assertEqual(found.name, "Gel Douche Karité & Miel")
+
+    def test_send_product_image_missing_product(self):
+        result = assistant._tool_send_product_image(self.vendor, {"product": "nope"})
+        self.assertIn("introuvable", result)
+
+    def test_send_product_image_by_position(self):
+        make_product(self.vendor, name="Premier")
+        result = assistant._tool_send_product_image(self.vendor, {"product": "1"})
+        # Product.image defaults to a placeholder, so this resolves and
+        # returns a _send_image directive rather than "pas encore de photo".
+        self.assertIn("_send_image", result)
+        self.assertEqual(result["_send_image"]["caption"], "Premier")
+
+    @override_settings(SITE_URL="https://api.zayan-sn.com")
+    def test_send_product_image_uses_site_url_not_frontend_url(self):
+        """Real bug found via live testing: Sendmako needs a publicly
+        reachable absolute URL for the image, which is the backend's own
+        address (SITE_URL) — using FRONTEND_URL (the Next.js app) pointed at
+        the wrong server entirely and Sendmako rejected the send with a 400."""
+        make_product(self.vendor, name="Parfum")
+        result = assistant._tool_send_product_image(self.vendor, {"product": "Parfum"})
+        self.assertTrue(result["_send_image"]["url"].startswith("https://api.zayan-sn.com/media/"))
+
+
+class RegisterSaleDraftTests(TestCase):
+    def setUp(self):
+        self.vendor = make_vendor()
+        self.product = make_product(self.vendor, name="Rouge à lèvres", price="4800", stock=10)
+
+    def test_missing_quantity_asks(self):
+        result = assistant._tool_register_sale(self.vendor, {
+            "product": "Rouge à lèvres", "payment_method": "WAVE",
+        })
+        self.assertIn("quantité", result)
+
+    def test_invalid_payment_method_asks(self):
+        result = assistant._tool_register_sale(self.vendor, {
+            "product": "Rouge à lèvres", "quantity": 2, "payment_method": "CARD",
+        })
+        self.assertIn("Mode de paiement invalide", result)
+
+    def test_complete_info_returns_pending_draft(self):
+        result = assistant._tool_register_sale(self.vendor, {
+            "product": "Rouge à lèvres", "quantity": 2, "payment_method": "WAVE",
+        })
+        self.assertIn("_pending", result)
+        pending = result["_pending"]
+        self.assertEqual(pending["action"], "register_sale")
+        self.assertEqual(pending["slots"]["quantity"], 2)
+        self.assertEqual(pending["slots"]["payment_method"], "WAVE")
+        self.assertIn("4 800", pending["draft"].replace(" ", " "))
+
+
+class ConfirmCommitFlowTests(TestCase):
+    """Exercises handle_message's pending-action branch (confirm/cancel),
+    which never calls Claude — only the confirm/cancel-word check does."""
+
+    def setUp(self):
+        self.vendor = make_vendor()
+        self.product = make_product(self.vendor, name="Fond de teint", price="6000", stock=10)
+        self.phone = "770000001"
+
+    def test_confirm_commits_sale_and_deducts_stock(self):
+        convo = WhatsAppConversation.objects.create(
+            vendor=self.vendor, phone=self.phone,
+            pending_action="register_sale",
+            slots={
+                "product_id": str(self.product.id), "product_name": self.product.name,
+                "quantity": 3, "price": "6000", "payment_method": "CASH",
+            },
+        )
+        assistant.handle_message(self.vendor, self.phone, "oui")
+
+        convo.refresh_from_db()
+        self.assertEqual(convo.pending_action, "")
+        variant = self.product.variants.first()
+        variant.refresh_from_db()
+        self.assertEqual(variant.stock, 7)
+        order = Order.objects.filter(channel=OrderChannel.POS).first()
+        self.assertIsNotNone(order)
+        self.assertEqual(order.payment_method, "CASH")
+        self.assertEqual(float(order.total), 18000.0)
+
+    def test_cancel_clears_pending_without_side_effects(self):
+        WhatsAppConversation.objects.create(
+            vendor=self.vendor, phone=self.phone,
+            pending_action="register_sale",
+            slots={"product_id": str(self.product.id), "quantity": 1, "price": "6000", "payment_method": "CASH"},
+        )
+        assistant.handle_message(self.vendor, self.phone, "non")
+
+        variant = self.product.variants.first()
+        variant.refresh_from_db()
+        self.assertEqual(variant.stock, 10)
+        self.assertFalse(Order.objects.filter(channel=OrderChannel.POS).exists())
+
+    def test_ambiguous_reply_while_pending_does_not_commit(self):
+        convo = WhatsAppConversation.objects.create(
+            vendor=self.vendor, phone=self.phone,
+            pending_action="register_sale",
+            slots={"product_id": str(self.product.id), "quantity": 1, "price": "6000", "payment_method": "CASH"},
+        )
+        assistant.handle_message(self.vendor, self.phone, "plutôt 2 unités")
+
+        convo.refresh_from_db()
+        self.assertEqual(convo.pending_action, "register_sale")  # unchanged
+        self.assertFalse(Order.objects.filter(channel=OrderChannel.POS).exists())
+
+    def test_confirm_commits_add_product(self):
+        category = Category.objects.filter(pk=self.product.category_id).first()
+        WhatsAppConversation.objects.create(
+            vendor=self.vendor, phone=self.phone,
+            pending_action="add_product",
+            slots={
+                "name": "Vernis", "category_id": str(category.id), "category_name": category.name,
+                "price": "2500", "description": "Vernis", "stock": 5,
+            },
+        )
+        assistant.handle_message(self.vendor, self.phone, "oui")
+        product = Product.objects.filter(name="Vernis", vendor=self.vendor).first()
+        self.assertIsNotNone(product)
+        self.assertEqual(product.variants.first().price, Decimal("2500"))
+
+    def test_confirm_commits_add_gamme(self):
+        other = make_product(self.vendor, name="Poudre", price="3000")
+        WhatsAppConversation.objects.create(
+            vendor=self.vendor, phone=self.phone,
+            pending_action="add_gamme",
+            slots={
+                "name": "Kit Teint", "price": "8000",
+                "product_ids": [str(self.product.id), str(other.id)],
+                "product_names": [self.product.name, other.name],
+            },
+        )
+        assistant.handle_message(self.vendor, self.phone, "confirme")
+        gamme = GammeDeProduit.objects.filter(name="Kit Teint", vendor=self.vendor).first()
+        self.assertIsNotNone(gamme)
+        self.assertEqual(gamme.products.count(), 2)

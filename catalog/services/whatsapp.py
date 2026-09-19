@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import re
 import logging
 
@@ -28,6 +30,53 @@ def normalize_senegal_phone(phone):
     if len(digits) == 12 and digits.startswith('221'):
         return digits
     return None
+
+
+def local_from_sendmako(from_raw):
+    """Mirror of normalize_senegal_phone, the other direction: an inbound
+    webhook's 'from' ('221XXXXXXXXX', sometimes with a WhatsApp JID suffix
+    like '@s.whatsapp.net') -> the local 9-digit format Vendor.whatsapp_number
+    /Vendor.phone are stored in. Returns None if it doesn't resolve."""
+    if not from_raw:
+        return None
+    digits = re.sub(r'\D', '', from_raw.split('@')[0])
+    if len(digits) == 12 and digits.startswith('221'):
+        return digits[3:]
+    if len(digits) == 9:
+        return digits
+    return None
+
+
+def verify_webhook_signature(raw_body: bytes, header: str) -> bool:
+    """header: the 'X-Sendmako-Signature' value, 'sha256=<hmac>'."""
+    secret = settings.SENDMAKO_WEBHOOK_SECRET
+    if not secret or not header:
+        return False
+    if isinstance(raw_body, str):
+        raw_body = raw_body.encode()
+    expected = "sha256=" + hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, header)
+
+
+def decrypt_media(media: dict) -> bytes | None:
+    """POSTs a message.received webhook's `media` object to Sendmako's
+    decrypt-media endpoint and returns the raw file bytes (audio/image/...),
+    or None on failure."""
+    api_key = settings.SENDMAKO_API_KEY
+    if not api_key:
+        return None
+    try:
+        response = requests.post(
+            settings.SENDMAKO_DECRYPT_MEDIA_URL,
+            json=media,
+            headers={'Authorization': f'Bearer {api_key}'},
+            timeout=20,
+        )
+        response.raise_for_status()
+        return response.content
+    except Exception as e:
+        logger.error(f"Failed to decrypt Sendmako media: {e}")
+        return None
 
 
 def _format_items(items):
@@ -76,6 +125,40 @@ class SendmakoService:
             return True
         except Exception as e:
             logger.error(f"Failed to send WhatsApp message to {to}: {e}")
+            return False
+
+    def send_text(self, to_raw, text):
+        """Public entry point for freeform replies (the WhatsApp assistant) —
+        _send is otherwise only called internally by the templated notify_*
+        methods below."""
+        return self._send(to_raw, text)
+
+    def send_image(self, to_raw, image_url, caption=""):
+        if not self.api_key:
+            logger.warning("Sendmako API key not configured, skipping WhatsApp image send")
+            return False
+
+        to = normalize_senegal_phone(to_raw)
+        if not to:
+            logger.warning(f"Cannot send WhatsApp image: invalid phone number '{to_raw}'")
+            return False
+
+        payload = {'to': to, 'type': 'image', 'image': {'url': image_url, 'caption': caption}}
+        if self.session_id:
+            payload['session_id'] = self.session_id
+
+        try:
+            response = requests.post(
+                self.api_url,
+                json=payload,
+                headers={'Authorization': f'Bearer {self.api_key}'},
+                timeout=15,
+            )
+            response.raise_for_status()
+            logger.info(f"WhatsApp image sent to {to}")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to send WhatsApp image to {to}: {e}")
             return False
 
     def notify_new_order_vendor(self, order, vendor):
@@ -256,6 +339,73 @@ Motif : {claim.get_reason_display()}
 
 À traiter dans /gestion/litiges."""
         return self._send(number, message)
+
+    def notify_low_stock(self, vendor, variants):
+        """One consolidated message per vendor listing every variant that's
+        dropped below the low-stock threshold — not one message per item,
+        which would spam a vendor with several items running low at once."""
+        if not vendor.whatsapp_number:
+            return False
+        if not variants:
+            return False
+
+        lines = []
+        for v in variants:
+            label = v.product.name
+            if v.attribute_summary():
+                label += f" ({v.attribute_summary()})"
+            elif v.size or v.color:
+                label += f" ({', '.join(filter(None, [v.size, v.color]))})"
+            lines.append(f"  • {label} — {v.stock} restant{'s' if v.stock > 1 else ''}")
+
+        message = f"""⚠️ *Stock faible*
+
+{len(variants)} produit{'s' if len(variants) > 1 else ''} bientôt épuisé{'s' if len(variants) > 1 else ''} :
+
+{chr(10).join(lines)}
+
+Pensez à réapprovisionner pour ne pas manquer de ventes."""
+        return self._send(vendor.whatsapp_number, message)
+
+    def notify_weekly_summary(self, vendor, stats):
+        """Sunday-night digest so a vendor knows how their week went without
+        opening the dashboard: revenue, order count, and top product."""
+        to = vendor.whatsapp_number or vendor.phone
+        if not to:
+            return False
+
+        top_line = (
+            f"\n🏆 Meilleure vente : {stats['top_product']} ({stats['top_product_qty']} vendu{'s' if stats['top_product_qty'] > 1 else ''})"
+            if stats.get('top_product') else ""
+        )
+        message = f"""📊 *Votre semaine sur Zayan*
+
+💰 Chiffre d'affaires : {stats['revenue']:,.0f} FCFA
+🛍️ Commandes : {stats['order_count']}{top_line}
+
+Bonne semaine à venir !"""
+        return self._send(to, message)
+
+    def notify_receipt_to_vendor(self, order, vendor):
+        """Same receipt as notify_receipt, but sent back to the VENDOR's own
+        WhatsApp — for a sale registered through the WhatsApp assistant itself
+        (no customer phone collected in that flow, so there's no one else to
+        send it to; "print the receipt" there means give the vendor a copy
+        they can act on)."""
+        if not vendor.whatsapp_number:
+            return False
+        items = [i for i in order.items.all() if i.product.vendor_id == vendor.id]
+        if not items:
+            return False
+        vendor_total = sum((i.line_total for i in items), 0)
+        message = f"""🧾 *Reçu — vente enregistrée*
+
+Commande {order.order_number}
+
+{_format_items(items)}
+
+*Total: {vendor_total:,.0f} FCFA*"""
+        return self._send(vendor.whatsapp_number, message)
 
     def notify_receipt(self, order, vendor):
         """Sends a POS-style receipt (vendor's own items + total) to the

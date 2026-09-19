@@ -367,6 +367,12 @@ GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 # button. When unset the endpoint returns 503 and the UI simply hides / errors
 # gracefully; nothing else depends on it.
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+# The WhatsApp assistant's model provider (catalog/services/llm_provider.py):
+# "gemini" (free tier, default) until there's an Anthropic budget, then
+# "claude" — the tool-use loop in catalog/services/assistant.py is identical
+# either way.
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini")
 
 # Ops alerting — a WhatsApp number that gets pinged on money-path failures
 # (failed payout / webhook / refund) and new disputes.
@@ -399,6 +405,13 @@ if SENTRY_DSN:
 SENDMAKO_API_KEY = os.getenv("SENDMAKO_API_KEY")
 SENDMAKO_API_URL = os.getenv("SENDMAKO_API_URL", "https://sendmako.com/api/send-message")
 SENDMAKO_SESSION_ID = os.getenv("SENDMAKO_SESSION_ID")
+# Verifies the X-Sendmako-Signature header on the inbound webhook
+# (catalog/services/whatsapp.py verify_webhook_signature). Set in the
+# Sendmako dashboard under Webhooks.
+SENDMAKO_WEBHOOK_SECRET = os.getenv("SENDMAKO_WEBHOOK_SECRET")
+SENDMAKO_DECRYPT_MEDIA_URL = os.getenv(
+    "SENDMAKO_DECRYPT_MEDIA_URL", "https://sendmako.com/api/decrypt-media"
+)
 
 # Public URL of the Next.js frontend — used to build Wave success/error redirect
 # URLs (Wave requires https for those in production).

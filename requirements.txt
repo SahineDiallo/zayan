@@ -8,6 +8,7 @@ django-unfold==0.77.1
 djangorestframework==3.16.1
 idna==3.11
 anthropic>=0.40
+google-genai>=1.0
 sentry-sdk>=2.0
 paydunya==1.0.7
 pillow==12.1.0
