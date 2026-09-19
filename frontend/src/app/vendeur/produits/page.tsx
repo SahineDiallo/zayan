@@ -149,14 +149,22 @@ const ProduitsPage = () => {
   const handleBulkAction = async (action: 'activate' | 'deactivate' | 'delete') => {
     if (action === 'delete') {
       const confirmed = confirm(
-        `Supprimer définitivement ${selectedIds.size} produit(s) ? Cette action est irréversible et supprimera aussi leur historique de commandes associé.`
+        `Supprimer définitivement ${selectedIds.size} produit(s) ? Cette action est irréversible. ` +
+        `Un produit déjà commandé ne peut pas être supprimé (son historique de ventes doit être conservé) — désactivez-le plutôt.`
       );
       if (!confirmed) return;
     }
     setError(null);
     setBulkLoading(true);
     try {
-      await apiClient.post('/products/bulk/', { action, product_ids: [...selectedIds] });
+      const result = await apiClient.post<{ affected: number; skipped?: string[] }>(
+        '/products/bulk/', { action, product_ids: [...selectedIds] },
+      );
+      if (result.skipped && result.skipped.length > 0) {
+        setError(
+          `${result.affected} produit(s) supprimé(s). Non supprimés — déjà commandés, désactivez-les plutôt : ${result.skipped.join(', ')}.`
+        );
+      }
       setSelectedIds(new Set());
       await refresh();
     } catch (err) {

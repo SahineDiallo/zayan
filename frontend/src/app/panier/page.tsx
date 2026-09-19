@@ -11,6 +11,7 @@ import QuantityStepper from '@/src/components/ui/QuantityStepper';
 import PaymentTrustBadges from '@/src/components/PaymentTrustBadges';
 import CartCrossSell from '@/src/components/panier/CartCrossSell';
 import { useCart } from '@/src/hooks/useCart';
+import { useShippingEstimate } from '@/src/hooks/useShippingEstimate';
 import type { CartItem } from '@/src/store/slices/cartSlice';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -124,7 +125,16 @@ function CartItemRow({ item }: { item: CartItem }) {
 // ─── Order Summary ("Totaux du panier") ────────────────────────────────────────
 
 function OrderSummary() {
-  const { subtotal, shipping, total, itemCount } = useCart();
+  const { items, subtotal, itemCount } = useCart();
+  // No quartier yet at this step (chosen on /commander) — this is a
+  // preliminary estimate; the vendor's own config still resolves it
+  // whenever it doesn't depend on the zone (a shop-wide default, or "à
+  // discuter" for an unconfigured/multi-vendor cart either way).
+  const { fee: shipping, toBeDiscussed, loading: shippingLoading } = useShippingEstimate(
+    items.map((item) => ({ product_id: item.product_id, variant_id: item.variant_id, quantity: item.quantity })),
+    '',
+  );
+  const total = subtotal + (toBeDiscussed ? 0 : shipping);
   const THRESHOLD = 50_000;
   const remaining = Math.max(0, THRESHOLD - subtotal);
   const progress = Math.min((subtotal / THRESHOLD) * 100, 100);
@@ -166,8 +176,12 @@ function OrderSummary() {
         </div>
         <div className="flex justify-between text-sm">
           <span className="text-body">Livraison</span>
-          <span className={shipping === 0 ? 'text-[#2a7a25] font-medium' : 'font-medium'}>
-            {shipping === 0 ? 'Gratuite' : `${fmt(shipping)} FCFA`}
+          <span className={shipping === 0 && !toBeDiscussed ? 'text-[#2a7a25] font-medium' : 'font-medium'}>
+            {shippingLoading
+              ? '…'
+              : toBeDiscussed
+                ? 'À discuter avec le livreur'
+                : shipping === 0 ? 'Gratuite' : `${fmt(shipping)} FCFA`}
           </span>
         </div>
         <div className="pt-3 border-t border-[#e0e0e0] flex justify-between items-baseline">

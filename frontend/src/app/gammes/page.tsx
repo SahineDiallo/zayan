@@ -14,15 +14,17 @@ const GammesPage = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="bg-[#f8f8f8] py-8 md:py-10">
-        <div className="site-container px-4">
-          <nav className="mb-2 flex items-center gap-1.5 text-sm text-body">
-            <Link href="/" className="hover:text-primary transition-colors">Accueil</Link>
+      <div className="relative h-[160px] md:h-[220px] flex items-center overflow-hidden bg-[#f8f8f8]">
+        <Image src="/hero/page-banner.jpg" alt="" fill priority className="object-cover" />
+        <div className="absolute inset-0 bg-black/35" />
+        <div className="relative z-10 site-container px-4">
+          <nav className="mb-2 flex items-center gap-1.5 text-sm text-white/85">
+            <Link href="/" className="hover:text-white transition-colors">Accueil</Link>
             <ChevronRight className="h-3.5 w-3.5" />
-            <span className="text-foreground">Gammes</span>
+            <span className="text-white">Gammes</span>
           </nav>
-          <h1 className="text-[26px] font-bold text-foreground">Nos gammes</h1>
-          <p className="mt-1 text-sm text-body">Des coffrets pensés par nos boutiques — plusieurs produits, un prix.</p>
+          <h1 className="text-[26px] font-bold text-white">Nos gammes</h1>
+          <p className="mt-1 text-sm text-white/85">Des coffrets pensés par nos boutiques — plusieurs produits, un prix.</p>
         </div>
       </div>
 

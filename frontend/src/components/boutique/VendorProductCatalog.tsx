@@ -39,7 +39,7 @@ const VendorProductCatalog = ({ vendorSlug }: VendorProductCatalogProps) => {
   };
 
   return (
-    <section className="site-container px-4 py-10 md:py-14 border-t border-[#eee]">
+    <section id="produits" className="site-container px-4 py-10 md:py-14 border-t border-[#eee]">
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-xl md:text-2xl font-bold text-foreground">Tous les produits</h2>
         <button

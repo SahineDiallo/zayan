@@ -13,6 +13,9 @@ export interface Filters {
   sortBy: 'featured' | 'price-asc' | 'price-desc' | 'newest' | 'rating';
   promo?: boolean;
   vendor?: string;
+  is_new?: boolean;
+  is_best_seller?: boolean;
+  is_gamme?: boolean;
 }
 
 interface ProductsResponse {
@@ -97,6 +100,18 @@ export function useProducts(
 
   if (activeFilters.vendor) {
     apiFilters.vendor = activeFilters.vendor;
+  }
+
+  if (activeFilters.is_new) {
+    apiFilters.is_new = true;
+  }
+
+  if (activeFilters.is_best_seller) {
+    apiFilters.is_best_seller = true;
+  }
+
+  if (activeFilters.is_gamme) {
+    apiFilters.is_gamme = true;
   }
 
   // ✅ Always create a valid cache key

@@ -12,6 +12,7 @@ import Select from '@/src/components/ui/select';
 import PaymentTrustBadges from '@/src/components/PaymentTrustBadges';
 import { apiClient, ApiError } from '@/src/lib/apiClient';
 import { useCart } from '@/src/hooks/useCart';
+import { useShippingEstimate } from '@/src/hooks/useShippingEstimate';
 import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -147,8 +148,12 @@ function PaymentModal({
 
 // ─── Order Review (right column) ───────────────────────────────────────────────
 
-function OrderReview() {
-  const { items, subtotal, shipping } = useCart();
+function OrderReview({ quartier }: { quartier: string }) {
+  const { items, subtotal } = useCart();
+  const { fee: shipping, toBeDiscussed, loading: shippingLoading } = useShippingEstimate(
+    items.map((item) => ({ product_id: item.product_id, variant_id: item.variant_id, quantity: item.quantity })),
+    quartier,
+  );
 
   return (
     <div className="border border-[#e0e0e0] rounded-[5px] p-5 md:p-6 space-y-5 lg:sticky lg:top-6">
@@ -195,15 +200,24 @@ function OrderReview() {
           <span className="text-body">
             Livraison <span className="text-xs">(à régler au livreur)</span>
           </span>
-          <span className={shipping === 0 ? 'text-[#2a7a25] font-medium' : 'font-medium'}>
-            {shipping === 0 ? 'Gratuite' : `${fmt(shipping)} FCFA`}
+          <span className={shipping === 0 && !toBeDiscussed ? 'text-[#2a7a25] font-medium' : 'font-medium'}>
+            {shippingLoading
+              ? '…'
+              : toBeDiscussed
+                ? 'À discuter avec le livreur'
+                : shipping === 0 ? 'Gratuite' : `${fmt(shipping)} FCFA`}
           </span>
         </div>
         <div className="pt-3 border-t border-[#e0e0e0] flex justify-between items-baseline">
           <span className="font-semibold">À payer maintenant</span>
           <span className="text-xl font-bold">{fmt(subtotal)} FCFA</span>
         </div>
-        {shipping > 0 && (
+        {!shippingLoading && toBeDiscussed && (
+          <p className="text-xs text-body">
+            Le tarif de livraison n&rsquo;est pas encore fixé pour cette boutique — vous le convenez directement avec le livreur à la prise en charge.
+          </p>
+        )}
+        {!shippingLoading && !toBeDiscussed && shipping > 0 && (
           <p className="text-xs text-body">
             Vous réglez {fmt(shipping)} FCFA de livraison directement au livreur à la réception.
           </p>
@@ -509,7 +523,7 @@ export default function CheckoutPage() {
             </div>
 
             {/* Order review */}
-            <OrderReview />
+            <OrderReview quartier={quartier} />
           </div>
         </div>
       </div>

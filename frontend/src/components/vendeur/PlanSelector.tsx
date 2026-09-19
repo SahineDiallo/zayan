@@ -21,7 +21,7 @@ const PlanSelector = ({ plans, onSelect, pendingCode }: PlanSelectorProps) => {
       <div className="text-center">
         <h2 className="text-2xl font-bold text-foreground md:text-3xl">Choisissez votre offre</h2>
         <p className="mt-2 text-body">
-          7 jours d&apos;essai gratuit sur les offres avec abonnement. Diankh Bi&nbsp;: inscription unique, puis commission à la vente.
+          7 jours d&apos;essai gratuit sur les offres avec abonnement. Jànq-bi&nbsp;: inscription unique, puis commission à la vente.
         </p>
       </div>
 

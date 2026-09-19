@@ -10,7 +10,7 @@ export interface VendorDeliveryZone {
   fee: string;
 }
 
-export type StorefrontTemplateId = 'MINIMAL' | 'SPLIT' | 'EDITORIAL';
+export type StorefrontTemplateId = 'MINIMAL' | 'SPLIT' | 'EDITORIAL' | 'COSMIKA' | 'PANORAMA' | 'VITRINE';
 
 export interface FeaturedProductMini {
   pkId: string;
@@ -24,6 +24,13 @@ export interface VendorBannerMini {
   id: string;
   image: string;
   position: number;
+}
+
+export interface VendorTestimonialMini {
+  id: string;
+  author_name: string;
+  quote: string;
+  rating: number;
 }
 
 export interface VendorMyPermissions {
@@ -63,6 +70,7 @@ export interface VendorPlanLimits {
   staff_seats: number | null;
   storefront_templates: string[];
   banners: number | null;
+  testimonials: number | null;
   featured_products: number | null;
   stock_locations: number | null;
   delivery_zones: number | null;
@@ -101,6 +109,7 @@ export interface Vendor {
   storefront_subheadline: string;
   featured_products: FeaturedProductMini[];
   banners: VendorBannerMini[];
+  testimonials: VendorTestimonialMini[];
   my_permissions: VendorMyPermissions | null;
   created_at: string;
   updated_at: string;

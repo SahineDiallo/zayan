@@ -93,7 +93,7 @@ const VendeurOverviewPage = () => {
         <div className="flex flex-wrap items-center gap-3 rounded-[5px] bg-discount/10 p-4">
           <Sparkles className="h-5 w-5 shrink-0 text-discount" />
           <p className="text-sm text-foreground">
-            Réglez l’inscription unique <span className="font-semibold">Diankh Bi</span> pour rendre votre boutique visible.
+            Réglez l’inscription unique <span className="font-semibold">Jànq-bi</span> pour rendre votre boutique visible.
           </p>
           <Link
             href="/vendeur/abonnement"

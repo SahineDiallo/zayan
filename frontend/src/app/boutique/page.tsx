@@ -7,9 +7,12 @@ import ShopHeader from '@/src/components/shop/ShopHeader';
 import ShopToolbar from '@/src/components/shop/ShopToolbar';
 import ShopFilterPanel from '@/src/components/shop/ShopFilterPanel';
 import MobileFilterDrawer from '@/src/components/shop/MobileFilterDrawer';
+import ActiveFilters, { type ActiveFilterChip } from '@/src/components/shop/ActiveFilters';
 import ProductGrid from '@/src/components/shop/ProductGrid';
 import { useCategories, type Category } from '@/src/hooks/useCategoryData';
 import { useProducts, type Filters } from '@/src/hooks/useFilteredProducts';
+
+const fmtFcfa = (n: number) => `${n.toLocaleString('fr-FR')} FCFA`;
 
 // availableCategories is a tree (each category can carry its own nested
 // children) — a plain top-level .find() misses anything selected below the
@@ -73,6 +76,42 @@ export default function ShopPage() {
     ? findCategoryBySlug(availableCategories, filters.categories[0])?.name
     : undefined;
 
+  const clearAll = () =>
+    updateFilters({ search: '', categories: [], minPrice: 0, maxPrice: 0, promo: false });
+
+  const filterChips: ActiveFilterChip[] = [];
+
+  if (filters.search) {
+    filterChips.push({
+      key: 'search',
+      label: `« ${filters.search} »`,
+      onRemove: () => updateFilters({ search: '' }),
+    });
+  }
+
+  for (const slug of filters.categories) {
+    const name = findCategoryBySlug(availableCategories, slug)?.name ?? slug;
+    filterChips.push({
+      key: `category-${slug}`,
+      label: name,
+      onRemove: () => updateFilters({ categories: filters.categories.filter((s) => s !== slug) }),
+    });
+  }
+
+  if (filters.minPrice > 0 || filters.maxPrice > 0) {
+    const label =
+      filters.minPrice > 0 && filters.maxPrice > 0
+        ? `${fmtFcfa(filters.minPrice)} – ${fmtFcfa(filters.maxPrice)}`
+        : filters.minPrice > 0
+          ? `À partir de ${fmtFcfa(filters.minPrice)}`
+          : `Jusqu'à ${fmtFcfa(filters.maxPrice)}`;
+    filterChips.push({ key: 'price', label, onRemove: () => updateFilters({ minPrice: 0, maxPrice: 0 }) });
+  }
+
+  if (filters.promo) {
+    filterChips.push({ key: 'promo', label: 'Promotions', onRemove: () => updateFilters({ promo: false }) });
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <ShopHeader activeCategoryName={activeCategoryName} />
@@ -84,6 +123,8 @@ export default function ShopPage() {
           onSortChange={(sortBy) => updateFilters({ sortBy })}
           onOpenMobileFilters={() => setMobileFiltersOpen(true)}
         />
+
+        <ActiveFilters chips={filterChips} onClearAll={clearAll} />
 
         <div className="lg:flex lg:gap-10 lg:items-start">
           <aside className="hidden lg:block w-64 shrink-0 sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">

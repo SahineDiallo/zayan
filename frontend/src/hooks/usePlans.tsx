@@ -12,6 +12,7 @@ export interface PlanLimits {
   staff_seats: number | null;
   storefront_templates: string[];
   banners: number | null;
+  testimonials: number | null;
   featured_products: number | null;
   stock_locations: number | null;
   delivery_zones: number | null;

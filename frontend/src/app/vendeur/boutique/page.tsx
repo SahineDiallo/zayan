@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { CheckCircle2, Share2 } from 'lucide-react';
 import { useVendor, type StorefrontTemplateId } from '@/src/hooks/useVendor';
@@ -9,13 +10,17 @@ import { extractErrorMessage } from '@/src/lib/errors';
 import { inputClass, labelClass } from '@/src/lib/formStyles';
 import FeaturedProductsPicker from '@/src/components/vendeur/FeaturedProductsPicker';
 import VendorBannerGallery from '@/src/components/vendeur/VendorBannerGallery';
+import VendorTestimonialManager from '@/src/components/vendeur/VendorTestimonialManager';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import ShareToast from '@/src/components/ui/ShareToast';
 
-const TEMPLATES: { id: StorefrontTemplateId; name: string; description: string }[] = [
-  { id: 'MINIMAL', name: 'Minimal', description: 'Centré, typographique, épuré.' },
-  { id: 'SPLIT', name: 'Duo', description: 'Bannière et informations côte à côte.' },
-  { id: 'EDITORIAL', name: 'Éditorial', description: 'Grande bannière façon magazine.' },
+const TEMPLATES: { id: StorefrontTemplateId; name: string; description: string; preview: string }[] = [
+  { id: 'MINIMAL', name: 'Minimal', description: 'Centré, typographique, épuré.', preview: '/storefront-previews/minimal.jpg' },
+  { id: 'SPLIT', name: 'Duo', description: 'Bannière et informations côte à côte.', preview: '/storefront-previews/split.jpg' },
+  { id: 'EDITORIAL', name: 'Éditorial', description: 'Grande bannière façon magazine.', preview: '/storefront-previews/editorial.jpg' },
+  { id: 'COSMIKA', name: 'Cosmika', description: 'Boutique riche : catégories, promos, nouveautés, avis.', preview: '/storefront-previews/cosmika.jpg' },
+  { id: 'PANORAMA', name: 'Panorama', description: 'Hero fractionné, bannière panoramique, carrousel de catégories.', preview: '/storefront-previews/panorama.jpg' },
+  { id: 'VITRINE', name: 'Vitrine', description: 'Vedette en premier, filtres par catégorie, mosaïque de bannières.', preview: '/storefront-previews/vitrine.jpg' },
 ];
 
 const VendeurBoutiquePage = () => {
@@ -126,7 +131,7 @@ const VendeurBoutiquePage = () => {
         {/* Template picker */}
         <div>
           <label className={labelClass}>Modèle</label>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {TEMPLATES.map((t) => {
               const active = template === t.id;
               return (
@@ -134,12 +139,17 @@ const VendeurBoutiquePage = () => {
                   key={t.id}
                   type="button"
                   onClick={() => setTemplate(t.id)}
-                  className={`text-left border rounded-[5px] p-3.5 transition-colors ${
-                    active ? 'border-primary bg-primary/5' : 'border-[#e0e0e0] hover:border-primary/50'
+                  className={`text-left overflow-hidden border rounded-[5px] transition-colors ${
+                    active ? 'border-primary ring-1 ring-primary' : 'border-[#e0e0e0] hover:border-primary/50'
                   }`}
                 >
-                  <p className="text-sm font-semibold text-foreground">{t.name}</p>
-                  <p className="text-xs text-body mt-1">{t.description}</p>
+                  <div className="relative aspect-[4/3] w-full bg-[#f8f8f8]">
+                    <Image src={t.preview} alt={`Aperçu du modèle ${t.name}`} fill sizes="260px" className="object-cover object-top" />
+                  </div>
+                  <div className={`p-3.5 ${active ? 'bg-primary/5' : ''}`}>
+                    <p className="text-sm font-semibold text-foreground">{t.name}</p>
+                    <p className="text-xs text-body mt-1">{t.description}</p>
+                  </div>
                 </button>
               );
             })}
@@ -193,6 +203,10 @@ const VendeurBoutiquePage = () => {
 
       <div className="border border-[#e0e0e0] rounded-[5px] p-5">
         <VendorBannerGallery vendorId={vendor.id} banners={vendor.banners} onChange={refresh} />
+      </div>
+
+      <div className="border border-[#e0e0e0] rounded-[5px] p-5">
+        <VendorTestimonialManager vendorId={vendor.id} testimonials={vendor.testimonials} onChange={refresh} />
       </div>
 
       <ShareToast show={showShareToast} />

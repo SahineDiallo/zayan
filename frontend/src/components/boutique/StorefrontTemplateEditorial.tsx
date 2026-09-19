@@ -13,8 +13,8 @@ const StorefrontTemplateEditorial = ({ vendor }: { vendor: Vendor }) => {
         <div className="absolute inset-0">
           <VendorBannerCarousel vendor={vendor} priority />
         </div>
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
-        <div className="absolute inset-0 flex items-end">
+        <div className="absolute inset-0 z-10 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
+        <div className="absolute inset-0 z-10 flex items-end">
           <div className="site-container px-4 pb-8 flex items-center gap-4">
             {hasRealImage(vendor.logo) && (
               <div className="relative w-14 h-14 md:w-16 md:h-16 shrink-0 rounded-full overflow-hidden border-2 border-white">

@@ -304,6 +304,9 @@ export interface ProductFilters {
   ordering?: string;
   promo?: boolean;
   vendor?: string;
+  is_new?: boolean;
+  is_best_seller?: boolean;
+  is_gamme?: boolean;
   // Don't include category here - it's separate
 }
 
@@ -374,6 +377,17 @@ export const getProducts = async (
     queryParams.append('vendor', filters.vendor);
   }
 
+  // ✅ Curated homepage sections (Featured / Nouveautés / Meilleures ventes)
+  if (filters.is_new) {
+    queryParams.append('is_new', '1');
+  }
+  if (filters.is_best_seller) {
+    queryParams.append('is_best_seller', '1');
+  }
+  if (filters.is_gamme) {
+    queryParams.append('is_gamme', '1');
+  }
+
   const url = `${API_URL}/products/?${queryParams.toString()}`;
   
   const response = await fetch(url);
@@ -421,6 +435,27 @@ export async function getVendorStorefront(slug: string): Promise<Vendor> {
 
   if (!response.ok) {
     throw new Error(`Failed to fetch vendor: ${response.status}`);
+  }
+
+  return response.json();
+}
+
+export interface VendorCategoryTile {
+  pkId: string;
+  name: string;
+  slug: string;
+  image: string | null;
+  product_count: number;
+}
+
+// Powers the Cosmika theme's category showcase — the real categories this
+// vendor's own products belong to, not a global/site-wide list.
+export async function getVendorCategories(slug: string): Promise<VendorCategoryTile[]> {
+  const url = `${API_URL}/vendors/${slug}/categories/`;
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch vendor categories: ${response.status}`);
   }
 
   return response.json();

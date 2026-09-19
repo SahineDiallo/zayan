@@ -6,6 +6,9 @@ import { useVendorStorefront } from '@/src/hooks/useVendorStorefront';
 import StorefrontTemplateMinimal from '@/src/components/boutique/StorefrontTemplateMinimal';
 import StorefrontTemplateSplit from '@/src/components/boutique/StorefrontTemplateSplit';
 import StorefrontTemplateEditorial from '@/src/components/boutique/StorefrontTemplateEditorial';
+import StorefrontTemplateCosmika from '@/src/components/boutique/StorefrontTemplateCosmika';
+import StorefrontTemplatePanorama from '@/src/components/boutique/StorefrontTemplatePanorama';
+import StorefrontTemplateVitrine from '@/src/components/boutique/StorefrontTemplateVitrine';
 import VendorProductCatalog from '@/src/components/boutique/VendorProductCatalog';
 
 const VendorStorefrontPage = () => {
@@ -64,6 +67,12 @@ const VendorStorefrontPage = () => {
         <StorefrontTemplateSplit vendor={vendor} />
       ) : vendor.storefront_template === 'EDITORIAL' ? (
         <StorefrontTemplateEditorial vendor={vendor} />
+      ) : vendor.storefront_template === 'COSMIKA' ? (
+        <StorefrontTemplateCosmika vendor={vendor} />
+      ) : vendor.storefront_template === 'PANORAMA' ? (
+        <StorefrontTemplatePanorama vendor={vendor} />
+      ) : vendor.storefront_template === 'VITRINE' ? (
+        <StorefrontTemplateVitrine vendor={vendor} />
       ) : (
         <StorefrontTemplateMinimal vendor={vendor} />
       )}

@@ -12,13 +12,25 @@ const heroSlides = [
     id: 1,
     title: 'Révélez Votre Éclat',
     subtitle: "Révélez la beauté de chaque instant, célébrez votre éclat naturel et votre confiance.",
-    image: '/template06/hero/main-banner01.jpg',
+    image: '/hero/banner-1.jpg',
+    align: 'left' as const,
+    theme: 'dark' as const, // dark photo behind the text → white text
   },
   {
     id: 2,
     title: 'Affirmez Votre Éclat',
     subtitle: "Faites de chaque instant un chef-d'œuvre de lumière. Brillez sans limites.",
-    image: '/template06/hero/main-banner02.jpg',
+    image: '/hero/banner-2.jpg',
+    align: 'left' as const,
+    theme: 'dark' as const,
+  },
+  {
+    id: 3,
+    title: 'Prenez Soin de Votre Peau',
+    subtitle: 'Des soins essentiels, pensés pour sublimer votre routine beauté au quotidien.',
+    image: '/hero/banner-3.jpg',
+    align: 'right' as const,
+    theme: 'light' as const, // light photo behind the text → dark text
   },
 ];
 
@@ -40,21 +52,48 @@ const HeroSection = () => {
           loop
           className="rounded-lg overflow-hidden w-full [&_.swiper-pagination-bullet-active]:bg-foreground"
         >
-          {heroSlides.map((slide) => (
-            <SwiperSlide key={slide.id}>
-              <div className="relative bg-[#f7d9e6] h-[300px] md:h-[404px] flex items-center overflow-hidden">
-                <Image src={slide.image} alt={slide.title} fill className="object-cover" priority={slide.id === 1} />
-                <div className="relative z-10 px-6 md:px-10 max-w-[210px] md:max-w-sm">
-                  <h1 className="text-2xl md:text-[32px] md:leading-[38px] font-bold text-foreground mb-3">{slide.title}</h1>
-                  <p className="text-xs md:text-sm text-body mb-4">{slide.subtitle}</p>
-                  <Link href="/boutique" className="inline-block bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-6 py-3 rounded-md whitespace-nowrap">
-                    <span className="md:hidden">Acheter</span>
-                    <span className="hidden md:inline">Acheter maintenant</span>
-                  </Link>
+          {heroSlides.map((slide) => {
+            const isDark = slide.theme === 'dark';
+            const isRight = slide.align === 'right';
+            return (
+              <SwiperSlide key={slide.id}>
+                <div className="relative bg-[#f7d9e6] h-[300px] md:h-[404px] flex items-center overflow-hidden">
+                  <Image
+                    src={slide.image}
+                    alt={slide.title}
+                    fill
+                    className={`object-cover ${isRight ? 'object-[80%_center]' : 'object-[20%_center]'}`}
+                    priority={slide.id === 1}
+                  />
+                  {isDark && (
+                    <div
+                      className={`absolute inset-0 ${
+                        isRight ? 'bg-gradient-to-l' : 'bg-gradient-to-r'
+                      } from-black/55 via-black/10 to-transparent`}
+                    />
+                  )}
+                  <div
+                    className={`relative z-10 px-6 md:px-10 max-w-[210px] md:max-w-sm ${
+                      isRight ? 'ml-auto text-right' : ''
+                    }`}
+                  >
+                    <h1
+                      className={`text-2xl md:text-[32px] md:leading-[38px] font-bold mb-3 ${
+                        isDark ? 'text-white' : 'text-foreground'
+                      }`}
+                    >
+                      {slide.title}
+                    </h1>
+                    <p className={`text-xs md:text-sm mb-4 ${isDark ? 'text-white/85' : 'text-body'}`}>{slide.subtitle}</p>
+                    <Link href="/boutique" className="inline-block bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-6 py-3 rounded-md whitespace-nowrap">
+                      <span className="md:hidden">Acheter</span>
+                      <span className="hidden md:inline">Acheter maintenant</span>
+                    </Link>
+                  </div>
                 </div>
-              </div>
-            </SwiperSlide>
-          ))}
+              </SwiperSlide>
+            );
+          })}
         </Swiper>
 
         <div className="grid grid-cols-1 grid-rows-2 gap-4 lg:h-[404px]">

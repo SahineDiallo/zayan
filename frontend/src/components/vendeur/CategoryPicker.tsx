@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/src/components/ui/dialog';
+import CategoryDrilldown from '@/src/components/CategoryDrilldown';
 import { useCategories, type Category } from '@/src/hooks/useCategoryData';
 import { labelClass } from '@/src/lib/formStyles';
 import { Skeleton } from '@/src/components/ui/skeleton';
@@ -12,82 +13,9 @@ interface CategoryPickerProps {
   onChange: (category: { pkId: string; name: string }) => void;
 }
 
-interface CategoryTreeRowProps {
-  category: Category;
-  depth: number;
-  selectedId: string | null;
-  expandedIds: Set<string>;
-  onSelect: (category: Category) => void;
-  onToggleExpand: (id: string) => void;
-}
-
-// Every level is directly selectable — clicking a category's name picks it
-// (parent or leaf, either is a valid category for a product), while the
-// chevron only expands/collapses to look inside without selecting.
-const CategoryTreeRow = ({ category, depth, selectedId, expandedIds, onSelect, onToggleExpand }: CategoryTreeRowProps) => {
-  const hasChildren = Boolean(category.children && category.children.length > 0);
-  const isExpanded = expandedIds.has(category.pkId);
-  const isSelected = category.pkId === selectedId;
-
-  return (
-    <li>
-      <div className="flex items-center gap-1.5" style={{ paddingLeft: `${depth * 16}px` }}>
-        {hasChildren ? (
-          <button
-            type="button"
-            onClick={() => onToggleExpand(category.pkId)}
-            aria-label={isExpanded ? `Réduire ${category.name}` : `Développer ${category.name}`}
-            aria-expanded={isExpanded}
-            className="shrink-0 p-0.5 text-body hover:text-primary transition-colors"
-          >
-            <ChevronRight className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
-          </button>
-        ) : (
-          <span className="w-4 shrink-0" />
-        )}
-        <button
-          type="button"
-          onClick={() => onSelect(category)}
-          className={`flex-1 text-left text-sm py-1.5 px-1.5 rounded-[3px] transition-colors ${
-            isSelected ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground hover:bg-primary/5'
-          }`}
-        >
-          {category.name}
-        </button>
-      </div>
-
-      {hasChildren && isExpanded && (
-        <ul>
-          {category.children!.map((child) => (
-            <CategoryTreeRow
-              key={child.pkId}
-              category={child}
-              depth={depth + 1}
-              selectedId={selectedId}
-              expandedIds={expandedIds}
-              onSelect={onSelect}
-              onToggleExpand={onToggleExpand}
-            />
-          ))}
-        </ul>
-      )}
-    </li>
-  );
-};
-
 const CategoryPicker = ({ value, onChange }: CategoryPickerProps) => {
   const [open, setOpen] = useState(false);
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const { availableCategories, isLoading } = useCategories(null);
-
-  const toggleExpand = (id: string) => {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
 
   const handleSelect = (category: Category) => {
     onChange({ pkId: category.pkId, name: category.name });
@@ -121,19 +49,25 @@ const CategoryPicker = ({ value, onChange }: CategoryPickerProps) => {
               ))}
             </div>
           ) : (
-            <ul className="flex-1 overflow-y-auto space-y-0.5">
-              {availableCategories.map((category) => (
-                <CategoryTreeRow
-                  key={category.pkId}
-                  category={category}
-                  depth={0}
-                  selectedId={value?.pkId ?? null}
-                  expandedIds={expandedIds}
-                  onSelect={handleSelect}
-                  onToggleExpand={toggleExpand}
-                />
-              ))}
-            </ul>
+            <div className="flex-1 overflow-y-auto">
+              {/* Remounted every time the dialog opens so it always starts back at the root level. */}
+              <CategoryDrilldown
+                key={open ? 'open' : 'closed'}
+                categories={availableCategories}
+                emptyMessage="Aucune sous-catégorie ici."
+                renderItem={(category, { hasChildren, drillInto }) => (
+                  <button
+                    type="button"
+                    onClick={hasChildren ? drillInto : () => handleSelect(category)}
+                    className={`w-full text-left text-sm py-1.5 px-1.5 rounded-[3px] transition-colors ${
+                      category.pkId === value?.pkId ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground'
+                    }`}
+                  >
+                    {category.name}
+                  </button>
+                )}
+              />
+            </div>
           )}
         </DialogContent>
       </Dialog>
