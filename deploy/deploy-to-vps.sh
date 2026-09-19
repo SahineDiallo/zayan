@@ -19,16 +19,26 @@ ssh $SSH "sudo -u postgres pg_dump zayan_db > /home/zayan-user/zayan_db_backup_$
 
 # ---------------------------------------------------------------- 1. env vars
 # Appends the missing keys to the server .env only if absent. Values are read
-# from your LOCAL .env so nothing is typed here.
+# from your LOCAL .env so nothing is typed here. Built as one local file and
+# sent over a single SSH connection (not one per key) — the flaky link to
+# this host makes a dozen back-to-back connections unreliable.
 say "Sync new env vars into server .env"
+ENV_ADDITIONS=$(mktemp)
+trap 'rm -f "$ENV_ADDITIONS"' EXIT
+: > "$ENV_ADDITIONS"
 for k in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET FRONTEND_URL WAVE_API_BASE WAVE_API_KEY WAVE_REQUEST_SIGNING_SECRET WAVE_WEBHOOK_SECRET ANTHROPIC_API_KEY ZAYAN_SUBSCRIPTION_PAYOUT_MSISDN ZAYAN_OPS_MSISDN SENTRY_DSN SUBSCRIPTION_GRACE_DAYS; do
   line=$(grep -E "^${k}=" .env || true)
   [ -z "$line" ] && { echo "  ! $k not in local .env — skipping"; continue; }
   # FRONTEND_URL must be the public site in prod, not localhost
   [ "$k" = "FRONTEND_URL" ] && line="FRONTEND_URL=https://zayan-sn.com"
-  ssh $SSH "grep -q '^${k}=' ${BE}/.env || echo '$line' >> ${BE}/.env"
+  printf '%s\n' "$line" >> "$ENV_ADDITIONS"
   echo "  ok $k"
 done
+if [ -s "$ENV_ADDITIONS" ]; then
+  ssh $SSH "while IFS= read -r line; do [ -z \"\$line\" ] && continue; k=\"\${line%%=*}\"; grep -q \"^\${k}=\" ${BE}/.env || echo \"\$line\" >> ${BE}/.env; done" < "$ENV_ADDITIONS"
+fi
+rm -f "$ENV_ADDITIONS"
+trap - EXIT
 
 # ---------------------------------------------------------------- 2. backend code
 say "rsync backend"
