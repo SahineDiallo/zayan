@@ -480,11 +480,11 @@ class OrderSerializer(serializers.ModelSerializer):
             'customer_phone', 'shipping_address', 'shipping_city',
             'shipping_region', 'shipping_postal_code', 'shipping_quartier',
             'status', 'status_display', 'payment_status', 'payment_status_display',
-            'payment_method', 'subtotal', 'shipping_cost', 'tax',
+            'payment_method', 'subtotal', 'shipping_cost', 'shipping_cost_tbd', 'tax',
             'discount', 'total', 'notes', 'tracking_number',
             'items', 'created_at', 'updated_at'
         ]
-        read_only_fields = ['order_number', 'subtotal', 'total']
+        read_only_fields = ['order_number', 'subtotal', 'shipping_cost', 'shipping_cost_tbd', 'total']
 
 class VendorOrderItemSerializer(serializers.ModelSerializer):
     """A vendor's own line item within an order — never exposes another

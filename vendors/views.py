@@ -3,7 +3,7 @@ import secrets
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import viewsets
@@ -16,7 +16,7 @@ from accounts.models import Role
 from accounts.serializers import RegisterSerializer
 
 from .access import VendorPermission, require_vendor_access, require_vendor_owner
-from .models import Vendor, VendorBanner, VendorDeliveryZone, VendorStaff, VendorStaffRole
+from .models import Vendor, VendorBanner, VendorDeliveryZone, VendorStaff, VendorStaffRole, VendorTestimonial
 from .plans import public_plans
 from .permissions import IsVendorStaffOrReadOnly
 from .serializers import (
@@ -28,6 +28,7 @@ from .serializers import (
     VendorStaffInviteSerializer,
     VendorStaffPermissionsSerializer,
     VendorStaffSerializer,
+    VendorTestimonialWriteSerializer,
 )
 
 User = get_user_model()
@@ -128,6 +129,50 @@ class VendorViewSet(viewsets.ModelViewSet):
         vendor.save(update_fields=["status", "rejection_reason"])
         return Response(VendorSelfSerializer(vendor).data)
 
+    @action(detail=True, methods=["get"])
+    def categories(self, request, slug=None):
+        """The real categories this vendor's own products belong to, one tile
+        per category with a product count — powers the Cosmika theme's
+        category showcase. No new vendor field to maintain: it's just a live
+        read of their catalog. GET is a SAFE_METHOD so IsVendorStaffOrReadOnly
+        already lets anyone call this for an approved vendor."""
+        from catalog.models import Category
+
+        vendor = self.get_object()
+        categories = (
+            Category.objects.filter(products__vendor=vendor, products__is_active=True, is_active=True)
+            .annotate(product_count=Count(
+                "products", filter=Q(products__vendor=vendor, products__is_active=True), distinct=True,
+            ))
+            .filter(product_count__gt=0)
+            .order_by("-product_count", "name")
+            .distinct()[:8]
+        )
+        data = []
+        for c in categories:
+            image = None
+            if c.image:
+                image = request.build_absolute_uri(c.image.url)
+            else:
+                # The global category has no photo of its own — fall back to
+                # one of this vendor's actual product photos in it, so the
+                # tile is never an empty circle.
+                product = (
+                    c.products.filter(vendor=vendor, is_active=True)
+                    .exclude(image="").exclude(image__isnull=True)
+                    .first()
+                )
+                if product and product.image:
+                    image = request.build_absolute_uri(product.image.url)
+            data.append({
+                "pkId": str(c.id),
+                "name": c.name,
+                "slug": c.slug,
+                "image": image,
+                "product_count": c.product_count,
+            })
+        return Response(data)
+
 
 class VendorDeliveryZoneViewSet(viewsets.ModelViewSet):
     """A vendor's own delivery zones — the vendor picks the zone and its fee."""
@@ -187,6 +232,46 @@ class VendorBannerViewSet(viewsets.ModelViewSet):
         if cap is not None and vendor.banners.count() >= cap:
             raise ValidationError(
                 f"Votre offre {vendor.plan_config['name']} est limitée à {cap} bannière(s). "
+                "Passez à une offre supérieure pour en ajouter davantage."
+            )
+        serializer.save(vendor=vendor)
+
+    def perform_update(self, serializer):
+        self._check_vendor_ownership(serializer.instance.vendor)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._check_vendor_ownership(instance.vendor)
+        instance.delete()
+
+
+class VendorTestimonialViewSet(viewsets.ModelViewSet):
+    """A vendor's own storefront testimonials — decorative, vendor-authored
+    quotes (no real review system). Cap comes from the plan
+    (vendors/plans.py: `testimonials`; None = unlimited)."""
+
+    serializer_class = VendorTestimonialWriteSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff:
+            return VendorTestimonial.objects.all()
+        return VendorTestimonial.objects.filter(vendor__staff__user=user)
+
+    def _check_vendor_ownership(self, vendor):
+        require_vendor_access(
+            self.request.user, vendor, VendorPermission.STOREFRONT,
+            message="Vous n'êtes pas autorisé à modifier cette boutique.",
+        )
+
+    def perform_create(self, serializer):
+        vendor = get_object_or_404(Vendor, pk=self.request.data.get("vendor"))
+        self._check_vendor_ownership(vendor)
+        cap = vendor.plan_limit("testimonials")
+        if cap is not None and vendor.testimonials.count() >= cap:
+            raise ValidationError(
+                f"Votre offre {vendor.plan_config['name']} est limitée à {cap} témoignage(s). "
                 "Passez à une offre supérieure pour en ajouter davantage."
             )
         serializer.save(vendor=vendor)

@@ -18,7 +18,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from catalog.models import Order, OrderStatus, PaymentStatus, WaveWebhookEvent
-from catalog.services import delivery, wave
+from catalog.services import delivery, inventory, wave
 from catalog.services.whatsapp import whatsapp_service
 from vendors.models import Vendor
 
@@ -140,6 +140,18 @@ def _apply_checkout_result(order, session, *, source):
             "payment_status", "paid_at", "wave_transaction_id", "status", "updated_at",
         ])
         logger.info("Order %s marked PAID via %s", order.order_number, source)
+        try:
+            inventory.deduct_for_order(order)
+        except inventory.InsufficientStockError as e:
+            logger.error("Stock deduction failed for paid order %s: %s", order.order_number, e)
+            try:
+                from catalog.services.ops_alerts import alert_ops
+                alert_ops(
+                    f"Stock insuffisant après paiement · {order.order_number}",
+                    f"{e} — vérifiez et ajustez l'inventaire manuellement.",
+                )
+            except Exception:  # noqa: BLE001
+                logger.exception("ops alert failed for stock shortfall on %s", order.order_number)
         _fire_async(_notify_paid, order.id)
         # The vendor payout is released on delivery (see catalog.services.
         # delivery), not on payment. Just open the delivery record here.

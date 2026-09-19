@@ -3,7 +3,7 @@ from django.contrib.admin import display
 from django.utils import timezone
 from django.utils.html import format_html
 
-from .models import Vendor, VendorStaff, VendorDeliveryZone, VendorBanner, SubscriptionPayment
+from .models import Vendor, VendorStaff, VendorDeliveryZone, VendorBanner, VendorTestimonial, SubscriptionPayment
 
 
 class VendorStaffInline(admin.TabularInline):
@@ -21,13 +21,18 @@ class VendorBannerInline(admin.TabularInline):
     extra = 0
 
 
+class VendorTestimonialInline(admin.TabularInline):
+    model = VendorTestimonial
+    extra = 0
+
+
 @admin.register(Vendor)
 class VendorAdmin(admin.ModelAdmin):
     list_display = ["name", "status_badge", "plan", "subscription_status", "paid_until", "phone", "wave_number", "is_active", "created_at"]
     list_filter = ["status", "plan", "subscription_status", "is_active"]
     search_fields = ["name", "slug", "phone", "email"]
     readonly_fields = ["approved_at", "approved_by", "plan_selected_at", "created_at", "updated_at"]
-    inlines = [VendorStaffInline, VendorDeliveryZoneInline, VendorBannerInline]
+    inlines = [VendorStaffInline, VendorDeliveryZoneInline, VendorBannerInline, VendorTestimonialInline]
     actions = ["approve_vendors", "reject_vendors", "suspend_vendors"]
     prepopulated_fields = {"slug": ("name",)}
     filter_horizontal = ["featured_products"]

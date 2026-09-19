@@ -5,6 +5,7 @@ from django.test import TestCase
 from catalog.models import (
     OrderStatus, PaymentMethod, PaymentStatus, SettlementStatus, VendorSettlement,
 )
+from catalog.services import inventory
 from catalog.services import refund as refund_svc
 from .factories import make_order, make_product, make_vendor
 
@@ -46,6 +47,12 @@ class CancelOrderTests(TestCase):
         order = make_order(vendors_products=[(self.product, 2)], status=OrderStatus.CONFIRMED)
         variant = self.product.variants.first()
         start_stock = variant.stock
+        # Stock only ever leaves the shelf once Wave confirms payment (see
+        # catalog.services.inventory) — the factory builds an already-PAID
+        # order directly, bypassing that webhook, so simulate it here.
+        inventory.deduct_for_order(order)
+        variant.refresh_from_db()
+        self.assertEqual(variant.stock, start_stock - 2)
 
         order, refund = refund_svc.cancel_order(
             order.order_number, reason="test", actor_role="BUYER"
@@ -56,7 +63,7 @@ class CancelOrderTests(TestCase):
         order.refresh_from_db()
         self.assertEqual(order.payment_status, PaymentStatus.REFUNDED)
         variant.refresh_from_db()
-        self.assertEqual(variant.stock, start_stock + 2)
+        self.assertEqual(variant.stock, start_stock)
 
     @patch("catalog.services.wave.refund_checkout")
     def test_cancel_cash_order_no_wave_call(self, mock_refund):

@@ -11,8 +11,8 @@ from django.db import models
 
 
 class VendorPlan(models.TextChoices):
-    DIANKH_BI = "DIANKH_BI", "Diankh Bi"
-    LINGUERE = "LINGUERE", "La Linguère"
+    DIANKH_BI = "DIANKH_BI", "Jànq-bi"
+    LINGUERE = "LINGUERE", "Lingeer"
     DALINCOR = "DALINCOR", "Dalincor"
     WURUS = "WURUS", "Wurus"
 
@@ -31,7 +31,7 @@ TRIAL_DAYS = 7
 PLANS = {
     VendorPlan.DIANKH_BI: {
         "code": VendorPlan.DIANKH_BI,
-        "name": "Diankh Bi",
+        "name": "Jànq-bi",
         "tagline": "Inscription unique, commission à la vente",
         "billing": "ONCE",
         "price_once": 9900,       # paid one time at signup, account never expires
@@ -47,6 +47,7 @@ PLANS = {
             "staff_seats": 2,     # so the shop can operate the till
             "storefront_templates": ["MINIMAL"],
             "banners": 1,
+            "testimonials": 0,
             "featured_products": 0,
             "stock_locations": 1,
             "delivery_zones": None,
@@ -71,7 +72,7 @@ PLANS = {
     },
     VendorPlan.LINGUERE: {
         "code": VendorPlan.LINGUERE,
-        "name": "La Linguère",
+        "name": "Lingeer",
         "tagline": "Pour se lancer",
         "billing": "RECURRING",
         "price_once": None,
@@ -87,6 +88,7 @@ PLANS = {
             "staff_seats": 0,
             "storefront_templates": ["MINIMAL"],
             "banners": 1,
+            "testimonials": 0,
             "featured_products": 0,
             "stock_locations": 1,
             "delivery_zones": 1,
@@ -124,8 +126,9 @@ PLANS = {
         "limits": {
             "products": 150,
             "staff_seats": 3,
-            "storefront_templates": ["MINIMAL", "SPLIT", "EDITORIAL"],
+            "storefront_templates": ["MINIMAL", "SPLIT", "EDITORIAL", "COSMIKA", "PANORAMA", "VITRINE"],
             "banners": 5,
+            "testimonials": 3,
             "featured_products": 6,
             "stock_locations": 3,
             "delivery_zones": None,
@@ -142,7 +145,7 @@ PLANS = {
         "highlights": [
             "150 produits",
             "3 membres d'équipe avec permissions",
-            "Les 3 modèles de boutique, 5 bannières, 6 produits en vedette",
+            "Les 6 modèles de boutique, 5 bannières, 6 produits en vedette",
             "Tableau de bord complet + rapport d'inventaire",
             "Caisse (point de vente)",
             "3 emplacements de stock, zones de livraison illimitées",
@@ -164,8 +167,9 @@ PLANS = {
         "limits": {
             "products": None,
             "staff_seats": 10,
-            "storefront_templates": ["MINIMAL", "SPLIT", "EDITORIAL"],
+            "storefront_templates": ["MINIMAL", "SPLIT", "EDITORIAL", "COSMIKA", "PANORAMA", "VITRINE"],
             "banners": None,
+            "testimonials": None,
             "featured_products": None,
             "stock_locations": None,
             "delivery_zones": None,

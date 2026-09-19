@@ -12,7 +12,7 @@ from accounts.validators import senegal_phone_validator
 # which nests a full VendorPublicSerializer and would recurse forever.
 from catalog.models import Product
 
-from .models import Vendor, VendorDeliveryZone, VendorBanner, VendorStaff, VendorStaffRole
+from .models import Vendor, VendorDeliveryZone, VendorBanner, VendorStaff, VendorStaffRole, VendorTestimonial
 from .plans import SubscriptionStatus, VendorPlan, plan_config
 
 
@@ -39,6 +39,24 @@ class VendorBannerWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = VendorBanner
         fields = ["id", "vendor", "image", "position"]
+
+
+class VendorTestimonialSerializer(serializers.ModelSerializer):
+    """Read-only shape nested into VendorPublicSerializer/VendorSelfSerializer."""
+
+    class Meta:
+        model = VendorTestimonial
+        fields = ["id", "author_name", "quote", "rating"]
+
+
+class VendorTestimonialWriteSerializer(serializers.ModelSerializer):
+    """CRUD for a vendor's own testimonials — `vendor` is write-only input,
+    ownership is enforced in the view (mirrors VendorBannerWriteSerializer's
+    pattern exactly), not by trusting this field alone."""
+
+    class Meta:
+        model = VendorTestimonial
+        fields = ["id", "vendor", "author_name", "quote", "rating", "position"]
 
 
 class FeaturedProductMiniSerializer(serializers.ModelSerializer):
@@ -109,6 +127,7 @@ class VendorPublicSerializer(serializers.ModelSerializer):
     delivery_zones = VendorDeliveryZoneSerializer(many=True, read_only=True)
     featured_products = FeaturedProductMiniSerializer(many=True, read_only=True)
     banners = VendorBannerSerializer(many=True, read_only=True)
+    testimonials = VendorTestimonialSerializer(many=True, read_only=True)
 
     class Meta:
         model = Vendor
@@ -116,7 +135,7 @@ class VendorPublicSerializer(serializers.ModelSerializer):
             "id", "name", "slug", "logo", "banner", "description",
             "phone", "whatsapp_number", "wave_number", "default_delivery_fee", "delivery_zones",
             "storefront_template", "storefront_headline", "storefront_subheadline",
-            "featured_products", "banners",
+            "featured_products", "banners", "testimonials",
         ]
 
 
@@ -129,6 +148,7 @@ class VendorSelfSerializer(serializers.ModelSerializer):
         many=True, write_only=True, required=False,
     )
     banners = VendorBannerSerializer(many=True, read_only=True)
+    testimonials = VendorTestimonialSerializer(many=True, read_only=True)
     my_permissions = serializers.SerializerMethodField()
     plan_info = serializers.SerializerMethodField()
     plan_features = serializers.SerializerMethodField()
@@ -147,7 +167,7 @@ class VendorSelfSerializer(serializers.ModelSerializer):
             "paid_until", "inscription_paid_at",
             "plan_info", "plan_features", "plan_limits", "commission_owed",
             "storefront_template", "storefront_headline", "storefront_subheadline",
-            "featured_products", "featured_product_ids", "banners",
+            "featured_products", "featured_product_ids", "banners", "testimonials",
             "my_permissions", "created_at", "updated_at",
         ]
         read_only_fields = [

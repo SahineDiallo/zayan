@@ -41,7 +41,7 @@ class OrderMiniSerializer(serializers.ModelSerializer):
             "pkId", "order_number", "customer_name", "customer_phone",
             "shipping_address", "shipping_city", "shipping_quartier",
             "status", "payment_status", "payment_method",
-            "subtotal", "shipping_cost", "total",
+            "subtotal", "shipping_cost", "shipping_cost_tbd", "total",
             "vendor_names", "item_count", "created_at", "paid_at",
         ]
 

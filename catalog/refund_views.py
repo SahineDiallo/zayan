@@ -30,6 +30,7 @@ from .models import (
     SettlementStatus, VendorSettlement,
 )
 from .ops_serializers import ClaimSerializer
+from .services import inventory
 from .services import refund as refund_svc
 from .services import settlement as settlement_svc
 from .services.whatsapp import whatsapp_service
@@ -113,9 +114,7 @@ def vendor_reject_view(request, order_number):
     # whole session — no partial).
     items = order.items.filter(product__vendor_id__in=on_order).exclude(status=OrderStatus.CANCELLED)
     for it in items.select_related("variant", "product"):
-        if it.variant_id:
-            it.variant.stock += it.quantity
-            it.variant.save(update_fields=["stock"])
+        inventory.restock_item(it)  # no-op if this item's stock was never actually deducted
         it.status = OrderStatus.CANCELLED
         it.save(update_fields=["status", "updated_at"])
     order.sync_status_from_items()

@@ -15,6 +15,7 @@ from catalog.models import (
     Delivery, DeliveryStatus, FulfilmentMode, Order, OrderChannel,
     OrderStatus, PaymentMethod, PaymentStatus, VendorQuartierDefault,
 )
+from catalog.services import inventory
 
 logger = logging.getLogger(__name__)
 
@@ -172,6 +173,7 @@ def set_status(delivery, new_status, *, recipient_name="", delivery_note="",
                       DeliveryStatus.OUT_FOR_DELIVERY) and d.driver_id is None:
         raise DeliveryError("Assignez d'abord un livreur.")
 
+    old_status = d.status
     fields = {"updated_at", "status"}
     d.status = new_status
     ts_field = _TS_FIELD.get(new_status)
@@ -190,6 +192,28 @@ def set_status(delivery, new_status, *, recipient_name="", delivery_note="",
         d.cod_collected = bool(cod_collected); fields.add("cod_collected")
 
     d.save(update_fields=list(fields))
+
+    # Cash-on-delivery orders commit their stock the first time this vendor's
+    # delivery becomes "in hand" — the vendor has actually started fulfilling
+    # it. WAVE orders deduct on payment confirmation instead (wave_views.py),
+    # never here, since Wave's webhook already handles that order's stock.
+    if (
+        new_status in inventory.COMMITTED_DELIVERY_STATUSES
+        and old_status not in inventory.COMMITTED_DELIVERY_STATUSES
+        and d.order.payment_method != PaymentMethod.WAVE
+    ):
+        try:
+            inventory.deduct_for_order(d.order, vendor_id=d.vendor_id)
+        except inventory.InsufficientStockError as e:
+            logger.error("Stock deduction failed for delivery %s: %s", d.pk, e)
+            try:
+                from catalog.services.ops_alerts import alert_ops
+                alert_ops(
+                    f"Stock insuffisant à la préparation · {d.order.order_number}",
+                    f"{e} — vérifiez et ajustez l'inventaire manuellement.",
+                )
+            except Exception:  # noqa: BLE001
+                logger.exception("ops alert failed for stock shortfall on delivery %s", d.pk)
 
     if new_status == DeliveryStatus.DELIVERED:
         _on_delivered(d)

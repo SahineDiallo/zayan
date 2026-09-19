@@ -21,6 +21,9 @@ class StorefrontTemplate(models.TextChoices):
     MINIMAL = "MINIMAL", "Minimal"
     SPLIT = "SPLIT", "Duo"
     EDITORIAL = "EDITORIAL", "Éditorial"
+    COSMIKA = "COSMIKA", "Cosmika"
+    PANORAMA = "PANORAMA", "Panorama"
+    VITRINE = "VITRINE", "Vitrine"
 
 
 class Vendor(TimeStampedModel):
@@ -87,6 +90,10 @@ class Vendor(TimeStampedModel):
     # Not used by Diankh Bi (one-time inscription — see inscription_paid_at).
     paid_until = models.DateTimeField(null=True, blank=True)
     last_reminded_at = models.DateTimeField(null=True, blank=True)  # dunning
+    # check_low_stock is invoked as a fresh process per cron run, so an
+    # in-memory cache can't dedupe across runs the way ops_alerts.py's
+    # request-scoped dedup does — this needs to survive the process exiting.
+    last_low_stock_alert_at = models.DateTimeField(null=True, blank=True)
 
     # Diankh Bi: the 9 900 F inscription is paid once and the account never
     # expires. Set on first successful payment; None means "not activated yet".
@@ -214,6 +221,25 @@ class VendorBanner(TimeStampedModel):
 
     def __str__(self):
         return f"{self.vendor.name} — bannière {self.position}"
+
+
+class VendorTestimonial(TimeStampedModel):
+    """A vendor-authored testimonial quote for the Cosmika storefront theme —
+    not a real customer review system, just decorative copy the vendor
+    types themselves (name, quote, star rating)."""
+    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name="testimonials")
+    author_name = models.CharField(max_length=80)
+    quote = models.TextField(max_length=280)
+    rating = models.PositiveSmallIntegerField(default=5)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Témoignage"
+        verbose_name_plural = "Témoignages"
+        ordering = ["position", "created_at"]
+
+    def __str__(self):
+        return f"{self.vendor.name} — {self.author_name}"
 
 
 class VendorStaffRole(models.TextChoices):

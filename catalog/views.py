@@ -46,6 +46,7 @@ from rest_framework import mixins
 from vendors.access import VendorPermission, permitted_vendor_ids, require_vendor_access
 from vendors.models import Vendor, VendorStaff
 from django.db.models import Q, Count, Min, Sum, F
+from django.db.models.deletion import ProtectedError
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 from datetime import timedelta, date
@@ -55,6 +56,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from catalog.services.whatsapp import whatsapp_service
+from catalog.services import inventory
+from catalog.services.shipping import compute_shipping
 import logging
 
 logger = logging.getLogger(__name__)
@@ -499,6 +502,16 @@ class ProductViewSet(viewsets.ModelViewSet):
             ).distinct()
 
         # ============================================
+        # 4c. CURATED SECTION FILTERS — the three flags a vendor/admin can set
+        # per product (Product.is_new/is_best_seller/is_gamme), used by the
+        # homepage's "Featured / Nouveautés / Meilleures ventes" tabs.
+        # ============================================
+        for flag in ('is_new', 'is_best_seller', 'is_gamme'):
+            flag_param = self.request.query_params.get(flag)
+            if flag_param in ('1', 'true', 'True'):
+                queryset = queryset.filter(**{flag: True})
+
+        # ============================================
         # 5. SEARCH FILTER
         # ============================================
         search = self.request.query_params.get('search')
@@ -577,7 +590,13 @@ class ProductViewSet(viewsets.ModelViewSet):
             self._check_vendor_ownership(instance.vendor)
         elif not self.request.user.is_staff:
             raise PermissionDenied("Vous n'êtes pas autorisé à supprimer ce produit.")
-        instance.delete()
+        try:
+            instance.delete()
+        except ProtectedError:
+            raise ValidationError(
+                "Ce produit a déjà été commandé — son historique de ventes doit être conservé. "
+                "Désactivez-le plutôt pour le retirer de la boutique."
+            )
 
     @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
     def mine(self, request):
@@ -681,14 +700,23 @@ class ProductViewSet(viewsets.ModelViewSet):
         ).distinct()
 
         if action_name == 'delete':
-            with transaction.atomic():
-                affected = qs.count()
-                qs.delete()
-        else:
-            # QuerySet.update() bypasses Model.save(), so the auto_now
-            # updated_at field (only touched by save()) needs setting explicitly.
-            affected = qs.update(is_active=(action_name == 'activate'), updated_at=timezone.now())
+            # One at a time, each in its own savepoint: a product with order
+            # history is PROTECTED (see OrderItem.product) and must not sink
+            # the rest of the batch — it's skipped, not fatal.
+            affected = 0
+            skipped = []
+            for product in qs:
+                try:
+                    with transaction.atomic():
+                        product.delete()
+                    affected += 1
+                except ProtectedError:
+                    skipped.append(product.name)
+            return Response({'action': action_name, 'affected': affected, 'skipped': skipped})
 
+        # QuerySet.update() bypasses Model.save(), so the auto_now
+        # updated_at field (only touched by save()) needs setting explicitly.
+        affected = qs.update(is_active=(action_name == 'activate'), updated_at=timezone.now())
         return Response({'action': action_name, 'affected': affected})
 
     @staticmethod
@@ -773,7 +801,11 @@ class ProductViewSet(viewsets.ModelViewSet):
                 variant_id__in=variant_ids,
                 product__vendor_id__in=vendor_ids,
                 order__created_at__date__gte=window_start,
-            ).exclude(status=OrderStatus.CANCELLED).values('variant_id').annotate(units=Sum('quantity'))
+            ).exclude(status=OrderStatus.CANCELLED).filter(
+                Q(order__payment_status=PaymentStatus.PAID)
+                | Q(order__payment_method=PaymentMethod.CASH)
+                | Q(order__channel=OrderChannel.POS)
+            ).values('variant_id').annotate(units=Sum('quantity'))
         }
 
         rows = []
@@ -927,7 +959,13 @@ class ProductVariantViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         self._check_vendor_ownership(instance.product.vendor)
-        instance.delete()
+        try:
+            instance.delete()
+        except ProtectedError:
+            raise ValidationError(
+                "Cette variante a déjà été commandée — son historique de ventes doit être conservé. "
+                "Désactivez-la plutôt pour la retirer de la vente."
+            )
 
 class ProductImageViewSet(viewsets.ModelViewSet):
     serializer_class = ProductImageSerializer
@@ -1371,6 +1409,15 @@ class OrderViewSet(viewsets.ModelViewSet):
             Vendor.objects.filter(staff__user=request.user).values_list('id', flat=True)
         )
         items = OrderItem.objects.filter(product__vendor_id__in=vendor_ids)
+        # A line only counts as a sale once the money is actually committed —
+        # same rule as mine(): paid Wave, any CASH order, or a POS sale. An
+        # abandoned/failed Wave checkout is not a vente, however "full
+        # history" this view otherwise is.
+        items = items.filter(
+            Q(order__payment_status=PaymentStatus.PAID)
+            | Q(order__payment_method=PaymentMethod.CASH)
+            | Q(order__channel=OrderChannel.POS)
+        )
 
         status_param = request.query_params.get('status')
         if status_param:
@@ -1530,7 +1577,15 @@ class OrderViewSet(viewsets.ModelViewSet):
 
         base_items = OrderItem.objects.filter(
             product__vendor_id__in=vendor_ids
-        ).exclude(status=OrderStatus.CANCELLED)
+        ).exclude(status=OrderStatus.CANCELLED).filter(
+            # Same rule as mine()/sales_summary(): a Wave order only counts
+            # once it's actually paid. Without this, an abandoned or failed
+            # Wave checkout still inflates chiffre d'affaires even though no
+            # money ever moved and no stock was ever touched for it.
+            Q(order__payment_status=PaymentStatus.PAID)
+            | Q(order__payment_method=PaymentMethod.CASH)
+            | Q(order__channel=OrderChannel.POS)
+        )
 
         if all_time:
             items = base_items
@@ -1655,6 +1710,9 @@ class OrderViewSet(viewsets.ModelViewSet):
             )
         
         # 4. Create Order Object (without user if not authenticated)
+        # subtotal/shipping_cost/total are never taken from the client — see
+        # step 7, which recomputes them from the real items and each
+        # vendor's own delivery config before anything is returned.
         order = Order.objects.create(
             user=request.user if request.user.is_authenticated else None,
             customer_name=request.data.get('customer_name'),
@@ -1666,9 +1724,6 @@ class OrderViewSet(viewsets.ModelViewSet):
             shipping_quartier=request.data.get('shipping_quartier', ''),
             payment_method=payment_method,
             notes=request.data.get('notes', ''),
-            subtotal=request.data.get('subtotal', 0),
-            shipping_cost=request.data.get('shipping_cost', 0),
-            total=request.data.get('total', 0),
         )
         
         # 5. Process Items from frontend
@@ -1695,25 +1750,21 @@ class OrderViewSet(viewsets.ModelViewSet):
                         is_active=True
                     )
                 
-                # Stock check
+                # Stock check only — NOT a decrement. Stock is committed later,
+                # once we know this order is actually going somewhere: on Wave
+                # payment confirmation, or once a cash order starts being
+                # prepared (see catalog.services.inventory). Committing here
+                # would silently eat stock for carts that are never paid or
+                # never fulfilled.
                 if variant:
                     if variant.stock < quantity:
                         errors.append(f"Stock insuffisant pour {product.name} (variante)")
                         continue
-                    
-                    # Decrease stock
-                    variant.stock -= quantity
-                    variant.save()
-                    
                 else:
                     if product.stock < quantity:
                         errors.append(f"Stock insuffisant pour {product.name}")
                         continue
-                    
-                    # Decrease stock
-                    product.stock -= quantity
-                    product.save()
-                
+
                 # Create order item
                 order_item = OrderItem.objects.create(
                     order=order,
@@ -1748,11 +1799,13 @@ class OrderViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        # 7. Calculate totals if not provided
-        if not order.subtotal:
-            order.calculate_totals()
-        else:
-            order.save()
+        # 7. Totals (subtotal, delivery fee, total) are always computed here
+        # from the real order items and each vendor's own delivery config —
+        # never trusted from the client. Trusting a client-supplied
+        # shipping_cost is exactly what let a stale flat 2 500 F guess reach
+        # every order regardless of what a vendor actually charges (or
+        # whether they'd configured a fee at all).
+        order.calculate_totals()
 
         # 4. 🔥 NOTIFICATIONS WHATSAPP (vendeur(s) + client) 🔥
         # One message per distinct vendor represented in the order (each
@@ -1862,6 +1915,7 @@ class OrderViewSet(viewsets.ModelViewSet):
                 order_item = OrderItem.objects.create(
                     order=order, product=product, variant=variant,
                     unit_price=price, quantity=quantity, status=OrderStatus.DELIVERED,
+                    stock_deducted=True,  # cash already in hand, product already left with the customer
                 )
                 processed_items.append(order_item)
 
@@ -1915,32 +1969,6 @@ class OrderViewSet(viewsets.ModelViewSet):
         return Response({'sent': sent})
 
 
-def _restock_item(item):
-    if item.variant:
-        item.variant.stock += item.quantity
-        item.variant.save(update_fields=['stock'])
-    else:
-        item.product.stock = (item.product.stock or 0) + item.quantity
-        item.product.save(update_fields=['stock'])
-
-
-def _consume_stock_for_item(item):
-    """Re-decrement stock when an item leaves CANCELLED for an active status.
-    Mirrors the checkout-time stock check in OrderViewSet.create."""
-    if item.variant:
-        variant = ProductVariant.objects.select_for_update().get(pk=item.variant_id)
-        if variant.stock < item.quantity:
-            raise ValidationError(f"Stock insuffisant pour {item.product_name}")
-        variant.stock -= item.quantity
-        variant.save(update_fields=['stock'])
-    else:
-        product = Product.objects.select_for_update().get(pk=item.product_id)
-        if product.stock < item.quantity:
-            raise ValidationError(f"Stock insuffisant pour {item.product_name}")
-        product.stock -= item.quantity
-        product.save(update_fields=['stock'])
-
-
 class OrderItemViewSet(mixins.RetrieveModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
     """PATCH-only: a vendor updates the fulfillment status of their own line
     items. No list action — items are only ever discovered via
@@ -1958,9 +1986,12 @@ class OrderItemViewSet(mixins.RetrieveModelMixin, mixins.UpdateModelMixin, views
         instance = serializer.save()
         new_status = instance.status
         if new_status == OrderStatus.CANCELLED and old_status != OrderStatus.CANCELLED:
-            _restock_item(instance)
+            inventory.restock_item(instance)
         elif old_status == OrderStatus.CANCELLED and new_status != OrderStatus.CANCELLED:
-            _consume_stock_for_item(instance)
+            try:
+                inventory.consume_stock_for_item(instance)
+            except inventory.InsufficientStockError as e:
+                raise ValidationError(str(e))
         instance.order.sync_status_from_items()
 
     @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated])
@@ -1992,9 +2023,12 @@ class OrderItemViewSet(mixins.RetrieveModelMixin, mixins.UpdateModelMixin, views
                 item.status = new_status
                 item.save(update_fields=['status', 'updated_at'])
                 if new_status == OrderStatus.CANCELLED and old_status != OrderStatus.CANCELLED:
-                    _restock_item(item)
+                    inventory.restock_item(item)
                 elif old_status == OrderStatus.CANCELLED and new_status != OrderStatus.CANCELLED:
-                    _consume_stock_for_item(item)
+                    try:
+                        inventory.consume_stock_for_item(item)
+                    except inventory.InsufficientStockError as e:
+                        raise ValidationError(str(e))
                 touched_orders[item.order_id] = item.order
                 affected += 1
             for order in touched_orders.values():
@@ -2092,5 +2126,43 @@ def validate_cart_stock(request):
             'valid': False,
             'errors': errors
         }, status=400)
-    
+
     return Response({'valid': True})
+
+
+@api_view(['POST'])
+def shipping_estimate(request):
+    """Live delivery-fee preview for the cart/checkout pages — mirrors
+    Order.calculate_totals()'s logic exactly (catalog.services.shipping) so
+    what a buyer sees before submitting matches what the order is actually
+    charged. Not authoritative on its own: the real order still recomputes
+    this itself from the items it actually created."""
+    items = request.data.get('items', [])
+    quartier = request.data.get('quartier', '')
+
+    subtotal = Decimal('0')
+    vendor_ids = set()
+    for item in items:
+        product_id = item.get('product_id')
+        variant_id = item.get('variant_id')
+        quantity = int(item.get('quantity', 1))
+        try:
+            product = Product.objects.select_related('vendor').get(id=product_id)
+        except (Product.DoesNotExist, ValueError, TypeError):
+            continue
+        vendor_ids.add(product.vendor_id)
+        price = product.min_price
+        if variant_id:
+            try:
+                variant = ProductVariant.objects.get(id=variant_id, product=product)
+                price = variant.promo_price or variant.price
+            except (ProductVariant.DoesNotExist, ValueError, TypeError):
+                pass
+        subtotal += Decimal(str(price)) * quantity
+
+    fee, to_be_discussed = compute_shipping(vendor_ids, subtotal, quartier=quartier)
+    return Response({
+        'fee': str(fee),
+        'to_be_discussed': to_be_discussed,
+        'subtotal': str(subtotal),
+    })

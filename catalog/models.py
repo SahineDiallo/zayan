@@ -631,6 +631,11 @@ class Order(TimeStampedModel):
     # Pricing
     subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     shipping_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    # True when no concrete fee could be resolved (unconfigured vendor, or
+    # several vendors on the same order) — see catalog.services.shipping.
+    # shipping_cost stays 0 in that case; the real number gets settled with
+    # the courier directly (Delivery.cod_amount), not shown/charged here.
+    shipping_cost_tbd = models.BooleanField(default=False)
     tax = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
@@ -728,13 +733,17 @@ class Order(TimeStampedModel):
     def calculate_totals(self):
         """Calculate order totals based on items"""
         self.subtotal = sum(item.line_total for item in self.items.all())
-        
-        # Free shipping over 50,000 FCFA
-        if self.subtotal >= 50000:
-            self.shipping_cost = 0
-        else:
-            self.shipping_cost = 2500  # Default shipping cost
-        
+
+        # Delivery fee: each vendor's own config (or "à discuter" if none) —
+        # never a flat platform-wide guess. See catalog.services.shipping.
+        from catalog.services.shipping import compute_shipping
+        vendor_ids = self.items.exclude(status=OrderStatus.CANCELLED).values_list(
+            'product__vendor_id', flat=True
+        )
+        self.shipping_cost, self.shipping_cost_tbd = compute_shipping(
+            vendor_ids, self.subtotal, quartier=self.shipping_quartier
+        )
+
         # Calculate total
         self.total = self.subtotal + self.shipping_cost + self.tax - self.discount
         self.save()
@@ -742,8 +751,12 @@ class Order(TimeStampedModel):
 class OrderItem(TimeStampedModel):
     """Individual items in an order"""
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
-    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="order_items")
-    variant = models.ForeignKey(ProductVariant, on_delete=models.CASCADE, null=True, blank=True, related_name="order_items")
+    # PROTECT, not CASCADE: an OrderItem is a financial/sales record. Deleting
+    # the Product it points to must never silently wipe that history — Django
+    # refuses the delete instead (see ProductViewSet.perform_destroy/bulk,
+    # which turn that refusal into "deactivate it instead").
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="order_items")
+    variant = models.ForeignKey(ProductVariant, on_delete=models.PROTECT, null=True, blank=True, related_name="order_items")
     
     # Store product details at time of purchase (in case product changes later)
     product_name = models.CharField(max_length=200)
@@ -759,6 +772,13 @@ class OrderItem(TimeStampedModel):
     # vendors, so each vendor tracks only their own lines independently.
     # Order.status is derived from these (see Order.sync_status_from_items).
     status = models.CharField(max_length=20, choices=OrderStatus.choices, default=OrderStatus.PENDING)
+
+    # True once this item's stock has actually left the shelf — see
+    # catalog.services.inventory. Never touched at checkout: a WAVE item
+    # deducts when Wave confirms payment, a CASH item deducts once its
+    # vendor's delivery starts being prepared. Every deduct/restock path
+    # checks this flag first, so none of them can double-fire.
+    stock_deducted = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = "Article de commande"

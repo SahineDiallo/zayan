@@ -16,14 +16,13 @@ for the full product amount. Partial refunds are a manual/staff action.
 import logging
 
 from django.db import transaction
-from django.db.models import F
 from django.utils import timezone
 
 from catalog.models import (
     Delivery, DeliveryStatus, Order, OrderStatus, PaymentMethod, PaymentStatus,
-    ProductVariant, Refund, RefundChannel, RefundStatus, SettlementStatus,
+    Refund, RefundChannel, RefundStatus, SettlementStatus,
 )
-from catalog.services import wave
+from catalog.services import inventory, wave
 
 logger = logging.getLogger(__name__)
 
@@ -38,17 +37,6 @@ class RefundError(Exception):
 
 class CancelBlocked(Exception):
     pass
-
-
-# --- restock ---------------------------------------------------------------
-
-def _restock_order(order):
-    for item in order.items.select_related("variant", "product").exclude(status=OrderStatus.CANCELLED):
-        if item.variant_id:
-            ProductVariant.objects.filter(pk=item.variant_id).update(stock=F("stock") + item.quantity)
-        elif item.product_id:
-            item.product.stock = (item.product.stock or 0) + item.quantity
-            item.product.save(update_fields=["stock"])
 
 
 # --- eligibility ---------------------------------------------------------------
@@ -88,7 +76,7 @@ def cancel_order(order_number, *, reason, actor_role, actor=None):
     if not can:
         raise CancelBlocked(why)
 
-    _restock_order(order)
+    inventory.restock_order(order)
     order.items.exclude(status=OrderStatus.CANCELLED).update(
         status=OrderStatus.CANCELLED, updated_at=timezone.now()
     )
@@ -168,6 +156,10 @@ def _do_refund(order, *, amount, reason, actor, channel):
     if str(order.status).upper() not in (OrderStatus.CANCELLED,):
         order.status = OrderStatus.REFUNDED
     order.save(update_fields=["payment_status", "status", "updated_at"])
+    # Idempotent — a no-op for items cancel_order() already restocked before
+    # calling here; the one place this actually matters is a standalone staff
+    # refund_order(), which used to leave stock deducted forever.
+    inventory.restock_order(order)
     logger.info("Refund %s recorded for %s (%s)", refund.pk, order.order_number, channel)
     return refund
 
