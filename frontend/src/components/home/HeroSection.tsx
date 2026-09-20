@@ -96,7 +96,7 @@ const HeroSection = () => {
           })}
         </Swiper>
 
-        <div className="grid grid-cols-1 grid-rows-2 gap-4 lg:h-[404px]">
+        <div className="hidden lg:grid grid-cols-1 grid-rows-2 gap-4 lg:h-[404px]">
           {sideCards.map((card) => (
             <Link
               key={card.id}

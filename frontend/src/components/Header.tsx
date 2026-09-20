@@ -92,6 +92,13 @@ const Header = () => {
               {isAuthenticated ? 'Ma boutique' : 'Vendre sur Zayan'}
             </Link>
 
+            <Link
+              href={isAuthenticated ? '/vendeur' : '/devenir-vendeur'}
+              className="sm:hidden flex items-center rounded-md bg-rose-brand hover:bg-rose-brand-dark px-3 py-1.5 text-xs font-semibold text-white transition-colors whitespace-nowrap"
+            >
+              Boutique
+            </Link>
+
             <Link href="/panier" aria-label="Panier" className="relative text-foreground">
               <ShoppingCart className="w-5 h-5 md:w-6 md:h-6" />
               {totalItems > 0 && (
