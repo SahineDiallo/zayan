@@ -145,7 +145,10 @@ class SendmakoService:
             logger.warning(f"Cannot send WhatsApp image: invalid phone number '{to_raw}'")
             return False
 
-        payload = {'to': to, 'type': 'image', 'image': {'url': image_url, 'caption': caption}}
+        # Flat camelCase fields, not a nested "image" object — matches
+        # Sendmako's actual SendMessageSerializer (messaging/serializers.py),
+        # which differs from the nested shape their own public docs show.
+        payload = {'to': to, 'type': 'image', 'imageUrl': image_url, 'caption': caption}
         if self.session_id:
             payload['session_id'] = self.session_id
 

@@ -491,8 +491,11 @@ def handle_message(vendor, phone, text):
                     output = pending["draft"]
                 elif isinstance(output, dict) and "_send_image" in output:
                     img = output["_send_image"]
-                    whatsapp_service.send_image(phone, img["url"], img.get("caption", ""))
-                    output = f"Photo de « {img.get('caption', '')} » envoyée."
+                    sent = whatsapp_service.send_image(phone, img["url"], img.get("caption", ""))
+                    output = (
+                        f"Photo de « {img.get('caption', '')} » envoyée." if sent
+                        else f"Échec de l'envoi de la photo de « {img.get('caption', '')} »."
+                    )
 
                 tool_results.append({
                     "type": "tool_result", "tool_use_id": block.id,

@@ -5,6 +5,8 @@ pending-action branch directly, the same way the real webhook -> handle_message
 -> Claude tool-use loop would drive them."""
 from decimal import Decimal
 
+from unittest.mock import MagicMock, patch
+
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -197,3 +199,59 @@ class ConfirmCommitFlowTests(TestCase):
         gamme = GammeDeProduit.objects.filter(name="Kit Teint", vendor=self.vendor).first()
         self.assertIsNotNone(gamme)
         self.assertEqual(gamme.products.count(), 2)
+
+
+class SendProductImageResultReportingTests(TestCase):
+    """Real bug found via live testing: the assistant told the vendor a
+    photo was sent even when whatsapp_service.send_image actually failed
+    (silently, because send_image's payload shape was wrong — see
+    test_sendmako_service.py). The tool-result text handed back to the
+    model, and therefore the vendor, must reflect what really happened."""
+
+    def setUp(self):
+        self.vendor = make_vendor()
+        self.vendor.whatsapp_number = "770000001"
+        self.vendor.save()
+        self.product = make_product(self.vendor, name="Parfum")
+        self.phone = "770000001"
+
+    def _fake_client(self, final_text="Photo envoyée."):
+        from catalog.services.llm_provider import TextBlock, ToolUseBlock, TurnResult
+
+        client = MagicMock()
+        tool_call = TurnResult(
+            stop_reason="tool_use",
+            content=[ToolUseBlock(id="1", name="send_product_image", input={"product": "Parfum"})],
+        )
+        final = TurnResult(stop_reason="end_turn", content=[TextBlock(text=final_text)])
+        client.run_turn.side_effect = [tool_call, final]
+        client.assistant_message.side_effect = lambda content: {"role": "assistant", "content": content}
+        return client
+
+    def test_reports_success_when_send_image_succeeds(self):
+        client = self._fake_client()
+        with patch("catalog.services.assistant.whatsapp_service.send_image", return_value=True) as mock_send, \
+             patch("catalog.services.llm_provider.get_client", return_value=client):
+            assistant.handle_message(self.vendor, self.phone, "montre la photo du parfum")
+
+        mock_send.assert_called_once()
+        second_call_kwargs = client.run_turn.call_args_list[1].kwargs
+        tool_result_messages = second_call_kwargs["messages"][-1]["content"]
+        result_text = tool_result_messages[0]["content"]
+        self.assertIn("envoyée.", result_text)
+        self.assertNotIn("Échec", result_text)
+
+    def test_reports_failure_when_send_image_fails(self):
+        """The critical regression check: a failed send must not produce a
+        tool_result claiming success."""
+        client = self._fake_client()
+        with patch("catalog.services.assistant.whatsapp_service.send_image", return_value=False), \
+             patch("catalog.services.llm_provider.get_client", return_value=client):
+            assistant.handle_message(self.vendor, self.phone, "montre la photo du parfum")
+
+        # Second run_turn call receives the tool_result as the last user message.
+        second_call_kwargs = client.run_turn.call_args_list[1].kwargs
+        tool_result_messages = second_call_kwargs["messages"][-1]["content"]
+        result_text = tool_result_messages[0]["content"]
+        self.assertIn("Échec", result_text)
+        self.assertNotIn("envoyée.", result_text)
