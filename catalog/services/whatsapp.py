@@ -48,7 +48,9 @@ def local_from_sendmako(from_raw):
 
 
 def verify_webhook_signature(raw_body: bytes, header: str) -> bool:
-    """header: the 'X-Sendmako-Signature' value, 'sha256=<hmac>'."""
+    """header: the 'X-Wasender-Signature' value, 'sha256=<hmac>' (Sendmako's
+    dashboard names the header after "Wasender", not "Sendmako" — verified
+    against the actual dashboard copy, not just the API docs)."""
     secret = settings.SENDMAKO_WEBHOOK_SECRET
     if not secret or not header:
         return False

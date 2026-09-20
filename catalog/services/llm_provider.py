@@ -189,3 +189,43 @@ def get_client():
     if provider == "gemini":
         return GeminiClient()
     raise ProviderUnavailable(f"Unknown LLM_PROVIDER: {provider}")
+
+
+_TRANSCRIBE_PROMPT = """Ceci est un message vocal WhatsApp d'un vendeur \
+sénégalais, en français ou en wolof (parfois un mélange des deux). \
+Transcris-le et traduis-le entièrement en français. Réponds UNIQUEMENT \
+avec le texte français final, sans commentaire, sans guillemets, sans \
+préciser la langue d'origine."""
+
+
+def transcribe_audio(audio_bytes, mime_type):
+    """French or Wolof speech -> French text, via Gemini's native audio
+    input (one call does transcription + translation together — see the
+    phase-2 voice/Wolof rollout discussion). Returns None on failure or if
+    no provider supports audio input (Claude's Messages API doesn't take
+    raw audio, so this always uses Gemini regardless of LLM_PROVIDER)."""
+    api_key = getattr(settings, "GEMINI_API_KEY", None)
+    if not api_key:
+        logger.error("GEMINI_API_KEY not set — cannot transcribe voice message")
+        return None
+    try:
+        from google import genai
+        from google.genai import types
+    except ImportError:
+        logger.error("google-genai SDK not installed — cannot transcribe voice message")
+        return None
+
+    try:
+        client = genai.Client(api_key=api_key)
+        response = client.models.generate_content(
+            model="gemini-3.6-flash",
+            contents=[types.Content(role="user", parts=[
+                types.Part(text=_TRANSCRIBE_PROMPT),
+                types.Part(inline_data=types.Blob(data=audio_bytes, mime_type=mime_type)),
+            ])],
+        )
+        text = (response.text or "").strip()
+        return text or None
+    except Exception:
+        logger.exception("Gemini audio transcription failed")
+        return None

@@ -47,15 +47,30 @@ def _process_text_message(vendor_id, phone, body):
 
 
 def _process_voice_message(vendor_id, phone, media):
-    """Phase 2 stub — voice notes are acknowledged but not yet transcribed.
-    See the Wolof-transcription discussion: this is the one piece with real
-    technical uncertainty and is deliberately not wired to handle_message yet."""
+    """Voice note (French or Wolof) -> transcribed/translated French text ->
+    the same handle_message pipeline text messages already go through. The
+    vendor always gets a French reply either way (see the phase-2 scoping
+    discussion — responding in Wolof is a separate, later phase)."""
     from vendors.models import Vendor as VendorModel
+    from catalog.services.assistant import handle_message
+    from catalog.services.llm_provider import transcribe_audio
 
     vendor = VendorModel.objects.get(id=vendor_id)
-    whatsapp.whatsapp_service.send_text(
-        phone, "Les messages vocaux arrivent bientôt — écrivez votre demande pour l'instant."
-    )
+    audio_bytes = whatsapp.decrypt_media(media)
+    if not audio_bytes:
+        whatsapp.whatsapp_service.send_text(
+            phone, "Message vocal illisible, pouvez-vous réessayer ou écrire votre demande ?"
+        )
+        return
+
+    text = transcribe_audio(audio_bytes, media.get("mimetype", "audio/ogg"))
+    if not text:
+        whatsapp.whatsapp_service.send_text(
+            phone, "Je n'ai pas compris le message vocal, pouvez-vous réessayer ou écrire votre demande ?"
+        )
+        return
+
+    handle_message(vendor, phone, text)
 
 
 @csrf_exempt
@@ -64,7 +79,7 @@ def sendmako_webhook(request):
         return JsonResponse({"error": "method not allowed"}, status=405)
 
     raw = request.body
-    if not whatsapp.verify_webhook_signature(raw, request.META.get("HTTP_X_SENDMAKO_SIGNATURE", "")):
+    if not whatsapp.verify_webhook_signature(raw, request.META.get("HTTP_X_WASENDER_SIGNATURE", "")):
         return JsonResponse({"error": "invalid signature"}, status=401)
 
     try:
@@ -82,32 +97,53 @@ def sendmako_webhook(request):
     if not message_id:
         return JsonResponse({"error": "missing message_id"}, status=400)
 
+    msg_type = data.get("type", "")
+    has_content = (msg_type == "audioMessage" and bool(data.get("media"))) or bool(data.get("body"))
+
     from_raw = data.get("from", "")
     log, created = WhatsAppInboundEvent.objects.get_or_create(
         message_id=message_id,
         defaults={"from_number": from_raw, "payload": event},
     )
     if not created:
-        return JsonResponse({"received": True, "duplicate": True})
+        # Sendmako/Baileys can legitimately redeliver the SAME message_id
+        # more than once: a WhatsApp send that first arrives encrypted with
+        # a stale Signal session (Bad MAC) decrypts to nothing (empty body,
+        # type "unknown"/"protocolMessage"), then a retry a few seconds
+        # later actually decrypts it and resends real content under the
+        # identical id. We only ever mark a row `processed_at` once it had
+        # real content to act on (see below), so a prior empty attempt
+        # leaves the door open for this retry instead of permanently
+        # "using up" the message_id as a false duplicate.
+        if log.processed_at:
+            return JsonResponse({"received": True, "duplicate": True})
+        log.from_number = from_raw
+        log.payload = event
+
+    if not has_content:
+        # Nothing usable yet (still-encrypted retry in flight) — don't mark
+        # processed_at, so a later redelivery of this same id can still
+        # come through once it actually decrypts.
+        log.save(update_fields=["from_number", "payload"])
+        return JsonResponse({"received": True})
 
     local_phone = whatsapp.local_from_sendmako(from_raw)
     vendor = _resolve_vendor(local_phone) if local_phone else None
     if not vendor:
         logger.info("Sendmako message from unknown number %s — ignored", from_raw)
         log.processed_at = timezone.now()
-        log.save(update_fields=["processed_at"])
+        log.save(update_fields=["processed_at", "from_number", "payload"])
         return JsonResponse({"received": True})
 
     try:
-        msg_type = data.get("type", "")
         if msg_type == "audioMessage" and data.get("media"):
             _fire_async(_process_voice_message, vendor.id, local_phone, data["media"])
         elif data.get("body"):
             _fire_async(_process_text_message, vendor.id, local_phone, data["body"])
         log.processed_at = timezone.now()
-        log.save(update_fields=["processed_at"])
+        log.save(update_fields=["processed_at", "from_number", "payload"])
     except Exception as e:  # noqa: BLE001
         logger.exception("Sendmako webhook %s processing failed", message_id)
         log.process_error = str(e)
-        log.save(update_fields=["process_error"])
+        log.save(update_fields=["process_error", "from_number", "payload"])
     return JsonResponse({"received": True})

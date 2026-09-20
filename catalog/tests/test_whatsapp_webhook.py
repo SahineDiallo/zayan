@@ -25,7 +25,7 @@ def _post(client, payload):
     body = json.dumps(payload).encode()
     return client.post(
         WEBHOOK_URL, data=body, content_type="application/json",
-        HTTP_X_SENDMAKO_SIGNATURE=_sign(body),
+        HTTP_X_WASENDER_SIGNATURE=_sign(body),
     )
 
 
@@ -61,7 +61,7 @@ class WebhookTests(TestCase):
         body = json.dumps({"event": "message.received"}).encode()
         resp = self.client.post(
             WEBHOOK_URL, data=body, content_type="application/json",
-            HTTP_X_SENDMAKO_SIGNATURE="sha256=deadbeef",
+            HTTP_X_WASENDER_SIGNATURE="sha256=deadbeef",
         )
         self.assertEqual(resp.status_code, 401)
 
@@ -104,6 +104,46 @@ class WebhookTests(TestCase):
         resp = _post(self.client, payload)
         self.assertTrue(resp.json().get("duplicate"))
         self.assertEqual(WhatsAppInboundEvent.objects.filter(message_id="MSG3").count(), 1)
+
+    @patch("catalog.whatsapp_views._fire_async")
+    def test_redelivery_with_real_content_after_empty_attempt_is_processed(self, mock_fire):
+        """Real bug found via live testing: WhatsApp/Baileys can redeliver
+        the SAME message_id — first as an empty/undecryptable event (a
+        stale Signal session, "Bad MAC"), then again a few seconds later
+        once Baileys rebuilds the session and actually decrypts it. The
+        first attempt must not permanently "use up" that message_id and
+        cause the real, decrypted retry to be silently dropped as a
+        duplicate."""
+        empty_payload = {
+            "event": "message.received",
+            "data": {"message_id": "MSG4", "from": "221771234567", "type": "unknown", "body": ""},
+        }
+        resp1 = _post(self.client, empty_payload)
+        self.assertEqual(resp1.status_code, 200)
+        mock_fire.assert_not_called()
+
+        real_payload = {
+            "event": "message.received",
+            "data": {"message_id": "MSG4", "from": "221771234567", "type": "conversation", "body": "mon stock"},
+        }
+        resp2 = _post(self.client, real_payload)
+        self.assertFalse(resp2.json().get("duplicate"))
+        mock_fire.assert_called_once()
+        self.assertEqual(WhatsAppInboundEvent.objects.filter(message_id="MSG4").count(), 1)
+
+    @patch("catalog.whatsapp_views._fire_async")
+    def test_redelivery_of_already_processed_message_is_still_deduped(self, mock_fire):
+        """The dedup guard must still work for genuine re-deliveries of a
+        message that already dispatched successfully — only the
+        empty-then-real retry case should bypass it."""
+        payload = {
+            "event": "message.received",
+            "data": {"message_id": "MSG5", "from": "221771234567", "type": "conversation", "body": "mon stock"},
+        }
+        _post(self.client, payload)
+        resp = _post(self.client, payload)
+        self.assertTrue(resp.json().get("duplicate"))
+        mock_fire.assert_called_once()
 
     def test_non_message_event_acked_without_processing(self):
         payload = {"event": "session.connected", "data": {"phone_number": "221771234567"}}
