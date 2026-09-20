@@ -127,7 +127,10 @@ function unwrap<T>(data: { results?: T[] } | T[] | undefined): T[] {
 
 export function useDeliveries(params: { status?: string; driver?: string; quartier?: string; vendor?: string; search?: string } = {}) {
   const key = `/delivery/deliveries/${listParams(params)}`;
-  const { data, error, isLoading, mutate } = useSWR<{ results?: Delivery[] } | Delivery[]>(key, get, { revalidateOnFocus: false });
+  const { data, error, isLoading, mutate } = useSWR<{ results?: Delivery[] } | Delivery[]>(key, get, {
+    revalidateOnFocus: true,
+    refreshInterval: 30000,
+  });
   return { deliveries: unwrap<Delivery>(data), error, isLoading, refresh: () => mutate() };
 }
 
