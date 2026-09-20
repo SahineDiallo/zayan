@@ -75,7 +75,11 @@ const MobileMenu = () => {
         <Menu className="w-6 h-6" />
       </button>
 
-      <SheetContent side="left" className="w-[85vw] max-w-sm p-0 flex flex-col gap-0">
+      <SheetContent
+        side="left"
+        className="w-[85vw] max-w-sm p-0 flex flex-col gap-0"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
         <SheetTitle className="sr-only">Menu</SheetTitle>
 
         <div className="p-4 border-b border-[#eee]">
