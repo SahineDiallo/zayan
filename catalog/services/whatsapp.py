@@ -81,6 +81,14 @@ def decrypt_media(media: dict) -> bytes | None:
         return None
 
 
+def _shop_url(vendor):
+    """Public storefront link for a vendor, in their chosen theme —
+    appended to customer-facing order messages so buyers can check on the
+    shop directly, whether the order came from the online store or the POS."""
+    base = settings.FRONTEND_URL.rstrip("/")
+    return f"{base}/boutiques/{vendor.slug}"
+
+
 def _format_items(items):
     lines = []
     for item in items:
@@ -210,6 +218,7 @@ Connectez-vous à votre espace vendeur pour traiter cette commande."""
             f"🚚 Livraison: {order.shipping_cost:,.0f} FCFA — à régler au livreur à la réception\n"
             if order.shipping_cost and order.shipping_cost > 0 else ""
         )
+        shop_links_line = self._shop_links_line(order)
         message = f"""✅ *Commande confirmée*
 
 Merci {order.customer_name}, votre commande #{order.order_number} a bien été reçue !
@@ -220,9 +229,24 @@ Merci {order.customer_name}, votre commande #{order.order_number} a bien été r
 📍 Livraison
 {order.shipping_address}
 {order.shipping_city}
-
+{shop_links_line}
 Nous vous recontacterons bientôt pour la suite. Merci de votre confiance !"""
         return self._send(order.customer_phone, message)
+
+    def _shop_links_line(self, order):
+        """One 'Suivez votre boutique' link per distinct vendor in the
+        order, so the customer can check on the shop directly — same
+        message whether the order came from the online store or the POS."""
+        from vendors.models import Vendor
+
+        vendor_ids = order.items.values_list('product__vendor_id', flat=True).distinct()
+        vendors = list(Vendor.objects.filter(id__in=[v for v in vendor_ids if v]))
+        if not vendors:
+            return ""
+        if len(vendors) == 1:
+            return f"\n🏬 Suivez la boutique : {_shop_url(vendors[0])}\n"
+        lines = "\n".join(f"🏬 {v.name} : {_shop_url(v)}" for v in vendors)
+        return f"\n{lines}\n"
 
     def notify_subscription_active(self, payment):
         """Confirms a vendor's subscription payment and the new paid-through date."""
@@ -430,6 +454,8 @@ Commande {order.order_number}
 {_format_items(items)}
 
 *Total: {vendor_total:,.0f} FCFA*
+
+🏬 Suivez la boutique : {_shop_url(vendor)}
 
 Merci de votre achat !"""
         return self._send(order.customer_phone, message)
