@@ -93,10 +93,10 @@ const Header = () => {
             </Link>
 
             <Link
-              href={isAuthenticated ? '/vendeur' : '/devenir-vendeur'}
+              href="/boutiques"
               className="sm:hidden flex items-center rounded-md bg-rose-brand hover:bg-rose-brand-dark px-3 py-1.5 text-xs font-semibold text-white transition-colors whitespace-nowrap"
             >
-              Boutique
+              Boutiques
             </Link>
 
             <Link href="/panier" aria-label="Panier" className="relative text-foreground">
