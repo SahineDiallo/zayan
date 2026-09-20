@@ -106,3 +106,58 @@ export const retrySweep = (paymentId: string) =>
   apiClient.post<{ payout_status: string; payout_wave_id: string; payout_error: string }>(
     `/admin/analytics/sweep/${paymentId}/`,
   );
+
+export interface AdminOrderRow {
+  order_number: string;
+  customer_name: string;
+  customer_phone: string;
+  vendors: string[];
+  channel: string;
+  status: string;
+  status_display: string;
+  payment_status: string;
+  payment_method: string;
+  total: number;
+  item_count: number;
+  created_at: string;
+}
+
+export const useAdminOrders = (params: {
+  status?: string; payment_method?: string; vendor?: string;
+  start_date?: string; end_date?: string; search?: string; limit?: number; offset?: number;
+} = {}) => {
+  const q = new URLSearchParams(
+    Object.entries(params).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)]),
+  ).toString();
+  return useSWR<{ total: number; limit: number; offset: number; results: AdminOrderRow[] }>(
+    `/admin/analytics/orders/${q ? `?${q}` : ''}`, get, { revalidateOnFocus: false },
+  );
+};
+
+export interface AdminVendorRow {
+  id: string;
+  name: string;
+  slug: string;
+  plan: string;
+  plan_name: string;
+  status: string;
+  is_active: boolean;
+  subscription_status: string;
+  phone: string;
+  email: string;
+  created_at: string;
+}
+
+export const useAdminVendors = (params: {
+  plan?: string; status?: string; search?: string; limit?: number; offset?: number;
+} = {}) => {
+  const q = new URLSearchParams(
+    Object.entries(params).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)]),
+  ).toString();
+  return useSWR<{ total: number; limit: number; offset: number; results: AdminVendorRow[] }>(
+    `/admin/analytics/vendors/${q ? `?${q}` : ''}`, get, { revalidateOnFocus: false },
+  );
+};
+
+export const toggleVendorActive = (vendorId: string) =>
+  apiClient.post<{ id: string; is_active: boolean }>(`/admin/analytics/vendors/${vendorId}/toggle-active/`);

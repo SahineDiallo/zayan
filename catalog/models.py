@@ -279,6 +279,11 @@ class Product(TimeStampedModel):
     )
     
     is_active = models.BooleanField(default=True)
+    # Distinct from is_active (which also covers unpublished drafts): a
+    # retired product the vendor no longer sells, hidden from the shop and
+    # from the active inventory list, but kept for order history and can be
+    # unarchived later. Never a substitute for deletion.
+    is_archived = models.BooleanField(default=False, verbose_name="Archivé")
 
     class Meta:
         verbose_name = "Produit"

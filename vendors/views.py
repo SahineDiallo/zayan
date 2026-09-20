@@ -45,10 +45,10 @@ class VendorViewSet(viewsets.ModelViewSet):
             if user.is_staff:
                 return base
             # A vendor can always see their own shop, even pending / rejected /
-            # suspended / lapsed subscription.
+            # suspended / lapsed subscription / deactivated.
             return base.filter(Q(status="APPROVED") | Q(staff__user=user)).distinct()
-        # Public: approved AND subscription not lapsed.
-        return base.filter(status="APPROVED").exclude(
+        # Public: approved, active (vendor's own switch), AND subscription not lapsed.
+        return base.filter(status="APPROVED", is_active=True).exclude(
             subscription_status__in=["PAST_DUE", "CANCELED"]
         )
 

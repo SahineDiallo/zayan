@@ -44,7 +44,7 @@ PLANS = {
         "commission_rate": 6,     # Zayan takes 6% of every registered sale
         "limits": {
             "products": 60,
-            "staff_seats": 2,     # so the shop can operate the till
+            "staff_seats": 2,
             "storefront_templates": ["MINIMAL"],
             "banners": 1,
             "testimonials": 0,
@@ -54,8 +54,10 @@ PLANS = {
         },
         "features": {
             "analytics": "basic",
-            "pos": True,          # they get the caisse — every sale flows through Zayan
-            "pos_only": True,     # the dashboard hides storefront / gammes / inventory
+            "pos": False,
+            "pos_only": False,
+            "clients_page": False,  # no Clients page on this plan
+            "wave_only": True,      # buyers can only pay by Wave — no cash on delivery
             "advanced_analytics": False,
             "export": False,
             "custom_domain": False,
@@ -65,8 +67,8 @@ PLANS = {
         "highlights": [
             "9 900 F une seule fois — pas d'abonnement mensuel",
             "Commission de 6% par vente enregistrée",
-            "Caisse (point de vente) pour enregistrer toutes vos ventes",
-            "Commandes en ligne + livraison Zayan",
+            "Boutique en ligne + livraison Zayan",
+            "Paiement Wave uniquement",
             "60 produits",
         ],
     },
@@ -96,6 +98,8 @@ PLANS = {
         "features": {
             "analytics": "basic",
             "pos": False,
+            "clients_page": True,
+            "wave_only": False,
             "advanced_analytics": False,
             "export": False,
             "custom_domain": False,
@@ -136,6 +140,8 @@ PLANS = {
         "features": {
             "analytics": "full",
             "pos": True,
+            "clients_page": True,
+            "wave_only": False,
             "advanced_analytics": False,
             "export": False,
             "custom_domain": False,
@@ -177,6 +183,8 @@ PLANS = {
         "features": {
             "analytics": "full",
             "pos": True,
+            "clients_page": True,
+            "wave_only": False,
             "advanced_analytics": True,
             "export": True,
             "custom_domain": True,

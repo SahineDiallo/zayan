@@ -86,6 +86,7 @@ export interface Product {
   is_best_seller?: boolean;
   is_gamme?: boolean;
   is_active?: boolean;
+  is_archived?: boolean;
 }
 
 export interface Location {

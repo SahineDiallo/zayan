@@ -60,6 +60,8 @@ export interface VendorPlanFeatures {
   analytics: 'basic' | 'full';
   pos: boolean;
   pos_only?: boolean;
+  clients_page?: boolean;
+  wave_only?: boolean;
   advanced_analytics: boolean;
   export: boolean;
   custom_domain: boolean;

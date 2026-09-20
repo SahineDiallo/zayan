@@ -546,6 +546,15 @@ class ProductViewSet(viewsets.ModelViewSet):
         else:
             queryset = queryset.filter(is_active=True)
 
+        # Archived products never show publicly, even if somehow left
+        # is_active=True — the vendor's own staff can still reach them
+        # through /products/mine/?is_archived=true to unarchive.
+        if not (user.is_authenticated and user.is_staff):
+            hide_archived = Q(is_archived=True)
+            if user.is_authenticated:
+                hide_archived &= ~Q(vendor__staff__user=user)
+            queryset = queryset.exclude(hide_archived).distinct()
+
         # A lapsed subscription hides the shop from buyers (the vendor keeps
         # dashboard access). Their own staff and admins still see everything.
         if not (user.is_authenticated and user.is_staff):
@@ -553,6 +562,16 @@ class ProductViewSet(viewsets.ModelViewSet):
             if user.is_authenticated:
                 hide &= ~Q(vendor__staff__user=user)
             queryset = queryset.exclude(hide).distinct()
+
+        # A vendor who's switched their own shop off (Vendor.is_active=False,
+        # the "Boutique active" toggle in Paramètres) disappears from buyers
+        # the same way — their own staff/admins still see it, so the vendor
+        # can keep managing products while deactivated.
+        if not (user.is_authenticated and user.is_staff):
+            hide_inactive_vendor = Q(vendor__is_active=False)
+            if user.is_authenticated:
+                hide_inactive_vendor &= ~Q(vendor__staff__user=user)
+            queryset = queryset.exclude(hide_inactive_vendor).distinct()
 
         # ============================================
         # 0b. VENDOR FILTER (for a vendor's public storefront catalog)
@@ -761,7 +780,7 @@ class ProductViewSet(viewsets.ModelViewSet):
         except ProtectedError:
             raise ValidationError(
                 "Ce produit a déjà été commandé — son historique de ventes doit être conservé. "
-                "Désactivez-le plutôt pour le retirer de la boutique."
+                "Archivez-le plutôt pour le retirer de la boutique."
             )
 
     @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
@@ -777,6 +796,14 @@ class ProductViewSet(viewsets.ModelViewSet):
             products = products.filter(is_active=True)
         elif is_active_param in ('false', 'False', '0'):
             products = products.filter(is_active=False)
+
+        # Archived products are hidden from the normal list by default — the
+        # vendor opts in with ?is_archived=true to see (and unarchive) them.
+        is_archived_param = request.query_params.get('is_archived')
+        if is_archived_param in ('true', 'True', '1'):
+            products = products.filter(is_archived=True)
+        else:
+            products = products.filter(is_archived=False)
 
         category_param = request.query_params.get('category')
         if category_param:
@@ -817,7 +844,7 @@ class ProductViewSet(viewsets.ModelViewSet):
             'category'
         ).prefetch_related('variants', 'images').order_by('name')[:6]
         categories = Category.objects.filter(is_active=True, name__icontains=q).order_by('name')[:4]
-        vendors = Vendor.objects.filter(status='APPROVED', name__icontains=q).order_by('name')[:3]
+        vendors = Vendor.objects.filter(status='APPROVED', is_active=True, name__icontains=q).order_by('name')[:3]
 
         return Response({
             'products': ProductSuggestionSerializer(products, many=True, context={'request': request}).data,
@@ -856,8 +883,8 @@ class ProductViewSet(viewsets.ModelViewSet):
         requester's own products is silently dropped from the batch, not 403'd."""
         action_name = request.data.get('action')
         product_ids = request.data.get('product_ids') or []
-        if action_name not in ('activate', 'deactivate', 'delete'):
-            raise ValidationError("action doit être 'activate', 'deactivate' ou 'delete'.")
+        if action_name not in ('activate', 'deactivate', 'archive', 'unarchive', 'delete'):
+            raise ValidationError("action doit être 'activate', 'deactivate', 'archive', 'unarchive' ou 'delete'.")
         if not isinstance(product_ids, list) or not product_ids:
             raise ValidationError("product_ids doit être une liste non vide.")
 
@@ -879,6 +906,10 @@ class ProductViewSet(viewsets.ModelViewSet):
                 except ProtectedError:
                     skipped.append(product.name)
             return Response({'action': action_name, 'affected': affected, 'skipped': skipped})
+
+        if action_name in ('archive', 'unarchive'):
+            affected = qs.update(is_archived=(action_name == 'archive'), updated_at=timezone.now())
+            return Response({'action': action_name, 'affected': affected})
 
         # QuerySet.update() bypasses Model.save(), so the auto_now
         # updated_at field (only touched by save()) needs setting explicitly.
@@ -1284,7 +1315,7 @@ class GammeViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'], permission_classes=[AllowAny])
     def public(self, request):
         qs = (GammeDeProduit.objects
-              .filter(is_active=True, show_on_boutique=True, vendor__status='APPROVED')
+              .filter(is_active=True, show_on_boutique=True, vendor__status='APPROVED', vendor__is_active=True)
               .exclude(vendor__subscription_status__in=['PAST_DUE', 'CANCELED'])
               .select_related('vendor').prefetch_related('products__variants')
               .order_by('-created_at'))
@@ -2018,10 +2049,26 @@ class OrderViewSet(viewsets.ModelViewSet):
                 {
                     'error': 'Aucun article n\'a pu être commandé',
                     'details': errors
-                }, 
+                },
                 status=status.HTTP_400_BAD_REQUEST
             )
-        
+
+        # 6b. Some plans (Jànq-bi) restrict buyers to Wave only — no cash on
+        # delivery. If any vendor in this order is wave_only and the buyer
+        # didn't choose WAVE, reject before totals/notifications go out.
+        if payment_method != 'WAVE':
+            order_vendor_ids = OrderItem.objects.filter(order=order).values_list('product__vendor_id', flat=True).distinct()
+            wave_only_vendor = next(
+                (v for v in Vendor.objects.filter(id__in=order_vendor_ids) if v.plan_has_feature('wave_only')),
+                None,
+            )
+            if wave_only_vendor:
+                transaction.set_rollback(True)
+                return Response(
+                    {'error': f"{wave_only_vendor.name} n'accepte que le paiement Wave."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
         # 7. Totals (subtotal, delivery fee, total) are always computed here
         # from the real order items and each vendor's own delivery config —
         # never trusted from the client. Trusting a client-supplied

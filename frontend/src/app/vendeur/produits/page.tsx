@@ -19,7 +19,7 @@ import { SkeletonTableRows } from '@/src/components/ui/skeleton';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import type { Product } from '@/src/lib/api';
 
-type StatusFilter = 'all' | 'active' | 'draft';
+type StatusFilter = 'all' | 'active' | 'draft' | 'archived';
 
 const formatPrice = (product: Product) => {
   const prices = product.variants.map((v) => Number(v.promo_price ?? v.price)).filter((p) => !Number.isNaN(p));
@@ -57,11 +57,13 @@ const ProduitsPage = () => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
   const [deletingSlug, setDeletingSlug] = useState<string | null>(null);
+  const [archivingSlug, setArchivingSlug] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const isActive = status === 'all' ? undefined : status === 'active';
+  const isActive = status === 'all' || status === 'archived' ? undefined : status === 'active';
+  const isArchived = status === 'archived' ? true : status === 'all' ? undefined : false;
   const { products, totalPages, isLoading, refresh } = useVendorProducts({
-    page, search, ordering, isActive, startDate, endDate, category,
+    page, search, ordering, isActive, isArchived, startDate, endDate, category,
   });
   const { categories } = useVendorProductCategories();
   const hasFiltersApplied =
@@ -146,11 +148,24 @@ const ProduitsPage = () => {
     }
   };
 
-  const handleBulkAction = async (action: 'activate' | 'deactivate' | 'delete') => {
+  const handleToggleArchive = async (product: Product) => {
+    setError(null);
+    setArchivingSlug(product.slug);
+    try {
+      await apiClient.patch(`/products/${product.slug}/`, { is_archived: !product.is_archived });
+      await refresh();
+    } catch (err) {
+      setError(extractErrorMessage(err, "Impossible d'archiver ce produit."));
+    } finally {
+      setArchivingSlug(null);
+    }
+  };
+
+  const handleBulkAction = async (action: 'activate' | 'deactivate' | 'archive' | 'unarchive' | 'delete') => {
     if (action === 'delete') {
       const confirmed = confirm(
         `Supprimer définitivement ${selectedIds.size} produit(s) ? Cette action est irréversible. ` +
-        `Un produit déjà commandé ne peut pas être supprimé (son historique de ventes doit être conservé) — désactivez-le plutôt.`
+        `Un produit déjà commandé ne peut pas être supprimé (son historique de ventes doit être conservé) — archivez-le plutôt.`
       );
       if (!confirmed) return;
     }
@@ -162,7 +177,7 @@ const ProduitsPage = () => {
       );
       if (result.skipped && result.skipped.length > 0) {
         setError(
-          `${result.affected} produit(s) supprimé(s). Non supprimés — déjà commandés, désactivez-les plutôt : ${result.skipped.join(', ')}.`
+          `${result.affected} produit(s) supprimé(s). Non supprimés — déjà commandés, archivez-les plutôt : ${result.skipped.join(', ')}.`
         );
       }
       setSelectedIds(new Set());
@@ -217,6 +232,25 @@ const ProduitsPage = () => {
             >
               Désactiver
             </button>
+            {status === 'archived' ? (
+              <button
+                type="button"
+                onClick={() => handleBulkAction('unarchive')}
+                disabled={bulkLoading}
+                className="text-sm font-semibold text-primary hover:underline disabled:opacity-50"
+              >
+                Désarchiver
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleBulkAction('archive')}
+                disabled={bulkLoading}
+                className="text-sm font-semibold text-body hover:text-foreground transition-colors disabled:opacity-50"
+              >
+                Archiver
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleBulkAction('delete')}
@@ -254,6 +288,7 @@ const ProduitsPage = () => {
             <option value="all">Tous les statuts</option>
             <option value="active">Actifs</option>
             <option value="draft">Brouillons</option>
+            <option value="archived">Archivés</option>
           </Select>
           <Select
             value={category}
@@ -406,10 +441,14 @@ const ProduitsPage = () => {
                   <td className="px-3 py-3">
                     <span
                       className={`text-xs font-semibold px-2 py-1 rounded shrink-0 ${
-                        product.is_active ? 'bg-[#e6f7e6] text-[#2a7a25]' : 'bg-[#f0f0f0] text-body'
+                        product.is_archived
+                          ? 'bg-[#f0f0f0] text-body'
+                          : product.is_active
+                            ? 'bg-[#e6f7e6] text-[#2a7a25]'
+                            : 'bg-[#f0f0f0] text-body'
                       }`}
                     >
-                      {product.is_active ? 'Actif' : 'Brouillon'}
+                      {product.is_archived ? 'Archivé' : product.is_active ? 'Actif' : 'Brouillon'}
                     </span>
                   </td>
                   <td className="px-3 py-3">
@@ -420,6 +459,14 @@ const ProduitsPage = () => {
                       >
                         Modifier
                       </Link>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleArchive(product)}
+                        disabled={archivingSlug === product.slug}
+                        className="shrink-0 text-sm font-medium text-body hover:text-foreground transition-colors whitespace-nowrap disabled:opacity-50"
+                      >
+                        {product.is_archived ? 'Désarchiver' : 'Archiver'}
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleDelete(product)}

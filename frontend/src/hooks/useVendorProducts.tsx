@@ -8,6 +8,7 @@ interface UseVendorProductsParams {
   search?: string;
   ordering?: string;
   isActive?: boolean;
+  isArchived?: boolean;
   category?: string;
   startDate?: string;
   endDate?: string;
@@ -25,6 +26,7 @@ async function fetchMine(params: UseVendorProductsParams): Promise<FetchMineResu
   if (params.search) qs.set('search', params.search);
   if (params.ordering) qs.set('ordering', params.ordering);
   if (params.isActive !== undefined) qs.set('is_active', String(params.isActive));
+  if (params.isArchived !== undefined) qs.set('is_archived', String(params.isArchived));
   if (params.category) qs.set('category', params.category);
   if (params.startDate) qs.set('start_date', params.startDate);
   if (params.endDate) qs.set('end_date', params.endDate);
@@ -43,8 +45,8 @@ export function useVendorProducts(params: UseVendorProductsParams = {}) {
   const { data, error, isLoading, mutate } = useSWR(
     isAuthenticated
       ? [
-          'products-mine', params.page, params.search, params.ordering, params.isActive, params.category,
-          params.startDate, params.endDate,
+          'products-mine', params.page, params.search, params.ordering, params.isActive, params.isArchived,
+          params.category, params.startDate, params.endDate,
         ]
       : null,
     () => fetchMine(params),

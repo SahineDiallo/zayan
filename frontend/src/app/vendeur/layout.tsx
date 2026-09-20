@@ -19,6 +19,7 @@ interface NavItem {
   exact: boolean;
   permission: NavPermission;
   hideOnPosOnly?: boolean;
+  hideWithoutClientsPage?: boolean;
 }
 
 interface NavGroup {
@@ -52,7 +53,7 @@ const navGroups: NavGroup[] = [
       { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag, exact: false, permission: 'orders' },
       { href: '/vendeur/livraisons', label: 'Livraisons', icon: Truck, exact: false, permission: 'orders' },
       { href: '/vendeur/ventes', label: 'Ventes', icon: Receipt, exact: false, permission: 'orders' },
-      { href: '/vendeur/clients', label: 'Clients', icon: Contact, exact: false, permission: 'orders' },
+      { href: '/vendeur/clients', label: 'Clients', icon: Contact, exact: false, permission: 'orders', hideWithoutClientsPage: true },
       { href: '/vendeur/caisse', label: 'Caisse', icon: Wallet, exact: false, permission: 'pos' },
     ],
   },
@@ -261,6 +262,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
             {navGroups.map((group) => {
               const visibleItems = group.items.filter((item) => {
                 if (item.hideOnPosOnly && vendor.plan_features.pos_only) return false;
+                if (item.hideWithoutClientsPage && vendor.plan_features.clients_page === false) return false;
                 if (item.permission === null) return true;
                 const perms = vendor.my_permissions;
                 if (item.permission === 'owner') return perms?.is_owner ?? false;

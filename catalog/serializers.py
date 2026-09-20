@@ -333,7 +333,7 @@ class ProductSerializer(serializers.ModelSerializer):
             'fournisseur', 'category', 'vendor', 'unit', 'images', 'videos', 'variants',
             'min_price', 'image', 'created_at',
             'category_pkId', 'fournisseur_pkId', 'unit_pkId',
-            'is_new', 'is_best_seller', 'is_gamme', 'is_active', 'stock'
+            'is_new', 'is_best_seller', 'is_gamme', 'is_active', 'is_archived', 'stock'
         ]
 
         extra_kwargs = {'id': {'write_only': True}}

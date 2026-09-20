@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from rest_framework.test import APITestCase
 
-from catalog.tests.factories import make_user, make_vendor, make_vendor_owner
+from catalog.tests.factories import make_order, make_product, make_user, make_vendor, make_vendor_owner
 from vendors.models import VendorStaff, VendorStaffRole
 
 
@@ -49,3 +49,98 @@ class VendorStaffUpdateTests(APITestCase):
         self.assertEqual(r.status_code, 200, r.content)
         staff.refresh_from_db()
         self.assertEqual(staff.monthly_salary, Decimal("80000"))
+
+
+class AdminOrdersAnalyticsTests(APITestCase):
+    """GET /api/admin/analytics/orders/ — Zayan staff oversight list across
+    every vendor. Detail is served by the existing order-detail endpoint."""
+
+    def setUp(self):
+        self.staff_user = make_user(is_staff=True)
+        self.client.force_authenticate(self.staff_user)
+
+    def test_non_admin_cannot_access(self):
+        self.client.force_authenticate(make_user())
+        r = self.client.get("/api/admin/analytics/orders/")
+        self.assertEqual(r.status_code, 403)
+
+    def test_lists_orders_across_all_vendors(self):
+        vendor_a = make_vendor(name="Boutique A")
+        vendor_b = make_vendor(name="Boutique B")
+        make_order(vendors_products=[(make_product(vendor_a), 1)])
+        make_order(vendors_products=[(make_product(vendor_b), 1)])
+
+        r = self.client.get("/api/admin/analytics/orders/")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.data["total"], 2)
+
+    def test_filters_by_status(self):
+        from catalog.models import OrderStatus
+        vendor = make_vendor()
+        make_order(vendors_products=[(make_product(vendor), 1)], status=OrderStatus.DELIVERED)
+        make_order(vendors_products=[(make_product(vendor), 1)], status=OrderStatus.CONFIRMED)
+
+        r = self.client.get("/api/admin/analytics/orders/?status=DELIVERED")
+        self.assertEqual(r.data["total"], 1)
+        self.assertEqual(r.data["results"][0]["status"], "DELIVERED")
+
+    def test_filters_by_vendor(self):
+        vendor_a = make_vendor(name="Boutique A")
+        vendor_b = make_vendor(name="Boutique B")
+        make_order(vendors_products=[(make_product(vendor_a), 1)])
+        make_order(vendors_products=[(make_product(vendor_b), 1)])
+
+        r = self.client.get(f"/api/admin/analytics/orders/?vendor={vendor_a.id}")
+        self.assertEqual(r.data["total"], 1)
+        self.assertEqual(r.data["results"][0]["vendors"], ["Boutique A"])
+
+
+class AdminVendorsAnalyticsTests(APITestCase):
+    """GET /api/admin/analytics/vendors/ + toggle-active."""
+
+    def setUp(self):
+        self.staff_user = make_user(is_staff=True)
+        self.client.force_authenticate(self.staff_user)
+
+    def test_non_admin_cannot_access(self):
+        self.client.force_authenticate(make_user())
+        r = self.client.get("/api/admin/analytics/vendors/")
+        self.assertEqual(r.status_code, 403)
+
+    def test_lists_vendors_with_plan_and_status(self):
+        make_vendor(name="Boutique A")
+        make_vendor(name="Boutique B")
+
+        r = self.client.get("/api/admin/analytics/vendors/")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.data["total"], 2)
+        self.assertIn("plan_name", r.data["results"][0])
+
+    def test_filters_by_plan(self):
+        a = make_vendor(name="A")
+        a.plan = "DIANKH_BI"
+        a.save(update_fields=["plan"])
+        make_vendor(name="B")
+
+        r = self.client.get("/api/admin/analytics/vendors/?plan=DIANKH_BI")
+        self.assertEqual(r.data["total"], 1)
+        self.assertEqual(r.data["results"][0]["name"], "A")
+
+    def test_toggle_active_flips_the_flag(self):
+        vendor = make_vendor()
+        self.assertTrue(vendor.is_active)
+
+        r = self.client.post(f"/api/admin/analytics/vendors/{vendor.id}/toggle-active/")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertFalse(r.data["is_active"])
+        vendor.refresh_from_db()
+        self.assertFalse(vendor.is_active)
+
+        r = self.client.post(f"/api/admin/analytics/vendors/{vendor.id}/toggle-active/")
+        self.assertTrue(r.data["is_active"])
+
+    def test_non_admin_cannot_toggle(self):
+        vendor = make_vendor()
+        self.client.force_authenticate(make_user())
+        r = self.client.post(f"/api/admin/analytics/vendors/{vendor.id}/toggle-active/")
+        self.assertEqual(r.status_code, 403)

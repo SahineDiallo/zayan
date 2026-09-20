@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence } from 'framer-motion';
-import { BarChart3, BellRing, FolderTree, ReceiptText, Truck, Users, ShieldAlert } from 'lucide-react';
+import { BarChart3, BellRing, FolderTree, ReceiptText, ShoppingBag, Store, Truck, Users, ShieldAlert } from 'lucide-react';
 import PageHeader from '@/src/components/PageHeader';
 import { useSession } from '@/src/hooks/useSession';
 import { Skeleton } from '@/src/components/ui/skeleton';
@@ -12,6 +12,8 @@ import CategoriesManager from '@/src/components/gestion/CategoriesManager';
 
 const nav = [
   { href: '/gestion', label: 'Revenus', icon: BarChart3, exact: true },
+  { href: '/gestion/commandes', label: 'Commandes', icon: ShoppingBag, exact: false },
+  { href: '/gestion/vendeurs', label: 'Vendeurs', icon: Store, exact: false },
   { href: '/gestion/livraisons', label: 'Livraisons', icon: Truck, exact: false },
   { href: '/gestion/livreurs', label: 'Livreurs', icon: Users, exact: false },
   { href: '/gestion/litiges', label: 'Litiges', icon: ShieldAlert, exact: false },
