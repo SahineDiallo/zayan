@@ -81,12 +81,12 @@ class VendorStaffSerializer(serializers.ModelSerializer):
         fields = [
             "id", "user_id", "first_name", "last_name", "phone", "role", "created_at",
             "can_manage_products", "can_manage_orders", "can_manage_settings", "can_manage_storefront",
-            "can_use_pos",
+            "can_use_pos", "can_manage_expenses",
         ]
 
 
 class VendorStaffPermissionsSerializer(serializers.ModelSerializer):
-    """Write path for PATCH /vendors/staff/{id}/ — only the five permission
+    """Write path for PATCH /vendors/staff/{id}/ — only the six permission
     flags are writable here, never role/user/vendor (enforced by only listing
     these fields, not by read_only_fields, since there's nothing else to
     exclude)."""
@@ -95,7 +95,7 @@ class VendorStaffPermissionsSerializer(serializers.ModelSerializer):
         model = VendorStaff
         fields = [
             "can_manage_products", "can_manage_orders", "can_manage_settings", "can_manage_storefront",
-            "can_use_pos",
+            "can_use_pos", "can_manage_expenses",
         ]
 
 
@@ -214,6 +214,7 @@ class VendorSelfSerializer(serializers.ModelSerializer):
             return None
         full_access = {
             "is_owner": True, "products": True, "orders": True, "settings": True, "storefront": True, "pos": True,
+            "expenses": True,
         }
         if user.is_staff:
             return full_access
@@ -229,6 +230,7 @@ class VendorSelfSerializer(serializers.ModelSerializer):
             "settings": staff.can_manage_settings,
             "storefront": staff.can_manage_storefront,
             "pos": staff.can_use_pos,
+            "expenses": staff.can_manage_expenses,
         }
 
     def validate_featured_product_ids(self, value):

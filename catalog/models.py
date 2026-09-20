@@ -1288,3 +1288,65 @@ class Claim(TimeStampedModel):
 
     def __str__(self):
         return f"Litige {self.order.order_number} · {self.reason} ({self.status})"
+
+
+class ExpenseCategory(models.TextChoices):
+    RENT = "RENT", "Loyer"
+    ELECTRICITY = "ELECTRICITY", "Électricité"
+    WATER = "WATER", "Eau"
+    SUPPLIES = "SUPPLIES", "Fournitures"
+    SALARY = "SALARY", "Salaire"
+    TRANSPORT = "TRANSPORT", "Transport"
+    OTHER = "OTHER", "Autre"
+
+
+class ExpenseRecurrence(models.TextChoices):
+    NONE = "NONE", "Ponctuelle"
+    DAILY = "DAILY", "Quotidienne"
+    WEEKLY = "WEEKLY", "Hebdomadaire"
+    MONTHLY = "MONTHLY", "Mensuelle"
+
+
+class Expense(TimeStampedModel):
+    """A cost the vendor logs against their own shop — rent, utilities,
+    salaries, etc. One flat ledger rather than a separate payroll system:
+    a salary is just an Expense with category=SALARY and staff_member set,
+    so it gets the same recurring/monthly treatment as rent for free.
+
+    Recurring rows (recurrence != NONE) are templates, not the actual spend:
+    generate_recurring_expenses (management command, run from cron) creates
+    the real dated Expense row for each period and advances next_due_date —
+    same dedup-by-persistent-field pattern as check_low_stock/
+    send_weekly_digest, since a cron-invoked command is a fresh process each
+    run and can't rely on in-memory state to avoid double-firing."""
+    vendor = models.ForeignKey("vendors.Vendor", on_delete=models.CASCADE, related_name="expenses")
+    category = models.CharField(max_length=20, choices=ExpenseCategory.choices)
+    label = models.CharField(max_length=150, help_text="Ex: Loyer boutique, Salaire Fatou")
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    date = models.DateField(help_text="Date de la dépense")
+    notes = models.TextField(blank=True)
+
+    # Optional link for category=SALARY rows — lets the expense list show
+    # who a salary payment was for without duplicating a payroll system.
+    staff_member = models.ForeignKey(
+        "vendors.VendorStaff", on_delete=models.SET_NULL, null=True, blank=True, related_name="salary_expenses"
+    )
+
+    # Recurrence: NONE means this row IS the one-off spend. Any other value
+    # means this row is the recurring template, and each period's actual
+    # spend is a separate Expense row (recurrence=NONE) created by the cron
+    # command below, linked back via generated_from.
+    recurrence = models.CharField(max_length=10, choices=ExpenseRecurrence.choices, default=ExpenseRecurrence.NONE)
+    next_due_date = models.DateField(null=True, blank=True, help_text="Prochaine génération automatique (récurrentes uniquement)")
+    is_active = models.BooleanField(default=True, help_text="Une récurrence désactivée n'est plus générée automatiquement")
+    generated_from = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="generated_entries"
+    )
+
+    class Meta:
+        verbose_name = "Dépense"
+        verbose_name_plural = "Dépenses"
+        ordering = ["-date", "-created_at"]
+
+    def __str__(self):
+        return f"{self.vendor.name} · {self.label} · {self.amount:,.0f} FCFA"

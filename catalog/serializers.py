@@ -4,6 +4,7 @@ from .models import (
     Category, Product, ProductVariant, Location,
     Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem,
     Unit, ProductAttribute, ProductAttributeValue, ProductImage, ProductVideo,
+    Expense,
 )
 from vendors.serializers import VendorPublicSerializer
 
@@ -655,3 +656,35 @@ class GammePublicSerializer(serializers.ModelSerializer):
         if first and first.image and hasattr(first.image, 'url'):
             return request.build_absolute_uri(first.image.url) if request else first.image.url
         return None
+
+
+class ExpenseSerializer(serializers.ModelSerializer):
+    pkId = serializers.UUIDField(source='id', read_only=True)
+    staff_member_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Expense
+        fields = [
+            'pkId', 'vendor', 'category', 'label', 'amount', 'date', 'notes',
+            'staff_member', 'staff_member_name',
+            'recurrence', 'next_due_date', 'is_active', 'generated_from',
+            'created_at',
+        ]
+        read_only_fields = ['generated_from', 'created_at']
+
+    def get_staff_member_name(self, obj):
+        if not obj.staff_member:
+            return None
+        u = obj.staff_member.user
+        name = f"{u.first_name} {u.last_name}".strip()
+        return name or u.username
+
+    def validate(self, data):
+        recurrence = data.get('recurrence', getattr(self.instance, 'recurrence', None))
+        next_due_date = data.get('next_due_date', getattr(self.instance, 'next_due_date', None))
+        from .models import ExpenseRecurrence
+        if recurrence and recurrence != ExpenseRecurrence.NONE and not next_due_date:
+            raise serializers.ValidationError(
+                {'next_due_date': "Requis pour une dépense récurrente."}
+            )
+        return data

@@ -15,6 +15,7 @@ from .views import (
     ProductAttributeViewSet,
     ProductAttributeValueViewSet,
     LocationViewSet,
+    ExpenseViewSet,
     validate_stock,
     validate_cart_stock,
     shipping_estimate,
@@ -47,6 +48,7 @@ router.register(r'units', UnitViewSet, basename='unit')
 router.register(r'product-attributes', ProductAttributeViewSet, basename='product-attribute')
 router.register(r'product-attribute-values', ProductAttributeValueViewSet, basename='product-attribute-value')
 router.register(r'locations', LocationViewSet, basename='location')
+router.register(r'expenses', ExpenseViewSet, basename='expense')
 router.register(r'delivery/drivers', DriverViewSet, basename='driver')
 router.register(r'delivery/deliveries', DeliveryViewSet, basename='delivery')
 router.register(r'delivery/quartier-defaults', QuartierDefaultViewSet, basename='quartier-default')

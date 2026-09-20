@@ -56,13 +56,29 @@ class ProcessVoiceMessageTests(TestCase):
         mock_handle.assert_called_once_with(self.vendor, self.phone, "est ce que mon stock est faible")
 
     @patch("catalog.services.assistant.handle_message")
+    @patch("catalog.services.llm_provider.transcribe_audio")
+    @patch("catalog.whatsapp_views.whatsapp.decrypt_media")
+    def test_sends_loading_ack_before_processing(self, mock_decrypt, mock_transcribe, mock_handle):
+        """The vendor gets an immediate "un instant" reply before decrypt/
+        transcribe/tool-use even start, so a slow reply doesn't read as the
+        assistant being broken or having silently dropped the message."""
+        mock_decrypt.return_value = b"audio-bytes"
+        mock_transcribe.return_value = "combien j'ai vendu"
+        with patch("catalog.services.whatsapp.whatsapp_service.send_text") as mock_send:
+            whatsapp_views._process_voice_message(self.vendor.id, self.phone, {"mimetype": "audio/ogg"})
+        first_call_args = mock_send.call_args_list[0][0]
+        self.assertEqual(first_call_args[0], self.phone)
+        self.assertIn("instant", first_call_args[1].lower())
+
+    @patch("catalog.services.assistant.handle_message")
     @patch("catalog.whatsapp_views.whatsapp.decrypt_media")
     def test_decrypt_failure_sends_fallback_without_calling_handle_message(self, mock_decrypt, mock_handle):
         mock_decrypt.return_value = None
         with patch("catalog.services.whatsapp.whatsapp_service.send_text") as mock_send:
             whatsapp_views._process_voice_message(self.vendor.id, self.phone, {"mimetype": "audio/ogg"})
         mock_handle.assert_not_called()
-        mock_send.assert_called_once()
+        # Loading ack + failure fallback = 2 sends, not 1.
+        self.assertEqual(mock_send.call_count, 2)
 
     @patch("catalog.services.assistant.handle_message")
     @patch("catalog.services.llm_provider.transcribe_audio")
@@ -75,4 +91,4 @@ class ProcessVoiceMessageTests(TestCase):
         with patch("catalog.services.whatsapp.whatsapp_service.send_text") as mock_send:
             whatsapp_views._process_voice_message(self.vendor.id, self.phone, {"mimetype": "audio/ogg"})
         mock_handle.assert_not_called()
-        mock_send.assert_called_once()
+        self.assertEqual(mock_send.call_count, 2)

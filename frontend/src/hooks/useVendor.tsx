@@ -40,6 +40,7 @@ export interface VendorMyPermissions {
   settings: boolean;
   storefront: boolean;
   pos: boolean;
+  expenses: boolean;
 }
 
 export type PlanCode = 'DIANKH_BI' | 'LINGUERE' | 'DALINCOR' | 'WURUS';

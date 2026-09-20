@@ -16,6 +16,7 @@ export interface VendorStaffMember {
   can_manage_settings: boolean;
   can_manage_storefront: boolean;
   can_use_pos: boolean;
+  can_manage_expenses: boolean;
 }
 
 interface PaginatedStaff {

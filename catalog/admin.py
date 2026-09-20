@@ -18,6 +18,7 @@ from .models import (
     OrderStatus, PaymentStatus,
     Driver, Delivery, DeliveryStatus, Refund, Claim, VendorQuartierDefault,
     CommissionEntry, CommissionPayment,
+    Expense,
 )
 from .services import settlement as settlement_service
 from .services import delivery as delivery_service
@@ -345,6 +346,15 @@ class ProductVariantAdmin(admin.ModelAdmin):
 # -------------------------------------------------------------------
 # GAMME DE PRODUIT (BUNDLES)
 # -------------------------------------------------------------------
+@admin.register(Expense)
+class ExpenseAdmin(admin.ModelAdmin):
+    list_display = ("label", "vendor", "category", "amount", "date", "recurrence", "is_active")
+    list_display_links = ("label",)
+    search_fields = ("label", "vendor__name", "notes")
+    list_filter = ("category", "recurrence", "is_active", "vendor")
+    date_hierarchy = "date"
+
+
 @admin.register(GammeDeProduit)
 class GammeDeProduitAdmin(admin.ModelAdmin):
     list_display = (

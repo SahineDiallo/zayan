@@ -22,6 +22,7 @@ class VendorPermission:
     SETTINGS = "can_manage_settings"
     STOREFRONT = "can_manage_storefront"
     POS = "can_use_pos"
+    EXPENSES = "can_manage_expenses"
 
 
 def _get_staff_row(user, vendor):

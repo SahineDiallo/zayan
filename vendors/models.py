@@ -264,6 +264,7 @@ class VendorStaff(TimeStampedModel):
     can_manage_settings = models.BooleanField(default=False, verbose_name="Paramètres")
     can_manage_storefront = models.BooleanField(default=False, verbose_name="Ma boutique")
     can_use_pos = models.BooleanField(default=False, verbose_name="Caisse")
+    can_manage_expenses = models.BooleanField(default=False, verbose_name="Dépenses")
 
     class Meta:
         verbose_name = "Membre du vendeur"

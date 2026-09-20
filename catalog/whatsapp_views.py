@@ -42,6 +42,7 @@ def _process_text_message(vendor_id, phone, body):
     from vendors.models import Vendor as VendorModel
     from catalog.services.assistant import handle_message
 
+    whatsapp.whatsapp_service.send_text(phone, "⏳ Un instant, je regarde ça...")
     vendor = VendorModel.objects.get(id=vendor_id)
     handle_message(vendor, phone, body)
 
@@ -55,6 +56,7 @@ def _process_voice_message(vendor_id, phone, media):
     from catalog.services.assistant import handle_message
     from catalog.services.llm_provider import transcribe_audio
 
+    whatsapp.whatsapp_service.send_text(phone, "⏳ Un instant, j'écoute votre message...")
     vendor = VendorModel.objects.get(id=vendor_id)
     audio_bytes = whatsapp.decrypt_media(media)
     if not audio_bytes:
