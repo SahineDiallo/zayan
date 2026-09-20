@@ -76,7 +76,7 @@ PLANS = {
         "tagline": "Pour se lancer",
         "billing": "RECURRING",
         "price_once": None,
-        "price_month": 16900,
+        "price_month": 7500,
         "price_year": None,  # mensuel uniquement
         "annual_months_billed": None,
         "recommended": False,
@@ -116,8 +116,8 @@ PLANS = {
         "tagline": "Pour une boutique qui tourne",
         "billing": "RECURRING",
         "price_once": None,
-        "price_month": 22900,
-        "price_year": 229000,   # 10 mois
+        "price_month": 12500,
+        "price_year": 125000,   # 10 mois
         "annual_months_billed": 10,
         "recommended": True,
         "accent": "rose",
@@ -157,8 +157,8 @@ PLANS = {
         "tagline": "Pour une marque établie",
         "billing": "RECURRING",
         "price_once": None,
-        "price_month": 37500,
-        "price_year": 412500,   # 11 mois
+        "price_month": 17500,
+        "price_year": 192500,   # 11 mois
         "annual_months_billed": 11,
         "recommended": False,
         "accent": "gold",
