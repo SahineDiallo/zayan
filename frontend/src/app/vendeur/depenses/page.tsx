@@ -5,12 +5,14 @@ import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorExpenses, useExpenseSummary, EXPENSE_CATEGORY_LABELS } from '@/src/hooks/useVendorExpenses';
 import VendorExpenseCategoriesTab from '@/src/components/vendeur/VendorExpenseCategoriesTab';
 import VendorExpenseHistoryTab from '@/src/components/vendeur/VendorExpenseHistoryTab';
+import VendorExpenseSalariesTab from '@/src/components/vendeur/VendorExpenseSalariesTab';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import { Skeleton } from '@/src/components/ui/skeleton';
 
-type Tab = 'categories' | 'history';
+type Tab = 'categories' | 'history' | 'salaries';
 
 const TABS: { value: Tab; label: string }[] = [
+  { value: 'salaries', label: 'Salaires' },
   { value: 'categories', label: 'Catégories' },
   { value: 'history', label: 'Historique' },
 ];
@@ -19,7 +21,7 @@ const VendeurDepensesPage = () => {
   const { vendor } = useVendor();
   const { expenses, isLoading, refresh } = useVendorExpenses(vendor?.id);
   const { summary, isLoading: summaryLoading, refresh: refreshSummary } = useExpenseSummary(vendor?.id);
-  const [tab, setTab] = useState<Tab>('categories');
+  const [tab, setTab] = useState<Tab>('salaries');
 
   if (!vendor) return null;
   if (!vendor.my_permissions?.expenses) return <NoSectionAccess />;
@@ -91,6 +93,8 @@ const VendeurDepensesPage = () => {
               </div>
             ))}
           </div>
+        ) : tab === 'salaries' ? (
+          <VendorExpenseSalariesTab vendorId={vendor.id} onChange={handleChange} />
         ) : tab === 'categories' ? (
           <VendorExpenseCategoriesTab vendorId={vendor.id} expenses={expenses} onChange={handleChange} />
         ) : (

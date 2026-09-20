@@ -13,7 +13,7 @@ from .models import (
     Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem, OrderStatus,
     OrderChannel, PaymentMethod, PaymentStatus,
     Unit, ProductAttribute, ProductAttributeValue, ProductImage, ProductVideo,
-    Expense,
+    Expense, ExpenseCategory,
 )
 from .serializers import (
     CategorySerializer,
@@ -267,6 +267,93 @@ class ExpenseViewSet(viewsets.ModelViewSet):
             'by_category': by_category,
             'recurring_count': recurring_count,
         })
+
+    @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
+    def salaries(self, request):
+        """?vendor=<id> -> one row per staff member with a monthly_salary set:
+        their expected amount and whether this month's salary Expense already
+        exists. Powers the Salaires tab's checklist + recap. Nothing here
+        creates anything — pay() does that, on an explicit click."""
+        from django.utils import timezone
+        from vendors.models import VendorStaff
+        from .models import ExpenseRecurrence
+
+        vendor_id = request.query_params.get('vendor')
+        vendor = get_object_or_404(Vendor, pk=vendor_id)
+        require_vendor_access(request.user, vendor, VendorPermission.EXPENSES)
+
+        today = timezone.localdate()
+        staff = (
+            VendorStaff.objects
+            .filter(vendor=vendor, monthly_salary__isnull=False)
+            .select_related('user')
+            .order_by('user__first_name', 'user__last_name')
+        )
+        paid_this_month = {
+            e.staff_member_id: e
+            for e in Expense.objects.filter(
+                vendor=vendor, category=ExpenseCategory.SALARY, recurrence=ExpenseRecurrence.NONE,
+                staff_member_id__in=[s.id for s in staff],
+                date__year=today.year, date__month=today.month,
+            )
+        }
+
+        rows = []
+        expected_total = 0
+        paid_total = 0
+        for s in staff:
+            expected_total += s.monthly_salary
+            paid = paid_this_month.get(s.id)
+            if paid:
+                paid_total += paid.amount
+            name = f"{s.user.first_name} {s.user.last_name}".strip() or s.user.username
+            rows.append({
+                'staff_id': s.id,
+                'name': name,
+                'monthly_salary': s.monthly_salary,
+                'paid_this_month': paid is not None,
+                'paid_expense_id': paid.id if paid else None,
+                'paid_date': paid.date if paid else None,
+                'paid_amount': paid.amount if paid else None,
+            })
+
+        return Response({
+            'rows': rows,
+            'expected_total': expected_total,
+            'paid_total': paid_total,
+            'due_total': expected_total - paid_total,
+        })
+
+    @action(detail=False, methods=['post'], permission_classes=[IsAuthenticated])
+    def pay_salary(self, request):
+        """{vendor, staff_id} -> creates this month's salary Expense for that
+        staff member at their preset monthly_salary. One click, no auto-pay:
+        the vendor confirms each payment explicitly. 400s if already paid
+        this month or if the staff member has no monthly_salary set."""
+        from django.utils import timezone
+        from vendors.models import VendorStaff
+        from .models import ExpenseRecurrence
+
+        vendor = self._vendor_from_request(request.data)
+        staff_id = request.data.get('staff_id')
+        staff = get_object_or_404(VendorStaff, pk=staff_id, vendor=vendor)
+        if staff.monthly_salary is None:
+            raise ValidationError({'staff_id': "Ce membre n'a pas de salaire mensuel défini."})
+
+        today = timezone.localdate()
+        already_paid = Expense.objects.filter(
+            vendor=vendor, category=ExpenseCategory.SALARY, recurrence=ExpenseRecurrence.NONE,
+            staff_member=staff, date__year=today.year, date__month=today.month,
+        ).exists()
+        if already_paid:
+            raise ValidationError({'staff_id': "Le salaire de ce mois a déjà été enregistré."})
+
+        name = f"{staff.user.first_name} {staff.user.last_name}".strip() or staff.user.username
+        expense = Expense.objects.create(
+            vendor=vendor, category=ExpenseCategory.SALARY, label=f"Salaire {name}",
+            amount=staff.monthly_salary, date=today, staff_member=staff,
+        )
+        return Response(ExpenseSerializer(expense).data, status=201)
 
 
 @api_view(['GET'])

@@ -81,21 +81,21 @@ class VendorStaffSerializer(serializers.ModelSerializer):
         fields = [
             "id", "user_id", "first_name", "last_name", "phone", "role", "created_at",
             "can_manage_products", "can_manage_orders", "can_manage_settings", "can_manage_storefront",
-            "can_use_pos", "can_manage_expenses",
+            "can_use_pos", "can_manage_expenses", "monthly_salary",
         ]
 
 
 class VendorStaffPermissionsSerializer(serializers.ModelSerializer):
-    """Write path for PATCH /vendors/staff/{id}/ — only the six permission
-    flags are writable here, never role/user/vendor (enforced by only listing
-    these fields, not by read_only_fields, since there's nothing else to
-    exclude)."""
+    """Write path for PATCH /vendors/staff/{id}/ — the six permission flags
+    plus monthly_salary are writable here, never role/user/vendor (enforced
+    by only listing these fields, not by read_only_fields, since there's
+    nothing else to exclude)."""
 
     class Meta:
         model = VendorStaff
         fields = [
             "can_manage_products", "can_manage_orders", "can_manage_settings", "can_manage_storefront",
-            "can_use_pos", "can_manage_expenses",
+            "can_use_pos", "can_manage_expenses", "monthly_salary",
         ]
 
 

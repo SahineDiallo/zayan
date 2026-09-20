@@ -44,6 +44,23 @@ export interface ExpenseSummary {
   recurring_count: number;
 }
 
+export interface SalaryRow {
+  staff_id: string;
+  name: string;
+  monthly_salary: string;
+  paid_this_month: boolean;
+  paid_expense_id: string | null;
+  paid_date: string | null;
+  paid_amount: string | null;
+}
+
+export interface SalarySummary {
+  rows: SalaryRow[];
+  expected_total: string;
+  paid_total: string;
+  due_total: string;
+}
+
 interface PaginatedExpenses {
   count: number;
   results: VendorExpense[];
@@ -56,6 +73,10 @@ async function fetchExpenses(vendorId: string): Promise<VendorExpense[]> {
 
 async function fetchSummary(vendorId: string): Promise<ExpenseSummary> {
   return apiClient.get<ExpenseSummary>(`/expenses/summary/?vendor=${vendorId}`);
+}
+
+async function fetchSalaries(vendorId: string): Promise<SalarySummary> {
+  return apiClient.get<SalarySummary>(`/expenses/salaries/?vendor=${vendorId}`);
 }
 
 export function useVendorExpenses(vendorId: string | undefined) {
@@ -82,6 +103,21 @@ export function useExpenseSummary(vendorId: string | undefined) {
 
   return {
     summary: data ?? null,
+    isLoading,
+    error,
+    refresh: () => mutate(),
+  };
+}
+
+export function useSalarySummary(vendorId: string | undefined) {
+  const { data, error, isLoading, mutate } = useSWR(
+    vendorId ? ['salary-summary', vendorId] : null,
+    () => fetchSalaries(vendorId as string),
+    { revalidateOnFocus: false }
+  );
+
+  return {
+    salaries: data ?? null,
     isLoading,
     error,
     refresh: () => mutate(),

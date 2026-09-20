@@ -266,6 +266,15 @@ class VendorStaff(TimeStampedModel):
     can_use_pos = models.BooleanField(default=False, verbose_name="Caisse")
     can_manage_expenses = models.BooleanField(default=False, verbose_name="Dépenses")
 
+    # Optional — most staff (especially the owner) have none. When set, the
+    # Dépenses > Salaires tab expects one salary Expense per month for this
+    # person and flags them as "à payer" until one exists for the current
+    # month. Nothing pays automatically; the vendor still confirms each one.
+    monthly_salary = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        verbose_name="Salaire mensuel",
+    )
+
     class Meta:
         verbose_name = "Membre du vendeur"
         verbose_name_plural = "Membres du vendeur"

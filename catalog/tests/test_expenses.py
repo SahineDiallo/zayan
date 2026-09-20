@@ -146,6 +146,79 @@ class ExpenseAPITests(APITestCase):
         self.assertEqual(Expense.objects.filter(generated_from=template).count(), 0)
 
 
+class SalaryTests(APITestCase):
+    def setUp(self):
+        self.vendor = make_vendor()
+        self.owner = make_vendor_owner(self.vendor)
+        self.client.force_authenticate(self.owner)
+        staff_user = make_user()
+        self.staff = VendorStaff.objects.create(
+            vendor=self.vendor, user=staff_user, role=VendorStaffRole.STAFF,
+            can_manage_expenses=True, monthly_salary=Decimal("100000"),
+        )
+
+    def test_salaries_lists_staff_with_monthly_salary_as_due(self):
+        r = self.client.get(f"/api/expenses/salaries/?vendor={self.vendor.id}")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(len(r.data["rows"]), 1)
+        row = r.data["rows"][0]
+        self.assertEqual(row["staff_id"], self.staff.id)
+        self.assertFalse(row["paid_this_month"])
+        self.assertEqual(float(r.data["expected_total"]), 100000.0)
+        self.assertEqual(float(r.data["due_total"]), 100000.0)
+
+    def test_staff_without_monthly_salary_is_excluded(self):
+        VendorStaff.objects.create(
+            vendor=self.vendor, user=make_user(), role=VendorStaffRole.STAFF,
+        )
+        r = self.client.get(f"/api/expenses/salaries/?vendor={self.vendor.id}")
+        self.assertEqual(len(r.data["rows"]), 1)
+
+    def test_pay_salary_creates_expense_and_marks_paid(self):
+        r = self.client.post("/api/expenses/pay_salary/", {
+            "vendor": str(self.vendor.id), "staff_id": self.staff.id,
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        expense = Expense.objects.get(staff_member=self.staff)
+        self.assertEqual(expense.category, ExpenseCategory.SALARY)
+        self.assertEqual(expense.amount, Decimal("100000"))
+
+        summary = self.client.get(f"/api/expenses/salaries/?vendor={self.vendor.id}")
+        row = summary.data["rows"][0]
+        self.assertTrue(row["paid_this_month"])
+        self.assertEqual(float(summary.data["paid_total"]), 100000.0)
+        self.assertEqual(float(summary.data["due_total"]), 0.0)
+
+    def test_pay_salary_twice_in_same_month_is_rejected(self):
+        self.client.post("/api/expenses/pay_salary/", {
+            "vendor": str(self.vendor.id), "staff_id": self.staff.id,
+        }, format="json")
+        r = self.client.post("/api/expenses/pay_salary/", {
+            "vendor": str(self.vendor.id), "staff_id": self.staff.id,
+        }, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(Expense.objects.filter(staff_member=self.staff).count(), 1)
+
+    def test_pay_salary_without_monthly_salary_set_is_rejected(self):
+        other = VendorStaff.objects.create(vendor=self.vendor, user=make_user(), role=VendorStaffRole.STAFF)
+        r = self.client.post("/api/expenses/pay_salary/", {
+            "vendor": str(self.vendor.id), "staff_id": other.id,
+        }, format="json")
+        self.assertEqual(r.status_code, 400)
+
+    def test_staff_without_expenses_permission_cannot_pay_salary(self):
+        staff_user = make_user()
+        VendorStaff.objects.create(
+            vendor=self.vendor, user=staff_user, role=VendorStaffRole.STAFF,
+            can_manage_expenses=False,
+        )
+        self.client.force_authenticate(staff_user)
+        r = self.client.post("/api/expenses/pay_salary/", {
+            "vendor": str(self.vendor.id), "staff_id": self.staff.id,
+        }, format="json")
+        self.assertEqual(r.status_code, 403)
+
+
 class GenerateRecurringExpensesTests(TestCase):
     def setUp(self):
         self.vendor = make_vendor()

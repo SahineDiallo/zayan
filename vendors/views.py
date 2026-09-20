@@ -323,8 +323,15 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
             self.request.user, instance.vendor,
             message="Seul(e) le/la propriétaire peut modifier les permissions d'un membre.",
         )
+        # The owner always has full access, so the six permission booleans
+        # are meaningless on their own row — but monthly_salary isn't a
+        # permission, and a solo vendor (who is always OWNER) still needs to
+        # set their own salary from the Salaires tab, so only block the
+        # actual permission fields here.
         if instance.role == VendorStaffRole.OWNER:
-            raise PermissionDenied("Les permissions du/de la propriétaire ne peuvent pas être modifiées.")
+            permission_fields = set(serializer.validated_data) - {"monthly_salary"}
+            if permission_fields:
+                raise PermissionDenied("Les permissions du/de la propriétaire ne peuvent pas être modifiées.")
         serializer.save()
 
     def create(self, request, *args, **kwargs):
