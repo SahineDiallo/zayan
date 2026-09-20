@@ -13,7 +13,7 @@ import {
   type VendorExpense,
 } from '@/src/hooks/useVendorExpenses';
 
-interface VendorExpenseManagerProps {
+interface VendorExpenseCategoriesTabProps {
   vendorId: string;
   expenses: VendorExpense[];
   onChange: () => void;
@@ -28,7 +28,7 @@ function formatFCFA(amount: string | number) {
   return `${Math.round(Number(amount)).toLocaleString('fr-FR')} FCFA`;
 }
 
-const VendorExpenseManager = ({ vendorId, expenses, onChange }: VendorExpenseManagerProps) => {
+const VendorExpenseCategoriesTab = ({ vendorId, expenses, onChange }: VendorExpenseCategoriesTabProps) => {
   const [showForm, setShowForm] = useState(false);
   const [category, setCategory] = useState<ExpenseCategory>('RENT');
   const [label, setLabel] = useState('');
@@ -41,7 +41,6 @@ const VendorExpenseManager = ({ vendorId, expenses, onChange }: VendorExpenseMan
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const recurringTemplates = expenses.filter((e) => e.recurrence !== 'NONE');
-  const oneOffEntries = expenses.filter((e) => e.recurrence === 'NONE');
 
   const resetForm = () => {
     setCategory('RENT');
@@ -181,10 +180,13 @@ const VendorExpenseManager = ({ vendorId, expenses, onChange }: VendorExpenseMan
         </form>
       )}
 
-      {recurringTemplates.length > 0 && (
-        <>
-        <h3 className="text-sm font-semibold text-foreground mb-3">Dépenses récurrentes</h3>
-        <div className="border border-[#e0e0e0] rounded-[5px] divide-y divide-[#f0f0f0] mb-6">
+      <h3 className="text-sm font-semibold text-foreground mb-3">Dépenses récurrentes</h3>
+      {recurringTemplates.length === 0 ? (
+        <p className="text-sm text-body">
+          Aucune dépense récurrente configurée. Créez-en une ci-dessus (loyer, électricité, salaires...) pour que Zayan l&apos;ajoute automatiquement chaque période.
+        </p>
+      ) : (
+        <div className="border border-[#e0e0e0] rounded-[5px] divide-y divide-[#f0f0f0]">
           {recurringTemplates.map((item) => (
             <div key={item.pkId} className="p-3 flex items-center gap-3">
               <div className="min-w-0 flex-1">
@@ -216,41 +218,9 @@ const VendorExpenseManager = ({ vendorId, expenses, onChange }: VendorExpenseMan
             </div>
           ))}
         </div>
-        </>
-      )}
-
-      <h3 className="text-sm font-semibold text-foreground mb-3">Historique</h3>
-      {oneOffEntries.length === 0 ? (
-        <p className="text-sm text-body">Aucune dépense enregistrée pour le moment.</p>
-      ) : (
-        <div className="border border-[#e0e0e0] rounded-[5px] divide-y divide-[#f0f0f0]">
-          {oneOffEntries.map((item) => (
-            <div key={item.pkId} className="p-3 flex items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-foreground truncate">{item.label}</p>
-                <p className="text-xs text-body">
-                  {EXPENSE_CATEGORY_LABELS[item.category]} · {new Date(item.date).toLocaleDateString('fr-FR')}
-                  {item.staff_member_name && ` · ${item.staff_member_name}`}
-                </p>
-              </div>
-              <span className="text-sm font-semibold text-foreground shrink-0">{formatFCFA(item.amount)}</span>
-              {!item.generated_from && (
-                <button
-                  type="button"
-                  onClick={() => handleDelete(item.pkId)}
-                  disabled={deletingId === item.pkId}
-                  aria-label="Supprimer"
-                  className="shrink-0 text-body hover:text-discount transition-colors disabled:opacity-50"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
       )}
     </div>
   );
 };
 
-export default VendorExpenseManager;
+export default VendorExpenseCategoriesTab;

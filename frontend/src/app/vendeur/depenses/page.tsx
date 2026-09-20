@@ -1,15 +1,25 @@
 'use client';
 
+import { useState } from 'react';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorExpenses, useExpenseSummary, EXPENSE_CATEGORY_LABELS } from '@/src/hooks/useVendorExpenses';
-import VendorExpenseManager from '@/src/components/vendeur/VendorExpenseManager';
+import VendorExpenseCategoriesTab from '@/src/components/vendeur/VendorExpenseCategoriesTab';
+import VendorExpenseHistoryTab from '@/src/components/vendeur/VendorExpenseHistoryTab';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import { Skeleton } from '@/src/components/ui/skeleton';
+
+type Tab = 'categories' | 'history';
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'categories', label: 'Catégories' },
+  { value: 'history', label: 'Historique' },
+];
 
 const VendeurDepensesPage = () => {
   const { vendor } = useVendor();
   const { expenses, isLoading, refresh } = useVendorExpenses(vendor?.id);
   const { summary, isLoading: summaryLoading, refresh: refreshSummary } = useExpenseSummary(vendor?.id);
+  const [tab, setTab] = useState<Tab>('categories');
 
   if (!vendor) return null;
   if (!vendor.my_permissions?.expenses) return <NoSectionAccess />;
@@ -51,6 +61,23 @@ const VendeurDepensesPage = () => {
         )}
       </div>
 
+      <div className="flex gap-1 border-b border-[#e0e0e0] mb-5">
+        {TABS.map((t) => (
+          <button
+            key={t.value}
+            type="button"
+            onClick={() => setTab(t.value)}
+            className={`px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors ${
+              tab === t.value
+                ? 'border-primary text-primary'
+                : 'border-transparent text-body hover:text-foreground'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       <div className="border border-[#e0e0e0] rounded-[5px] p-5">
         {isLoading ? (
           <div className="space-y-4">
@@ -64,8 +91,10 @@ const VendeurDepensesPage = () => {
               </div>
             ))}
           </div>
+        ) : tab === 'categories' ? (
+          <VendorExpenseCategoriesTab vendorId={vendor.id} expenses={expenses} onChange={handleChange} />
         ) : (
-          <VendorExpenseManager vendorId={vendor.id} expenses={expenses} onChange={handleChange} />
+          <VendorExpenseHistoryTab expenses={expenses} onChange={handleChange} />
         )}
       </div>
     </div>
