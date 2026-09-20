@@ -3,30 +3,77 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Boxes, CreditCard, Layers, LayoutDashboard, LogOut, MapPin, Package, Receipt, Settings, ShoppingBag, Store, Truck, Users, Wallet } from 'lucide-react';
+import { Boxes, ChevronDown, CreditCard, Layers, LayoutDashboard, LogOut, MapPin, Package, Receipt, Settings, ShoppingBag, Store, Truck, Users, Wallet, Banknote, Contact } from 'lucide-react';
 import PageHeader from '@/src/components/PageHeader';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorOrders } from '@/src/hooks/useVendorOrders';
 import { Skeleton } from '@/src/components/ui/skeleton';
 
-type NavPermission = 'products' | 'orders' | 'settings' | 'storefront' | 'pos' | 'owner' | null;
+type NavPermission = 'products' | 'orders' | 'settings' | 'storefront' | 'pos' | 'owner' | 'expenses' | null;
 
-const navItems: { href: string; label: string; icon: typeof LayoutDashboard; exact: boolean; permission: NavPermission; hideOnPosOnly?: boolean }[] = [
-  { href: '/vendeur', label: 'Aperçu', icon: LayoutDashboard, exact: true, permission: null },
-  { href: '/vendeur/caisse', label: 'Caisse', icon: Wallet, exact: false, permission: 'pos' },
-  { href: '/vendeur/parametres', label: 'Paramètres', icon: Settings, exact: false, permission: 'settings' },
-  { href: '/vendeur/abonnement', label: 'Abonnement', icon: CreditCard, exact: false, permission: 'owner' },
-  { href: '/vendeur/equipe', label: 'Équipe', icon: Users, exact: false, permission: 'owner' },
-  { href: '/vendeur/boutique', label: 'Ma boutique', icon: Store, exact: false, permission: 'storefront', hideOnPosOnly: true },
-  { href: '/vendeur/produits', label: 'Produits', icon: Package, exact: false, permission: 'products' },
-  { href: '/vendeur/gammes', label: 'Gammes', icon: Layers, exact: false, permission: 'products', hideOnPosOnly: true },
-  { href: '/vendeur/inventaire', label: 'Inventaire', icon: Boxes, exact: false, permission: 'products', hideOnPosOnly: true },
-  { href: '/vendeur/emplacements', label: 'Emplacements', icon: MapPin, exact: false, permission: 'products', hideOnPosOnly: true },
-  { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag, exact: false, permission: 'orders' },
-  { href: '/vendeur/livraisons', label: 'Livraisons', icon: Truck, exact: false, permission: 'orders' },
-  { href: '/vendeur/ventes', label: 'Ventes', icon: Receipt, exact: false, permission: 'orders' },
+interface NavItem {
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  exact: boolean;
+  permission: NavPermission;
+  hideOnPosOnly?: boolean;
+}
+
+interface NavGroup {
+  label: string | null; // null = ungrouped, rendered flat (Aperçu)
+  items: NavItem[];
+}
+
+// Grouped so the sidebar reads as a handful of sections instead of one long
+// flat list of 13 links — each group collapses independently (state kept in
+// localStorage, see navGroupsOpenState below), auto-expanding whichever
+// group contains the page the vendor is currently on.
+const navGroups: NavGroup[] = [
+  {
+    label: null,
+    items: [
+      { href: '/vendeur', label: 'Aperçu', icon: LayoutDashboard, exact: true, permission: null },
+    ],
+  },
+  {
+    label: 'Catalogue',
+    items: [
+      { href: '/vendeur/produits', label: 'Produits', icon: Package, exact: false, permission: 'products' },
+      { href: '/vendeur/gammes', label: 'Gammes', icon: Layers, exact: false, permission: 'products', hideOnPosOnly: true },
+      { href: '/vendeur/inventaire', label: 'Inventaire', icon: Boxes, exact: false, permission: 'products', hideOnPosOnly: true },
+      { href: '/vendeur/emplacements', label: 'Emplacements', icon: MapPin, exact: false, permission: 'products', hideOnPosOnly: true },
+    ],
+  },
+  {
+    label: 'Ventes',
+    items: [
+      { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag, exact: false, permission: 'orders' },
+      { href: '/vendeur/livraisons', label: 'Livraisons', icon: Truck, exact: false, permission: 'orders' },
+      { href: '/vendeur/ventes', label: 'Ventes', icon: Receipt, exact: false, permission: 'orders' },
+      { href: '/vendeur/clients', label: 'Clients', icon: Contact, exact: false, permission: 'orders' },
+      { href: '/vendeur/caisse', label: 'Caisse', icon: Wallet, exact: false, permission: 'pos' },
+    ],
+  },
+  {
+    label: 'Boutique',
+    items: [
+      { href: '/vendeur/boutique', label: 'Ma boutique', icon: Store, exact: false, permission: 'storefront', hideOnPosOnly: true },
+      { href: '/vendeur/parametres', label: 'Paramètres', icon: Settings, exact: false, permission: 'settings' },
+    ],
+  },
+  {
+    label: 'Gestion',
+    items: [
+      { href: '/vendeur/equipe', label: 'Équipe', icon: Users, exact: false, permission: 'owner' },
+      { href: '/vendeur/depenses', label: 'Dépenses', icon: Banknote, exact: false, permission: 'expenses' },
+      { href: '/vendeur/abonnement', label: 'Abonnement', icon: CreditCard, exact: false, permission: 'owner' },
+    ],
+  },
 ];
+
+const NAV_GROUPS_STORAGE_KEY = 'zayan-vendeur-nav-groups-open';
 
 function playNotificationBeep() {
   try {
@@ -54,6 +101,49 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
 
   const [newOrderCount, setNewOrderCount] = useState(0);
   const seenOrderNumbers = useRef<Set<string> | null>(null);
+
+  // Which sidebar groups are expanded. Starts empty (nothing expanded) so
+  // there's no first-paint flash of every group open before localStorage/the
+  // active-page check settles — that first effect below fills in the real
+  // state (remembered choices, or the group containing the current page).
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
+  const [groupsInitialized, setGroupsInitialized] = useState(false);
+
+  useEffect(() => {
+    let stored: string[] = [];
+    try {
+      const raw = window.localStorage.getItem(NAV_GROUPS_STORAGE_KEY);
+      stored = raw ? JSON.parse(raw) : [];
+    } catch {
+      // localStorage unavailable/blocked (private mode, etc.) — fall back
+      // to just auto-expanding the active group below.
+    }
+    const activeGroup = navGroups.find((g) =>
+      g.items.some((item) => (item.exact ? pathname === item.href : pathname?.startsWith(item.href)))
+    );
+    const initial = new Set(stored);
+    if (activeGroup?.label) initial.add(activeGroup.label);
+    setOpenGroups(initial);
+    setGroupsInitialized(true);
+    // Only run once on mount — deliberately not reacting to pathname changes
+    // after that, so navigating away from a group doesn't auto-collapse it
+    // out from under the vendor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const toggleGroup = (label: string) => {
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      try {
+        window.localStorage.setItem(NAV_GROUPS_STORAGE_KEY, JSON.stringify(Array.from(next)));
+      } catch {
+        // best-effort persistence only
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     // Wait for the session AND the first real orders fetch to resolve before
@@ -168,33 +258,60 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
                 <span className="text-[10px] text-body">· essai {vendor.trial_days_left} j</span>
               )}
             </div>
-            {navItems.filter((item) => {
-              if (item.hideOnPosOnly && vendor.plan_features.pos_only) return false;
-              if (item.permission === null) return true;
-              const perms = vendor.my_permissions;
-              if (item.permission === 'owner') return perms?.is_owner ?? false;
-              if (item.permission === 'pos' && !vendor.plan_features.pos) return false;
-              return perms?.[item.permission] ?? false;
-            }).map((item) => {
-              const active = item.exact ? pathname === item.href : pathname?.startsWith(item.href);
-              const Icon = item.icon;
-              const showBadge = item.href === '/vendeur/commandes' && newOrderCount > 0;
+            {navGroups.map((group) => {
+              const visibleItems = group.items.filter((item) => {
+                if (item.hideOnPosOnly && vendor.plan_features.pos_only) return false;
+                if (item.permission === null) return true;
+                const perms = vendor.my_permissions;
+                if (item.permission === 'owner') return perms?.is_owner ?? false;
+                if (item.permission === 'pos' && !vendor.plan_features.pos) return false;
+                return perms?.[item.permission] ?? false;
+              });
+              if (visibleItems.length === 0) return null;
+
+              const renderItem = (item: NavItem) => {
+                const active = item.exact ? pathname === item.href : pathname?.startsWith(item.href);
+                const Icon = item.icon;
+                const showBadge = item.href === '/vendeur/commandes' && newOrderCount > 0;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[5px] text-sm font-medium whitespace-nowrap transition-colors ${
+                      active ? 'bg-primary/10 text-primary' : 'text-body hover:bg-[#f8f8f8] hover:text-foreground'
+                    } ${group.label ? 'md:ml-1' : ''}`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {item.label}
+                    {showBadge && (
+                      <span className="bg-discount text-white text-[10px] font-semibold rounded-full px-1.5 py-0.5 min-w-4.5 text-center">
+                        {newOrderCount}
+                      </span>
+                    )}
+                  </Link>
+                );
+              };
+
+              // Ungrouped items (Aperçu) render flat, no header/toggle.
+              if (!group.label) {
+                return <div key="ungrouped" className="contents">{visibleItems.map(renderItem)}</div>;
+              }
+
+              const isOpen = groupsInitialized ? openGroups.has(group.label) : false;
               return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[5px] text-sm font-medium whitespace-nowrap transition-colors ${
-                    active ? 'bg-primary/10 text-primary' : 'text-body hover:bg-[#f8f8f8] hover:text-foreground'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {item.label}
-                  {showBadge && (
-                    <span className="bg-discount text-white text-[10px] font-semibold rounded-full px-1.5 py-0.5 min-w-4.5 text-center">
-                      {newOrderCount}
-                    </span>
-                  )}
-                </Link>
+                <div key={group.label} className="contents md:block">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.label as string)}
+                    className="hidden md:flex w-full items-center justify-between gap-2 px-3 pt-3 pb-1.5 text-xs font-semibold uppercase tracking-wide text-body/70 hover:text-foreground transition-colors"
+                  >
+                    {group.label}
+                    <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  {/* Mobile: no collapse, every group's items just render inline in the horizontal scroller. */}
+                  <div className="contents md:hidden">{visibleItems.map(renderItem)}</div>
+                  {isOpen && <div className="hidden md:contents">{visibleItems.map(renderItem)}</div>}
+                </div>
               );
             })}
             <button
