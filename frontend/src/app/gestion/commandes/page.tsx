@@ -147,7 +147,9 @@ const AdminCommandesPage = () => {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-bold text-foreground">Commandes</h1>
-        <p className="mt-1 text-sm text-body">{total} commande{total > 1 ? 's' : ''} — tous vendeurs.</p>
+        <p className="mt-1 text-sm text-body">
+          {total} commande{total > 1 ? 's' : ''} combinant plusieurs boutiques — les commandes à réconcilier entre vendeurs.
+        </p>
       </div>
 
       <div className="flex flex-wrap gap-2">

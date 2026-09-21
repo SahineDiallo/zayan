@@ -7,12 +7,15 @@
   POST /api/admin/analytics/relance/<vendor_id>/     -> send a reminder WhatsApp
   POST /api/admin/analytics/sweep/<payment_id>/      -> retry a failed revenue sweep
   GET  /api/admin/analytics/orders/?status=&vendor=&payment_method=&start_date=&end_date=&limit=&offset=
+       -> only orders spanning 2+ distinct vendors (Zayan's own concern —
+          a single-vendor order is already visible from that vendor's own
+          dashboard, nothing for Zayan staff to reconcile there).
   GET  /api/admin/analytics/vendors/?plan=&status=&limit=&offset=
   POST /api/admin/analytics/vendors/<vendor_id>/toggle-active/   -> flips Vendor.is_active
 """
 
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
@@ -114,13 +117,18 @@ def analytics_sweep_retry(request, payment_id):
 @api_view(["GET"])
 @permission_classes([IsAdminUser])
 def analytics_orders(request):
-    """Every order, every vendor — read-only oversight list. Detail for a
-    single order is already served by GET /api/orders/<order_number>/,
-    which returns the full OrderSerializer to staff — no separate detail
-    endpoint needed here."""
+    """Multi-vendor orders only — an order combining products from 2+
+    different shops, which is Zayan's own concern to reconcile (split
+    payouts, mixed delivery, etc). A single-vendor order is already fully
+    visible from that vendor's own dashboard, so it's excluded here.
+    Detail for a single order is already served by
+    GET /api/orders/<order_number>/, which returns the full OrderSerializer
+    to staff — no separate detail endpoint needed here."""
     qs = Order.objects.select_related("user").prefetch_related(
         "items__product__vendor"
-    ).order_by("-created_at")
+    ).annotate(
+        vendor_count=Count("items__product__vendor", distinct=True)
+    ).filter(vendor_count__gte=2).order_by("-created_at")
 
     status = request.query_params.get("status")
     if status:

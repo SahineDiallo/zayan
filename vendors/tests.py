@@ -52,8 +52,11 @@ class VendorStaffUpdateTests(APITestCase):
 
 
 class AdminOrdersAnalyticsTests(APITestCase):
-    """GET /api/admin/analytics/orders/ — Zayan staff oversight list across
-    every vendor. Detail is served by the existing order-detail endpoint."""
+    """GET /api/admin/analytics/orders/ — only orders combining products from
+    2+ different vendors. A single-vendor order is already fully visible
+    from that vendor's own dashboard, so it's excluded here — this page is
+    only for what's actually Zayan's own concern. Detail is served by the
+    existing order-detail endpoint."""
 
     def setUp(self):
         self.staff_user = make_user(is_staff=True)
@@ -64,7 +67,7 @@ class AdminOrdersAnalyticsTests(APITestCase):
         r = self.client.get("/api/admin/analytics/orders/")
         self.assertEqual(r.status_code, 403)
 
-    def test_lists_orders_across_all_vendors(self):
+    def test_single_vendor_orders_are_excluded(self):
         vendor_a = make_vendor(name="Boutique A")
         vendor_b = make_vendor(name="Boutique B")
         make_order(vendors_products=[(make_product(vendor_a), 1)])
@@ -72,27 +75,46 @@ class AdminOrdersAnalyticsTests(APITestCase):
 
         r = self.client.get("/api/admin/analytics/orders/")
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual(r.data["total"], 2)
+        self.assertEqual(r.data["total"], 0)
+
+    def test_multi_vendor_order_is_included(self):
+        vendor_a = make_vendor(name="Boutique A")
+        vendor_b = make_vendor(name="Boutique B")
+        make_order(vendors_products=[(make_product(vendor_a), 1), (make_product(vendor_b), 1)])
+        # a single-vendor order in the mix should still be excluded
+        make_order(vendors_products=[(make_product(vendor_a), 1)])
+
+        r = self.client.get("/api/admin/analytics/orders/")
+        self.assertEqual(r.data["total"], 1)
+        self.assertEqual(sorted(r.data["results"][0]["vendors"]), ["Boutique A", "Boutique B"])
 
     def test_filters_by_status(self):
         from catalog.models import OrderStatus
-        vendor = make_vendor()
-        make_order(vendors_products=[(make_product(vendor), 1)], status=OrderStatus.DELIVERED)
-        make_order(vendors_products=[(make_product(vendor), 1)], status=OrderStatus.CONFIRMED)
+        vendor_a = make_vendor(name="Boutique A")
+        vendor_b = make_vendor(name="Boutique B")
+        make_order(
+            vendors_products=[(make_product(vendor_a), 1), (make_product(vendor_b), 1)],
+            status=OrderStatus.DELIVERED,
+        )
+        make_order(
+            vendors_products=[(make_product(vendor_a), 1), (make_product(vendor_b), 1)],
+            status=OrderStatus.CONFIRMED,
+        )
 
         r = self.client.get("/api/admin/analytics/orders/?status=DELIVERED")
         self.assertEqual(r.data["total"], 1)
         self.assertEqual(r.data["results"][0]["status"], "DELIVERED")
 
-    def test_filters_by_vendor(self):
+    def test_filters_by_vendor_among_multi_vendor_orders(self):
         vendor_a = make_vendor(name="Boutique A")
         vendor_b = make_vendor(name="Boutique B")
-        make_order(vendors_products=[(make_product(vendor_a), 1)])
-        make_order(vendors_products=[(make_product(vendor_b), 1)])
+        vendor_c = make_vendor(name="Boutique C")
+        make_order(vendors_products=[(make_product(vendor_a), 1), (make_product(vendor_b), 1)])
+        make_order(vendors_products=[(make_product(vendor_b), 1), (make_product(vendor_c), 1)])
 
         r = self.client.get(f"/api/admin/analytics/orders/?vendor={vendor_a.id}")
         self.assertEqual(r.data["total"], 1)
-        self.assertEqual(r.data["results"][0]["vendors"], ["Boutique A"])
+        self.assertEqual(sorted(r.data["results"][0]["vendors"]), ["Boutique A", "Boutique B"])
 
 
 class AdminVendorsAnalyticsTests(APITestCase):
