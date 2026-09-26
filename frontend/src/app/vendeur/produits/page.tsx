@@ -15,7 +15,7 @@ import { getPageNumbers } from '@/src/lib/pagination';
 import Select from '@/src/components/ui/select';
 import DateField from '@/src/components/ui/dateField';
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from '@/src/components/ui/pagination';
-import { SkeletonTableRows } from '@/src/components/ui/skeleton';
+import { Skeleton, SkeletonTableRows } from '@/src/components/ui/skeleton';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import type { Product } from '@/src/lib/api';
 
@@ -349,24 +349,39 @@ const ProduitsPage = () => {
       )}
 
       {isLoading ? (
-        <div className="border border-cockpit-outline-variant/40 rounded-xl overflow-x-auto">
-          <table className="w-full text-sm min-w-[720px]">
-            <thead>
-              <tr className="bg-cockpit-surface-low border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
-                <th className="w-10 px-3 py-3" />
-                <th className="px-3 py-3">Produit</th>
-                <th className="px-3 py-3">Catégorie</th>
-                <th className="px-3 py-3">Prix</th>
-                <th className="px-3 py-3">Stock</th>
-                <th className="px-3 py-3">Statut</th>
-                <th className="px-3 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-cockpit-outline-variant/20">
-              <SkeletonTableRows rows={6} columns={7} />
-            </tbody>
-          </table>
-        </div>
+        <>
+          {/* Mobile skeleton — card list */}
+          <div className="sm:hidden space-y-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-4 flex items-center gap-3">
+                <Skeleton className="w-11 h-11 rounded-xl shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+              </div>
+            ))}
+          </div>
+          {/* Desktop skeleton — table */}
+          <div className="hidden sm:block border border-cockpit-outline-variant/40 rounded-xl overflow-x-auto">
+            <table className="w-full text-sm min-w-[720px]">
+              <thead>
+                <tr className="bg-cockpit-surface-low border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
+                  <th className="w-10 px-3 py-3" />
+                  <th className="px-3 py-3">Produit</th>
+                  <th className="px-3 py-3">Catégorie</th>
+                  <th className="px-3 py-3">Prix</th>
+                  <th className="px-3 py-3">Stock</th>
+                  <th className="px-3 py-3">Statut</th>
+                  <th className="px-3 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-cockpit-outline-variant/20">
+                <SkeletonTableRows rows={6} columns={7} />
+              </tbody>
+            </table>
+          </div>
+        </>
       ) : products.length === 0 ? (
         <div className="border border-dashed border-cockpit-outline-variant/40 rounded-xl py-16 text-center">
           <Package className="w-10 h-10 text-cockpit-on-surface-variant mx-auto mb-3" />
@@ -402,48 +417,37 @@ const ProduitsPage = () => {
           )}
         </div>
       ) : (
-        <div className="border border-cockpit-outline-variant/40 rounded-xl overflow-x-auto">
-          <table className="w-full text-sm min-w-[720px]">
-            <thead>
-              <tr className="bg-cockpit-surface-low border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
-                <th className="w-10 px-3 py-3">
-                  <input ref={selectAllRef} type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAll} className="w-4 h-4 accent-cockpit-primary-container" />
-                </th>
-                <th className="px-3 py-3">Produit</th>
-                <th className="px-3 py-3">Catégorie</th>
-                <th className="px-3 py-3">Prix</th>
-                <th className="px-3 py-3">Stock</th>
-                <th className="px-3 py-3">Statut</th>
-                <th className="px-3 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-cockpit-outline-variant/20">
-              {products.map((product) => (
-                <tr key={product.pkId} className="hover:bg-cockpit-surface-low transition-colors">
-                  <td className="px-3 py-3">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(product.pkId)}
-                      onChange={() => toggleOne(product.pkId)}
-                      className="w-4 h-4 accent-cockpit-primary-container"
-                    />
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative w-11 h-11 shrink-0 rounded-xl overflow-hidden bg-cockpit-surface-low">
-                        {hasRealImage(product.image) && (
-                          <Image src={product.image} alt={product.name} fill sizes="44px" className="object-cover" />
-                        )}
-                      </div>
-                      <span className="font-medium text-cockpit-on-surface truncate max-w-[220px]">{product.name}</span>
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{product.category?.name ?? '—'}</td>
-                  <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{formatPrice(product)}</td>
-                  <td className="px-3 py-3 whitespace-nowrap">
+        <>
+          {/* Mobile — card list */}
+          <div className="sm:hidden space-y-3">
+            {products.map((product) => (
+              <div key={product.pkId} className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-4">
+                <div className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(product.pkId)}
+                    onChange={() => toggleOne(product.pkId)}
+                    className="w-4 h-4 accent-cockpit-primary-container shrink-0"
+                  />
+                  <div className="relative w-11 h-11 shrink-0 rounded-xl overflow-hidden bg-cockpit-surface-low">
+                    {hasRealImage(product.image) && (
+                      <Image src={product.image} alt={product.name} fill sizes="44px" className="object-cover" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`/vendeur/produits/${product.slug}/modifier`}
+                      className="font-medium text-cockpit-on-surface truncate block hover:underline"
+                    >
+                      {product.name}
+                    </Link>
+                    <p className="text-xs text-cockpit-on-surface-variant">{product.category?.name ?? '—'}</p>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between mt-3">
+                  <span className="font-semibold text-cockpit-on-surface">{formatPrice(product)}</span>
+                  <div className="flex items-center gap-2">
                     <StockBadge stock={totalStock(product)} />
-                  </td>
-                  <td className="px-3 py-3">
                     <span
                       className={`text-xs font-semibold px-2 py-1 rounded shrink-0 ${
                         product.is_archived
@@ -455,39 +459,125 @@ const ProduitsPage = () => {
                     >
                       {product.is_archived ? 'Archivé' : product.is_active ? 'Actif' : 'Brouillon'}
                     </span>
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="flex items-center justify-end gap-3">
-                      <Link
-                        href={`/vendeur/produits/${product.slug}/modifier`}
-                        className="shrink-0 text-sm font-semibold text-cockpit-primary-container hover:underline whitespace-nowrap"
-                      >
-                        Modifier
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleArchive(product)}
-                        disabled={archivingSlug === product.slug}
-                        className="shrink-0 text-sm font-medium text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors whitespace-nowrap disabled:opacity-50"
-                      >
-                        {product.is_archived ? 'Désarchiver' : 'Archiver'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(product)}
-                        disabled={deletingSlug === product.slug}
-                        aria-label="Supprimer"
-                        className="shrink-0 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-50"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between pt-3 mt-3 border-t border-cockpit-outline-variant/20">
+                  <Link
+                    href={`/vendeur/produits/${product.slug}/modifier`}
+                    className="text-sm font-semibold text-cockpit-primary-container hover:underline"
+                  >
+                    Modifier
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleArchive(product)}
+                    disabled={archivingSlug === product.slug}
+                    className="text-sm font-medium text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors disabled:opacity-50"
+                  >
+                    {product.is_archived ? 'Désarchiver' : 'Archiver'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(product)}
+                    disabled={deletingSlug === product.slug}
+                    aria-label="Supprimer"
+                    className="text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop — data table */}
+          <div className="hidden sm:block border border-cockpit-outline-variant/40 rounded-xl overflow-x-auto">
+            <table className="w-full text-sm min-w-[720px]">
+              <thead>
+                <tr className="bg-cockpit-surface-low border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
+                  <th className="w-10 px-3 py-3">
+                    <input ref={selectAllRef} type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAll} className="w-4 h-4 accent-cockpit-primary-container" />
+                  </th>
+                  <th className="px-3 py-3">Produit</th>
+                  <th className="px-3 py-3">Catégorie</th>
+                  <th className="px-3 py-3">Prix</th>
+                  <th className="px-3 py-3">Stock</th>
+                  <th className="px-3 py-3">Statut</th>
+                  <th className="px-3 py-3 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-cockpit-outline-variant/20">
+                {products.map((product) => (
+                  <tr key={product.pkId} className="hover:bg-cockpit-surface-low transition-colors">
+                    <td className="px-3 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(product.pkId)}
+                        onChange={() => toggleOne(product.pkId)}
+                        className="w-4 h-4 accent-cockpit-primary-container"
+                      />
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="relative w-11 h-11 shrink-0 rounded-xl overflow-hidden bg-cockpit-surface-low">
+                          {hasRealImage(product.image) && (
+                            <Image src={product.image} alt={product.name} fill sizes="44px" className="object-cover" />
+                          )}
+                        </div>
+                        <span className="font-medium text-cockpit-on-surface truncate max-w-[220px]">{product.name}</span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{product.category?.name ?? '—'}</td>
+                    <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{formatPrice(product)}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <StockBadge stock={totalStock(product)} />
+                    </td>
+                    <td className="px-3 py-3">
+                      <span
+                        className={`text-xs font-semibold px-2 py-1 rounded shrink-0 ${
+                          product.is_archived
+                            ? 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
+                            : product.is_active
+                              ? 'bg-cockpit-success-container text-cockpit-success'
+                              : 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
+                        }`}
+                      >
+                        {product.is_archived ? 'Archivé' : product.is_active ? 'Actif' : 'Brouillon'}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center justify-end gap-3">
+                        <Link
+                          href={`/vendeur/produits/${product.slug}/modifier`}
+                          className="shrink-0 text-sm font-semibold text-cockpit-primary-container hover:underline whitespace-nowrap"
+                        >
+                          Modifier
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleArchive(product)}
+                          disabled={archivingSlug === product.slug}
+                          className="shrink-0 text-sm font-medium text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors whitespace-nowrap disabled:opacity-50"
+                        >
+                          {product.is_archived ? 'Désarchiver' : 'Archiver'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(product)}
+                          disabled={deletingSlug === product.slug}
+                          aria-label="Supprimer"
+                          className="shrink-0 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-50"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {totalPages > 1 && (
