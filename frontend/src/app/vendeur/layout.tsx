@@ -288,7 +288,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
               </div>
             )}
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-cockpit-on-surface truncate font-cockpit-body">{vendor.name}</p>
+              <p className="text-sm font-semibold text-cockpit-on-surface truncate font-cockpit-body">{vendor.name}</p>
               <p className="flex items-center gap-1 text-[11px] text-cockpit-on-surface-variant">
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-cockpit-primary-container shrink-0" />
                 Boutique {vendor.is_active ? 'en ligne' : 'désactivée'}
@@ -310,7 +310,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors font-cockpit-body ${
+                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors font-cockpit-body ${
                     active
                       ? 'bg-cockpit-primary-container text-cockpit-on-primary'
                       : 'text-cockpit-on-surface-variant hover:bg-cockpit-surface-container hover:text-cockpit-on-surface'
@@ -354,7 +354,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
             <p className="text-[10px] font-cockpit-body font-bold uppercase tracking-wide text-cockpit-on-surface-variant/70">
               Plan actuel
             </p>
-            <p className="text-sm font-bold text-cockpit-primary-container font-cockpit-body">
+            <p className="text-sm font-semibold text-cockpit-primary-container font-cockpit-body">
               {vendor.plan_info.name}
               {vendor.subscription_status === 'TRIALING' && (
                 <span className="ml-1.5 text-[11px] font-medium text-cockpit-on-surface-variant">
@@ -366,7 +366,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold font-cockpit-body whitespace-nowrap text-cockpit-on-surface-variant hover:bg-cockpit-surface-container hover:text-cockpit-on-surface transition-colors"
+            className="flex w-full items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium font-cockpit-body whitespace-nowrap text-cockpit-on-surface-variant hover:bg-cockpit-surface-container hover:text-cockpit-on-surface transition-colors"
           >
             <LogOut className="w-4 h-4 shrink-0" />
             Déconnexion
@@ -411,7 +411,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
                 {vendor.name.slice(0, 2).toUpperCase()}
               </div>
               <div className="hidden lg:block leading-tight">
-                <p className="text-xs font-bold text-cockpit-on-surface font-cockpit-body">{vendor.name}</p>
+                <p className="text-xs font-semibold text-cockpit-on-surface font-cockpit-body">{vendor.name}</p>
                 <p className="text-[11px] text-cockpit-on-surface-variant font-cockpit-body">Admin Boutique</p>
               </div>
             </div>
@@ -480,7 +480,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
                     }`}
                   >
                     <Icon className="w-5 h-5" />
-                    <span className="text-xs font-semibold leading-tight">{item.label}</span>
+                    <span className="text-xs font-medium leading-tight">{item.label}</span>
                   </Link>
                 );
               })}
@@ -488,7 +488,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
             <button
               type="button"
               onClick={handleLogout}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-cockpit-outline-variant/40 py-3 text-sm font-semibold font-cockpit-body text-cockpit-on-surface-variant"
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-cockpit-outline-variant/40 py-3 text-sm font-medium font-cockpit-body text-cockpit-on-surface-variant"
             >
               <LogOut className="w-4 h-4" />
               Déconnexion
