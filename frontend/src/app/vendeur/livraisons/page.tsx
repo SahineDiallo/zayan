@@ -393,27 +393,38 @@ function LivraisonsTab({ vendorId }: { vendorId: string }) {
       ) : rows.length === 0 ? (
         <p className="rounded-xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest py-12 text-center text-sm text-cockpit-on-surface-variant">Aucune livraison.</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest">
-          <table className="w-full min-w-[880px] border-collapse">
-            <thead className="border-b border-cockpit-outline-variant/30 bg-cockpit-surface-low">
-              <tr>
-                <th className={th}>Client</th>
-                <th className={th}>Quartier</th>
-                <th className={`${th} text-right`}>Articles</th>
-                <th className={`${th} text-right`}>À encaisser</th>
-                <th className={th}>Livreur</th>
-                <th className={th}>Statut</th>
-                <th className={`${th} text-right`}>Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-cockpit-outline-variant/20">
-              {rows.map((d) => (
-                <DeliveryTr key={d.pkId} d={d} drivers={activeDrivers}
-                  onChanged={refresh} onOpen={setSelectedId} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {/* Mobile — card list */}
+          <div className="sm:hidden space-y-2">
+            {rows.map((d) => (
+              <DeliveryCard key={d.pkId} d={d} drivers={activeDrivers}
+                onChanged={refresh} onOpen={setSelectedId} />
+            ))}
+          </div>
+
+          {/* Desktop — data table */}
+          <div className="hidden sm:block overflow-x-auto rounded-xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest">
+            <table className="w-full min-w-[880px] border-collapse">
+              <thead className="border-b border-cockpit-outline-variant/30 bg-cockpit-surface-low">
+                <tr>
+                  <th className={th}>Client</th>
+                  <th className={th}>Quartier</th>
+                  <th className={`${th} text-right`}>Articles</th>
+                  <th className={`${th} text-right`}>À encaisser</th>
+                  <th className={th}>Livreur</th>
+                  <th className={th}>Statut</th>
+                  <th className={`${th} text-right`}>Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-cockpit-outline-variant/20">
+                {rows.map((d) => (
+                  <DeliveryTr key={d.pkId} d={d} drivers={activeDrivers}
+                    onChanged={refresh} onOpen={setSelectedId} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <AnimatePresence>
@@ -485,6 +496,63 @@ function DeliveryTr({ d, drivers, onChanged, onOpen }: {
         <ChevronRight className="ml-1 inline h-4 w-4 align-middle text-cockpit-on-surface-variant" />
       </td>
     </tr>
+  );
+}
+
+function DeliveryCard({ d, drivers, onChanged, onOpen }: {
+  d: Delivery; drivers: Driver[]; onChanged: () => void; onOpen: (id: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try { await fn(); onChanged(); } finally { setBusy(false); }
+  };
+  const ns = nextDeliveryStatus(d.status);
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+
+  return (
+    <div
+      className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-4 cursor-pointer"
+      onClick={() => onOpen(d.pkId)}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-semibold text-cockpit-on-surface truncate">{d.order.customer_name}</p>
+          <p className="font-mono text-xs text-cockpit-on-surface-variant">{d.order.order_number}</p>
+        </div>
+        <StatusPill status={d.status} />
+      </div>
+      <div className="flex items-center justify-between mt-2">
+        <QuartierTag name={d.quartier || d.order.shipping_quartier} />
+        <div className="text-right text-xs text-cockpit-on-surface-variant">
+          {d.vendor_item_count} article{d.vendor_item_count > 1 ? 's' : ''} ·{' '}
+          {d.order.payment_status === 'PAID' ? (
+            <span className="font-semibold text-cockpit-success">payé</span>
+          ) : (
+            <span>{F(d.cod_amount)} F à encaisser</span>
+          )}
+        </div>
+      </div>
+      <div className="flex items-center gap-2 pt-3 mt-3 border-t border-cockpit-outline-variant/20" onClick={stop}>
+        <Select value={d.driver?.pkId ?? ''} disabled={busy || d.status === 'DELIVERED'}
+          onChange={(e) => e.target.value && run(() => assignDelivery(d.pkId, e.target.value))}
+          wrapperClassName="flex-1" className={`${cockpitSelectClass} h-9 text-xs`}>
+          <option value="">Livreur…</option>
+          {drivers.map((dr) => <option key={dr.pkId} value={dr.pkId}>{dr.name}</option>)}
+        </Select>
+        {d.status !== 'DELIVERED' && ns ? (
+          <button type="button"
+            onClick={() => (ns === 'DELIVERED' ? onOpen(d.pkId) : run(() => setDeliveryStatus(d.pkId, ns)))}
+            disabled={busy || (d.status === 'UNASSIGNED' && !d.driver)}
+            className="shrink-0 inline-flex items-center gap-1 rounded-full bg-cockpit-primary-container px-3 py-2 text-[11px] font-semibold text-white hover:bg-cockpit-primary disabled:opacity-50">
+            {busy && <Loader2 className="h-3 w-3 animate-spin" />}
+            {ns === 'DELIVERED' ? 'Livrer' : STATUS_LABEL[ns]}
+          </button>
+        ) : d.status === 'DELIVERED' ? (
+          <span className="shrink-0 text-[11px] font-medium text-cockpit-success">Livrée</span>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

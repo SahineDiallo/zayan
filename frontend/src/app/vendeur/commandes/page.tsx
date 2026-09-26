@@ -12,7 +12,7 @@ import { getPageNumbers } from '@/src/lib/pagination';
 import Select from '@/src/components/ui/select';
 import DateField from '@/src/components/ui/dateField';
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from '@/src/components/ui/pagination';
-import { SkeletonTableRows } from '@/src/components/ui/skeleton';
+import { Skeleton, SkeletonTableRows } from '@/src/components/ui/skeleton';
 import OrderStatusBadge from '@/src/components/vendeur/OrderStatusBadge';
 import ChannelBadge from '@/src/components/vendeur/ChannelBadge';
 import OrderDetailSheet from '@/src/components/vendeur/OrderDetailSheet';
@@ -287,26 +287,39 @@ const CommandesPage = () => {
       )}
 
       {isLoading ? (
-        <div className="border border-cockpit-outline-variant/40 rounded-xl overflow-x-auto">
-          <table className="w-full text-sm min-w-[880px]">
-            <thead>
-              <tr className="bg-cockpit-surface-low border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
-                <th className="w-10 px-3 py-3" />
-                <th className="px-3 py-3">Commande</th>
-                <th className="px-3 py-3">Client</th>
-                <th className="px-3 py-3">Date</th>
-                <th className="px-3 py-3">Livraison</th>
-                <th className="px-3 py-3">Articles</th>
-                <th className="px-3 py-3">Statut</th>
-                <th className="px-3 py-3 text-right">Total</th>
-                <th className="px-3 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-cockpit-outline-variant/20">
-              <SkeletonTableRows rows={6} columns={9} hasThumbnail={false} />
-            </tbody>
-          </table>
-        </div>
+        <>
+          {/* Mobile skeleton — card list */}
+          <div className="sm:hidden space-y-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-4 space-y-2">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-3 w-32" />
+                <Skeleton className="h-3 w-full" />
+              </div>
+            ))}
+          </div>
+          {/* Desktop skeleton — table */}
+          <div className="hidden sm:block border border-cockpit-outline-variant/40 rounded-xl overflow-x-auto">
+            <table className="w-full text-sm min-w-[880px]">
+              <thead>
+                <tr className="bg-cockpit-surface-low border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
+                  <th className="w-10 px-3 py-3" />
+                  <th className="px-3 py-3">Commande</th>
+                  <th className="px-3 py-3">Client</th>
+                  <th className="px-3 py-3">Date</th>
+                  <th className="px-3 py-3">Livraison</th>
+                  <th className="px-3 py-3">Articles</th>
+                  <th className="px-3 py-3">Statut</th>
+                  <th className="px-3 py-3 text-right">Total</th>
+                  <th className="px-3 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-cockpit-outline-variant/20">
+                <SkeletonTableRows rows={6} columns={9} hasThumbnail={false} />
+              </tbody>
+            </table>
+          </div>
+        </>
       ) : orders.length === 0 ? (
         <div className="border border-dashed border-cockpit-outline-variant/40 rounded-xl py-16 text-center">
           <ShoppingBag className="w-10 h-10 text-cockpit-on-surface-variant mx-auto mb-3" />
@@ -334,77 +347,120 @@ const CommandesPage = () => {
           )}
         </div>
       ) : (
-        <div className="border border-cockpit-outline-variant/40 rounded-xl overflow-x-auto">
-          <table className="w-full text-sm min-w-[880px]">
-            <thead>
-              <tr className="bg-cockpit-surface-low border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
-                <th className="w-10 px-3 py-3">
-                  <input ref={selectAllRef} type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAll} className="w-4 h-4 accent-cockpit-primary-container" />
-                </th>
-                <th className="px-3 py-3">Commande</th>
-                <th className="px-3 py-3">Client</th>
-                <th className="px-3 py-3">Date</th>
-                <th className="px-3 py-3">Livraison</th>
-                <th className="px-3 py-3">Articles</th>
-                <th className="px-3 py-3">Statut</th>
-                <th className="px-3 py-3 text-right">Total</th>
-                <th className="px-3 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-cockpit-outline-variant/20">
-              {orders.map((order) => (
-                <tr key={order.pkId} className="hover:bg-cockpit-surface-low transition-colors">
-                  <td className="px-3 py-3">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(order.pkId)}
-                      onChange={() => toggleOne(order.pkId)}
-                      className="w-4 h-4 accent-cockpit-primary-container"
-                    />
-                  </td>
-                  <td className="px-3 py-3 whitespace-nowrap">
-                    <p className="font-medium text-cockpit-on-surface">#{order.order_number}</p>
-                    {order.channel === 'POS' && (
-                      <div className="mt-1">
-                        <ChannelBadge channel={order.channel} />
+        <>
+          {/* Mobile — card list */}
+          <div className="sm:hidden space-y-3">
+            {orders.map((order) => (
+              <div key={order.pkId} className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-4">
+                <div className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(order.pkId)}
+                    onChange={() => toggleOne(order.pkId)}
+                    className="w-4 h-4 accent-cockpit-primary-container shrink-0 mt-0.5"
+                  />
+                  <button type="button" onClick={() => openOrder(order)} className="flex-1 min-w-0 text-left">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-medium text-cockpit-on-surface">#{order.order_number}</p>
+                        <p className="text-cockpit-on-surface-variant text-sm truncate">{order.customer_name}</p>
+                        <p className="text-xs text-cockpit-on-surface-variant">{order.customer_phone}</p>
                       </div>
-                    )}
-                  </td>
-                  <td className="px-3 py-3">
-                    <p className="text-cockpit-on-surface truncate max-w-[160px]">{order.customer_name}</p>
-                    <p className="text-xs text-cockpit-on-surface-variant">{order.customer_phone}</p>
-                  </td>
-                  <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{formatDate(order.created_at)}</td>
-                  <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
-                    {order.shipping_quartier ? `${order.shipping_quartier}, ` : ''}{order.shipping_city}
-                  </td>
-                  <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
-                    {order.items.length} article{order.items.length > 1 ? 's' : ''}
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <p className="font-cockpit-body text-base font-bold text-cockpit-primary-container shrink-0">
+                        {Number(order.vendor_total).toLocaleString('fr-FR')} FCFA
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap mt-2">
                       {distinctItemStatuses(order).map(({ status: s, label }) => (
                         <OrderStatusBadge key={s} status={s} label={label} />
                       ))}
+                      {order.channel === 'POS' && <ChannelBadge channel={order.channel} />}
                     </div>
-                  </td>
-                  <td className="px-3 py-3 text-right font-semibold text-cockpit-on-surface whitespace-nowrap">
-                    {Number(order.vendor_total).toLocaleString('fr-FR')} FCFA
-                  </td>
-                  <td className="px-3 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => openOrder(order)}
-                      className="shrink-0 text-sm font-semibold text-cockpit-primary-container hover:underline whitespace-nowrap"
-                    >
-                      Voir
-                    </button>
-                  </td>
+                    <div className="flex items-center justify-between text-xs text-cockpit-on-surface-variant pt-2 mt-2 border-t border-cockpit-outline-variant/20">
+                      <span>{formatDate(order.created_at)} • {order.items.length} article{order.items.length > 1 ? 's' : ''}</span>
+                      <span className="truncate max-w-[45%] text-right">
+                        {order.shipping_quartier ? `${order.shipping_quartier}, ` : ''}{order.shipping_city}
+                      </span>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop — data table */}
+          <div className="hidden sm:block border border-cockpit-outline-variant/40 rounded-xl overflow-x-auto">
+            <table className="w-full text-sm min-w-[880px]">
+              <thead>
+                <tr className="bg-cockpit-surface-low border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
+                  <th className="w-10 px-3 py-3">
+                    <input ref={selectAllRef} type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAll} className="w-4 h-4 accent-cockpit-primary-container" />
+                  </th>
+                  <th className="px-3 py-3">Commande</th>
+                  <th className="px-3 py-3">Client</th>
+                  <th className="px-3 py-3">Date</th>
+                  <th className="px-3 py-3">Livraison</th>
+                  <th className="px-3 py-3">Articles</th>
+                  <th className="px-3 py-3">Statut</th>
+                  <th className="px-3 py-3 text-right">Total</th>
+                  <th className="px-3 py-3 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-cockpit-outline-variant/20">
+                {orders.map((order) => (
+                  <tr key={order.pkId} className="hover:bg-cockpit-surface-low transition-colors">
+                    <td className="px-3 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(order.pkId)}
+                        onChange={() => toggleOne(order.pkId)}
+                        className="w-4 h-4 accent-cockpit-primary-container"
+                      />
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <p className="font-medium text-cockpit-on-surface">#{order.order_number}</p>
+                      {order.channel === 'POS' && (
+                        <div className="mt-1">
+                          <ChannelBadge channel={order.channel} />
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <p className="text-cockpit-on-surface truncate max-w-[160px]">{order.customer_name}</p>
+                      <p className="text-xs text-cockpit-on-surface-variant">{order.customer_phone}</p>
+                    </td>
+                    <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{formatDate(order.created_at)}</td>
+                    <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
+                      {order.shipping_quartier ? `${order.shipping_quartier}, ` : ''}{order.shipping_city}
+                    </td>
+                    <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
+                      {order.items.length} article{order.items.length > 1 ? 's' : ''}
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {distinctItemStatuses(order).map(({ status: s, label }) => (
+                          <OrderStatusBadge key={s} status={s} label={label} />
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 text-right font-semibold text-cockpit-on-surface whitespace-nowrap">
+                      {Number(order.vendor_total).toLocaleString('fr-FR')} FCFA
+                    </td>
+                    <td className="px-3 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => openOrder(order)}
+                        className="shrink-0 text-sm font-semibold text-cockpit-primary-container hover:underline whitespace-nowrap"
+                      >
+                        Voir
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {totalPages > 1 && (

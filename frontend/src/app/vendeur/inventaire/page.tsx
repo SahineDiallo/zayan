@@ -226,23 +226,38 @@ const InventairePage = () => {
       </div>
 
       {isLoading ? (
-        <div className="border border-cockpit-outline-variant/40 rounded-xl overflow-x-auto">
-          <table className="w-full text-sm min-w-[760px]">
-            <thead>
-              <tr className="border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
-                <th className="px-3 py-3">Produit</th>
-                <th className="px-3 py-3">Emplacement</th>
-                <th className="px-3 py-3">Stock</th>
-                <th className="px-3 py-3">Ventes moy./mois</th>
-                <th className="px-3 py-3">Stock restant (mois)</th>
-                <th className="px-3 py-3">Valeur</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-cockpit-outline-variant/20">
-              <SkeletonTableRows rows={6} columns={6} hasCheckbox={false} hasTrailingAction={false} />
-            </tbody>
-          </table>
-        </div>
+        <>
+          {/* Mobile skeleton — card list */}
+          <div className="sm:hidden space-y-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-4 flex items-center gap-3">
+                <Skeleton className="w-11 h-11 rounded-xl shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+              </div>
+            ))}
+          </div>
+          {/* Desktop skeleton — table */}
+          <div className="hidden sm:block border border-cockpit-outline-variant/40 rounded-xl overflow-x-auto">
+            <table className="w-full text-sm min-w-[760px]">
+              <thead>
+                <tr className="border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
+                  <th className="px-3 py-3">Produit</th>
+                  <th className="px-3 py-3">Emplacement</th>
+                  <th className="px-3 py-3">Stock</th>
+                  <th className="px-3 py-3">Ventes moy./mois</th>
+                  <th className="px-3 py-3">Stock restant (mois)</th>
+                  <th className="px-3 py-3">Valeur</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-cockpit-outline-variant/20">
+                <SkeletonTableRows rows={6} columns={6} hasCheckbox={false} hasTrailingAction={false} />
+              </tbody>
+            </table>
+          </div>
+        </>
       ) : rows.length === 0 ? (
         <div className="border border-dashed border-cockpit-outline-variant/40 rounded-xl py-16 text-center">
           <Boxes className="w-10 h-10 text-cockpit-on-surface-variant mx-auto mb-3" />
@@ -270,50 +285,97 @@ const InventairePage = () => {
           )}
         </div>
       ) : (
-        <div className="border border-cockpit-outline-variant/40 rounded-xl overflow-x-auto">
-          <table className="w-full text-sm min-w-[760px]">
-            <thead>
-              <tr className="border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
-                <th className="px-3 py-3">Produit</th>
-                <th className="px-3 py-3">Emplacement</th>
-                <th className="px-3 py-3">Stock</th>
-                <th className="px-3 py-3">Ventes moy./mois</th>
-                <th className="px-3 py-3">Stock restant (mois)</th>
-                <th className="px-3 py-3">Valeur</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-cockpit-outline-variant/20">
-              {rows.map((row) => (
-                <tr key={row.pkId} className="hover:bg-cockpit-surface-low transition-colors">
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative w-11 h-11 shrink-0 rounded-xl overflow-hidden bg-cockpit-surface-low">
-                        {hasRealImage(row.product_image) && (
-                          <Image src={row.product_image} alt={row.product_name} fill sizes="44px" className="object-cover" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-medium text-cockpit-on-surface truncate max-w-[240px]">{row.product_name}</p>
-                        <p className="text-xs text-cockpit-on-surface-variant truncate max-w-[240px]">
-                          {[row.sku, row.variant_details].filter(Boolean).join(' · ') || '—'}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{row.location || '—'}</td>
-                  <td className={`px-3 py-3 font-medium whitespace-nowrap ${STOCK_STATUS_CLASSES[row.stock_status]}`}>
+        <>
+          {/* Mobile — card list */}
+          <div className="sm:hidden space-y-3">
+            {rows.map((row) => (
+              <div key={row.pkId} className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-4">
+                <div className="flex items-center gap-3">
+                  <div className="relative w-11 h-11 shrink-0 rounded-xl overflow-hidden bg-cockpit-surface-low">
+                    {hasRealImage(row.product_image) && (
+                      <Image src={row.product_image} alt={row.product_name} fill sizes="44px" className="object-cover" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-cockpit-on-surface truncate">{row.product_name}</p>
+                    <p className="text-xs text-cockpit-on-surface-variant truncate">
+                      {[row.sku, row.variant_details].filter(Boolean).join(' · ') || '—'}
+                    </p>
+                  </div>
+                  <p className={`font-semibold shrink-0 ${STOCK_STATUS_CLASSES[row.stock_status]}`}>
                     {row.stock}
-                  </td>
-                  <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{row.avg_monthly_sales}</td>
-                  <td className={`px-3 py-3 whitespace-nowrap ${STOCK_STATUS_CLASSES[row.stock_status]}`}>
-                    {row.months_remaining === null ? '—' : row.months_remaining}
-                  </td>
-                  <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{fmtFCFA(row.stock_value)}</td>
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs pt-3 mt-3 border-t border-cockpit-outline-variant/20">
+                  <div>
+                    <p className="text-cockpit-on-surface-variant">Emplacement</p>
+                    <p className="text-cockpit-on-surface font-medium truncate">{row.location || '—'}</p>
+                  </div>
+                  <div>
+                    <p className="text-cockpit-on-surface-variant">Ventes moy./mois</p>
+                    <p className="text-cockpit-on-surface font-medium">{row.avg_monthly_sales}</p>
+                  </div>
+                  <div>
+                    <p className="text-cockpit-on-surface-variant">Stock restant (mois)</p>
+                    <p className={`font-medium ${STOCK_STATUS_CLASSES[row.stock_status]}`}>
+                      {row.months_remaining === null ? '—' : row.months_remaining}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-cockpit-on-surface-variant">Valeur</p>
+                    <p className="text-cockpit-on-surface font-medium truncate">{fmtFCFA(row.stock_value)}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop — data table */}
+          <div className="hidden sm:block border border-cockpit-outline-variant/40 rounded-xl overflow-x-auto">
+            <table className="w-full text-sm min-w-[760px]">
+              <thead>
+                <tr className="border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
+                  <th className="px-3 py-3">Produit</th>
+                  <th className="px-3 py-3">Emplacement</th>
+                  <th className="px-3 py-3">Stock</th>
+                  <th className="px-3 py-3">Ventes moy./mois</th>
+                  <th className="px-3 py-3">Stock restant (mois)</th>
+                  <th className="px-3 py-3">Valeur</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-cockpit-outline-variant/20">
+                {rows.map((row) => (
+                  <tr key={row.pkId} className="hover:bg-cockpit-surface-low transition-colors">
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="relative w-11 h-11 shrink-0 rounded-xl overflow-hidden bg-cockpit-surface-low">
+                          {hasRealImage(row.product_image) && (
+                            <Image src={row.product_image} alt={row.product_name} fill sizes="44px" className="object-cover" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-medium text-cockpit-on-surface truncate max-w-[240px]">{row.product_name}</p>
+                          <p className="text-xs text-cockpit-on-surface-variant truncate max-w-[240px]">
+                            {[row.sku, row.variant_details].filter(Boolean).join(' · ') || '—'}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{row.location || '—'}</td>
+                    <td className={`px-3 py-3 font-medium whitespace-nowrap ${STOCK_STATUS_CLASSES[row.stock_status]}`}>
+                      {row.stock}
+                    </td>
+                    <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{row.avg_monthly_sales}</td>
+                    <td className={`px-3 py-3 whitespace-nowrap ${STOCK_STATUS_CLASSES[row.stock_status]}`}>
+                      {row.months_remaining === null ? '—' : row.months_remaining}
+                    </td>
+                    <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{fmtFCFA(row.stock_value)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {totalPages > 1 && (
