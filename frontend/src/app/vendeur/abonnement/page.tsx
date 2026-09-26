@@ -54,10 +54,10 @@ interface SubState {
 }
 
 const STATUS_UI: Record<SubState['subscription_status'], { label: string; cls: string; Icon: typeof Clock }> = {
-  TRIALING: { label: 'Période d’essai', cls: 'bg-amber-100 text-amber-700', Icon: Clock },
-  ACTIVE: { label: 'Actif', cls: 'bg-[#27ae60]/10 text-[#27ae60]', Icon: CheckCircle2 },
-  PAST_DUE: { label: 'Expiré', cls: 'bg-discount/10 text-discount', Icon: ShieldAlert },
-  CANCELED: { label: 'Annulé', cls: 'bg-[#f0f0f0] text-body', Icon: ShieldAlert },
+  TRIALING: { label: 'Période d’essai', cls: 'bg-cockpit-warning-container text-cockpit-warning', Icon: Clock },
+  ACTIVE: { label: 'Actif', cls: 'bg-cockpit-success-container text-[#27ae60]', Icon: CheckCircle2 },
+  PAST_DUE: { label: 'Expiré', cls: 'bg-cockpit-error-container text-cockpit-error', Icon: ShieldAlert },
+  CANCELED: { label: 'Annulé', cls: 'bg-cockpit-surface-container text-cockpit-on-surface-variant', Icon: ShieldAlert },
 };
 
 const VendeurAbonnementPage = () => {
@@ -178,20 +178,20 @@ const VendeurAbonnementPage = () => {
   const cta = isActive ? 'Renouveler maintenant' : 'Activer mon abonnement';
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-2xl space-y-6 font-cockpit-body">
       <div>
-        <h1 className="text-xl font-bold text-foreground">Abonnement</h1>
-        <p className="mt-1 text-sm text-body">Votre offre Zayan et son renouvellement.</p>
+        <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Abonnement & Facturation</h1>
+        <p className="mt-1 text-sm text-cockpit-on-surface-variant">Votre offre Zayan et son renouvellement.</p>
       </div>
 
       {reconciling && (
-        <div className="flex items-center gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="flex items-center gap-3 rounded-lg bg-cockpit-warning-container px-4 py-3 text-sm text-cockpit-warning">
           <Loader2 className="h-4 w-4 animate-spin" />
           Confirmation de votre paiement en cours…
         </div>
       )}
       {justReturned === 'err' && !reconciling && (
-        <div className="rounded-lg bg-discount/10 px-4 py-3 text-sm text-discount">
+        <div className="rounded-lg bg-cockpit-error-container px-4 py-3 text-sm text-cockpit-error">
           Le paiement n’a pas abouti. Vous pouvez réessayer ci-dessous.
         </div>
       )}
@@ -203,11 +203,11 @@ const VendeurAbonnementPage = () => {
         </div>
       ) : s.billing === 'ONCE' ? (
         <>
-          <div className="rounded-2xl border border-[#eee] bg-white p-5">
+          <div className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-sm text-body">Offre actuelle</p>
-                <p className="text-lg font-bold text-foreground">{s.plan_name}</p>
+                <p className="text-sm text-cockpit-on-surface-variant">Offre actuelle</p>
+                <p className="text-lg font-bold text-cockpit-on-surface">{s.plan_name}</p>
               </div>
               {su && (
                 <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${su.cls}`}>
@@ -218,19 +218,19 @@ const VendeurAbonnementPage = () => {
             </div>
             <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
               <div>
-                <p className="text-body">Inscription</p>
-                <p className="font-medium text-foreground">
+                <p className="text-cockpit-on-surface-variant">Inscription</p>
+                <p className="font-medium text-cockpit-on-surface">
                   {s.commission?.inscription_paid
                     ? `Réglée le ${fmtDate(s.commission.inscription_paid_at)}`
                     : `${fmt(s.commission?.inscription_price ?? s.price_once)} FCFA — à régler`}
                 </p>
               </div>
               <div>
-                <p className="text-body">Commission Zayan</p>
-                <p className="font-medium text-foreground">{s.commission?.rate ?? 6}% par vente enregistrée</p>
+                <p className="text-cockpit-on-surface-variant">Commission Zayan</p>
+                <p className="font-medium text-cockpit-on-surface">{s.commission?.rate ?? 6}% par vente enregistrée</p>
               </div>
             </div>
-            <p className="mt-4 text-xs text-body">
+            <p className="mt-4 text-xs text-cockpit-on-surface-variant">
               Inscription unique, sans abonnement. Zayan prélève {s.commission?.rate ?? 6}% sur chaque vente&nbsp;: pour les
               commandes en ligne et paiements à la livraison, la commission est retenue automatiquement au règlement. Pour
               les ventes en caisse, elle s’accumule ici et se règle par Wave.
@@ -238,18 +238,18 @@ const VendeurAbonnementPage = () => {
           </div>
 
           {!s.commission?.inscription_paid && (
-            <div className="rounded-2xl border border-rose-brand/30 bg-rose-brand/5 p-5">
-              <p className="text-sm font-semibold text-foreground">Activer ma boutique</p>
-              <p className="mt-1 text-xs text-body">
+            <div className="rounded-2xl border border-cockpit-primary-container/30 bg-cockpit-primary-fixed/20 p-5">
+              <p className="text-sm font-semibold text-cockpit-on-surface">Activer ma boutique</p>
+              <p className="mt-1 text-xs text-cockpit-on-surface-variant">
                 Réglez l’inscription unique de {fmt(s.commission?.inscription_price ?? s.price_once)} FCFA pour rendre votre
                 boutique visible.
               </p>
-              {error && <p className="mt-3 text-sm text-discount">{error}</p>}
+              {error && <p className="mt-3 text-sm text-cockpit-error">{error}</p>}
               <button
                 type="button"
                 onClick={startPayment}
                 disabled={paying}
-                className="mt-4 inline-flex items-center gap-2 rounded-full bg-rose-brand px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-brand-dark disabled:opacity-60"
+                className="mt-4 inline-flex items-center gap-2 rounded-full bg-cockpit-primary-container px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cockpit-primary disabled:opacity-60"
               >
                 {paying && <Loader2 className="h-4 w-4 animate-spin" />}
                 Payer l’inscription
@@ -257,22 +257,22 @@ const VendeurAbonnementPage = () => {
             </div>
           )}
 
-          <div className="rounded-2xl border border-[#eee] bg-white p-5">
-            <p className="text-sm font-semibold text-foreground">Commission à régler</p>
+          <div className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-5">
+            <p className="text-sm font-semibold text-cockpit-on-surface">Commission à régler</p>
             <div className="mt-3 flex items-end gap-1.5">
-              <span className="text-3xl font-bold text-foreground">{fmt(s.commission?.owed ?? 0)}</span>
-              <span className="pb-1 text-sm text-body">FCFA</span>
+              <span className="text-3xl font-bold text-cockpit-on-surface">{fmt(s.commission?.owed ?? 0)}</span>
+              <span className="pb-1 text-sm text-cockpit-on-surface-variant">FCFA</span>
             </div>
-            <p className="mt-1 text-xs text-body">
+            <p className="mt-1 text-xs text-cockpit-on-surface-variant">
               Total des commissions sur vos ventes en caisse non encore réglées. Les commandes en ligne et à la livraison
               sont déjà déduites automatiquement.
             </p>
-            {error && !paying && <p className="mt-3 text-sm text-discount">{error}</p>}
+            {error && !paying && <p className="mt-3 text-sm text-cockpit-error">{error}</p>}
             <button
               type="button"
               onClick={startCommissionPayment}
               disabled={commPaying || !s.commission || s.commission.owed <= 0}
-              className="mt-4 inline-flex items-center gap-2 rounded-full bg-rose-brand px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-brand-dark disabled:opacity-60"
+              className="mt-4 inline-flex items-center gap-2 rounded-full bg-cockpit-primary-container px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cockpit-primary disabled:opacity-60"
             >
               {commPaying && <Loader2 className="h-4 w-4 animate-spin" />}
               Régler la commission par Wave
@@ -280,7 +280,7 @@ const VendeurAbonnementPage = () => {
           </div>
 
           {s.commission?.last_payment && (
-            <p className="text-xs text-body">
+            <p className="text-xs text-cockpit-on-surface-variant">
               Dernier règlement de commission : {fmt(s.commission.last_payment.amount)} FCFA ·{' '}
               {s.commission.last_payment.status} · {fmtDate(s.commission.last_payment.created_at)}
             </p>
@@ -289,8 +289,8 @@ const VendeurAbonnementPage = () => {
       ) : (
         <>
           {s.renewal_due && (
-            <div className="rounded-2xl border border-discount/30 bg-discount/5 p-5">
-              <p className="text-sm font-semibold text-discount">
+            <div className="rounded-2xl border border-cockpit-error/30 bg-cockpit-error-container/60 p-5">
+              <p className="text-sm font-semibold text-cockpit-error">
                 {s.in_grace
                   ? `Votre abonnement a expiré. Votre boutique reste visible jusqu’au ${fmtDate(s.grace_ends_at)} — renouvelez maintenant pour éviter toute interruption.`
                   : 'Votre abonnement a expiré et votre boutique est masquée. Renouvelez pour la réactiver immédiatement.'}
@@ -299,7 +299,7 @@ const VendeurAbonnementPage = () => {
                 type="button"
                 onClick={startPayment}
                 disabled={paying}
-                className="mt-3 inline-flex items-center gap-2 rounded-full bg-rose-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-brand-dark disabled:opacity-60"
+                className="mt-3 inline-flex items-center gap-2 rounded-full bg-cockpit-primary-container px-5 py-2.5 text-sm font-semibold text-white hover:bg-cockpit-primary disabled:opacity-60"
               >
                 {paying && <Loader2 className="h-4 w-4 animate-spin" />}
                 Renouveler en 1 clic
@@ -307,11 +307,11 @@ const VendeurAbonnementPage = () => {
             </div>
           )}
 
-          <div className="rounded-2xl border border-[#eee] bg-white p-5">
+          <div className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-sm text-body">Offre actuelle</p>
-                <p className="text-lg font-bold text-foreground">{s.plan_name}</p>
+                <p className="text-sm text-cockpit-on-surface-variant">Offre actuelle</p>
+                <p className="text-lg font-bold text-cockpit-on-surface">{s.plan_name}</p>
               </div>
               {su && (
                 <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${su.cls}`}>
@@ -323,38 +323,38 @@ const VendeurAbonnementPage = () => {
             <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
               {s.subscription_status === 'TRIALING' ? (
                 <div>
-                  <p className="text-body">Essai jusqu’au</p>
-                  <p className="font-medium text-foreground">
+                  <p className="text-cockpit-on-surface-variant">Essai jusqu’au</p>
+                  <p className="font-medium text-cockpit-on-surface">
                     {fmtDate(s.trial_ends_at)} · {s.trial_days_left} j restants
                   </p>
                 </div>
               ) : (
                 <div>
-                  <p className="text-body">Accès payé jusqu’au</p>
-                  <p className="font-medium text-foreground">{fmtDate(s.paid_until)}</p>
+                  <p className="text-cockpit-on-surface-variant">Accès payé jusqu’au</p>
+                  <p className="font-medium text-cockpit-on-surface">{fmtDate(s.paid_until)}</p>
                 </div>
               )}
               <div>
-                <p className="text-body">Tarif</p>
-                <p className="font-medium text-foreground">
+                <p className="text-cockpit-on-surface-variant">Tarif</p>
+                <p className="font-medium text-cockpit-on-surface">
                   {fmt(s.price_month)} F/mois{s.price_year ? ` · ${fmt(s.price_year)} F/an` : ''}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#eee] bg-white p-5">
-            <p className="text-sm font-semibold text-foreground">Payer mon abonnement</p>
+          <div className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-5">
+            <p className="text-sm font-semibold text-cockpit-on-surface">Payer mon abonnement</p>
 
             {annualAmount && (
-              <div className="mt-3 inline-flex rounded-full border border-[#e0e0e0] p-1 text-sm font-semibold">
+              <div className="mt-3 inline-flex rounded-full border border-cockpit-outline-variant/40 p-1 text-sm font-semibold">
                 {(['MONTH', 'YEAR'] as const).map((b) => (
                   <button
                     key={b}
                     type="button"
                     onClick={() => setBilling(b)}
                     className={`rounded-full px-4 py-1.5 transition-colors ${
-                      billing === b ? 'bg-rose-brand text-white' : 'text-body hover:text-foreground'
+                      billing === b ? 'bg-cockpit-primary-container text-white' : 'text-cockpit-on-surface-variant hover:text-cockpit-on-surface'
                     }`}
                   >
                     {b === 'MONTH' ? 'Mensuel' : 'Annuel'}
@@ -364,20 +364,20 @@ const VendeurAbonnementPage = () => {
             )}
 
             <div className="mt-4 flex items-end gap-1.5">
-              <span className="text-3xl font-bold text-foreground">{fmt(amountToPay)}</span>
-              <span className="pb-1 text-sm text-body">FCFA {billing === 'YEAR' ? '/an' : '/mois'}</span>
+              <span className="text-3xl font-bold text-cockpit-on-surface">{fmt(amountToPay)}</span>
+              <span className="pb-1 text-sm text-cockpit-on-surface-variant">FCFA {billing === 'YEAR' ? '/an' : '/mois'}</span>
             </div>
-            <p className="mt-1 text-xs text-body">
+            <p className="mt-1 text-xs text-cockpit-on-surface-variant">
               Paiement par Wave. Vous serez redirigé, puis votre accès sera prolongé automatiquement.
             </p>
 
-            {error && <p className="mt-3 text-sm text-discount">{error}</p>}
+            {error && <p className="mt-3 text-sm text-cockpit-error">{error}</p>}
 
             <button
               type="button"
               onClick={startPayment}
               disabled={paying || !amountToPay}
-              className="mt-4 inline-flex items-center gap-2 rounded-full bg-rose-brand px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-brand-dark disabled:opacity-60"
+              className="mt-4 inline-flex items-center gap-2 rounded-full bg-cockpit-primary-container px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cockpit-primary disabled:opacity-60"
             >
               {paying && <Loader2 className="h-4 w-4 animate-spin" />}
               {cta}
@@ -385,7 +385,7 @@ const VendeurAbonnementPage = () => {
           </div>
 
           {s.last_payment && (
-            <p className="text-xs text-body">
+            <p className="text-xs text-cockpit-on-surface-variant">
               Dernier paiement : {fmt(s.last_payment.amount)} FCFA · {s.last_payment.status} ·{' '}
               {fmtDate(s.last_payment.created_at)}
             </p>

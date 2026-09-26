@@ -74,42 +74,42 @@ const OrderDetailSheet = ({ order, open, onOpenChange, onChange }: OrderDetailSh
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="bg-white w-full sm:max-w-md flex flex-col p-0">
-        <SheetHeader className="p-5 border-b border-[#eee] text-left">
+      <SheetContent side="right" className="font-cockpit-body bg-cockpit-surface-lowest w-full sm:max-w-md flex flex-col p-0">
+        <SheetHeader className="p-5 border-b border-cockpit-outline-variant/30 text-left">
           <SheetTitle>Commande {order.order_number}</SheetTitle>
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-6">
           {error && (
-            <p className="text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+            <p className="text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">
               {error}
             </p>
           )}
 
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wide text-body mb-2">Client</h3>
-            <p className="text-sm text-foreground font-medium">{order.customer_name}</p>
-            <p className="text-sm text-body">{order.customer_phone}</p>
-            <p className="text-sm text-body">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-cockpit-on-surface-variant mb-2">Client</h3>
+            <p className="text-sm text-cockpit-on-surface font-medium">{order.customer_name}</p>
+            <p className="text-sm text-cockpit-on-surface-variant">{order.customer_phone}</p>
+            <p className="text-sm text-cockpit-on-surface-variant">
               {order.shipping_quartier && `${order.shipping_quartier}, `}
               {order.shipping_address}, {order.shipping_city}
             </p>
           </div>
 
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wide text-body mb-3">Vos articles</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-cockpit-on-surface-variant mb-3">Vos articles</h3>
             <div className="space-y-4">
               {order.items.map((item) => (
-                <div key={item.pkId} className="border border-[#e0e0e0] rounded-[5px] p-3">
+                <div key={item.pkId} className="border border-cockpit-outline-variant/40 rounded-lg p-3">
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground truncate">{item.product_name}</p>
-                      {item.variant_details && <p className="text-xs text-body">{item.variant_details}</p>}
-                      <p className="text-xs text-body">
+                      <p className="text-sm font-medium text-cockpit-on-surface truncate">{item.product_name}</p>
+                      {item.variant_details && <p className="text-xs text-cockpit-on-surface-variant">{item.variant_details}</p>}
+                      <p className="text-xs text-cockpit-on-surface-variant">
                         Qté {item.quantity} · {Number(item.unit_price).toLocaleString('fr-FR')} FCFA / unité
                       </p>
                     </div>
-                    <span className="text-sm font-semibold text-foreground shrink-0">
+                    <span className="text-sm font-semibold text-cockpit-on-surface shrink-0">
                       {Number(item.line_total).toLocaleString('fr-FR')} FCFA
                     </span>
                   </div>
@@ -128,38 +128,38 @@ const OrderDetailSheet = ({ order, open, onOpenChange, onChange }: OrderDetailSh
           </div>
         </div>
 
-        <div className="p-5 border-t border-[#eee] space-y-3">
+        <div className="p-5 border-t border-cockpit-outline-variant/30 space-y-3">
           {notice && (
-            <p className="text-sm text-[#127a55] bg-[#1baf7a]/10 border border-[#1baf7a]/30 rounded-[3px] px-3 py-2">
+            <p className="text-sm text-cockpit-success bg-cockpit-success-container border border-cockpit-success/30 rounded-lg px-3 py-2">
               {notice}
             </p>
           )}
           <div className="flex items-center justify-between">
-            <span className="text-sm text-body">Votre total</span>
-            <span className="text-lg font-semibold text-foreground">
+            <span className="text-sm text-cockpit-on-surface-variant">Votre total</span>
+            <span className="text-lg font-semibold text-cockpit-on-surface">
               {Number(order.vendor_total).toLocaleString('fr-FR')} FCFA
             </span>
           </div>
 
           {canReject && !notice && (
             rejectOpen ? (
-              <div className="rounded-[5px] border border-discount/30 bg-discount/5 p-3">
+              <div className="rounded-lg border border-cockpit-error/30 bg-cockpit-error-container/60 p-3">
                 <input
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
                   placeholder="Motif du refus (facultatif)"
-                  className="mb-2 h-9 w-full rounded-md border border-[#e0e0e0] px-2.5 text-sm outline-none focus:border-discount"
+                  className="mb-2 h-9 w-full rounded-md border border-cockpit-outline-variant/40 px-2.5 text-sm outline-none focus:border-cockpit-error"
                 />
                 <div className="flex gap-2">
                   <button
                     type="button" onClick={handleReject} disabled={rejecting}
-                    className="rounded-full bg-discount px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                    className="rounded-full bg-cockpit-error px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
                   >
                     {rejecting ? 'Envoi…' : 'Confirmer le refus'}
                   </button>
                   <button
                     type="button" onClick={() => setRejectOpen(false)}
-                    className="rounded-full px-3 py-2 text-xs text-body hover:text-foreground"
+                    className="rounded-full px-3 py-2 text-xs text-cockpit-on-surface-variant hover:text-cockpit-on-surface"
                   >
                     Annuler
                   </button>
@@ -168,7 +168,7 @@ const OrderDetailSheet = ({ order, open, onOpenChange, onChange }: OrderDetailSh
             ) : (
               <button
                 type="button" onClick={() => setRejectOpen(true)}
-                className="text-sm font-semibold text-discount hover:underline"
+                className="text-sm font-semibold text-cockpit-error hover:underline"
               >
                 Refuser la commande
               </button>

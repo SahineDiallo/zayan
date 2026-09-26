@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Pencil, Trash2, X } from 'lucide-react';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { inputClass, labelClass } from '@/src/lib/formStyles';
+import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import {
   EXPENSE_CATEGORY_LABELS,
   type ExpenseCategory,
@@ -118,9 +118,9 @@ const VendorExpenseHistoryTab = ({ expenses, onChange }: VendorExpenseHistoryTab
   };
 
   return (
-    <div>
+    <div className="font-cockpit-body">
       {error && (
-        <p className="mb-3 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+        <p className="mb-3 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">
           {error}
         </p>
       )}
@@ -133,30 +133,30 @@ const VendorExpenseHistoryTab = ({ expenses, onChange }: VendorExpenseHistoryTab
               type="button"
               onClick={() => setPeriod(opt.value)}
               className={`text-xs font-semibold px-3 py-1.5 rounded-full transition-colors ${
-                period === opt.value ? 'bg-primary text-white' : 'bg-[#f0f0f0] text-body hover:bg-[#e6e6e6]'
+                period === opt.value ? 'bg-cockpit-primary-container text-white' : 'bg-cockpit-surface-container text-cockpit-on-surface-variant hover:bg-cockpit-surface-high'
               }`}
             >
               {opt.label}
             </button>
           ))}
         </div>
-        <p className="text-sm text-body">
-          Total : <span className="font-semibold text-foreground">{formatFCFA(periodTotal)}</span>
+        <p className="text-sm text-cockpit-on-surface-variant">
+          Total : <span className="font-semibold text-cockpit-on-surface">{formatFCFA(periodTotal)}</span>
         </p>
       </div>
 
       {filtered.length === 0 ? (
-        <p className="text-sm text-body">Aucune dépense sur cette période.</p>
+        <p className="text-sm text-cockpit-on-surface-variant">Aucune dépense sur cette période.</p>
       ) : (
-        <div className="border border-[#e0e0e0] rounded-[5px] divide-y divide-[#f0f0f0]">
+        <div className="border border-cockpit-outline-variant/40 rounded-lg divide-y divide-cockpit-outline-variant/20">
           {filtered.map((item) =>
             editingId === item.pkId ? (
-              <div key={item.pkId} className="p-3 space-y-3 bg-[#fafafa]">
+              <div key={item.pkId} className="p-3 space-y-3 bg-cockpit-surface-low">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className={labelClass}>Catégorie</label>
+                    <label className={cockpitLabelClass}>Catégorie</label>
                     <select
-                      className={inputClass} value={editCategory}
+                      className={cockpitInputClass} value={editCategory}
                       onChange={(e) => setEditCategory(e.target.value as ExpenseCategory)}
                     >
                       {CATEGORY_OPTIONS.map(([value, text]) => (
@@ -165,25 +165,25 @@ const VendorExpenseHistoryTab = ({ expenses, onChange }: VendorExpenseHistoryTab
                     </select>
                   </div>
                   <div>
-                    <label className={labelClass}>Montant (FCFA)</label>
+                    <label className={cockpitLabelClass}>Montant (FCFA)</label>
                     <input
                       type="number" min="0" step="1"
-                      className={inputClass} value={editAmount}
+                      className={cockpitInputClass} value={editAmount}
                       onChange={(e) => setEditAmount(e.target.value)}
                     />
                   </div>
                 </div>
                 <div>
-                  <label className={labelClass}>Description</label>
+                  <label className={cockpitLabelClass}>Description</label>
                   <input
-                    type="text" className={inputClass} value={editLabel}
+                    type="text" className={cockpitInputClass} value={editLabel}
                     onChange={(e) => setEditLabel(e.target.value)}
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Date</label>
+                  <label className={cockpitLabelClass}>Date</label>
                   <input
-                    type="date" className={inputClass} value={editDate}
+                    type="date" className={cockpitInputClass} value={editDate}
                     onChange={(e) => setEditDate(e.target.value)}
                   />
                 </div>
@@ -191,13 +191,13 @@ const VendorExpenseHistoryTab = ({ expenses, onChange }: VendorExpenseHistoryTab
                   <button
                     type="button" disabled={saving}
                     onClick={() => saveEdit(item.pkId)}
-                    className="flex-1 h-9 text-sm font-semibold text-white bg-primary rounded-[3px] hover:opacity-90 transition-opacity disabled:opacity-50"
+                    className="flex-1 h-9 text-sm font-semibold text-white bg-cockpit-primary-container rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
                   >
                     {saving ? 'Enregistrement...' : 'Enregistrer'}
                   </button>
                   <button
                     type="button" onClick={cancelEdit}
-                    className="h-9 px-4 text-sm font-medium text-body hover:text-foreground transition-colors"
+                    className="h-9 px-4 text-sm font-medium text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -206,19 +206,19 @@ const VendorExpenseHistoryTab = ({ expenses, onChange }: VendorExpenseHistoryTab
             ) : (
               <div key={item.pkId} className="p-3 flex items-center gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-foreground truncate">{item.label}</p>
-                  <p className="text-xs text-body">
+                  <p className="text-sm font-medium text-cockpit-on-surface truncate">{item.label}</p>
+                  <p className="text-xs text-cockpit-on-surface-variant">
                     {EXPENSE_CATEGORY_LABELS[item.category]} · {new Date(item.date + 'T00:00:00').toLocaleDateString('fr-FR')}
                     {item.staff_member_name && ` · ${item.staff_member_name}`}
                     {item.generated_from && ' · récurrente'}
                   </p>
                 </div>
-                <span className="text-sm font-semibold text-foreground shrink-0">{formatFCFA(item.amount)}</span>
+                <span className="text-sm font-semibold text-cockpit-on-surface shrink-0">{formatFCFA(item.amount)}</span>
                 <button
                   type="button"
                   onClick={() => startEdit(item)}
                   aria-label="Modifier"
-                  className="shrink-0 text-body hover:text-primary transition-colors"
+                  className="shrink-0 text-cockpit-on-surface-variant hover:text-cockpit-primary-container transition-colors"
                 >
                   <Pencil className="w-4 h-4" />
                 </button>
@@ -227,7 +227,7 @@ const VendorExpenseHistoryTab = ({ expenses, onChange }: VendorExpenseHistoryTab
                   onClick={() => handleDelete(item.pkId)}
                   disabled={deletingId === item.pkId}
                   aria-label="Supprimer"
-                  className="shrink-0 text-body hover:text-discount transition-colors disabled:opacity-50"
+                  className="shrink-0 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-50"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

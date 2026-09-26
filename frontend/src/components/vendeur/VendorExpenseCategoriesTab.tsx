@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { inputClass, labelClass } from '@/src/lib/formStyles';
+import { CockpitButton } from '@/src/components/cockpit/Button';
+import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import {
   EXPENSE_CATEGORY_LABELS,
   EXPENSE_RECURRENCE_LABELS,
@@ -98,67 +99,63 @@ const VendorExpenseCategoriesTab = ({ vendorId, expenses, onChange }: VendorExpe
   };
 
   return (
-    <div>
+    <div className="font-cockpit-body">
       {error && (
-        <p className="mb-3 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+        <p className="mb-3 text-sm text-cockpit-error bg-cockpit-error-container rounded-lg px-3 py-2">
           {error}
         </p>
       )}
 
       <div className="flex items-center justify-between gap-4 mb-4">
-        <h3 className="text-sm font-semibold text-foreground">Nouvelle dépense</h3>
-        <button
-          type="button"
-          onClick={() => setShowForm((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
-        >
+        <h3 className="text-sm font-bold text-cockpit-on-surface">Nouvelle dépense</h3>
+        <CockpitButton type="button" variant="ghost" size="sm" onClick={() => setShowForm((v) => !v)}>
           {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
           {showForm ? 'Annuler' : 'Ajouter une dépense'}
-        </button>
+        </CockpitButton>
       </div>
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="border border-[#e0e0e0] rounded-[5px] p-4 mb-5 space-y-3">
+        <form onSubmit={handleSubmit} className="rounded-lg border border-cockpit-outline-variant/40 p-4 mb-5 space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={labelClass}>Catégorie</label>
-              <select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)}>
+              <label className={cockpitLabelClass}>Catégorie</label>
+              <select className={cockpitInputClass} value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)}>
                 {CATEGORY_OPTIONS.map(([value, text]) => (
                   <option key={value} value={value}>{text}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className={labelClass}>Montant (FCFA)</label>
+              <label className={cockpitLabelClass}>Montant (FCFA)</label>
               <input
                 type="number" min="0" step="1" required
-                className={inputClass} value={amount}
+                className={cockpitInputClass} value={amount}
                 onChange={(e) => setAmount(e.target.value)}
               />
             </div>
           </div>
 
           <div>
-            <label className={labelClass}>Description</label>
+            <label className={cockpitLabelClass}>Description</label>
             <input
               type="text" required placeholder="Ex: Loyer boutique, Salaire Fatou"
-              className={inputClass} value={label}
+              className={cockpitInputClass} value={label}
               onChange={(e) => setLabel(e.target.value)}
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={labelClass}>Date</label>
+              <label className={cockpitLabelClass}>Date</label>
               <input
                 type="date" required
-                className={inputClass} value={date}
+                className={cockpitInputClass} value={date}
                 onChange={(e) => setDate(e.target.value)}
               />
             </div>
             <div>
-              <label className={labelClass}>Répétition</label>
-              <select className={inputClass} value={recurrence} onChange={(e) => setRecurrence(e.target.value as ExpenseRecurrence)}>
+              <label className={cockpitLabelClass}>Répétition</label>
+              <select className={cockpitInputClass} value={recurrence} onChange={(e) => setRecurrence(e.target.value as ExpenseRecurrence)}>
                 {RECURRENCE_OPTIONS.map(([value, text]) => (
                   <option key={value} value={value}>{text}</option>
                 ))}
@@ -167,41 +164,38 @@ const VendorExpenseCategoriesTab = ({ vendorId, expenses, onChange }: VendorExpe
           </div>
 
           <div>
-            <label className={labelClass}>Note (optionnel)</label>
-            <input type="text" className={inputClass} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <label className={cockpitLabelClass}>Note (optionnel)</label>
+            <input type="text" className={cockpitInputClass} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
 
-          <button
-            type="submit" disabled={saving}
-            className="w-full h-9 text-sm font-semibold text-white bg-primary rounded-[3px] hover:opacity-90 transition-opacity disabled:opacity-50"
-          >
+          <CockpitButton type="submit" disabled={saving} className="w-full">
             {saving ? 'Ajout...' : 'Ajouter'}
-          </button>
+          </CockpitButton>
         </form>
       )}
 
-      <h3 className="text-sm font-semibold text-foreground mb-3">Dépenses récurrentes</h3>
+      <h3 className="text-sm font-bold text-cockpit-on-surface mb-3">Dépenses récurrentes</h3>
       {recurringTemplates.length === 0 ? (
-        <p className="text-sm text-body">
+        <p className="text-sm text-cockpit-on-surface-variant">
           Aucune dépense récurrente configurée. Créez-en une ci-dessus (loyer, électricité, salaires...) pour que Zayan l&apos;ajoute automatiquement chaque période.
         </p>
       ) : (
-        <div className="border border-[#e0e0e0] rounded-[5px] divide-y divide-[#f0f0f0]">
+        <div className="rounded-lg border border-cockpit-outline-variant/40 divide-y divide-cockpit-outline-variant/20">
           {recurringTemplates.map((item) => (
             <div key={item.pkId} className="p-3 flex items-center gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-foreground truncate">{item.label}</p>
-                <p className="text-xs text-body">
+                <p className="text-sm font-medium text-cockpit-on-surface truncate">{item.label}</p>
+                <p className="text-xs text-cockpit-on-surface-variant">
                   {EXPENSE_CATEGORY_LABELS[item.category]} · {EXPENSE_RECURRENCE_LABELS[item.recurrence]}
                   {item.next_due_date && ` · prochaine: ${new Date(item.next_due_date).toLocaleDateString('fr-FR')}`}
                 </p>
               </div>
-              <span className="text-sm font-semibold text-foreground shrink-0">{formatFCFA(item.amount)}</span>
+              <span className="text-sm font-semibold text-cockpit-on-surface shrink-0">{formatFCFA(item.amount)}</span>
               <button
                 type="button"
                 onClick={() => toggleActive(item)}
                 className={`shrink-0 text-xs font-semibold px-2 py-1 rounded ${
-                  item.is_active ? 'bg-primary/10 text-primary' : 'bg-[#f0f0f0] text-body'
+                  item.is_active ? 'bg-cockpit-primary-fixed/60 text-cockpit-primary' : 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
                 }`}
               >
                 {item.is_active ? 'Active' : 'Arrêtée'}
@@ -211,7 +205,7 @@ const VendorExpenseCategoriesTab = ({ vendorId, expenses, onChange }: VendorExpe
                 onClick={() => handleDelete(item.pkId)}
                 disabled={deletingId === item.pkId}
                 aria-label="Supprimer"
-                className="shrink-0 text-body hover:text-discount transition-colors disabled:opacity-50"
+                className="shrink-0 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-50"
               >
                 <Trash2 className="w-4 h-4" />
               </button>

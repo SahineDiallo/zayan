@@ -8,6 +8,9 @@ import VendorExpenseHistoryTab from '@/src/components/vendeur/VendorExpenseHisto
 import VendorExpenseSalariesTab from '@/src/components/vendeur/VendorExpenseSalariesTab';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import { Skeleton } from '@/src/components/ui/skeleton';
+import { CockpitCard } from '@/src/components/cockpit/Card';
+import { CockpitBadge } from '@/src/components/cockpit/Badge';
+import { CockpitTabs } from '@/src/components/cockpit/Tabs';
 
 type Tab = 'categories' | 'history' | 'salaries';
 
@@ -32,55 +35,40 @@ const VendeurDepensesPage = () => {
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between gap-4 mb-6">
-        <h2 className="text-lg font-bold text-foreground">Dépenses</h2>
+    <div className="font-cockpit-body max-w-5xl">
+      <div className="flex items-center justify-between gap-4 mb-1">
+        <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Dépenses & Charges</h1>
       </div>
 
-      <p className="text-sm text-body mb-6">
+      <p className="text-sm text-cockpit-on-surface-variant mb-6">
         Suivez le loyer, les charges, les salaires et tous les frais de votre boutique — configurez ceux qui se répètent une seule fois, Zayan les ajoute automatiquement chaque période.
       </p>
 
-      <div className="border border-[#e0e0e0] rounded-[5px] p-5 mb-6">
+      <CockpitCard className="mb-6">
         {summaryLoading ? (
           <Skeleton className="h-8 w-40" />
         ) : (
           <>
-            <p className="text-xs text-body mb-1">Total ce mois-ci</p>
-            <p className="text-2xl font-bold text-foreground">
+            <p className="text-xs font-bold uppercase tracking-wide text-cockpit-on-surface-variant/80 mb-1">Total ce mois-ci</p>
+            <p className="font-cockpit-display text-3xl font-semibold text-cockpit-on-surface">
               {Math.round(Number(summary?.month_total ?? 0)).toLocaleString('fr-FR')} FCFA
             </p>
             {summary && summary.by_category.length > 0 && (
               <div className="flex flex-wrap gap-2 mt-3">
                 {summary.by_category.map((c) => (
-                  <span key={c.category} className="text-xs text-body bg-[#f8f8f8] border border-[#e0e0e0] rounded-full px-2.5 py-1">
+                  <CockpitBadge key={c.category} tone="neutral" className="rounded-full">
                     {EXPENSE_CATEGORY_LABELS[c.category]}: {Math.round(Number(c.total)).toLocaleString('fr-FR')} FCFA
-                  </span>
+                  </CockpitBadge>
                 ))}
               </div>
             )}
           </>
         )}
-      </div>
+      </CockpitCard>
 
-      <div className="flex gap-1 border-b border-[#e0e0e0] mb-5">
-        {TABS.map((t) => (
-          <button
-            key={t.value}
-            type="button"
-            onClick={() => setTab(t.value)}
-            className={`px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors ${
-              tab === t.value
-                ? 'border-primary text-primary'
-                : 'border-transparent text-body hover:text-foreground'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <CockpitTabs tabs={TABS} value={tab} onChange={setTab} className="mb-5" />
 
-      <div className="border border-[#e0e0e0] rounded-[5px] p-5">
+      <CockpitCard>
         {isLoading ? (
           <div className="space-y-4">
             {Array.from({ length: 3 }).map((_, i) => (
@@ -100,7 +88,7 @@ const VendeurDepensesPage = () => {
         ) : (
           <VendorExpenseHistoryTab expenses={expenses} onChange={handleChange} />
         )}
-      </div>
+      </CockpitCard>
     </div>
   );
 };

@@ -9,7 +9,7 @@ import { useVendorProducts, useVendorProductCategories } from '@/src/hooks/useVe
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { hasRealImage } from '@/src/lib/utils';
-import { inputClass, labelClass } from '@/src/lib/formStyles';
+import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import Select from '@/src/components/ui/select';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
@@ -51,19 +51,19 @@ interface TicketLinesProps {
 }
 
 const TicketLines = ({ ticket, onUpdateQuantity, onRemove }: TicketLinesProps) => (
-  <div className="divide-y divide-[#f0f0f0]">
+  <div className="divide-y divide-cockpit-outline-variant/20">
     {ticket.map((l) => (
       <div key={l.key} className="py-2.5">
         <div className="flex items-start justify-between gap-2 mb-1.5">
-          <p className="text-sm text-foreground min-w-0 truncate">
+          <p className="text-sm text-cockpit-on-surface min-w-0 truncate">
             {l.productName}
-            {l.variantLabel && <span className="text-body"> ({l.variantLabel})</span>}
+            {l.variantLabel && <span className="text-cockpit-on-surface-variant"> ({l.variantLabel})</span>}
           </p>
           <button
             type="button"
             onClick={() => onRemove(l.key)}
             aria-label="Retirer"
-            className="shrink-0 text-body hover:text-discount transition-colors"
+            className="shrink-0 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -73,7 +73,7 @@ const TicketLines = ({ ticket, onUpdateQuantity, onRemove }: TicketLinesProps) =
             <button
               type="button"
               onClick={() => onUpdateQuantity(l.key, -1)}
-              className="w-6 h-6 flex items-center justify-center rounded border border-[#e0e0e0] hover:border-primary transition-colors"
+              className="w-6 h-6 flex items-center justify-center rounded border border-cockpit-outline-variant/40 hover:border-cockpit-primary-container transition-colors"
             >
               <Minus className="w-3 h-3" />
             </button>
@@ -82,12 +82,12 @@ const TicketLines = ({ ticket, onUpdateQuantity, onRemove }: TicketLinesProps) =
               type="button"
               onClick={() => onUpdateQuantity(l.key, 1)}
               disabled={l.quantity >= l.stock}
-              className="w-6 h-6 flex items-center justify-center rounded border border-[#e0e0e0] hover:border-primary transition-colors disabled:opacity-40"
+              className="w-6 h-6 flex items-center justify-center rounded border border-cockpit-outline-variant/40 hover:border-cockpit-primary-container transition-colors disabled:opacity-40"
             >
               <Plus className="w-3 h-3" />
             </button>
           </div>
-          <span className="text-sm font-semibold text-foreground">{formatFCFA(l.unitPrice * l.quantity)}</span>
+          <span className="text-sm font-semibold text-cockpit-on-surface">{formatFCFA(l.unitPrice * l.quantity)}</span>
         </div>
       </div>
     ))}
@@ -295,49 +295,49 @@ const CaissePage = () => {
 
   if (step === 'payment') {
     return (
-      <div className="max-w-lg mx-auto">
+      <div className="max-w-lg mx-auto font-cockpit-body">
         <button
           type="button"
           onClick={() => setStep('building')}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-body hover:text-foreground transition-colors mb-4"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors mb-4"
         >
           <ArrowLeft className="w-4 h-4" />
           Retour au ticket
         </button>
-        <h2 className="text-lg font-bold text-foreground mb-4">Paiement</h2>
+        <h1 className="font-cockpit-display text-xl font-bold text-cockpit-on-surface mb-4">Paiement</h1>
 
         {error && (
-          <p className="mb-4 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+          <p className="mb-4 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">
             {error}
           </p>
         )}
 
-        <div className="border border-[#e0e0e0] rounded-[5px] divide-y divide-[#f0f0f0] mb-4">
+        <div className="border border-cockpit-outline-variant/40 rounded-xl divide-y divide-cockpit-outline-variant/20 mb-4">
           {ticket.map((l) => (
             <div key={l.key} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
-              <span className="text-foreground truncate">
+              <span className="text-cockpit-on-surface truncate">
                 {l.quantity} × {l.productName}
-                {l.variantLabel && <span className="text-body"> ({l.variantLabel})</span>}
+                {l.variantLabel && <span className="text-cockpit-on-surface-variant"> ({l.variantLabel})</span>}
               </span>
-              <span className="shrink-0 font-medium text-foreground">{formatFCFA(l.unitPrice * l.quantity)}</span>
+              <span className="shrink-0 font-medium text-cockpit-on-surface">{formatFCFA(l.unitPrice * l.quantity)}</span>
             </div>
           ))}
         </div>
 
         <div className="flex items-center justify-between px-1 mb-6">
-          <span className="text-base font-semibold text-foreground">Total à payer</span>
-          <span className="text-2xl font-bold text-foreground">{formatFCFA(total)}</span>
+          <span className="text-base font-semibold text-cockpit-on-surface">Total à payer</span>
+          <span className="text-2xl font-bold text-cockpit-on-surface">{formatFCFA(total)}</span>
         </div>
 
-        <label className={labelClass}>Mode de paiement</label>
+        <label className={cockpitLabelClass}>Mode de paiement</label>
         <div className="flex gap-2 mb-4">
           {PAYMENT_METHOD_OPTIONS.map((opt) => (
             <button
               key={opt.value}
               type="button"
               onClick={() => setPaymentMethod(opt.value)}
-              className={`flex-1 px-3 py-2 text-sm font-semibold rounded-[3px] border transition-colors ${
-                paymentMethod === opt.value ? 'bg-primary text-white border-primary' : 'border-[#e0e0e0] text-foreground hover:border-primary'
+              className={`flex-1 px-3 py-2 text-sm font-semibold rounded-lg border transition-colors ${
+                paymentMethod === opt.value ? 'bg-cockpit-primary-container text-white border-cockpit-primary-container' : 'border-cockpit-outline-variant/40 text-cockpit-on-surface hover:border-cockpit-primary-container'
               }`}
             >
               {opt.label}
@@ -347,12 +347,12 @@ const CaissePage = () => {
 
         {paymentMethod === 'CASH' && (
           <>
-            <label className={labelClass}>Montant reçu (espèces)</label>
+            <label className={cockpitLabelClass}>Montant reçu (espèces)</label>
             <div className="flex flex-wrap gap-2 mb-2.5">
               <button
                 type="button"
                 onClick={() => setCashReceived(String(total))}
-                className="px-3 py-1.5 text-sm font-semibold rounded-[3px] border border-primary text-primary hover:bg-primary hover:text-white transition-colors"
+                className="px-3 py-1.5 text-sm font-semibold rounded-lg border border-cockpit-primary-container text-cockpit-primary-container hover:bg-cockpit-primary-container hover:text-cockpit-on-primary transition-colors"
               >
                 Montant exact
               </button>
@@ -361,7 +361,7 @@ const CaissePage = () => {
                   key={amount}
                   type="button"
                   onClick={() => setCashReceived(String(cashReceivedNum + amount))}
-                  className="px-3 py-1.5 text-sm font-semibold rounded-[3px] border border-[#e0e0e0] text-foreground hover:border-primary transition-colors"
+                  className="px-3 py-1.5 text-sm font-semibold rounded-lg border border-cockpit-outline-variant/40 text-cockpit-on-surface hover:border-cockpit-primary-container transition-colors"
                 >
                   +{amount.toLocaleString('fr-FR')}
                 </button>
@@ -370,7 +370,7 @@ const CaissePage = () => {
                 type="button"
                 onClick={() => setCashReceived('')}
                 aria-label="Effacer"
-                className="px-2.5 py-1.5 text-sm rounded-[3px] border border-[#e0e0e0] text-body hover:text-discount hover:border-discount transition-colors"
+                className="px-2.5 py-1.5 text-sm rounded-lg border border-cockpit-outline-variant/40 text-cockpit-on-surface-variant hover:text-cockpit-error hover:border-cockpit-error transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -381,15 +381,15 @@ const CaissePage = () => {
               value={cashReceived}
               onChange={(e) => setCashReceived(e.target.value)}
               placeholder="0"
-              className={`${inputClass} mb-4 text-lg font-semibold`}
+              className={`${cockpitInputClass} mb-4 text-lg font-semibold`}
             />
 
             {cashReceivedNum > 0 && (
-              <div className={`flex items-center justify-between px-3 py-2.5 rounded-[3px] mb-4 ${change >= 0 ? 'bg-[#e6f7e6]' : 'bg-discount/10'}`}>
-                <span className={`text-sm font-medium ${change >= 0 ? 'text-[#2a7a25]' : 'text-discount'}`}>
+              <div className={`flex items-center justify-between px-3 py-2.5 rounded-lg mb-4 ${change >= 0 ? 'bg-cockpit-success-container' : 'bg-cockpit-error-container'}`}>
+                <span className={`text-sm font-medium ${change >= 0 ? 'text-cockpit-success' : 'text-cockpit-error'}`}>
                   {change >= 0 ? 'Monnaie à rendre' : 'Montant insuffisant'}
                 </span>
-                <span className={`text-base font-bold ${change >= 0 ? 'text-[#2a7a25]' : 'text-discount'}`}>
+                <span className={`text-base font-bold ${change >= 0 ? 'text-cockpit-success' : 'text-cockpit-error'}`}>
                   {formatFCFA(Math.abs(change))}
                 </span>
               </div>
@@ -401,7 +401,7 @@ const CaissePage = () => {
           <button
             type="button"
             onClick={() => setShowCustomerFields(true)}
-            className="text-sm font-semibold text-primary hover:underline mb-6"
+            className="text-sm font-semibold text-cockpit-primary-container hover:underline mb-6"
           >
             + Ajouter les infos client (optionnel)
           </button>
@@ -412,14 +412,14 @@ const CaissePage = () => {
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
               placeholder="Nom du client"
-              className={`${inputClass} sm:flex-1`}
+              className={`${cockpitInputClass} sm:flex-1`}
             />
             <input
               type="tel"
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
               placeholder="Téléphone"
-              className={`${inputClass} sm:flex-1`}
+              className={`${cockpitInputClass} sm:flex-1`}
             />
           </div>
         )}
@@ -428,7 +428,7 @@ const CaissePage = () => {
           type="button"
           onClick={handleConfirmSale}
           disabled={submitting || (paymentMethod === 'CASH' && cashReceivedNum < total)}
-          className="w-full bg-primary hover:bg-primary-dark transition-colors text-white text-base font-semibold py-3.5 rounded-[5px] disabled:opacity-50"
+          className="w-full bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-base font-semibold py-3.5 rounded-xl disabled:opacity-50"
         >
           {submitting ? 'Enregistrement...' : 'Confirmer la vente'}
         </button>
@@ -438,54 +438,54 @@ const CaissePage = () => {
 
   if (step === 'success' && lastOrder) {
     return (
-      <div className="max-w-lg mx-auto">
+      <div className="max-w-lg mx-auto font-cockpit-body">
         <div className="text-center mb-6">
-          <div className="w-14 h-14 rounded-full bg-[#e6f7e6] flex items-center justify-center mx-auto mb-3">
-            <span className="text-2xl text-[#2a7a25]">✓</span>
+          <div className="w-14 h-14 rounded-full bg-cockpit-success-container flex items-center justify-center mx-auto mb-3">
+            <span className="text-2xl text-cockpit-success">✓</span>
           </div>
-          <h2 className="text-lg font-bold text-foreground">Vente enregistrée</h2>
-          <p className="text-sm text-body">Commande {lastOrder.order_number}</p>
+          <h1 className="font-cockpit-display text-xl font-bold text-cockpit-on-surface">Vente enregistrée</h1>
+          <p className="text-sm text-cockpit-on-surface-variant">Commande {lastOrder.order_number}</p>
         </div>
 
         {warnings.length > 0 && (
-          <p className="mb-4 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+          <p className="mb-4 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">
             {warnings.join(' · ')}
           </p>
         )}
 
-        <div className="border border-[#e0e0e0] rounded-[5px] p-5 mb-6">
-          <p className="text-center font-bold text-foreground mb-1">{vendor.name}</p>
-          <p className="text-center text-xs text-body mb-4">
+        <div className="border border-cockpit-outline-variant/40 rounded-xl p-5 mb-6">
+          <p className="text-center font-bold text-cockpit-on-surface mb-1">{vendor.name}</p>
+          <p className="text-center text-xs text-cockpit-on-surface-variant mb-4">
             {new Date(lastOrder.created_at).toLocaleString('fr-FR')}
           </p>
-          <p className="text-xs text-body mb-3">Commande {lastOrder.order_number}</p>
-          <div className="divide-y divide-[#f0f0f0] mb-3">
+          <p className="text-xs text-cockpit-on-surface-variant mb-3">Commande {lastOrder.order_number}</p>
+          <div className="divide-y divide-cockpit-outline-variant/20 mb-3">
             {lastOrder.items.map((item) => (
               <div key={item.pkId} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="text-foreground">
+                <span className="text-cockpit-on-surface">
                   {item.quantity} × {item.product_name}
-                  {item.variant_details && <span className="text-body"> ({item.variant_details})</span>}
+                  {item.variant_details && <span className="text-cockpit-on-surface-variant"> ({item.variant_details})</span>}
                 </span>
-                <span className="shrink-0 font-medium text-foreground">{formatFCFA(Number(item.line_total))}</span>
+                <span className="shrink-0 font-medium text-cockpit-on-surface">{formatFCFA(Number(item.line_total))}</span>
               </div>
             ))}
           </div>
-          <div className="flex items-center justify-between pt-2 border-t border-[#e0e0e0]">
-            <span className="font-semibold text-foreground">Total</span>
-            <span className="font-bold text-foreground">{formatFCFA(Number(lastOrder.vendor_total))}</span>
+          <div className="flex items-center justify-between pt-2 border-t border-cockpit-outline-variant/40">
+            <span className="font-semibold text-cockpit-on-surface">Total</span>
+            <span className="font-bold text-cockpit-on-surface">{formatFCFA(Number(lastOrder.vendor_total))}</span>
           </div>
-          <p className="text-center text-xs text-body mt-4">Merci de votre achat !</p>
+          <p className="text-center text-xs text-cockpit-on-surface-variant mt-4">Merci de votre achat !</p>
         </div>
 
         {receiptSentMsg && (
-          <p className="mb-3 text-sm text-center text-body">{receiptSentMsg}</p>
+          <p className="mb-3 text-sm text-center text-cockpit-on-surface-variant">{receiptSentMsg}</p>
         )}
 
         <div className="flex flex-col sm:flex-row gap-2">
           <button
             type="button"
             onClick={handlePrintReceipt}
-            className="flex-1 border border-[#e0e0e0] hover:border-primary transition-colors text-foreground text-sm font-semibold py-3 rounded-[5px]"
+            className="flex-1 border border-cockpit-outline-variant/40 hover:border-cockpit-primary-container transition-colors text-cockpit-on-surface text-sm font-semibold py-3 rounded-xl"
           >
             Imprimer le reçu
           </button>
@@ -494,14 +494,14 @@ const CaissePage = () => {
             onClick={handleSendReceiptWhatsApp}
             disabled={!lastOrder.customer_phone || sendingReceipt}
             title={!lastOrder.customer_phone ? "Aucun numéro client enregistré pour cette vente" : undefined}
-            className="flex-1 border border-[#e0e0e0] hover:border-primary transition-colors text-foreground text-sm font-semibold py-3 rounded-[5px] disabled:opacity-50 disabled:hover:border-[#e0e0e0]"
+            className="flex-1 border border-cockpit-outline-variant/40 hover:border-cockpit-primary-container transition-colors text-cockpit-on-surface text-sm font-semibold py-3 rounded-xl disabled:opacity-50 disabled:hover:border-cockpit-outline-variant/40"
           >
             {sendingReceipt ? 'Envoi...' : 'Envoyer par WhatsApp'}
           </button>
           <button
             type="button"
             onClick={resetTicket}
-            className="flex-1 bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold py-3 rounded-[5px]"
+            className="flex-1 bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold py-3 rounded-xl"
           >
             Nouvelle vente
           </button>
@@ -511,21 +511,21 @@ const CaissePage = () => {
   }
 
   return (
-    <div>
+    <div className="font-cockpit-body">
       <div className="flex items-center justify-between gap-4 mb-6">
-        <h2 className="text-lg font-bold text-foreground">Caisse</h2>
+        <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Caisse</h1>
       </div>
 
       <div className="grid md:grid-cols-[1fr_360px] gap-6 pb-20 md:pb-0">
         <div className="min-w-0">
           <div className="relative mb-3">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-body" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cockpit-on-surface-variant" />
             <input
               type="text"
               value={searchInput}
               onChange={handleSearchChange}
               placeholder="Rechercher un produit..."
-              className={`${inputClass} pl-9`}
+              className={`${cockpitInputClass} pl-9`}
             />
           </div>
 
@@ -535,7 +535,7 @@ const CaissePage = () => {
                 type="button"
                 onClick={() => setCategory('')}
                 className={`shrink-0 px-3 py-1.5 text-sm font-medium rounded-full border transition-colors ${
-                  category === '' ? 'bg-primary text-white border-primary' : 'border-[#e0e0e0] text-foreground hover:border-primary'
+                  category === '' ? 'bg-cockpit-primary-container text-white border-cockpit-primary-container' : 'border-cockpit-outline-variant/40 text-cockpit-on-surface hover:border-cockpit-primary-container'
                 }`}
               >
                 Tous
@@ -546,7 +546,7 @@ const CaissePage = () => {
                   type="button"
                   onClick={() => setCategory(cat.slug)}
                   className={`shrink-0 px-3 py-1.5 text-sm font-medium rounded-full border transition-colors whitespace-nowrap ${
-                    category === cat.slug ? 'bg-primary text-white border-primary' : 'border-[#e0e0e0] text-foreground hover:border-primary'
+                    category === cat.slug ? 'bg-cockpit-primary-container text-white border-cockpit-primary-container' : 'border-cockpit-outline-variant/40 text-cockpit-on-surface hover:border-cockpit-primary-container'
                   }`}
                 >
                   {cat.name}
@@ -558,7 +558,7 @@ const CaissePage = () => {
           {isLoading ? (
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="border border-[#e0e0e0] rounded-[5px] overflow-hidden">
+                <div key={i} className="border border-cockpit-outline-variant/40 rounded-xl overflow-hidden">
                   <Skeleton className="aspect-square rounded-none" />
                   <div className="p-2 space-y-1.5">
                     <Skeleton className="h-3 w-full" />
@@ -569,9 +569,9 @@ const CaissePage = () => {
               ))}
             </div>
           ) : products.length === 0 ? (
-            <div className="border border-dashed border-[#e0e0e0] rounded-[5px] py-16 text-center">
-              <ShoppingBag className="w-10 h-10 text-body mx-auto mb-3" />
-              <p className="text-body">Aucun produit trouvé.</p>
+            <div className="border border-dashed border-cockpit-outline-variant/40 rounded-xl py-16 text-center">
+              <ShoppingBag className="w-10 h-10 text-cockpit-on-surface-variant mx-auto mb-3" />
+              <p className="text-cockpit-on-surface-variant">Aucun produit trouvé.</p>
             </div>
           ) : (
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
@@ -584,21 +584,21 @@ const CaissePage = () => {
                     key={product.pkId}
                     type="button"
                     onClick={() => handleTapProduct(product)}
-                    className="relative text-left border border-[#e0e0e0] rounded-[5px] overflow-hidden hover:border-primary transition-colors"
+                    className="relative text-left border border-cockpit-outline-variant/40 rounded-xl overflow-hidden hover:border-cockpit-primary-container transition-colors"
                   >
-                    <div className="relative aspect-square bg-[#f8f8f8]">
+                    <div className="relative aspect-square bg-cockpit-surface-low">
                       {hasRealImage(product.image) && (
                         <Image src={product.image} alt={product.name} fill sizes="180px" className="object-cover" />
                       )}
                       {inTicketQty > 0 && (
-                        <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-primary text-white text-xs font-semibold flex items-center justify-center">
+                        <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-cockpit-primary-container text-white text-xs font-semibold flex items-center justify-center">
                           {inTicketQty}
                         </span>
                       )}
                     </div>
                     <div className="p-2">
-                      <p className="text-xs font-medium text-foreground line-clamp-2 min-h-8">{product.name}</p>
-                      <p className="text-sm font-semibold text-foreground mt-1">
+                      <p className="text-xs font-medium text-cockpit-on-surface line-clamp-2 min-h-8">{product.name}</p>
+                      <p className="text-sm font-semibold text-cockpit-on-surface mt-1">
                         {formatFCFA(Number(product.min_price))}
                       </p>
                     </div>
@@ -609,26 +609,26 @@ const CaissePage = () => {
           )}
         </div>
 
-        <div className="border border-[#e0e0e0] rounded-[5px] p-4 h-fit md:sticky md:top-4">
-          <h3 className="text-sm font-bold text-foreground mb-3">Ticket</h3>
+        <div className="border border-cockpit-outline-variant/40 rounded-xl p-4 h-fit md:sticky md:top-4">
+          <h3 className="text-sm font-bold text-cockpit-on-surface mb-3">Ticket</h3>
           {ticket.length === 0 ? (
-            <p className="text-sm text-body py-6 text-center">Aucun article sélectionné.</p>
+            <p className="text-sm text-cockpit-on-surface-variant py-6 text-center">Aucun article sélectionné.</p>
           ) : (
             <div className="mb-4">
               <TicketLines ticket={ticket} onUpdateQuantity={updateQuantity} onRemove={removeLine} />
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-3 border-t border-[#e0e0e0] mb-4">
-            <span className="text-sm font-semibold text-foreground">Total</span>
-            <span className="text-lg font-bold text-foreground">{formatFCFA(total)}</span>
+          <div className="flex items-center justify-between pt-3 border-t border-cockpit-outline-variant/40 mb-4">
+            <span className="text-sm font-semibold text-cockpit-on-surface">Total</span>
+            <span className="text-lg font-bold text-cockpit-on-surface">{formatFCFA(total)}</span>
           </div>
 
           <button
             type="button"
             onClick={() => setStep('payment')}
             disabled={ticket.length === 0}
-            className="hidden md:block w-full bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold py-3 rounded-[5px] disabled:opacity-50"
+            className="hidden md:block w-full bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold py-3 rounded-xl disabled:opacity-50"
           >
             Encaisser
           </button>
@@ -636,11 +636,11 @@ const CaissePage = () => {
       </div>
 
       {ticket.length > 0 && (
-        <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-[#e0e0e0] p-3 shadow-[0_-2px_8px_rgba(0,0,0,0.08)]">
+        <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-cockpit-surface-lowest border-t border-cockpit-outline-variant/40 p-3 shadow-[0_-2px_8px_rgba(0,0,0,0.08)]">
           <button
             type="button"
             onClick={() => setShowTicketModal(true)}
-            className="w-full flex items-center justify-between bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold py-3 px-4 rounded-[5px]"
+            className="w-full flex items-center justify-between bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold py-3 px-4 rounded-xl"
           >
             <span>
               {ticket.reduce((sum, l) => sum + l.quantity, 0)} article{ticket.length > 1 ? 's' : ''}
@@ -656,22 +656,22 @@ const CaissePage = () => {
           onClick={() => setShowTicketModal(false)}
         >
           <div
-            className="bg-white rounded-t-[10px] w-full max-h-[85vh] flex flex-col"
+            className="bg-cockpit-surface-lowest rounded-t-[10px] w-full max-h-[85vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between p-4 border-b border-[#f0f0f0]">
-              <h3 className="text-sm font-bold text-foreground">Ticket</h3>
+            <div className="flex items-center justify-between p-4 border-b border-cockpit-outline-variant/30">
+              <h3 className="text-sm font-bold text-cockpit-on-surface">Ticket</h3>
               <button type="button" onClick={() => setShowTicketModal(false)} aria-label="Fermer">
-                <X className="w-4 h-4 text-body" />
+                <X className="w-4 h-4 text-cockpit-on-surface-variant" />
               </button>
             </div>
             <div className="overflow-y-auto px-4 flex-1">
               <TicketLines ticket={ticket} onUpdateQuantity={updateQuantity} onRemove={removeLine} />
             </div>
-            <div className="p-4 border-t border-[#e0e0e0]">
+            <div className="p-4 border-t border-cockpit-outline-variant/40">
               <div className="flex items-center justify-between mb-3">
-                <span className="text-sm font-semibold text-foreground">Total</span>
-                <span className="text-lg font-bold text-foreground">{formatFCFA(total)}</span>
+                <span className="text-sm font-semibold text-cockpit-on-surface">Total</span>
+                <span className="text-lg font-bold text-cockpit-on-surface">{formatFCFA(total)}</span>
               </div>
               <button
                 type="button"
@@ -680,7 +680,7 @@ const CaissePage = () => {
                   setStep('payment');
                 }}
                 disabled={ticket.length === 0}
-                className="w-full bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold py-3 rounded-[5px] disabled:opacity-50"
+                className="w-full bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold py-3 rounded-xl disabled:opacity-50"
               >
                 Encaisser
               </button>
@@ -695,13 +695,13 @@ const CaissePage = () => {
           onClick={() => setVariantPickerProduct(null)}
         >
           <div
-            className="bg-white rounded-t-[10px] sm:rounded-[10px] w-full sm:max-w-sm max-h-[80vh] overflow-y-auto p-5"
+            className="bg-cockpit-surface-lowest rounded-t-[10px] sm:rounded-2xl w-full sm:max-w-sm max-h-[80vh] overflow-y-auto p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-bold text-foreground">{variantPickerProduct.name}</h3>
+              <h3 className="text-sm font-bold text-cockpit-on-surface">{variantPickerProduct.name}</h3>
               <button type="button" onClick={() => setVariantPickerProduct(null)} aria-label="Fermer">
-                <X className="w-4 h-4 text-body" />
+                <X className="w-4 h-4 text-cockpit-on-surface-variant" />
               </button>
             </div>
             <div className="space-y-2">
@@ -711,12 +711,12 @@ const CaissePage = () => {
                   type="button"
                   onClick={() => addVariant(variantPickerProduct, variant)}
                   disabled={variant.stock < 1}
-                  className="w-full flex items-center justify-between gap-3 border border-[#e0e0e0] rounded-[5px] px-3 py-2.5 hover:border-primary transition-colors disabled:opacity-40"
+                  className="w-full flex items-center justify-between gap-3 border border-cockpit-outline-variant/40 rounded-xl px-3 py-2.5 hover:border-cockpit-primary-container transition-colors disabled:opacity-40"
                 >
-                  <span className="text-sm text-foreground">{variantLabelOf(variant) || 'Standard'}</span>
-                  <span className="text-sm font-semibold text-foreground shrink-0">
+                  <span className="text-sm text-cockpit-on-surface">{variantLabelOf(variant) || 'Standard'}</span>
+                  <span className="text-sm font-semibold text-cockpit-on-surface shrink-0">
                     {formatFCFA(variant.promo_price ?? variant.price)}
-                    {variant.stock < 1 && <span className="text-xs text-discount ml-2">Épuisé</span>}
+                    {variant.stock < 1 && <span className="text-xs text-cockpit-error ml-2">Épuisé</span>}
                   </span>
                 </button>
               ))}

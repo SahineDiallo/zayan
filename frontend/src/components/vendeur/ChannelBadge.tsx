@@ -13,13 +13,13 @@ const ChannelBadge = ({ channel, showOnline = false }: ChannelBadgeProps) => {
   if (channel === 'ONLINE') {
     if (!showOnline) return null;
     return (
-      <span className="inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/10 text-primary whitespace-nowrap">
+      <span className="inline-block font-cockpit-body text-[10px] font-semibold px-1.5 py-0.5 rounded bg-cockpit-primary-fixed/60 text-cockpit-primary whitespace-nowrap">
         En ligne
       </span>
     );
   }
   return (
-    <span className="inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#f0f0f0] text-body whitespace-nowrap">
+    <span className="inline-block font-cockpit-body text-[10px] font-semibold px-1.5 py-0.5 rounded bg-cockpit-surface-container text-cockpit-on-surface-variant whitespace-nowrap">
       Vente en magasin
     </span>
   );

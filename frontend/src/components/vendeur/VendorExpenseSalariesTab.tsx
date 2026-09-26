@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { CheckCircle2, Pencil, X } from 'lucide-react';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { inputClass, labelClass } from '@/src/lib/formStyles';
+import { cockpitInputClass } from '@/src/components/cockpit/Input';
+import { CockpitStat } from '@/src/components/cockpit/Card';
 import { useVendorStaff, type VendorStaffMember } from '@/src/hooks/useVendorStaff';
 import { useSalarySummary } from '@/src/hooks/useVendorExpenses';
 
@@ -68,39 +69,35 @@ const VendorExpenseSalariesTab = ({ vendorId, onChange }: VendorExpenseSalariesT
   };
 
   if (staffLoading || salariesLoading) {
-    return <p className="text-sm text-body">Chargement...</p>;
+    return <p className="text-sm text-cockpit-on-surface-variant">Chargement...</p>;
   }
 
   const rowsByStaffId = new Map((salaries?.rows ?? []).map((r) => [r.staff_id, r]));
 
   return (
-    <div>
+    <div className="font-cockpit-body">
       {error && (
-        <p className="mb-3 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+        <p className="mb-3 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">
           {error}
         </p>
       )}
 
       {salaries && salaries.rows.length > 0 && (
         <div className="grid grid-cols-3 gap-3 mb-5">
-          <div className="border border-[#e0e0e0] rounded-[5px] p-3">
-            <p className="text-xs text-body mb-1">Attendu ce mois</p>
-            <p className="text-lg font-bold text-foreground">{formatFCFA(salaries.expected_total)}</p>
-          </div>
-          <div className="border border-[#e0e0e0] rounded-[5px] p-3">
-            <p className="text-xs text-body mb-1">Déjà payé</p>
-            <p className="text-lg font-bold text-foreground">{formatFCFA(salaries.paid_total)}</p>
-          </div>
-          <div className="border border-[#e0e0e0] rounded-[5px] p-3">
-            <p className="text-xs text-body mb-1">Reste à payer</p>
-            <p className={`text-lg font-bold ${Number(salaries.due_total) > 0 ? 'text-discount' : 'text-foreground'}`}>
-              {formatFCFA(salaries.due_total)}
-            </p>
-          </div>
+          <CockpitStat label="Attendu ce mois" value={formatFCFA(salaries.expected_total)} />
+          <CockpitStat label="Déjà payé" value={formatFCFA(salaries.paid_total)} />
+          <CockpitStat
+            label="Reste à payer"
+            value={
+              <span className={Number(salaries.due_total) > 0 ? 'text-cockpit-error' : undefined}>
+                {formatFCFA(salaries.due_total)}
+              </span>
+            }
+          />
         </div>
       )}
 
-      <div className="border border-[#e0e0e0] rounded-[5px] divide-y divide-[#f0f0f0]">
+      <div className="border border-cockpit-outline-variant/40 rounded-lg divide-y divide-cockpit-outline-variant/20">
         {staff.map((member) => {
           const row = rowsByStaffId.get(member.id);
           const name = `${member.first_name} ${member.last_name}`.trim() || member.phone;
@@ -110,24 +107,24 @@ const VendorExpenseSalariesTab = ({ vendorId, onChange }: VendorExpenseSalariesT
             <div key={member.id} className="p-3">
               {isEditing ? (
                 <div className="flex items-center gap-2">
-                  <p className="text-sm font-medium text-foreground flex-1 truncate">{name}</p>
+                  <p className="text-sm font-medium text-cockpit-on-surface flex-1 truncate">{name}</p>
                   <input
                     type="number" min="0" step="1" autoFocus
                     placeholder="Salaire mensuel"
-                    className={`${inputClass} w-40`}
+                    className={`${cockpitInputClass} w-40`}
                     value={salaryInput}
                     onChange={(e) => setSalaryInput(e.target.value)}
                   />
                   <button
                     type="button" disabled={saving}
                     onClick={() => saveSalary(member.id)}
-                    className="h-9 px-3 text-sm font-semibold text-white bg-primary rounded-[3px] hover:opacity-90 transition-opacity disabled:opacity-50"
+                    className="h-9 px-3 text-sm font-semibold text-white bg-cockpit-primary-container rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
                   >
                     {saving ? '...' : 'OK'}
                   </button>
                   <button
                     type="button" onClick={() => setEditingId(null)}
-                    className="h-9 px-2 text-body hover:text-foreground transition-colors"
+                    className="h-9 px-2 text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -135,16 +132,16 @@ const VendorExpenseSalariesTab = ({ vendorId, onChange }: VendorExpenseSalariesT
               ) : (
                 <div className="flex items-center gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-foreground truncate">{name}</p>
+                    <p className="text-sm font-medium text-cockpit-on-surface truncate">{name}</p>
                     {member.monthly_salary ? (
-                      <p className="text-xs text-body">{formatFCFA(member.monthly_salary)} / mois</p>
+                      <p className="text-xs text-cockpit-on-surface-variant">{formatFCFA(member.monthly_salary)} / mois</p>
                     ) : (
-                      <p className="text-xs text-body">Aucun salaire défini</p>
+                      <p className="text-xs text-cockpit-on-surface-variant">Aucun salaire défini</p>
                     )}
                   </div>
 
                   {row?.paid_this_month ? (
-                    <span className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[#2a7a25] bg-[#e6f7e6] rounded-full px-2.5 py-1">
+                    <span className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-cockpit-success bg-cockpit-success-container rounded-full px-2.5 py-1">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       Payé{row.paid_date ? ` le ${new Date(row.paid_date + 'T00:00:00').toLocaleDateString('fr-FR')}` : ''}
                     </span>
@@ -153,7 +150,7 @@ const VendorExpenseSalariesTab = ({ vendorId, onChange }: VendorExpenseSalariesT
                       type="button"
                       disabled={payingId === member.id}
                       onClick={() => handlePay(member.id)}
-                      className="shrink-0 text-xs font-semibold text-white bg-primary rounded-full px-3 py-1.5 hover:opacity-90 transition-opacity disabled:opacity-50"
+                      className="shrink-0 text-xs font-semibold text-white bg-cockpit-primary-container rounded-full px-3 py-1.5 hover:opacity-90 transition-opacity disabled:opacity-50"
                     >
                       {payingId === member.id ? 'Enregistrement...' : 'Marquer payé'}
                     </button>
@@ -163,7 +160,7 @@ const VendorExpenseSalariesTab = ({ vendorId, onChange }: VendorExpenseSalariesT
                     type="button"
                     onClick={() => startEdit(member)}
                     aria-label="Modifier le salaire"
-                    className="shrink-0 text-body hover:text-primary transition-colors"
+                    className="shrink-0 text-cockpit-on-surface-variant hover:text-cockpit-primary-container transition-colors"
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
@@ -175,7 +172,7 @@ const VendorExpenseSalariesTab = ({ vendorId, onChange }: VendorExpenseSalariesT
       </div>
 
       {staff.length === 0 && (
-        <p className="text-sm text-body">Aucun membre d&apos;équipe pour l&apos;instant.</p>
+        <p className="text-sm text-cockpit-on-surface-variant">Aucun membre d&apos;équipe pour l&apos;instant.</p>
       )}
     </div>
   );

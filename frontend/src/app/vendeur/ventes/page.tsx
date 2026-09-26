@@ -6,11 +6,12 @@ import { ChevronLeft, ChevronRight, Receipt, Search } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorOrders, useVendorSalesSummary } from '@/src/hooks/useVendorOrders';
 import { useVendorProductCategories } from '@/src/hooks/useVendorProducts';
-import { inputClass, labelClass } from '@/src/lib/formStyles';
+import { cockpitInputClass, cockpitLabelClass, cockpitSelectClass } from '@/src/components/cockpit/Input';
 import { getPageNumbers } from '@/src/lib/pagination';
 import Select from '@/src/components/ui/select';
 import DateField from '@/src/components/ui/dateField';
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from '@/src/components/ui/pagination';
+import { CockpitStat } from '@/src/components/cockpit/Card';
 import { Skeleton, SkeletonTableRows } from '@/src/components/ui/skeleton';
 import OrderStatusBadge from '@/src/components/vendeur/OrderStatusBadge';
 import ChannelBadge from '@/src/components/vendeur/ChannelBadge';
@@ -138,61 +139,44 @@ const VentesPage = () => {
   if (!vendor?.my_permissions?.orders) return <NoSectionAccess />;
 
   return (
-    <div>
+    <div className="font-cockpit-body">
       <div className="flex items-center justify-between gap-4 mb-6">
-        <h2 className="text-lg font-bold text-foreground">Ventes</h2>
+        <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Ventes & Transactions</h1>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <div className="border border-[#e0e0e0] rounded-[5px] p-4">
-          <p className="text-xs text-body mb-1.5">Total</p>
-          {summary.isLoading ? (
-            <Skeleton className="h-6 w-24" />
-          ) : (
-            <p className="text-lg font-bold text-foreground">{formatFCFA(summary.total.revenue)}</p>
-          )}
-          <p className="text-xs text-body mt-0.5">
-            {summary.total.count} vente{summary.total.count > 1 ? 's' : ''}
-          </p>
-        </div>
-        <div className="border border-[#e0e0e0] rounded-[5px] p-4">
-          <p className="text-xs text-body mb-1.5">En ligne</p>
-          {summary.isLoading ? (
-            <Skeleton className="h-6 w-24" />
-          ) : (
-            <p className="text-lg font-bold text-foreground">{formatFCFA(summary.online.revenue)}</p>
-          )}
-          <p className="text-xs text-body mt-0.5">
-            {summary.online.count} vente{summary.online.count > 1 ? 's' : ''}
-          </p>
-        </div>
-        <div className="border border-[#e0e0e0] rounded-[5px] p-4">
-          <p className="text-xs text-body mb-1.5">Vente en magasin</p>
-          {summary.isLoading ? (
-            <Skeleton className="h-6 w-24" />
-          ) : (
-            <p className="text-lg font-bold text-foreground">{formatFCFA(summary.pos.revenue)}</p>
-          )}
-          <p className="text-xs text-body mt-0.5">
-            {summary.pos.count} vente{summary.pos.count > 1 ? 's' : ''}
-          </p>
-        </div>
+        <CockpitStat
+          label="Total"
+          value={summary.isLoading ? <Skeleton className="h-7 w-24" /> : formatFCFA(summary.total.revenue)}
+          hint={`${summary.total.count} vente${summary.total.count > 1 ? 's' : ''}`}
+        />
+        <CockpitStat
+          label="En ligne"
+          value={summary.isLoading ? <Skeleton className="h-7 w-24" /> : formatFCFA(summary.online.revenue)}
+          hint={`${summary.online.count} vente${summary.online.count > 1 ? 's' : ''}`}
+        />
+        <CockpitStat
+          label="Vente en magasin"
+          value={summary.isLoading ? <Skeleton className="h-7 w-24" /> : formatFCFA(summary.pos.revenue)}
+          hint={`${summary.pos.count} vente${summary.pos.count > 1 ? 's' : ''}`}
+        />
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3 mb-3">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-body" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cockpit-on-surface-variant" />
           <input
             type="text"
             value={searchInput}
             onChange={handleSearchChange}
             placeholder="Rechercher (n° commande, client, téléphone)..."
-            className={`${inputClass} pl-9`}
+            className={`${cockpitInputClass} pl-9`}
           />
         </div>
         <Select
           value={status}
           onChange={(e) => handleStatusChange(e.target.value as StatusFilter)}
+          className={cockpitSelectClass}
           wrapperClassName="w-full sm:w-52 shrink-0"
         >
           <option value="all">Tous les statuts</option>
@@ -203,6 +187,7 @@ const VentesPage = () => {
         <Select
           value={channel}
           onChange={(e) => handleChannelChange(e.target.value as ChannelFilter)}
+          className={cockpitSelectClass}
           wrapperClassName="w-full sm:w-44 shrink-0"
         >
           <option value="all">Tous les canaux</option>
@@ -212,6 +197,7 @@ const VentesPage = () => {
         <Select
           value={paymentMethod}
           onChange={(e) => handlePaymentMethodChange(e.target.value as PaymentMethodFilter)}
+          className={cockpitSelectClass}
           wrapperClassName="w-full sm:w-48 shrink-0"
         >
           <option value="all">Tous les paiements</option>
@@ -222,6 +208,7 @@ const VentesPage = () => {
         <Select
           value={category}
           onChange={(e) => handleCategoryChange(e.target.value)}
+          className={cockpitSelectClass}
           wrapperClassName="w-full sm:w-48 shrink-0"
         >
           <option value="">Toutes les catégories</option>
@@ -232,6 +219,7 @@ const VentesPage = () => {
         <Select
           value={ordering}
           onChange={(e) => handleOrderingChange(e.target.value)}
+          className={cockpitSelectClass}
           wrapperClassName="w-full sm:w-48 shrink-0"
         >
           <option value="-created_at">Plus récent</option>
@@ -241,26 +229,28 @@ const VentesPage = () => {
 
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
         <div className="flex items-center gap-2">
-          <label className={`${labelClass} mb-0 shrink-0`}>Du</label>
+          <label className={`${cockpitLabelClass} mb-0 shrink-0`}>Du</label>
           <DateField
             value={startDate}
             onChange={(e) => { setStartDate(e.target.value); setPage(1); }}
             wrapperClassName="w-auto"
+            className={cockpitInputClass}
           />
         </div>
         <div className="flex items-center gap-2">
-          <label className={`${labelClass} mb-0 shrink-0`}>Au</label>
+          <label className={`${cockpitLabelClass} mb-0 shrink-0`}>Au</label>
           <DateField
             value={endDate}
             onChange={(e) => { setEndDate(e.target.value); setPage(1); }}
             wrapperClassName="w-auto"
+            className={cockpitInputClass}
           />
         </div>
         {(startDate || endDate) && (
           <button
             type="button"
             onClick={() => { setStartDate(''); setEndDate(''); setPage(1); }}
-            className="text-sm text-body hover:text-foreground transition-colors"
+            className="text-sm text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors"
           >
             Effacer les dates
           </button>
@@ -268,10 +258,10 @@ const VentesPage = () => {
       </div>
 
       {isLoading ? (
-        <div className="border border-[#e0e0e0] rounded-[5px] overflow-x-auto">
+        <div className="border border-cockpit-outline-variant/40 rounded-xl overflow-x-auto">
           <table className="w-full text-sm min-w-[900px]">
             <thead>
-              <tr className="border-b border-[#f0f0f0] text-left text-xs font-semibold text-body uppercase tracking-wide">
+              <tr className="bg-cockpit-surface-low border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
                 <th className="px-3 py-3">Date</th>
                 <th className="px-3 py-3">Client</th>
                 <th className="px-3 py-3">Canal</th>
@@ -282,17 +272,17 @@ const VentesPage = () => {
                 <th className="px-3 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f0f0f0]">
+            <tbody className="divide-y divide-cockpit-outline-variant/20">
               <SkeletonTableRows rows={6} columns={8} hasCheckbox={false} hasThumbnail={false} />
             </tbody>
           </table>
         </div>
       ) : orders.length === 0 ? (
-        <div className="border border-dashed border-[#e0e0e0] rounded-[5px] py-16 text-center">
-          <Receipt className="w-10 h-10 text-body mx-auto mb-3" />
+        <div className="border border-dashed border-cockpit-outline-variant/40 rounded-xl py-16 text-center">
+          <Receipt className="w-10 h-10 text-cockpit-on-surface-variant mx-auto mb-3" />
           {hasFiltersApplied ? (
             <>
-              <p className="text-body mb-4">Aucune vente ne correspond à cette recherche.</p>
+              <p className="text-cockpit-on-surface-variant mb-4">Aucune vente ne correspond à cette recherche.</p>
               <button
                 type="button"
                 onClick={() => {
@@ -306,20 +296,20 @@ const VentesPage = () => {
                   setEndDate('');
                   setPage(1);
                 }}
-                className="text-sm font-semibold text-primary hover:underline"
+                className="text-sm font-semibold text-cockpit-primary-container hover:underline"
               >
                 Réinitialiser les filtres
               </button>
             </>
           ) : (
-            <p className="text-body">Vous n&apos;avez pas encore de vente.</p>
+            <p className="text-cockpit-on-surface-variant">Vous n&apos;avez pas encore de vente.</p>
           )}
         </div>
       ) : (
-        <div className="border border-[#e0e0e0] rounded-[5px] overflow-x-auto">
+        <div className="border border-cockpit-outline-variant/40 rounded-xl overflow-x-auto">
           <table className="w-full text-sm min-w-[900px]">
             <thead>
-              <tr className="border-b border-[#f0f0f0] text-left text-xs font-semibold text-body uppercase tracking-wide">
+              <tr className="bg-cockpit-surface-low border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
                 <th className="px-3 py-3">Date</th>
                 <th className="px-3 py-3">Client</th>
                 <th className="px-3 py-3">Canal</th>
@@ -330,21 +320,21 @@ const VentesPage = () => {
                 <th className="px-3 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f0f0f0]">
+            <tbody className="divide-y divide-cockpit-outline-variant/20">
               {orders.map((order) => (
-                <tr key={order.pkId} className="hover:bg-[#f8f8f8] transition-colors">
-                  <td className="px-3 py-3 text-body whitespace-nowrap">{formatDate(order.created_at)}</td>
+                <tr key={order.pkId} className="hover:bg-cockpit-surface-low transition-colors">
+                  <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{formatDate(order.created_at)}</td>
                   <td className="px-3 py-3">
-                    <p className="text-foreground truncate max-w-[160px]">{order.customer_name}</p>
-                    <p className="text-xs text-body">{order.customer_phone}</p>
+                    <p className="text-cockpit-on-surface truncate max-w-[160px]">{order.customer_name}</p>
+                    <p className="text-xs text-cockpit-on-surface-variant">{order.customer_phone}</p>
                   </td>
                   <td className="px-3 py-3">
                     <ChannelBadge channel={order.channel} showOnline />
                   </td>
-                  <td className="px-3 py-3 text-body whitespace-nowrap">
+                  <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
                     {paymentMethodLabel(order.payment_method)}
                   </td>
-                  <td className="px-3 py-3 text-body whitespace-nowrap">
+                  <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
                     {order.items.length} article{order.items.length > 1 ? 's' : ''}
                   </td>
                   <td className="px-3 py-3">
@@ -354,14 +344,14 @@ const VentesPage = () => {
                       ))}
                     </div>
                   </td>
-                  <td className="px-3 py-3 text-right font-semibold text-foreground whitespace-nowrap">
+                  <td className="px-3 py-3 text-right font-semibold text-cockpit-on-surface whitespace-nowrap">
                     {formatFCFA(order.vendor_total)}
                   </td>
                   <td className="px-3 py-3 text-right">
                     <button
                       type="button"
                       onClick={() => openOrder(order)}
-                      className="shrink-0 text-sm font-semibold text-primary hover:underline whitespace-nowrap"
+                      className="shrink-0 text-sm font-semibold text-cockpit-primary-container hover:underline whitespace-nowrap"
                     >
                       Voir
                     </button>
@@ -383,8 +373,8 @@ const VentesPage = () => {
                   onClick={() => handlePageChange(Math.max(1, page - 1))}
                   disabled={page === 1}
                   aria-label="Page précédente"
-                  className={`inline-flex items-center justify-center w-9 h-9 rounded-[3px] transition-colors ${
-                    page === 1 ? 'opacity-40 cursor-not-allowed text-body' : 'hover:bg-[#f0f0f0] text-foreground'
+                  className={`inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
+                    page === 1 ? 'opacity-40 cursor-not-allowed text-cockpit-on-surface-variant' : 'hover:bg-cockpit-surface-container text-cockpit-on-surface'
                   }`}
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -403,8 +393,8 @@ const VentesPage = () => {
                       onClick={() => handlePageChange(pageNum)}
                       aria-label={`Page ${pageNum}`}
                       aria-current={page === pageNum ? 'page' : undefined}
-                      className={`min-w-9 h-9 px-3 rounded-[3px] text-sm font-medium transition-colors ${
-                        page === pageNum ? 'bg-primary text-white' : 'hover:bg-[#f0f0f0] text-foreground'
+                      className={`min-w-9 h-9 px-3 rounded-lg text-sm font-medium transition-colors ${
+                        page === pageNum ? 'bg-cockpit-primary-container text-white' : 'hover:bg-cockpit-surface-container text-cockpit-on-surface'
                       }`}
                     >
                       {pageNum}
@@ -419,8 +409,8 @@ const VentesPage = () => {
                   onClick={() => handlePageChange(Math.min(totalPages, page + 1))}
                   disabled={page === totalPages}
                   aria-label="Page suivante"
-                  className={`inline-flex items-center justify-center w-9 h-9 rounded-[3px] transition-colors ${
-                    page === totalPages ? 'opacity-40 cursor-not-allowed text-body' : 'hover:bg-[#f0f0f0] text-foreground'
+                  className={`inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
+                    page === totalPages ? 'opacity-40 cursor-not-allowed text-cockpit-on-surface-variant' : 'hover:bg-cockpit-surface-container text-cockpit-on-surface'
                   }`}
                 >
                   <ChevronRight className="w-4 h-4" />
