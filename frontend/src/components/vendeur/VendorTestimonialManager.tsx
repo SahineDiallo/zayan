@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Loader2, Star, Trash2 } from 'lucide-react';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { inputClass, labelClass } from '@/src/lib/formStyles';
+import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import type { VendorTestimonialMini } from '@/src/hooks/useVendor';
 
 interface VendorTestimonialManagerProps {
@@ -60,17 +60,17 @@ const VendorTestimonialManager = ({ vendorId, testimonials, onChange }: VendorTe
   };
 
   return (
-    <div>
-      <label className={labelClass}>
-        Témoignages <span className="text-body font-normal">({testimonials.length}/{MAX_TESTIMONIALS})</span>
+    <div className="font-cockpit-body">
+      <label className={cockpitLabelClass}>
+        Témoignages <span className="text-cockpit-on-surface-variant font-normal">({testimonials.length}/{MAX_TESTIMONIALS})</span>
       </label>
-      <p className="mb-3 text-xs text-body">
+      <p className="mb-3 text-xs text-cockpit-on-surface-variant">
         Des avis que vous rédigez vous-même (nom, texte, note) — pas de vrais avis clients, juste une touche de
         confiance pour le thème Cosmika.
       </p>
 
       {error && (
-        <p className="mb-3 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+        <p className="mb-3 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">
           {error}
         </p>
       )}
@@ -78,24 +78,24 @@ const VendorTestimonialManager = ({ vendorId, testimonials, onChange }: VendorTe
       {testimonials.length > 0 && (
         <ul className="mb-4 space-y-2.5">
           {testimonials.map((t) => (
-            <li key={t.id} className="flex items-start gap-3 border border-[#e0e0e0] rounded-[5px] p-3">
+            <li key={t.id} className="flex items-start gap-3 border border-cockpit-outline-variant/40 rounded-xl p-3">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1 mb-1">
                   {Array.from({ length: 5 }).map((_, i) => (
                     <Star
                       key={i}
-                      className={`w-3 h-3 ${i < t.rating ? 'fill-amber-400 text-amber-400' : 'text-[#e0e0e0]'}`}
+                      className={`w-3 h-3 ${i < t.rating ? 'fill-amber-400 text-amber-400' : 'text-cockpit-outline-variant'}`}
                     />
                   ))}
                 </div>
-                <p className="text-sm text-foreground line-clamp-2">&ldquo;{t.quote}&rdquo;</p>
-                <p className="mt-1 text-xs font-semibold text-body">{t.author_name}</p>
+                <p className="text-sm text-cockpit-on-surface line-clamp-2">&ldquo;{t.quote}&rdquo;</p>
+                <p className="mt-1 text-xs font-semibold text-cockpit-on-surface-variant">{t.author_name}</p>
               </div>
               <button
                 type="button"
                 onClick={() => handleDelete(t.id)}
                 aria-label="Supprimer"
-                className="shrink-0 p-1.5 text-body hover:text-discount transition-colors"
+                className="shrink-0 p-1.5 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -105,7 +105,7 @@ const VendorTestimonialManager = ({ vendorId, testimonials, onChange }: VendorTe
       )}
 
       {!atLimit && (
-        <div className="border border-dashed border-[#e0e0e0] rounded-[5px] p-3 space-y-2.5">
+        <div className="border border-dashed border-cockpit-outline-variant/40 rounded-xl p-3 space-y-2.5">
           <div className="grid grid-cols-2 gap-2.5">
             <input
               type="text"
@@ -113,7 +113,7 @@ const VendorTestimonialManager = ({ vendorId, testimonials, onChange }: VendorTe
               onChange={(e) => setAuthorName(e.target.value)}
               placeholder="Nom (ex : Aïssatou)"
               maxLength={80}
-              className={inputClass}
+              className={cockpitInputClass}
             />
             <div className="flex items-center gap-1">
               {Array.from({ length: 5 }).map((_, i) => (
@@ -124,7 +124,7 @@ const VendorTestimonialManager = ({ vendorId, testimonials, onChange }: VendorTe
                   aria-label={`${i + 1} étoile${i > 0 ? 's' : ''}`}
                   className="p-0.5"
                 >
-                  <Star className={`w-4 h-4 ${i < rating ? 'fill-amber-400 text-amber-400' : 'text-[#e0e0e0]'}`} />
+                  <Star className={`w-4 h-4 ${i < rating ? 'fill-amber-400 text-amber-400' : 'text-cockpit-outline-variant'}`} />
                 </button>
               ))}
             </div>
@@ -135,13 +135,13 @@ const VendorTestimonialManager = ({ vendorId, testimonials, onChange }: VendorTe
             placeholder="Le témoignage (ex : « Livraison rapide, produits excellents ! »)"
             rows={2}
             maxLength={280}
-            className={`${inputClass} h-auto py-2 resize-none`}
+            className={`${cockpitInputClass} h-auto py-2 resize-none`}
           />
           <button
             type="button"
             onClick={handleAdd}
             disabled={saving || !authorName.trim() || !quote.trim()}
-            className="inline-flex items-center gap-1.5 rounded-[3px] bg-primary px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-dark disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-cockpit-primary-container px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-cockpit-primary disabled:opacity-60"
           >
             {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             Ajouter

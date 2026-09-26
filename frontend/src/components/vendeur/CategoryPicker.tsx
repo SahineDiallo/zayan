@@ -5,7 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/src/components/ui/dialog';
 import CategoryDrilldown from '@/src/components/CategoryDrilldown';
 import { useCategories, type Category } from '@/src/hooks/useCategoryData';
-import { labelClass } from '@/src/lib/formStyles';
+import { cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { Skeleton } from '@/src/components/ui/skeleton';
 
 interface CategoryPickerProps {
@@ -23,24 +23,24 @@ const CategoryPicker = ({ value, onChange }: CategoryPickerProps) => {
   };
 
   return (
-    <div>
-      <label className={labelClass}>
-        Catégorie <span className="text-discount">*</span>
+    <div className="font-cockpit-body">
+      <label className={cockpitLabelClass}>
+        Catégorie <span className="text-cockpit-error">*</span>
       </label>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="w-full h-9 px-3.5 text-sm border border-[#e0e0e0] rounded-[3px] text-left flex items-center justify-between hover:border-primary transition-colors"
+        className="w-full h-9 px-3.5 text-sm border border-cockpit-outline-variant/40 rounded-lg text-left flex items-center justify-between hover:border-cockpit-primary-container transition-colors"
       >
-        <span className={value ? 'text-foreground' : 'text-body'}>
+        <span className={value ? 'text-cockpit-on-surface' : 'text-cockpit-on-surface-variant'}>
           {value ? value.name : 'Choisir une catégorie...'}
         </span>
-        <ChevronRight className="w-4 h-4 text-body shrink-0" />
+        <ChevronRight className="w-4 h-4 text-cockpit-on-surface-variant shrink-0" />
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-xl bg-white max-h-[80vh] flex flex-col">
-          <DialogTitle className="text-lg font-semibold text-foreground">Choisir une catégorie</DialogTitle>
+        <DialogContent className="max-w-xl bg-cockpit-surface-lowest max-h-[80vh] flex flex-col">
+          <DialogTitle className="font-cockpit-display text-lg font-semibold text-cockpit-on-surface">Choisir une catégorie</DialogTitle>
 
           {isLoading ? (
             <div className="space-y-2.5 py-1">
@@ -59,8 +59,8 @@ const CategoryPicker = ({ value, onChange }: CategoryPickerProps) => {
                   <button
                     type="button"
                     onClick={hasChildren ? drillInto : () => handleSelect(category)}
-                    className={`w-full text-left text-sm py-1.5 px-1.5 rounded-[3px] transition-colors ${
-                      category.pkId === value?.pkId ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground'
+                    className={`w-full text-left text-sm py-1.5 px-1.5 rounded-lg transition-colors ${
+                      category.pkId === value?.pkId ? 'bg-cockpit-primary-fixed/60 text-cockpit-primary-container font-semibold' : 'text-cockpit-on-surface'
                     }`}
                   >
                     {category.name}

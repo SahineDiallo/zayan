@@ -6,7 +6,7 @@ import { Trash2 } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { inputClass, labelClass } from '@/src/lib/formStyles';
+import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import QuartierMultiSelect from '@/src/components/vendeur/QuartierMultiSelect';
@@ -155,13 +155,14 @@ const VendeurParametresPage = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 font-cockpit-body">
+      <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Paramètres</h1>
       <div>
-        <h2 className="text-lg font-bold text-foreground mb-4">Logo et bannière</h2>
+        <h2 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface mb-4">Logo et bannière</h2>
         <div className="flex flex-col sm:flex-row gap-6">
           <div>
-            <p className="text-sm font-medium text-foreground mb-2">Logo</p>
-            <div className="relative w-24 h-24 rounded-full overflow-hidden bg-[#f8f8f8] border border-[#e0e0e0] mb-2">
+            <p className="text-sm font-medium text-cockpit-on-surface mb-2">Logo</p>
+            <div className="relative w-24 h-24 rounded-full overflow-hidden bg-cockpit-surface-low border border-cockpit-outline-variant/40 mb-2">
               {vendor.logo && <Image src={vendor.logo} alt={vendor.name} fill className="object-cover" />}
             </div>
             <input
@@ -175,15 +176,15 @@ const VendeurParametresPage = () => {
               type="button"
               onClick={() => logoInputRef.current?.click()}
               disabled={uploadingLogo}
-              className="text-xs font-semibold text-primary hover:underline disabled:opacity-60"
+              className="text-xs font-semibold text-cockpit-primary-container hover:underline disabled:opacity-60"
             >
               {uploadingLogo ? 'Envoi...' : 'Changer le logo'}
             </button>
           </div>
 
           <div className="flex-1">
-            <p className="text-sm font-medium text-foreground mb-2">Bannière</p>
-            <div className="relative w-full h-24 rounded-[5px] overflow-hidden bg-[#f8f8f8] border border-[#e0e0e0] mb-2">
+            <p className="text-sm font-medium text-cockpit-on-surface mb-2">Bannière</p>
+            <div className="relative w-full h-24 rounded-xl overflow-hidden bg-cockpit-surface-low border border-cockpit-outline-variant/40 mb-2">
               {vendor.banner && <Image src={vendor.banner} alt={vendor.name} fill className="object-cover" />}
             </div>
             <input
@@ -197,7 +198,7 @@ const VendeurParametresPage = () => {
               type="button"
               onClick={() => bannerInputRef.current?.click()}
               disabled={uploadingBanner}
-              className="text-xs font-semibold text-primary hover:underline disabled:opacity-60"
+              className="text-xs font-semibold text-cockpit-primary-container hover:underline disabled:opacity-60"
             >
               {uploadingBanner ? 'Envoi...' : 'Changer la bannière'}
             </button>
@@ -205,80 +206,80 @@ const VendeurParametresPage = () => {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="border border-[#e0e0e0] rounded-[5px] p-5">
-        <h2 className="text-lg font-bold text-foreground mb-4">Informations de la boutique</h2>
+      <form onSubmit={handleSubmit} className="border border-cockpit-outline-variant/40 rounded-xl p-5">
+        <h2 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface mb-4">Informations de la boutique</h2>
 
         {error && (
-          <p className="mb-4 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">{error}</p>
+          <p className="mb-4 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">{error}</p>
         )}
         {saved && (
-          <p className="mb-4 text-sm text-[#27ae60] bg-[#27ae60]/10 border border-[#27ae60]/30 rounded-[3px] px-3 py-2">
+          <p className="mb-4 text-sm text-cockpit-success bg-cockpit-success/10 border border-cockpit-success/30 rounded-lg px-3 py-2">
             Modifications enregistrées.
           </p>
         )}
 
-        <label htmlFor="settings-name" className={labelClass}>Nom de la boutique</label>
-        <input id="settings-name" type="text" required value={name} onChange={(e) => setName(e.target.value)} className={`${inputClass} mb-4`} />
+        <label htmlFor="settings-name" className={cockpitLabelClass}>Nom de la boutique</label>
+        <input id="settings-name" type="text" required value={name} onChange={(e) => setName(e.target.value)} className={`${cockpitInputClass} mb-4`} />
 
-        <label htmlFor="settings-description" className={labelClass}>Description</label>
-        <textarea id="settings-description" required value={description} onChange={(e) => setDescription(e.target.value)} rows={4} className={`${inputClass} h-auto py-2 mb-4 resize-none`} />
+        <label htmlFor="settings-description" className={cockpitLabelClass}>Description</label>
+        <textarea id="settings-description" required value={description} onChange={(e) => setDescription(e.target.value)} rows={4} className={`${cockpitInputClass} h-auto py-2 mb-4 resize-none`} />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
           <div>
-            <label htmlFor="settings-phone" className={labelClass}>Téléphone</label>
-            <input id="settings-phone" type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} />
+            <label htmlFor="settings-phone" className={cockpitLabelClass}>Téléphone</label>
+            <input id="settings-phone" type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} className={cockpitInputClass} />
           </div>
           <div>
-            <label htmlFor="settings-email" className={labelClass}>E-mail <span className="text-body font-normal">(optionnel)</span></label>
-            <input id="settings-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
+            <label htmlFor="settings-email" className={cockpitLabelClass}>E-mail <span className="text-cockpit-on-surface-variant font-normal">(optionnel)</span></label>
+            <input id="settings-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={cockpitInputClass} />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
           <div>
-            <label htmlFor="settings-wave" className={labelClass}>Numéro Wave</label>
-            <input id="settings-wave" type="tel" required value={waveNumber} onChange={(e) => setWaveNumber(e.target.value)} className={inputClass} />
+            <label htmlFor="settings-wave" className={cockpitLabelClass}>Numéro Wave</label>
+            <input id="settings-wave" type="tel" required value={waveNumber} onChange={(e) => setWaveNumber(e.target.value)} className={cockpitInputClass} />
           </div>
           <div>
-            <label htmlFor="settings-whatsapp" className={labelClass}>Numéro WhatsApp</label>
-            <input id="settings-whatsapp" type="tel" value={whatsappNumber} onChange={(e) => setWhatsappNumber(e.target.value)} className={inputClass} />
+            <label htmlFor="settings-whatsapp" className={cockpitLabelClass}>Numéro WhatsApp</label>
+            <input id="settings-whatsapp" type="tel" value={whatsappNumber} onChange={(e) => setWhatsappNumber(e.target.value)} className={cockpitInputClass} />
           </div>
         </div>
 
-        <label className="flex items-center gap-2 text-sm text-foreground mb-5">
-          <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="w-4 h-4 accent-black" />
+        <label className="flex items-center gap-2 text-sm text-cockpit-on-surface mb-5">
+          <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="w-4 h-4 accent-cockpit-primary-container" />
           Boutique active (visible par les acheteurs si approuvée)
         </label>
 
         <button
           type="submit"
           disabled={saving}
-          className="bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-[5px] disabled:opacity-60"
+          className="bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-xl disabled:opacity-60"
         >
           {saving ? 'Enregistrement...' : 'Enregistrer'}
         </button>
       </form>
 
-      <div className="border border-[#e0e0e0] rounded-[5px] p-5">
-        <h2 className="text-lg font-bold text-foreground mb-1">Zones de livraison</h2>
-        <p className="text-sm text-body mb-4">Définissez vos frais de livraison par zone. Sans zone spécifique, le tarif par défaut s&apos;applique.</p>
+      <div className="border border-cockpit-outline-variant/40 rounded-xl p-5">
+        <h2 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface mb-1">Zones de livraison</h2>
+        <p className="text-sm text-cockpit-on-surface-variant mb-4">Définissez vos frais de livraison par zone. Sans zone spécifique, le tarif par défaut s&apos;applique.</p>
 
         {zoneError && (
-          <p className="mb-4 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">{zoneError}</p>
+          <p className="mb-4 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">{zoneError}</p>
         )}
 
         {vendor.delivery_zones.length > 0 && (
           <ul className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-x-8">
             {vendor.delivery_zones.map((zone) => (
-              <li key={zone.id} className="flex items-center justify-between py-2.5 border-b border-[#eee]">
-                <span className="text-sm text-foreground">{zone.zone_name}</span>
+              <li key={zone.id} className="flex items-center justify-between py-2.5 border-b border-cockpit-outline-variant/30">
+                <span className="text-sm text-cockpit-on-surface">{zone.zone_name}</span>
                 <div className="flex items-center gap-3">
-                  <span className="text-sm text-body">{Number(zone.fee).toLocaleString('fr-FR')} FCFA</span>
+                  <span className="text-sm text-cockpit-on-surface-variant">{Number(zone.fee).toLocaleString('fr-FR')} FCFA</span>
                   <button
                     type="button"
                     onClick={() => handleDeleteZone(zone.id)}
                     aria-label={`Supprimer la zone ${zone.zone_name}`}
-                    className="text-body hover:text-discount transition-colors"
+                    className="text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -304,61 +305,61 @@ const VendeurParametresPage = () => {
             placeholder="Frais (FCFA)"
             value={zoneFee}
             onChange={(e) => setZoneFee(e.target.value)}
-            className={`${inputClass} sm:w-40`}
+            className={`${cockpitInputClass} sm:w-40`}
           />
           <button
             type="submit"
             disabled={addingZone}
-            className="bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-5 py-2.5 rounded-[5px] disabled:opacity-60 whitespace-nowrap"
+            className="bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold px-5 py-2.5 rounded-xl disabled:opacity-60 whitespace-nowrap"
           >
             {addingZone ? 'Ajout...' : 'Ajouter'}
           </button>
         </form>
       </div>
 
-      <form onSubmit={handleChangePassword} className="border border-[#e0e0e0] rounded-[5px] p-5">
-        <h2 className="text-lg font-bold text-foreground mb-4">Sécurité</h2>
+      <form onSubmit={handleChangePassword} className="border border-cockpit-outline-variant/40 rounded-xl p-5">
+        <h2 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface mb-4">Sécurité</h2>
 
         {passwordError && (
-          <p className="mb-4 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">{passwordError}</p>
+          <p className="mb-4 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">{passwordError}</p>
         )}
         {passwordSaved && (
-          <p className="mb-4 text-sm text-[#27ae60] bg-[#27ae60]/10 border border-[#27ae60]/30 rounded-[3px] px-3 py-2">
+          <p className="mb-4 text-sm text-cockpit-success bg-cockpit-success/10 border border-cockpit-success/30 rounded-lg px-3 py-2">
             Mot de passe modifié.
           </p>
         )}
 
-        <label htmlFor="current-password" className={labelClass}>Mot de passe actuel</label>
+        <label htmlFor="current-password" className={cockpitLabelClass}>Mot de passe actuel</label>
         <input
           id="current-password"
           type="password"
           required
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
-          className={`${inputClass} mb-4`}
+          className={`${cockpitInputClass} mb-4`}
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
           <div>
-            <label htmlFor="new-password" className={labelClass}>Nouveau mot de passe</label>
+            <label htmlFor="new-password" className={cockpitLabelClass}>Nouveau mot de passe</label>
             <input
               id="new-password"
               type="password"
               required
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className={inputClass}
+              className={cockpitInputClass}
             />
           </div>
           <div>
-            <label htmlFor="confirm-password" className={labelClass}>Confirmer le mot de passe</label>
+            <label htmlFor="confirm-password" className={cockpitLabelClass}>Confirmer le mot de passe</label>
             <input
               id="confirm-password"
               type="password"
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className={inputClass}
+              className={cockpitInputClass}
             />
           </div>
         </div>
@@ -366,7 +367,7 @@ const VendeurParametresPage = () => {
         <button
           type="submit"
           disabled={changingPassword}
-          className="bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-[5px] disabled:opacity-60"
+          className="bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-xl disabled:opacity-60"
         >
           {changingPassword ? 'Enregistrement...' : 'Modifier le mot de passe'}
         </button>

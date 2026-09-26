@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Bold, Italic, List, ListOrdered, Loader2, Redo, Sparkles, Undo, X } from 'lucide-react';
-import { labelClass } from '@/src/lib/formStyles';
+import { cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 
@@ -31,7 +31,7 @@ const ToolbarButton = ({
     onClick={onClick}
     aria-label={label}
     aria-pressed={active}
-    className={`p-1.5 rounded transition-colors ${active ? 'bg-primary/10 text-primary' : 'text-body hover:bg-[#f5f5f5] hover:text-foreground'}`}
+    className={`p-1.5 rounded transition-colors ${active ? 'bg-cockpit-primary-fixed/60 text-cockpit-primary-container' : 'text-cockpit-on-surface-variant hover:bg-cockpit-surface-low hover:text-cockpit-on-surface'}`}
   >
     {children}
   </button>
@@ -103,17 +103,17 @@ const DescriptionEditor = ({ value, onChange, aiContext }: DescriptionEditorProp
   };
 
   return (
-    <div>
+    <div className="font-cockpit-body">
       <div className="flex items-center justify-between gap-2">
-        <label className={labelClass}>
-          Description <span className="text-discount">*</span>
+        <label className={cockpitLabelClass}>
+          Description <span className="text-cockpit-error">*</span>
         </label>
         {aiName.length >= 2 && (
           <div className="relative">
             <button
               type="button"
               onClick={() => setAiOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/5 px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/10"
+              className="inline-flex items-center gap-1.5 rounded-full border border-cockpit-primary-container/40 bg-cockpit-primary-fixed/30 px-2.5 py-1 text-xs font-semibold text-cockpit-primary-container transition-colors hover:bg-cockpit-primary-fixed/60"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Suggérer avec l&apos;IA
@@ -122,15 +122,15 @@ const DescriptionEditor = ({ value, onChange, aiContext }: DescriptionEditorProp
             {aiOpen && (
               <div
                 ref={panelRef}
-                className="absolute right-0 z-20 mt-2 w-72 rounded-lg border border-[#e0e0e0] bg-white p-3 shadow-lg"
+                className="absolute right-0 z-20 mt-2 w-72 rounded-lg border border-cockpit-outline-variant/40 bg-cockpit-surface-lowest p-3 shadow-lg"
               >
                 <div className="mb-2 flex items-center justify-between">
-                  <p className="text-xs font-semibold text-foreground">Générer une description</p>
-                  <button type="button" onClick={() => setAiOpen(false)} aria-label="Fermer" className="text-body hover:text-foreground">
+                  <p className="text-xs font-semibold text-cockpit-on-surface">Générer une description</p>
+                  <button type="button" onClick={() => setAiOpen(false)} aria-label="Fermer" className="text-cockpit-on-surface-variant hover:text-cockpit-on-surface">
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                <p className="mb-2 text-[11px] leading-snug text-body">
+                <p className="mb-2 text-[11px] leading-snug text-cockpit-on-surface-variant">
                   À partir de « {aiName} ». Ajoutez quelques détails (facultatif) : texture,
                   usage, public, parfum…
                 </p>
@@ -140,20 +140,20 @@ const DescriptionEditor = ({ value, onChange, aiContext }: DescriptionEditorProp
                   rows={3}
                   maxLength={600}
                   placeholder="Ex. crème hydratante au karité, peaux sèches, sans parfum"
-                  className="w-full resize-none rounded-md border border-[#e0e0e0] px-2.5 py-2 text-xs outline-none focus:border-primary"
+                  className="w-full resize-none rounded-md border border-cockpit-outline-variant/40 px-2.5 py-2 text-xs outline-none focus:border-cockpit-primary-container"
                 />
-                {aiError && <p className="mt-1.5 text-[11px] text-discount">{aiError}</p>}
+                {aiError && <p className="mt-1.5 text-[11px] text-cockpit-error">{aiError}</p>}
                 <button
                   type="button"
                   onClick={runAi}
                   disabled={aiBusy}
-                  className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-dark disabled:opacity-60"
+                  className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-cockpit-primary-container px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-cockpit-primary disabled:opacity-60"
                 >
                   {aiBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                   {aiBusy ? 'Génération…' : 'Générer'}
                 </button>
                 {!isBlank(value) && (
-                  <p className="mt-1.5 text-[11px] text-body">La description actuelle sera remplacée.</p>
+                  <p className="mt-1.5 text-[11px] text-cockpit-on-surface-variant">La description actuelle sera remplacée.</p>
                 )}
               </div>
             )}
@@ -161,9 +161,9 @@ const DescriptionEditor = ({ value, onChange, aiContext }: DescriptionEditorProp
         )}
       </div>
 
-      <div className="border border-[#e0e0e0] rounded-[3px] focus-within:border-primary transition-colors overflow-hidden">
+      <div className="border border-cockpit-outline-variant/40 rounded-lg focus-within:border-cockpit-primary-container transition-colors overflow-hidden">
         {editor && (
-          <div className="flex items-center gap-0.5 px-2 py-1.5 border-b border-[#e0e0e0] bg-[#fafafa]">
+          <div className="flex items-center gap-0.5 px-2 py-1.5 border-b border-cockpit-outline-variant/40 bg-cockpit-surface-low">
             <ToolbarButton label="Gras" active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}>
               <Bold className="w-3.5 h-3.5" />
             </ToolbarButton>
@@ -176,7 +176,7 @@ const DescriptionEditor = ({ value, onChange, aiContext }: DescriptionEditorProp
             <ToolbarButton label="Liste numérotée" active={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
               <ListOrdered className="w-3.5 h-3.5" />
             </ToolbarButton>
-            <span className="w-px h-4 bg-[#e0e0e0] mx-1" />
+            <span className="w-px h-4 bg-cockpit-outline-variant/40 mx-1" />
             <ToolbarButton label="Annuler" onClick={() => editor.chain().focus().undo().run()}>
               <Undo className="w-3.5 h-3.5" />
             </ToolbarButton>

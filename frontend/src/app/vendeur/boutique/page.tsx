@@ -7,7 +7,7 @@ import { CheckCircle2, Share2 } from 'lucide-react';
 import { useVendor, type StorefrontTemplateId } from '@/src/hooks/useVendor';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { inputClass, labelClass } from '@/src/lib/formStyles';
+import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import FeaturedProductsPicker from '@/src/components/vendeur/FeaturedProductsPicker';
 import VendorBannerGallery from '@/src/components/vendeur/VendorBannerGallery';
 import VendorTestimonialManager from '@/src/components/vendeur/VendorTestimonialManager';
@@ -83,11 +83,11 @@ const VendeurBoutiquePage = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 font-cockpit-body">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h2 className="text-lg font-bold text-foreground">Ma boutique</h2>
-          <p className="text-sm text-body mt-1">
+          <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Ma boutique</h1>
+          <p className="text-sm text-cockpit-on-surface-variant mt-1">
             Personnalisez la page publique de votre boutique.
           </p>
         </div>
@@ -95,14 +95,14 @@ const VendeurBoutiquePage = () => {
           <div className="flex items-center gap-4">
             <Link
               href={`/boutiques/${vendor.slug}`}
-              className="text-sm font-semibold text-primary hover:underline"
+              className="text-sm font-semibold text-cockpit-primary-container hover:underline"
             >
               Voir la boutique
             </Link>
             <button
               type="button"
               onClick={handleShare}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-cockpit-primary-container hover:underline"
             >
               <Share2 className="w-3.5 h-3.5" />
               Partager
@@ -112,17 +112,17 @@ const VendeurBoutiquePage = () => {
       </div>
 
       {vendor.status !== 'APPROVED' && (
-        <p className="text-sm text-body bg-[#f8f8f8] border border-[#e0e0e0] rounded-[5px] px-4 py-3">
+        <p className="text-sm text-cockpit-on-surface-variant bg-cockpit-surface-low border border-cockpit-outline-variant/40 rounded-xl px-4 py-3">
           Votre boutique n&apos;est pas encore approuvée — cette page ne sera visible publiquement qu&apos;une fois votre boutique approuvée.
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="border border-[#e0e0e0] rounded-[5px] p-5 space-y-5">
+      <form onSubmit={handleSubmit} className="border border-cockpit-outline-variant/40 rounded-xl p-5 space-y-5">
         {error && (
-          <p className="text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">{error}</p>
+          <p className="text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">{error}</p>
         )}
         {saved && (
-          <p className="flex items-center gap-1.5 text-sm text-[#27ae60] bg-[#27ae60]/10 border border-[#27ae60]/30 rounded-[3px] px-3 py-2">
+          <p className="flex items-center gap-1.5 text-sm text-cockpit-success bg-cockpit-success/10 border border-cockpit-success/30 rounded-lg px-3 py-2">
             <CheckCircle2 className="w-4 h-4" />
             Modifications enregistrées.
           </p>
@@ -130,7 +130,7 @@ const VendeurBoutiquePage = () => {
 
         {/* Template picker */}
         <div>
-          <label className={labelClass}>Modèle</label>
+          <label className={cockpitLabelClass}>Modèle</label>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {TEMPLATES.map((t) => {
               const active = template === t.id;
@@ -139,16 +139,16 @@ const VendeurBoutiquePage = () => {
                   key={t.id}
                   type="button"
                   onClick={() => setTemplate(t.id)}
-                  className={`text-left overflow-hidden border rounded-[5px] transition-colors ${
-                    active ? 'border-primary ring-1 ring-primary' : 'border-[#e0e0e0] hover:border-primary/50'
+                  className={`text-left overflow-hidden border rounded-xl transition-colors ${
+                    active ? 'border-cockpit-primary-container ring-1 ring-primary' : 'border-cockpit-outline-variant/40 hover:border-cockpit-primary-container/50'
                   }`}
                 >
-                  <div className="relative aspect-[4/3] w-full bg-[#f8f8f8]">
+                  <div className="relative aspect-[4/3] w-full bg-cockpit-surface-low">
                     <Image src={t.preview} alt={`Aperçu du modèle ${t.name}`} fill sizes="260px" className="object-cover object-top" />
                   </div>
-                  <div className={`p-3.5 ${active ? 'bg-primary/5' : ''}`}>
-                    <p className="text-sm font-semibold text-foreground">{t.name}</p>
-                    <p className="text-xs text-body mt-1">{t.description}</p>
+                  <div className={`p-3.5 ${active ? 'bg-cockpit-primary-container/5' : ''}`}>
+                    <p className="text-sm font-semibold text-cockpit-on-surface">{t.name}</p>
+                    <p className="text-xs text-cockpit-on-surface-variant mt-1">{t.description}</p>
                   </div>
                 </button>
               );
@@ -158,8 +158,8 @@ const VendeurBoutiquePage = () => {
 
         {/* Headline / subheadline */}
         <div>
-          <label htmlFor="storefront-headline" className={labelClass}>
-            Titre <span className="text-body font-normal">(optionnel — le nom de la boutique est utilisé par défaut)</span>
+          <label htmlFor="storefront-headline" className={cockpitLabelClass}>
+            Titre <span className="text-cockpit-on-surface-variant font-normal">(optionnel — le nom de la boutique est utilisé par défaut)</span>
           </label>
           <input
             id="storefront-headline"
@@ -167,13 +167,13 @@ const VendeurBoutiquePage = () => {
             value={headline}
             onChange={(e) => setHeadline(e.target.value)}
             placeholder={vendor.name}
-            className={inputClass}
+            className={cockpitInputClass}
           />
         </div>
 
         <div>
-          <label htmlFor="storefront-subheadline" className={labelClass}>
-            Sous-titre <span className="text-body font-normal">(optionnel)</span>
+          <label htmlFor="storefront-subheadline" className={cockpitLabelClass}>
+            Sous-titre <span className="text-cockpit-on-surface-variant font-normal">(optionnel)</span>
           </label>
           <input
             id="storefront-subheadline"
@@ -181,7 +181,7 @@ const VendeurBoutiquePage = () => {
             value={subheadline}
             onChange={(e) => setSubheadline(e.target.value)}
             placeholder="Ex : Cosmétiques naturels faits à Dakar"
-            className={inputClass}
+            className={cockpitInputClass}
           />
         </div>
 
@@ -195,17 +195,17 @@ const VendeurBoutiquePage = () => {
         <button
           type="submit"
           disabled={saving}
-          className="bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-[5px] disabled:opacity-60"
+          className="bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-xl disabled:opacity-60"
         >
           {saving ? 'Enregistrement...' : 'Enregistrer'}
         </button>
       </form>
 
-      <div className="border border-[#e0e0e0] rounded-[5px] p-5">
+      <div className="border border-cockpit-outline-variant/40 rounded-xl p-5">
         <VendorBannerGallery vendorId={vendor.id} banners={vendor.banners} onChange={refresh} />
       </div>
 
-      <div className="border border-[#e0e0e0] rounded-[5px] p-5">
+      <div className="border border-cockpit-outline-variant/40 rounded-xl p-5">
         <VendorTestimonialManager vendorId={vendor.id} testimonials={vendor.testimonials} onChange={refresh} />
       </div>
 

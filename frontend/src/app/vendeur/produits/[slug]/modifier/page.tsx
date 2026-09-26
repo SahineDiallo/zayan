@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { apiClient, ApiError } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { inputClass, labelClass } from '@/src/lib/formStyles';
+import { cockpitInputClass, cockpitLabelClass, cockpitSelectClass } from '@/src/components/cockpit/Input';
 import { useUnits } from '@/src/hooks/useProductAttributes';
 import CategoryPicker from '@/src/components/vendeur/CategoryPicker';
 import DescriptionEditor from '@/src/components/vendeur/DescriptionEditor';
@@ -21,7 +21,7 @@ import type { Product } from '@/src/lib/api';
 const ModifierProduitSkeleton = () => (
   <div className="max-w-2xl">
     <Skeleton className="h-6 w-56 mb-6" />
-    <div className="border border-[#e0e0e0] rounded-[5px] p-5 space-y-1">
+    <div className="border border-cockpit-outline-variant/40 rounded-xl p-5 space-y-1">
       <SkeletonFormField />
       <SkeletonFormField wide />
       <div className="grid grid-cols-2 gap-4">
@@ -31,7 +31,7 @@ const ModifierProduitSkeleton = () => (
       <Skeleton className="h-3.5 w-24 mb-1.5 mt-4" />
       <div className="flex gap-3 mb-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="w-20 h-20 rounded-[5px]" />
+          <Skeleton key={i} className="w-20 h-20 rounded-xl" />
         ))}
       </div>
       <Skeleton className="h-3.5 w-32 mb-1.5" />
@@ -177,8 +177,8 @@ const ModifierProduitPage = () => {
   if (notFound || !product) {
     return (
       <div className="text-center py-16">
-        <p className="text-body mb-4">Produit introuvable.</p>
-        <Link href="/vendeur/produits" className="text-primary font-semibold hover:underline">
+        <p className="text-cockpit-on-surface-variant mb-4">Produit introuvable.</p>
+        <Link href="/vendeur/produits" className="text-cockpit-primary-container font-semibold hover:underline">
           Retour à mes produits
         </Link>
       </div>
@@ -188,40 +188,40 @@ const ModifierProduitPage = () => {
   const defaultVariant = product.product_type === 'SIMPLE' ? product.variants[0] : null;
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl font-cockpit-body">
       <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
-        <h2 className="text-lg font-bold text-foreground">{product.name}</h2>
+        <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">{product.name}</h1>
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={togglePublish}
             disabled={statusSaving}
-            className={`text-xs font-semibold px-3 py-1.5 rounded-[3px] border transition-colors disabled:opacity-60 ${
+            className={`text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors disabled:opacity-60 ${
               product.is_active
-                ? 'border-[#e0e0e0] text-body hover:border-discount hover:text-discount'
-                : 'border-primary text-primary hover:bg-primary hover:text-white'
+                ? 'border-cockpit-outline-variant/40 text-cockpit-on-surface-variant hover:border-cockpit-error hover:text-cockpit-error'
+                : 'border-cockpit-primary-container text-cockpit-primary-container hover:bg-cockpit-primary-container hover:text-cockpit-on-primary'
             }`}
           >
             {product.is_active ? 'Mettre en brouillon' : 'Publier'}
           </button>
-          <Link href="/vendeur/produits" className="text-sm font-semibold text-body hover:text-foreground">
+          <Link href="/vendeur/produits" className="text-sm font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface">
             Retour
           </Link>
         </div>
       </div>
 
       {error && (
-        <p className="mb-4 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+        <p className="mb-4 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">
           {error}
         </p>
       )}
 
-      <form onSubmit={handleSaveInfo} className="border border-[#e0e0e0] rounded-[5px] p-5 space-y-4 mb-6">
-        <h3 className="text-sm font-bold text-foreground">Informations générales</h3>
+      <form onSubmit={handleSaveInfo} className="border border-cockpit-outline-variant/40 rounded-xl p-5 space-y-4 mb-6">
+        <h3 className="text-sm font-bold text-cockpit-on-surface">Informations générales</h3>
 
         <div>
-          <label className={labelClass} htmlFor="product-name">
-            Nom du produit <span className="text-discount">*</span>
+          <label className={cockpitLabelClass} htmlFor="product-name">
+            Nom du produit <span className="text-cockpit-error">*</span>
           </label>
           <input
             id="product-name"
@@ -229,7 +229,7 @@ const ModifierProduitPage = () => {
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className={inputClass}
+            className={cockpitInputClass}
           />
         </div>
 
@@ -240,38 +240,38 @@ const ModifierProduitPage = () => {
         />
 
         <div>
-          <label className={labelClass} htmlFor="product-ingredients">
-            Ingrédients <span className="text-body font-normal">(optionnel)</span>
+          <label className={cockpitLabelClass} htmlFor="product-ingredients">
+            Ingrédients <span className="text-cockpit-on-surface-variant font-normal">(optionnel)</span>
           </label>
           <textarea
             id="product-ingredients"
             value={ingredients}
             onChange={(e) => setIngredients(e.target.value)}
             rows={3}
-            className={`${inputClass} h-auto py-2 resize-none`}
+            className={`${cockpitInputClass} h-auto py-2 resize-none`}
           />
         </div>
 
         <div>
-          <label className={labelClass} htmlFor="product-sku">
-            Référence (SKU) <span className="text-body font-normal">(optionnel)</span>
+          <label className={cockpitLabelClass} htmlFor="product-sku">
+            Référence (SKU) <span className="text-cockpit-on-surface-variant font-normal">(optionnel)</span>
           </label>
           <input
             id="product-sku"
             type="text"
             value={sku}
             onChange={(e) => setSku(e.target.value)}
-            className={inputClass}
+            className={cockpitInputClass}
           />
         </div>
 
         <CategoryPicker value={category} onChange={setCategory} />
 
         <div>
-          <label className={labelClass} htmlFor="product-unit">
+          <label className={cockpitLabelClass} htmlFor="product-unit">
             Unité
           </label>
-          <Select id="product-unit" value={unitPkId} onChange={(e) => setUnitPkId(e.target.value)}>
+          <Select id="product-unit" value={unitPkId} onChange={(e) => setUnitPkId(e.target.value)} className={cockpitSelectClass}>
             <option value="">Sélectionner...</option>
             {units.map((u) => (
               <option key={u.pkId} value={u.pkId}>{u.name}</option>
@@ -280,7 +280,7 @@ const ModifierProduitPage = () => {
         </div>
 
         {saved && (
-          <p className="text-sm text-[#2a7a25] bg-[#e6f7e6] border border-[#2a7a25]/30 rounded-[3px] px-3 py-2">
+          <p className="text-sm text-cockpit-success bg-cockpit-success-container border border-cockpit-success/30 rounded-lg px-3 py-2">
             Modifications enregistrées.
           </p>
         )}
@@ -288,32 +288,32 @@ const ModifierProduitPage = () => {
         <button
           type="submit"
           disabled={saving}
-          className="bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-[5px] disabled:opacity-60"
+          className="bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-xl disabled:opacity-60"
         >
           {saving ? 'Enregistrement...' : 'Enregistrer'}
         </button>
       </form>
 
-      <div className="border border-[#e0e0e0] rounded-[5px] p-5 mb-6">
-        <h3 className="text-sm font-bold text-foreground mb-4">Photos</h3>
+      <div className="border border-cockpit-outline-variant/40 rounded-xl p-5 mb-6">
+        <h3 className="text-sm font-bold text-cockpit-on-surface mb-4">Photos</h3>
         <ImageGallery productId={product.pkId} images={product.images || []} onChange={fetchProduct} />
       </div>
 
-      <div className="border border-[#e0e0e0] rounded-[5px] p-5 mb-6">
-        <h3 className="text-sm font-bold text-foreground mb-4">Vidéos</h3>
+      <div className="border border-cockpit-outline-variant/40 rounded-xl p-5 mb-6">
+        <h3 className="text-sm font-bold text-cockpit-on-surface mb-4">Vidéos</h3>
         <VideoGallery productId={product.pkId} videos={product.videos || []} onChange={fetchProduct} />
       </div>
 
-      <div className="border border-[#e0e0e0] rounded-[5px] p-5 mb-6">
+      <div className="border border-cockpit-outline-variant/40 rounded-xl p-5 mb-6">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-bold text-foreground">Variantes</h3>
-          <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
+          <h3 className="text-sm font-bold text-cockpit-on-surface">Variantes</h3>
+          <label className="flex items-center gap-2 text-sm text-cockpit-on-surface cursor-pointer">
             <input
               type="checkbox"
               checked={product.product_type === 'VARIABLE'}
               onChange={toggleHasVariants}
               disabled={statusSaving}
-              className="w-4 h-4 accent-black"
+              className="w-4 h-4 accent-cockpit-primary-container"
             />
             Ce produit a des variantes (couleur, taille...)
           </label>
@@ -324,7 +324,7 @@ const ModifierProduitPage = () => {
         ) : defaultVariant ? (
           <div className="flex flex-wrap items-end gap-3">
             <div>
-              <label className={labelClass} htmlFor="variant-price">
+              <label className={cockpitLabelClass} htmlFor="variant-price">
                 Prix normal (FCFA)
               </label>
               <input
@@ -337,12 +337,12 @@ const ModifierProduitPage = () => {
                   e.target.value !== String(defaultVariant.price) &&
                   patchVariant(defaultVariant.pkId, { price: e.target.value })
                 }
-                className={`${inputClass} w-32`}
+                className={`${cockpitInputClass} w-32`}
               />
             </div>
             <div>
-              <label className={labelClass} htmlFor="variant-promo">
-                Prix promo <span className="font-normal text-body">(optionnel)</span>
+              <label className={cockpitLabelClass} htmlFor="variant-promo">
+                Prix promo <span className="font-normal text-cockpit-on-surface-variant">(optionnel)</span>
               </label>
               <input
                 id="variant-promo"
@@ -356,11 +356,11 @@ const ModifierProduitPage = () => {
                   if (raw === String(defaultVariant.promo_price ?? '')) return;
                   patchVariant(defaultVariant.pkId, { promo_price: raw === '' ? null : raw });
                 }}
-                className={`${inputClass} w-32`}
+                className={`${cockpitInputClass} w-32`}
               />
             </div>
             <div>
-              <label className={labelClass} htmlFor="variant-stock">
+              <label className={cockpitLabelClass} htmlFor="variant-stock">
                 Stock
               </label>
               <input
@@ -373,11 +373,11 @@ const ModifierProduitPage = () => {
                   e.target.value !== String(defaultVariant.stock) &&
                   patchVariant(defaultVariant.pkId, { stock: e.target.value })
                 }
-                className={`${inputClass} w-28`}
+                className={`${cockpitInputClass} w-28`}
               />
             </div>
             <div>
-              <label className={labelClass} htmlFor="variant-location">
+              <label className={cockpitLabelClass} htmlFor="variant-location">
                 Emplacement
               </label>
               <LocationPicker
@@ -385,12 +385,13 @@ const ModifierProduitPage = () => {
                 value={defaultVariant.location?.pkId ?? null}
                 onChange={(locationPkId) => handleLocationSave(defaultVariant.pkId, locationPkId)}
                 wrapperClassName="w-40"
+                className={cockpitSelectClass}
               />
             </div>
-            {priceStockSaving && <Loader2 className="w-4 h-4 animate-spin text-body mb-2.5" />}
+            {priceStockSaving && <Loader2 className="w-4 h-4 animate-spin text-cockpit-on-surface-variant mb-2.5" />}
           </div>
         ) : (
-          <p className="text-sm text-body">Aucune variante par défaut trouvée.</p>
+          <p className="text-sm text-cockpit-on-surface-variant">Aucune variante par défaut trouvée.</p>
         )}
       </div>
     </div>

@@ -18,7 +18,7 @@ const ModifierGammePage = () => {
   if (isLoading) return <Skeleton className="h-96 w-full max-w-2xl" />;
 
   const gamme = gammes.find((g) => g.slug === slug);
-  if (!gamme) return <p className="text-sm text-body">Gamme introuvable.</p>;
+  if (!gamme) return <p className="font-cockpit-body text-sm text-cockpit-on-surface-variant">Gamme introuvable.</p>;
 
   return <GammeForm existing={gamme} />;
 };

@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { ArrowLeft, ArrowRight, Loader2, Trash2, Upload } from 'lucide-react';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { labelClass } from '@/src/lib/formStyles';
+import { cockpitLabelClass } from '@/src/components/cockpit/Input';
 import type { VendorBannerMini } from '@/src/hooks/useVendor';
 
 interface VendorBannerGalleryProps {
@@ -75,18 +75,18 @@ const VendorBannerGallery = ({ vendorId, banners, onChange }: VendorBannerGaller
   const atLimit = banners.length >= MAX_BANNERS;
 
   return (
-    <div>
-      <label className={labelClass}>
-        Bannières <span className="text-body font-normal">({banners.length}/{MAX_BANNERS})</span>
+    <div className="font-cockpit-body">
+      <label className={cockpitLabelClass}>
+        Bannières <span className="text-cockpit-on-surface-variant font-normal">({banners.length}/{MAX_BANNERS})</span>
       </label>
       {error && (
-        <p className="mb-3 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+        <p className="mb-3 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">
           {error}
         </p>
       )}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mb-3">
         {banners.map((banner, index) => (
-          <div key={banner.id} className="relative group aspect-square border border-[#e0e0e0] rounded-[5px] overflow-hidden bg-[#f8f8f8]">
+          <div key={banner.id} className="relative group aspect-square border border-cockpit-outline-variant/40 rounded-xl overflow-hidden bg-cockpit-surface-low">
             <Image src={banner.image} alt="" fill sizes="150px" className="object-cover" />
             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1">
               <button
@@ -94,7 +94,7 @@ const VendorBannerGallery = ({ vendorId, banners, onChange }: VendorBannerGaller
                 onClick={() => handleReorder(index, -1)}
                 disabled={index === 0}
                 aria-label="Déplacer à gauche"
-                className="p-1.5 bg-white rounded-full disabled:opacity-40"
+                className="p-1.5 bg-cockpit-surface-lowest rounded-full disabled:opacity-40"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
               </button>
@@ -102,7 +102,7 @@ const VendorBannerGallery = ({ vendorId, banners, onChange }: VendorBannerGaller
                 type="button"
                 onClick={() => handleDelete(banner.id)}
                 aria-label="Supprimer"
-                className="p-1.5 bg-white rounded-full text-discount"
+                className="p-1.5 bg-cockpit-surface-lowest rounded-full text-cockpit-error"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -111,7 +111,7 @@ const VendorBannerGallery = ({ vendorId, banners, onChange }: VendorBannerGaller
                 onClick={() => handleReorder(index, 1)}
                 disabled={index === banners.length - 1}
                 aria-label="Déplacer à droite"
-                className="p-1.5 bg-white rounded-full disabled:opacity-40"
+                className="p-1.5 bg-cockpit-surface-lowest rounded-full disabled:opacity-40"
               >
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
@@ -124,7 +124,7 @@ const VendorBannerGallery = ({ vendorId, banners, onChange }: VendorBannerGaller
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="aspect-square border border-dashed border-[#e0e0e0] rounded-[5px] flex flex-col items-center justify-center gap-1.5 text-body hover:border-primary hover:text-primary transition-colors disabled:opacity-60"
+            className="aspect-square border border-dashed border-cockpit-outline-variant/40 rounded-xl flex flex-col items-center justify-center gap-1.5 text-cockpit-on-surface-variant hover:border-cockpit-primary-container hover:text-cockpit-primary-container transition-colors disabled:opacity-60"
           >
             {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
             <span className="text-xs font-medium">{uploading ? 'Envoi...' : 'Ajouter'}</span>

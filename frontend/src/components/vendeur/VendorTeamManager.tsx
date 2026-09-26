@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Check, Copy, Trash2, UserPlus } from 'lucide-react';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { inputClass, labelClass } from '@/src/lib/formStyles';
+import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { useSession } from '@/src/hooks/useSession';
 import type { VendorStaffMember } from '@/src/hooks/useVendorStaff';
 
@@ -100,30 +100,30 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
   };
 
   return (
-    <div>
-      <label className={labelClass}>
-        Membres <span className="text-body font-normal">({staff.length}/{MAX_STAFF})</span>
+    <div className="font-cockpit-body">
+      <label className={cockpitLabelClass}>
+        Membres <span className="text-cockpit-on-surface-variant font-normal">({staff.length}/{MAX_STAFF})</span>
       </label>
 
       {error && (
-        <p className="mb-3 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+        <p className="mb-3 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">
           {error}
         </p>
       )}
 
       {tempPassword && (
-        <div className="mb-3 border border-primary/30 bg-primary/5 rounded-[3px] px-3 py-3">
-          <p className="text-sm text-foreground mb-2">
+        <div className="mb-3 border border-cockpit-primary-container/30 bg-cockpit-primary-fixed/30 rounded-lg px-3 py-3">
+          <p className="text-sm text-cockpit-on-surface mb-2">
             Compte créé pour <strong>{tempPassword.phone}</strong>. Partagez ce mot de passe temporaire — il ne sera plus affiché :
           </p>
           <div className="flex items-center gap-2">
-            <code className="flex-1 text-sm font-mono bg-white border border-[#e0e0e0] rounded-[3px] px-2.5 py-1.5">
+            <code className="flex-1 text-sm font-mono bg-white border border-cockpit-outline-variant/40 rounded-lg px-2.5 py-1.5">
               {tempPassword.password}
             </code>
             <button
               type="button"
               onClick={handleCopy}
-              className="shrink-0 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+              className="shrink-0 inline-flex items-center gap-1.5 text-sm font-semibold text-cockpit-primary-container hover:underline"
             >
               {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               {copied ? 'Copié' : 'Copier'}
@@ -132,14 +132,14 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
           <button
             type="button"
             onClick={() => setTempPassword(null)}
-            className="mt-2 text-xs text-body hover:text-foreground transition-colors"
+            className="mt-2 text-xs text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors"
           >
             Fermer
           </button>
         </div>
       )}
 
-      <div className="border border-[#e0e0e0] rounded-[5px] divide-y divide-[#f0f0f0] mb-3">
+      <div className="border border-cockpit-outline-variant/40 rounded-xl divide-y divide-cockpit-outline-variant/20 mb-3">
         {staff.map((member) => {
           const isSelf = member.user_id === user?.id;
           const isSoleOwner = member.role === 'OWNER' && staff.filter((s) => s.role === 'OWNER').length === 1;
@@ -148,14 +148,14 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
             <div key={member.id} className="p-3">
               <div className="flex items-center gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-foreground truncate">
+                  <p className="text-sm font-medium text-cockpit-on-surface truncate">
                     {member.first_name || member.last_name ? `${member.first_name} ${member.last_name}`.trim() : member.phone}
                   </p>
-                  <p className="text-xs text-body">{member.phone}</p>
+                  <p className="text-xs text-cockpit-on-surface-variant">{member.phone}</p>
                 </div>
                 <span
                   className={`text-xs font-semibold px-2 py-1 rounded shrink-0 ${
-                    member.role === 'OWNER' ? 'bg-primary/10 text-primary' : 'bg-[#f0f0f0] text-body'
+                    member.role === 'OWNER' ? 'bg-cockpit-primary-fixed/60 text-cockpit-primary-container' : 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
                   }`}
                 >
                   {member.role === 'OWNER' ? 'Propriétaire' : 'Employé'}
@@ -166,7 +166,7 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
                     onClick={() => handleRemove(member)}
                     disabled={removingId === member.id}
                     aria-label="Retirer"
-                    className="shrink-0 text-body hover:text-discount transition-colors disabled:opacity-50"
+                    className="shrink-0 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-50"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -174,14 +174,14 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
               </div>
 
               {isOwner && member.role !== 'OWNER' && (
-                <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-2.5 pt-2.5 border-t border-[#f0f0f0]">
+                <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-2.5 pt-2.5 border-t border-cockpit-outline-variant/30">
                   {PERMISSION_FIELDS.map((field) => (
-                    <label key={field.key} className="flex items-center gap-1.5 text-xs text-body cursor-pointer">
+                    <label key={field.key} className="flex items-center gap-1.5 text-xs text-cockpit-on-surface-variant cursor-pointer">
                       <input
                         type="checkbox"
                         checked={member[field.key]}
                         onChange={(e) => handleTogglePermission(member, field.key, e.target.checked)}
-                        className="w-3.5 h-3.5 accent-black"
+                        className="w-3.5 h-3.5 accent-cockpit-primary-container"
                       />
                       {field.label}
                     </label>
@@ -194,7 +194,7 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
       </div>
 
       {atLimit ? (
-        <p className="text-sm text-body">
+        <p className="text-sm text-cockpit-on-surface-variant">
           Maximum {MAX_STAFF} membres atteint — retirez un membre pour en ajouter un nouveau.
         </p>
       ) : (
@@ -205,26 +205,26 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="Téléphone (ex: 771234567)"
-            className={`${inputClass} sm:flex-1`}
+            className={`${cockpitInputClass} sm:flex-1`}
           />
           <input
             type="text"
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
             placeholder="Prénom (optionnel)"
-            className={`${inputClass} sm:w-40`}
+            className={`${cockpitInputClass} sm:w-40`}
           />
           <input
             type="text"
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
             placeholder="Nom (optionnel)"
-            className={`${inputClass} sm:w-40`}
+            className={`${cockpitInputClass} sm:w-40`}
           />
           <button
             type="submit"
             disabled={inviting}
-            className="shrink-0 inline-flex items-center justify-center gap-1.5 bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-4 py-2 rounded-[3px] disabled:opacity-60"
+            className="shrink-0 inline-flex items-center justify-center gap-1.5 bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold px-4 py-2 rounded-lg disabled:opacity-60"
           >
             <UserPlus className="w-4 h-4" />
             Ajouter

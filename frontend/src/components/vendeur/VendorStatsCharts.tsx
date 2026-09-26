@@ -15,6 +15,7 @@ import {
   YAxis,
 } from 'recharts';
 import Select from '@/src/components/ui/select';
+import { cockpitSelectClass } from '@/src/components/cockpit/Input';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { STATUS_COLORS } from './OrderStatusBadge';
 import type { VendorDimensionSlice, VendorStats, VendorStatsRange } from '@/src/lib/api';
@@ -119,13 +120,13 @@ const DonutChart = ({ slices }: DonutChartProps) => (
 );
 
 const ChartCard = ({ title, isEmpty, isLoading, children }: { title: string; isEmpty: boolean; isLoading: boolean; children: React.ReactNode }) => (
-  <div className="border border-[#e0e0e0] rounded-[5px] p-5">
-    <p className="text-xs font-bold uppercase tracking-wide text-body mb-4">{title}</p>
+  <div className="border border-cockpit-outline-variant/40 rounded-xl p-5">
+    <p className="font-cockpit-body text-xs font-bold uppercase tracking-wide text-cockpit-on-surface-variant mb-4">{title}</p>
     <div className="h-64">
       {isLoading ? (
         <Skeleton className="h-full w-full" />
       ) : isEmpty ? (
-        <div className="h-full flex items-center justify-center text-sm text-body">Aucune donnée</div>
+        <div className="h-full flex items-center justify-center text-sm text-cockpit-on-surface-variant">Aucune donnée</div>
       ) : (
         children
       )}
@@ -145,13 +146,14 @@ const VendorStatsCharts = ({ stats, range, onRangeChange, isLoading }: VendorSta
   const byCategory = stats?.by_category ?? [];
 
   return (
-    <div>
+    <div className="font-cockpit-body">
       <div className="flex items-center justify-between gap-4 mb-4">
-        <h3 className="text-sm font-bold text-foreground">Ventes</h3>
+        <h2 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface">Ventes</h2>
         <Select
           value={range}
           onChange={(e) => onRangeChange(e.target.value as VendorStatsRange)}
           wrapperClassName="w-44"
+          className={cockpitSelectClass}
         >
           <option value="7">7 derniers jours</option>
           <option value="30">30 derniers jours</option>
@@ -166,10 +168,10 @@ const VendorStatsCharts = ({ stats, range, onRangeChange, isLoading }: VendorSta
             data={daily}
             barKey="revenue"
             barName="Ventes"
-            barColor="#000000"
+            barColor="#970046"
             lineKey="average_order_value"
             lineName="Panier moyen"
-            lineColor="#de1010"
+            lineColor="#e34948"
             barFormatter={fmtFCFA}
             lineFormatter={fmtFCFA}
           />
@@ -180,10 +182,10 @@ const VendorStatsCharts = ({ stats, range, onRangeChange, isLoading }: VendorSta
             data={daily}
             barKey="customer_count"
             barName="Clients"
-            barColor="#000000"
+            barColor="#970046"
             lineKey="order_count"
             lineName="Commandes"
-            lineColor="#de1010"
+            lineColor="#e34948"
             barFormatter={(v) => Math.round(v).toLocaleString('fr-FR')}
             lineFormatter={(v) => Math.round(v).toLocaleString('fr-FR')}
           />
@@ -199,19 +201,19 @@ const VendorStatsCharts = ({ stats, range, onRangeChange, isLoading }: VendorSta
           <DonutChart slices={byCategory} />
         </ChartCard>
 
-        <div className="border border-[#e0e0e0] rounded-[5px] p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-body mb-4">Statut des commandes</p>
+        <div className="border border-cockpit-outline-variant/40 rounded-xl p-5">
+          <p className="font-cockpit-body text-xs font-bold uppercase tracking-wide text-cockpit-on-surface-variant mb-4">Statut des commandes</p>
           {statusBreakdown.length === 0 ? (
-            <div className="h-64 flex items-center justify-center text-sm text-body">Aucune donnée</div>
+            <div className="h-64 flex items-center justify-center text-sm text-cockpit-on-surface-variant">Aucune donnée</div>
           ) : (
             <div className="space-y-3">
               {statusBreakdown.map((entry) => (
                 <div key={entry.status}>
                   <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="text-body">{entry.status_display}</span>
-                    <span className="font-semibold text-foreground">{entry.count}</span>
+                    <span className="text-cockpit-on-surface-variant">{entry.status_display}</span>
+                    <span className="font-semibold text-cockpit-on-surface">{entry.count}</span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-[#f0f0f0] overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-cockpit-surface-container overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all"
                       style={{ width: `${(entry.count / maxStatusCount) * 100}%`, backgroundColor: STATUS_COLORS[entry.status] }}

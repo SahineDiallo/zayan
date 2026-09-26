@@ -18,6 +18,7 @@ import {
   QuartierDot, QuartierTag, StatusPill, VehicleBadge, th, td,
 } from '@/src/components/delivery/deliveryUi';
 import Select from '@/src/components/ui/select';
+import { cockpitSelectClass } from '@/src/components/cockpit/Input';
 import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { extractErrorMessage } from '@/src/lib/errors';
@@ -42,11 +43,11 @@ function LivreursTab({ vendorId }: { vendorId: string }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-body">{drivers.length} livreur(s)</p>
+        <p className="text-sm text-cockpit-on-surface-variant">{drivers.length} livreur(s)</p>
         <button
           type="button"
           onClick={() => setEditing('new')}
-          className="inline-flex items-center gap-1.5 rounded-full bg-rose-brand px-4 py-2 text-sm font-semibold text-white hover:bg-rose-brand-dark"
+          className="inline-flex items-center gap-1.5 rounded-full bg-cockpit-primary-container px-4 py-2 text-sm font-semibold text-white hover:bg-cockpit-primary"
         >
           <Plus className="h-4 w-4" /> Ajouter un livreur
         </button>
@@ -55,13 +56,13 @@ function LivreursTab({ vendorId }: { vendorId: string }) {
       {isLoading ? (
         <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>
       ) : drivers.length === 0 ? (
-        <p className="rounded-xl border border-[#eee] bg-white py-10 text-center text-sm text-body">
+        <p className="rounded-xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest py-10 text-center text-sm text-cockpit-on-surface-variant">
           Aucun livreur. Cliquez « Ajouter un livreur ».
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#eee] bg-white">
+        <div className="overflow-x-auto rounded-xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest">
           <table className="w-full min-w-[860px] border-collapse">
-            <thead className="border-b border-[#eee] bg-[#fafafa]">
+            <thead className="border-b border-cockpit-outline-variant/30 bg-cockpit-surface-low">
               <tr>
                 <th className={th}>Livreur</th>
                 <th className={th}>Véhicule</th>
@@ -76,7 +77,7 @@ function LivreursTab({ vendorId }: { vendorId: string }) {
                 <th className={`${th} text-right`}>Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f2f2f2]">
+            <tbody className="divide-y divide-cockpit-outline-variant/20">
               {drivers.map((d) => (
                 <DriverRow
                   key={d.pkId}
@@ -163,15 +164,15 @@ function DriverModal({ vendorId, driver, onClose, onSaved }: {
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 16, scale: 0.98 }}
         transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-        className="fixed left-1/2 top-1/2 z-[81] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-5 shadow-xl"
+        className="fixed left-1/2 top-1/2 z-[81] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-cockpit-surface-lowest p-5 shadow-xl"
         role="dialog" aria-modal="true"
       >
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-base font-bold text-foreground">
+          <h3 className="text-base font-bold text-cockpit-on-surface">
             {isEdit ? 'Modifier le livreur' : 'Nouveau livreur'}
           </h3>
           <button type="button" onClick={onClose} aria-label="Fermer"
-            className="rounded-full p-1.5 text-body hover:bg-[#f0f0f0] hover:text-foreground">
+            className="rounded-full p-1.5 text-cockpit-on-surface-variant hover:bg-cockpit-surface-container hover:text-cockpit-on-surface">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -179,40 +180,40 @@ function DriverModal({ vendorId, driver, onClose, onSaved }: {
         <div className="space-y-3">
           <Field label="Nom d'affichage" error={fieldErr.name}>
             <input autoFocus value={name} onChange={(e) => setName(e.target.value)}
-              className="h-9 w-full rounded-md border border-[#e0e0e0] px-3 text-sm outline-none focus:border-rose-brand" />
+              className="h-9 w-full rounded-md border border-cockpit-outline-variant/40 px-3 text-sm outline-none focus:border-cockpit-primary-container" />
           </Field>
           <Field label="Nom complet" hint="facultatif">
             <input value={fullName} onChange={(e) => setFullName(e.target.value)}
-              className="h-9 w-full rounded-md border border-[#e0e0e0] px-3 text-sm outline-none focus:border-rose-brand" />
+              className="h-9 w-full rounded-md border border-cockpit-outline-variant/40 px-3 text-sm outline-none focus:border-cockpit-primary-container" />
           </Field>
           <Field label="Téléphone" error={fieldErr.phone}>
             <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="77 123 45 67"
-              className="h-9 w-full rounded-md border border-[#e0e0e0] px-3 text-sm outline-none focus:border-rose-brand" />
+              className="h-9 w-full rounded-md border border-cockpit-outline-variant/40 px-3 text-sm outline-none focus:border-cockpit-primary-container" />
           </Field>
           <Field label="Type de véhicule">
-            <Select value={vehicle} onChange={(e) => setVehicle(e.target.value as VehicleType)}>
+            <Select value={vehicle} onChange={(e) => setVehicle(e.target.value as VehicleType)} className={cockpitSelectClass}>
               {VEHICLE_TYPES.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
             </Select>
           </Field>
           <Field label="Notes" hint="facultatif">
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
-              className="w-full resize-none rounded-md border border-[#e0e0e0] px-3 py-2 text-sm outline-none focus:border-rose-brand" />
+              className="w-full resize-none rounded-md border border-cockpit-outline-variant/40 px-3 py-2 text-sm outline-none focus:border-cockpit-primary-container" />
           </Field>
-          <label className="flex items-center gap-2 text-sm text-foreground">
+          <label className="flex items-center gap-2 text-sm text-cockpit-on-surface">
             <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)}
-              className="h-4 w-4 accent-black" />
+              className="h-4 w-4 accent-cockpit-primary-container" />
             Livreur actif (disponible pour les assignations)
           </label>
-          {err && <p className="text-xs text-discount">{err}</p>}
+          {err && <p className="text-xs text-cockpit-error">{err}</p>}
         </div>
 
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={onClose}
-            className="rounded-full px-4 py-2 text-sm font-semibold text-body hover:text-foreground">
+            className="rounded-full px-4 py-2 text-sm font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface">
             Annuler
           </button>
           <button type="button" onClick={submit} disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-full bg-rose-brand px-5 py-2 text-sm font-semibold text-white hover:bg-rose-brand-dark disabled:opacity-60">
+            className="inline-flex items-center gap-1.5 rounded-full bg-cockpit-primary-container px-5 py-2 text-sm font-semibold text-white hover:bg-cockpit-primary disabled:opacity-60">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {isEdit ? 'Enregistrer' : 'Ajouter'}
           </button>
@@ -227,11 +228,11 @@ function Field({ label, hint, error, children }: {
 }) {
   return (
     <div>
-      <label className="mb-1 block text-xs font-semibold text-body">
-        {label}{hint && <span className="ml-1 font-normal text-body/70">({hint})</span>}
+      <label className="mb-1 block text-xs font-semibold text-cockpit-on-surface-variant">
+        {label}{hint && <span className="ml-1 font-normal text-cockpit-on-surface-variant/70">({hint})</span>}
       </label>
       {children}
-      {error && <p className="mt-1 text-xs text-discount">{error}</p>}
+      {error && <p className="mt-1 text-xs text-cockpit-error">{error}</p>}
     </div>
   );
 }
@@ -249,38 +250,38 @@ function DriverRow({ d, stat, onChanged, onEdit }: {
   };
   const num = (v: number | null | undefined) => (v == null ? '—' : v);
   return (
-    <tr className={`hover:bg-[#fafafa] ${!d.is_active ? 'opacity-55' : ''}`}>
+    <tr className={`hover:bg-cockpit-surface-low ${!d.is_active ? 'opacity-55' : ''}`}>
       <td className={td}>
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f4f4f4]">
-            <UserRound className="h-4 w-4 text-body" />
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cockpit-surface-container">
+            <UserRound className="h-4 w-4 text-cockpit-on-surface-variant" />
           </span>
           <div className="min-w-0">
-            <p className="truncate font-medium text-foreground">{d.name}</p>
-            <p className="truncate text-xs text-body">{d.full_name || d.phone}</p>
+            <p className="truncate font-medium text-cockpit-on-surface">{d.name}</p>
+            <p className="truncate text-xs text-cockpit-on-surface-variant">{d.full_name || d.phone}</p>
           </div>
         </div>
       </td>
       <td className={td}><VehicleBadge type={d.vehicle_type} label={d.vehicle_type_display} /></td>
-      <td className={`${td} text-right font-bold text-foreground`}>{stat?.active_load ?? 0}</td>
+      <td className={`${td} text-right font-bold text-cockpit-on-surface`}>{stat?.active_load ?? 0}</td>
       <td className={`${td} text-right`}>{num(stat?.delivered_7d)}</td>
       <td className={`${td} text-right`}>{num(stat?.delivered_30d)}</td>
-      <td className={`${td} text-right ${stat?.failed_7d ? 'text-discount' : ''}`}>{num(stat?.failed_7d)}</td>
+      <td className={`${td} text-right ${stat?.failed_7d ? 'text-cockpit-error' : ''}`}>{num(stat?.failed_7d)}</td>
       <td className={`${td} text-right`}>{stat?.success_rate == null ? '—' : `${stat.success_rate}%`}</td>
       <td className={`${td} text-right`}>{stat?.avg_hours_to_deliver == null ? '—' : `${stat.avg_hours_to_deliver} h`}</td>
       <td className={`${td} text-right`}>{stat ? `${F(stat.cod_collected_7d)} F` : '—'}</td>
       <td className={td}>
         <button type="button" onClick={() => run(() => updateDriver(d.pkId, { is_active: !d.is_active }))}
-          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${d.is_active ? 'bg-[#1baf7a]/10 text-[#1baf7a]' : 'bg-[#f0f0f0] text-body'}`}>
+          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${d.is_active ? 'bg-cockpit-success-container text-cockpit-success' : 'bg-cockpit-surface-container text-cockpit-on-surface-variant'}`}>
           {d.is_active ? 'Actif' : 'Inactif'}
         </button>
       </td>
       <td className={`${td} text-right whitespace-nowrap`}>
-        {busy && <Loader2 className="mr-1 inline h-4 w-4 animate-spin text-body" />}
+        {busy && <Loader2 className="mr-1 inline h-4 w-4 animate-spin text-cockpit-on-surface-variant" />}
         <button type="button" onClick={onEdit} title="Modifier"
-          className="rounded p-1.5 text-body hover:text-foreground"><Pencil className="h-4 w-4" /></button>
+          className="rounded p-1.5 text-cockpit-on-surface-variant hover:text-cockpit-on-surface"><Pencil className="h-4 w-4" /></button>
         <button type="button" onClick={() => { if (confirm(`Supprimer ${d.name} ?`)) run(() => deleteDriver(d.pkId)); }}
-          className="rounded p-1.5 text-body hover:text-discount"><Trash2 className="h-4 w-4" /></button>
+          className="rounded p-1.5 text-cockpit-on-surface-variant hover:text-cockpit-error"><Trash2 className="h-4 w-4" /></button>
       </td>
     </tr>
   );
@@ -347,40 +348,40 @@ function LivraisonsTab({ vendorId }: { vendorId: string }) {
         {[['open', 'À traiter'], ['UNASSIGNED', 'À assigner'], ['OUT_FOR_DELIVERY', 'En livraison'],
           ['DELIVERED', 'Livrées'], ['', 'Toutes']].map(([k, label]) => (
           <button key={k} type="button" onClick={() => setFilter(k)}
-            className={`rounded-full px-3 py-1.5 text-xs font-semibold ${filter === k ? 'bg-rose-brand text-white' : 'bg-[#f4f4f4] text-body hover:bg-[#ededed]'}`}>
+            className={`rounded-full px-3 py-1.5 text-xs font-semibold ${filter === k ? 'bg-cockpit-primary-container text-white' : 'bg-cockpit-surface-container text-cockpit-on-surface-variant hover:bg-cockpit-surface-high'}`}>
             {label}
           </button>
         ))}
         <Select value={quartier} onChange={(e) => setQuartier(e.target.value)}
-          wrapperClassName="w-[160px]" className="h-8 rounded-full text-xs">
+          wrapperClassName="w-[160px]" className={`${cockpitSelectClass} h-8 rounded-full text-xs`}>
           <option value="">Tous les quartiers</option>
           {allQuartiers.map((q) => <option key={q} value={q}>{q}</option>)}
         </Select>
         <Select value={driver} onChange={(e) => setDriver(e.target.value)}
-          wrapperClassName="w-[160px]" className="h-8 rounded-full text-xs">
+          wrapperClassName="w-[160px]" className={`${cockpitSelectClass} h-8 rounded-full text-xs`}>
           <option value="">Tous les livreurs</option>
           {drivers.map((d) => (
             <option key={d.pkId} value={d.pkId}>{d.name}{d.is_active ? '' : ' (inactif)'}</option>
           ))}
         </Select>
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="N° / client / téléphone"
-          className="ml-auto h-8 w-52 rounded-full border border-[#e0e0e0] px-3 text-xs outline-none focus:border-rose-brand" />
+          className="ml-auto h-8 w-52 rounded-full border border-cockpit-outline-variant/40 px-3 text-xs outline-none focus:border-cockpit-primary-container" />
       </div>
 
       {/* bulk-assign the current view (after filtering by quartier / statut) */}
       {assignable.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#eee] bg-[#fafafa] px-3 py-2">
-          <span className="text-xs text-body">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-cockpit-outline-variant/30 bg-cockpit-surface-low px-3 py-2">
+          <span className="text-xs text-cockpit-on-surface-variant">
             {assignable.length} livraison(s) à assigner{quartier ? ` · ${quartier}` : ''}
           </span>
           <div className="ml-auto flex items-center gap-1.5">
             <Select value={bulkDriver} onChange={(e) => setBulkDriver(e.target.value)}
-              wrapperClassName="w-[190px]" className="h-8 text-xs">
+              wrapperClassName="w-[190px]" className={`${cockpitSelectClass} h-8 text-xs`}>
               <option value="">Assigner à…</option>
               {activeDrivers.map((d) => <option key={d.pkId} value={d.pkId}>{d.name}</option>)}
             </Select>
             <button type="button" onClick={bulkAssign} disabled={!bulkDriver || bulkBusy}
-              className="rounded-full bg-rose-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-brand-dark disabled:opacity-50">
+              className="rounded-full bg-cockpit-primary-container px-3.5 py-2 text-xs font-semibold text-white hover:bg-cockpit-primary disabled:opacity-50">
               {bulkBusy ? '…' : `Assigner ${assignable.length}`}
             </button>
           </div>
@@ -390,11 +391,11 @@ function LivraisonsTab({ vendorId }: { vendorId: string }) {
       {isLoading ? (
         <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-11" />)}</div>
       ) : rows.length === 0 ? (
-        <p className="rounded-xl border border-[#eee] bg-white py-12 text-center text-sm text-body">Aucune livraison.</p>
+        <p className="rounded-xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest py-12 text-center text-sm text-cockpit-on-surface-variant">Aucune livraison.</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#eee] bg-white">
+        <div className="overflow-x-auto rounded-xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest">
           <table className="w-full min-w-[880px] border-collapse">
-            <thead className="border-b border-[#eee] bg-[#fafafa]">
+            <thead className="border-b border-cockpit-outline-variant/30 bg-cockpit-surface-low">
               <tr>
                 <th className={th}>Client</th>
                 <th className={th}>Quartier</th>
@@ -405,7 +406,7 @@ function LivraisonsTab({ vendorId }: { vendorId: string }) {
                 <th className={`${th} text-right`}>Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f2f2f2]">
+            <tbody className="divide-y divide-cockpit-outline-variant/20">
               {rows.map((d) => (
                 <DeliveryTr key={d.pkId} d={d} drivers={activeDrivers}
                   onChanged={refresh} onOpen={setSelectedId} />
@@ -443,19 +444,19 @@ function DeliveryTr({ d, drivers, onChanged, onOpen }: {
   const stop = (e: React.MouseEvent) => e.stopPropagation();
 
   return (
-    <tr className="cursor-pointer hover:bg-[#fafafa]" onClick={() => onOpen(d.pkId)}>
+    <tr className="cursor-pointer hover:bg-cockpit-surface-low" onClick={() => onOpen(d.pkId)}>
       <td className={td}>
-        <span className="font-semibold text-foreground">{d.order.customer_name}</span>
-        <span className="block font-mono text-xs text-body">{d.order.order_number}</span>
+        <span className="font-semibold text-cockpit-on-surface">{d.order.customer_name}</span>
+        <span className="block font-mono text-xs text-cockpit-on-surface-variant">{d.order.order_number}</span>
       </td>
       <td className={td}>
         <QuartierTag name={d.quartier || d.order.shipping_quartier} />
       </td>
       <td className={`${td} text-right whitespace-nowrap`}>
         {d.vendor_item_count}
-        <span className="block text-xs text-body">
+        <span className="block text-xs text-cockpit-on-surface-variant">
           {d.order.payment_status === 'PAID'
-            ? <span className="font-semibold text-[#1baf7a]">payé</span>
+            ? <span className="font-semibold text-cockpit-success">payé</span>
             : `${F(d.vendor_total)} F`}
         </span>
       </td>
@@ -463,7 +464,7 @@ function DeliveryTr({ d, drivers, onChanged, onOpen }: {
       <td className={td} onClick={stop}>
         <Select value={d.driver?.pkId ?? ''} disabled={busy || d.status === 'DELIVERED'}
           onChange={(e) => e.target.value && run(() => assignDelivery(d.pkId, e.target.value))}
-          wrapperClassName="w-[150px]" className="h-8 text-xs">
+          wrapperClassName="w-[150px]" className={`${cockpitSelectClass} h-8 text-xs`}>
           <option value="">Livreur…</option>
           {drivers.map((dr) => <option key={dr.pkId} value={dr.pkId}>{dr.name}</option>)}
         </Select>
@@ -474,14 +475,14 @@ function DeliveryTr({ d, drivers, onChanged, onOpen }: {
           <button type="button"
             onClick={() => (ns === 'DELIVERED' ? onOpen(d.pkId) : run(() => setDeliveryStatus(d.pkId, ns)))}
             disabled={busy || (d.status === 'UNASSIGNED' && !d.driver)}
-            className="inline-flex items-center gap-1 rounded-full bg-rose-brand px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-rose-brand-dark disabled:opacity-50">
+            className="inline-flex items-center gap-1 rounded-full bg-cockpit-primary-container px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-cockpit-primary disabled:opacity-50">
             {busy && <Loader2 className="h-3 w-3 animate-spin" />}
             {ns === 'DELIVERED' ? 'Livrer' : STATUS_LABEL[ns]}
           </button>
         ) : d.status === 'DELIVERED' ? (
-          <span className="text-[11px] font-medium text-[#1baf7a]">Livrée</span>
+          <span className="text-[11px] font-medium text-cockpit-success">Livrée</span>
         ) : null}
-        <ChevronRight className="ml-1 inline h-4 w-4 align-middle text-body" />
+        <ChevronRight className="ml-1 inline h-4 w-4 align-middle text-cockpit-on-surface-variant" />
       </td>
     </tr>
   );
@@ -590,18 +591,18 @@ function DeliveryDrawer({ delivery: d, vendorName, drivers, onClose, onChanged }
         onClick={onClose}
       />
       <motion.aside
-        className="fixed inset-y-0 right-0 z-[71] flex w-full max-w-[640px] flex-col bg-white shadow-2xl"
+        className="fixed inset-y-0 right-0 z-[71] flex w-full max-w-[640px] flex-col bg-cockpit-surface-lowest shadow-2xl"
         initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
         transition={{ type: 'spring', stiffness: 320, damping: 34 }}
         role="dialog" aria-modal="true"
       >
-        <header className="flex items-start justify-between border-b border-[#eee] p-5">
+        <header className="flex items-start justify-between border-b border-cockpit-outline-variant/30 p-5">
           <div>
-            <h3 className="text-lg font-bold text-foreground">{d.order.customer_name}</h3>
-            <p className="font-mono text-xs text-body">{d.order.order_number}</p>
+            <h3 className="text-lg font-bold text-cockpit-on-surface">{d.order.customer_name}</h3>
+            <p className="font-mono text-xs text-cockpit-on-surface-variant">{d.order.order_number}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Fermer"
-            className="rounded-full p-1.5 text-body transition-colors hover:bg-[#f0f0f0] hover:text-foreground">
+            className="rounded-full p-1.5 text-cockpit-on-surface-variant transition-colors hover:bg-cockpit-surface-container hover:text-cockpit-on-surface">
             <X className="h-4 w-4" />
           </button>
         </header>
@@ -609,15 +610,15 @@ function DeliveryDrawer({ delivery: d, vendorName, drivers, onClose, onChanged }
         <div className="flex-1 space-y-5 overflow-y-auto p-5 text-sm">
               {/* client */}
               <section className="space-y-1.5">
-                <h4 className="text-xs font-bold uppercase tracking-wide text-body">Client</h4>
-                <a href={`tel:${d.order.customer_phone}`} className="flex items-center gap-2 text-foreground hover:text-rose-brand">
+                <h4 className="text-xs font-bold uppercase tracking-wide text-cockpit-on-surface-variant">Client</h4>
+                <a href={`tel:${d.order.customer_phone}`} className="flex items-center gap-2 text-cockpit-on-surface hover:text-cockpit-primary-container">
                   <Phone className="h-4 w-4" />{d.order.customer_phone}
                 </a>
-                <p className="flex items-start gap-2 text-body">
+                <p className="flex items-start gap-2 text-cockpit-on-surface-variant">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
                   {d.order.shipping_address}, {d.order.shipping_city}
                 </p>
-                <p className="flex items-center gap-2 text-body">
+                <p className="flex items-center gap-2 text-cockpit-on-surface-variant">
                   <QuartierDot name={d.quartier || d.order.shipping_quartier} />
                   {d.quartier || d.order.shipping_quartier || '—'}
                 </p>
@@ -625,14 +626,15 @@ function DeliveryDrawer({ delivery: d, vendorName, drivers, onClose, onChanged }
 
               {/* livreur */}
               <section className="space-y-1.5">
-                <h4 className="text-xs font-bold uppercase tracking-wide text-body">Livreur</h4>
+                <h4 className="text-xs font-bold uppercase tracking-wide text-cockpit-on-surface-variant">Livreur</h4>
                 <Select value={d.driver?.pkId ?? ''} disabled={busy || d.status === 'DELIVERED'}
-                  onChange={(e) => e.target.value && run(() => assignDelivery(d.pkId, e.target.value))}>
+                  onChange={(e) => e.target.value && run(() => assignDelivery(d.pkId, e.target.value))}
+                  className={cockpitSelectClass}>
                   <option value="">— aucun —</option>
                   {drivers.map((dr) => <option key={dr.pkId} value={dr.pkId}>{dr.name} · {dr.vehicle_type_display}</option>)}
                 </Select>
                 {d.driver && (
-                  <p className="text-xs text-body">
+                  <p className="text-xs text-cockpit-on-surface-variant">
                     {d.driver.phone} · ID <span className="font-mono">#{d.driver.pkId.slice(0, 8).toUpperCase()}</span>
                   </p>
                 )}
@@ -640,43 +642,43 @@ function DeliveryDrawer({ delivery: d, vendorName, drivers, onClose, onChanged }
 
               {/* articles */}
               <section className="space-y-1">
-                <h4 className="text-xs font-bold uppercase tracking-wide text-body">Articles</h4>
+                <h4 className="text-xs font-bold uppercase tracking-wide text-cockpit-on-surface-variant">Articles</h4>
                 {d.vendor_items.map((it, i) => (
-                  <div key={i} className="flex justify-between gap-3 border-b border-[#f2f2f2] py-1.5">
+                  <div key={i} className="flex justify-between gap-3 border-b border-cockpit-outline-variant/20 py-1.5">
                     <span>{it.quantity} × {it.name}{it.variant ? ` (${it.variant})` : ''}</span>
-                    <span className="font-semibold text-foreground">{F(it.line_total)} F</span>
+                    <span className="font-semibold text-cockpit-on-surface">{F(it.line_total)} F</span>
                   </div>
                 ))}
-                <div className="flex items-center justify-between pt-1.5 font-bold text-foreground">
+                <div className="flex items-center justify-between pt-1.5 font-bold text-cockpit-on-surface">
                   <span>Produits</span>
                   {paid ? (
-                    <span className="inline-flex items-center gap-1.5 text-[#1baf7a]">
-                      Payé ✓ <span className="font-normal text-body">({F(d.vendor_total)} F)</span>
+                    <span className="inline-flex items-center gap-1.5 text-cockpit-success">
+                      Payé ✓ <span className="font-normal text-cockpit-on-surface-variant">({F(d.vendor_total)} F)</span>
                     </span>
                   ) : (
                     <span>{F(d.vendor_total)} F</span>
                   )}
                 </div>
-                <div className="flex items-center justify-between gap-2 text-body">
+                <div className="flex items-center justify-between gap-2 text-cockpit-on-surface-variant">
                   <span>À encaisser (livraison)</span>
                   <div className="flex items-center gap-1.5">
                     <input
                       type="number" min="0" step="100" value={cod}
                       onChange={(e) => setCod(e.target.value)}
-                      className="h-8 w-24 rounded-md border border-[#e0e0e0] px-2 text-right text-sm outline-none focus:border-rose-brand"
+                      className="h-8 w-24 rounded-md border border-cockpit-outline-variant/40 px-2 text-right text-sm outline-none focus:border-cockpit-primary-container"
                     />
                     <span className="text-xs">F</span>
                     {codDirty && (
                       <button type="button" disabled={busy}
                         onClick={() => run(async () => { await setDeliveryCod(d.pkId, Number(cod)); })}
-                        className="rounded-full bg-rose-brand px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50">
+                        className="rounded-full bg-cockpit-primary-container px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50">
                         OK
                       </button>
                     )}
                   </div>
                 </div>
                 {paid && (
-                  <p className="pt-0.5 text-[11px] text-[#1baf7a]">
+                  <p className="pt-0.5 text-[11px] text-cockpit-success">
                     Produits déjà réglés par Wave — le livreur ne collecte que la livraison.
                   </p>
                 )}
@@ -684,18 +686,18 @@ function DeliveryDrawer({ delivery: d, vendorName, drivers, onClose, onChanged }
 
               {/* statut / timeline */}
               <section className="space-y-1.5">
-                <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-body">
+                <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-cockpit-on-surface-variant">
                   Statut <StatusPill status={d.status} />
                 </h4>
                 {TIMELINE.filter((t) => d[t.key]).map((t) => (
-                  <p key={t.key} className="text-xs text-body">
+                  <p key={t.key} className="text-xs text-cockpit-on-surface-variant">
                     {t.label} — {new Date(d[t.key] as string).toLocaleString('fr-FR')}
                   </p>
                 ))}
-                {d.recipient_name && <p className="text-xs text-body">Reçu par : {d.recipient_name}</p>}
-                {d.failure_reason && <p className="text-xs text-discount">Échec : {d.failure_reason}</p>}
+                {d.recipient_name && <p className="text-xs text-cockpit-on-surface-variant">Reçu par : {d.recipient_name}</p>}
+                {d.failure_reason && <p className="text-xs text-cockpit-error">Échec : {d.failure_reason}</p>}
                 {d.proof_photo && (
-                  <a href={d.proof_photo} target="_blank" rel="noreferrer" className="text-xs font-medium text-rose-brand hover:underline">
+                  <a href={d.proof_photo} target="_blank" rel="noreferrer" className="text-xs font-medium text-cockpit-primary-container hover:underline">
                     Voir la preuve de livraison
                   </a>
                 )}
@@ -703,25 +705,25 @@ function DeliveryDrawer({ delivery: d, vendorName, drivers, onClose, onChanged }
 
               {/* proof form when out for delivery */}
               {d.status === 'OUT_FOR_DELIVERY' && (
-                <section className="space-y-2 rounded-lg bg-[#fafafa] p-3">
+                <section className="space-y-2 rounded-lg bg-cockpit-surface-low p-3">
                   <input value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="Reçu par (nom)"
-                    className="h-8 w-full rounded-md border border-[#e0e0e0] px-2.5 text-sm outline-none focus:border-rose-brand" />
-                  <label className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md border border-[#e0e0e0] px-2.5 text-xs text-body">
+                    className="h-8 w-full rounded-md border border-cockpit-outline-variant/40 px-2.5 text-sm outline-none focus:border-cockpit-primary-container" />
+                  <label className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md border border-cockpit-outline-variant/40 px-2.5 text-xs text-cockpit-on-surface-variant">
                     {proof ? '1 photo sélectionnée' : 'Photo de preuve'}
                     <input type="file" accept="image/*" className="hidden" onChange={(e) => setProof(e.target.files?.[0] ?? null)} />
                   </label>
-                  <label className="flex items-center gap-2 text-xs text-body">
-                    <input type="checkbox" checked={codDone} onChange={(e) => setCodDone(e.target.checked)} className="h-4 w-4 accent-black" />
+                  <label className="flex items-center gap-2 text-xs text-cockpit-on-surface-variant">
+                    <input type="checkbox" checked={codDone} onChange={(e) => setCodDone(e.target.checked)} className="h-4 w-4 accent-cockpit-primary-container" />
                     Frais de livraison encaissés ({F(d.cod_amount)} F)
                   </label>
                 </section>
               )}
 
-              {err && <p className="text-xs text-discount">{err}</p>}
+              {err && <p className="text-xs text-cockpit-error">{err}</p>}
             </div>
 
             {/* actions */}
-            <div className="space-y-2 border-t border-[#eee] p-4">
+            <div className="space-y-2 border-t border-cockpit-outline-variant/30 p-4">
               <div className="flex flex-wrap gap-2">
                 {canPrepare && (
                   <button type="button" disabled={busy}
@@ -737,7 +739,7 @@ function DeliveryDrawer({ delivery: d, vendorName, drivers, onClose, onChanged }
                         ? setDeliveryStatus(d.pkId, 'DELIVERED', { recipient_name: recipient, proof_photo: proof, cod_collected: codDone })
                         : setDeliveryStatus(d.pkId, ns)
                     ))}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-rose-brand px-5 py-2 text-xs font-semibold text-white hover:bg-rose-brand-dark disabled:opacity-50">
+                    className="inline-flex items-center gap-1.5 rounded-full bg-cockpit-primary-container px-5 py-2 text-xs font-semibold text-white hover:bg-cockpit-primary disabled:opacity-50">
                     {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     {ns === 'DELIVERED' ? 'Marquer livrée' : `→ ${STATUS_LABEL[ns]}`}
                   </button>
@@ -745,17 +747,17 @@ function DeliveryDrawer({ delivery: d, vendorName, drivers, onClose, onChanged }
                 {d.status === 'OUT_FOR_DELIVERY' && (
                   <button type="button" disabled={busy || !failReason.trim()}
                     onClick={() => run(() => setDeliveryStatus(d.pkId, 'FAILED', { failure_reason: failReason }))}
-                    className="rounded-full border border-discount/40 px-3 py-2 text-xs font-semibold text-discount disabled:opacity-50">
+                    className="rounded-full border border-cockpit-error/40 px-3 py-2 text-xs font-semibold text-cockpit-error disabled:opacity-50">
                     Échec
                   </button>
                 )}
               </div>
               {d.status === 'OUT_FOR_DELIVERY' && (
                 <input value={failReason} onChange={(e) => setFailReason(e.target.value)} placeholder="Motif de l'échec (si échec)"
-                  className="h-8 w-full rounded-md border border-[#e0e0e0] px-2.5 text-xs outline-none" />
+                  className="h-8 w-full rounded-md border border-cockpit-outline-variant/40 px-2.5 text-xs outline-none" />
               )}
               <button type="button" onClick={() => printDeliveryReceipt(d, vendorName)}
-                className="flex w-full items-center justify-center gap-2 rounded-full border border-[#e0e0e0] px-4 py-2 text-xs font-semibold text-foreground hover:bg-[#f8f8f8]">
+                className="flex w-full items-center justify-center gap-2 rounded-full border border-cockpit-outline-variant/40 px-4 py-2 text-xs font-semibold text-cockpit-on-surface hover:bg-cockpit-surface-low">
                 <Printer className="h-4 w-4" /> Imprimer le reçu
               </button>
         </div>
@@ -790,23 +792,24 @@ function QuartiersTab({ vendorId }: { vendorId: string }) {
 
   return (
     <div className="max-w-2xl space-y-2">
-      <p className="text-sm text-body">
+      <p className="text-sm text-cockpit-on-surface-variant">
         Un nouveau commande dans un quartier est automatiquement assignée à son livreur par défaut (modifiable ensuite).
       </p>
       {isLoading ? (
         <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
       ) : (
-        <div className="divide-y divide-[#f0f0f0] rounded-xl border border-[#eee] bg-white">
+        <div className="divide-y divide-cockpit-outline-variant/20 rounded-xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest">
           {quartiers.map((q) => (
             <div key={q} className="flex items-center gap-3 px-4 py-2.5">
-              <span className="flex flex-1 items-center gap-2 text-sm text-foreground">
+              <span className="flex flex-1 items-center gap-2 text-sm text-cockpit-on-surface">
                 <QuartierDot name={q} />{q}
               </span>
-              {busy === q && <Loader2 className="h-4 w-4 animate-spin text-body" />}
+              {busy === q && <Loader2 className="h-4 w-4 animate-spin text-cockpit-on-surface-variant" />}
               <Select
                 value={byQuartier[q]?.driver ?? ''}
                 onChange={(e) => set(q, e.target.value)}
                 wrapperClassName="w-48"
+                className={cockpitSelectClass}
               >
                 <option value="">— aucun —</option>
                 {drivers.map((d) => <option key={d.pkId} value={d.pkId}>{d.name}</option>)}
@@ -830,21 +833,21 @@ const VendeurLivraisonsPage = () => {
   if (!vendor.my_permissions?.orders && !vendor.my_permissions?.is_owner) return <NoSectionAccess />;
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="max-w-6xl space-y-5 font-cockpit-body">
       <div>
-        <h1 className="flex items-center gap-2 text-xl font-bold text-foreground">
+        <h1 className="flex items-center gap-2 font-cockpit-display text-2xl font-bold text-cockpit-on-surface">
           <Truck className="h-5 w-5" /> Livraisons
         </h1>
-        <p className="mt-1 text-sm text-body">
+        <p className="mt-1 text-sm text-cockpit-on-surface-variant">
           Vos livreurs, vos commandes à livrer groupées par quartier, et la charge de chaque livreur.
         </p>
       </div>
 
-      <div className="flex gap-2 border-b border-[#eee]">
+      <div className="flex gap-2 border-b border-cockpit-outline-variant/30">
         {TABS.map((t) => (
           <button key={t} type="button" onClick={() => setTab(t)}
             className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold capitalize transition-colors ${
-              tab === t ? 'border-rose-brand text-rose-brand' : 'border-transparent text-body hover:text-foreground'
+              tab === t ? 'border-cockpit-primary-container text-cockpit-primary-container' : 'border-transparent text-cockpit-on-surface-variant hover:text-cockpit-on-surface'
             }`}>
             {t}
           </button>

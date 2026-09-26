@@ -7,7 +7,7 @@ import { useVendor } from '@/src/hooks/useVendor';
 import { useUnits } from '@/src/hooks/useProductAttributes';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { inputClass, labelClass } from '@/src/lib/formStyles';
+import { cockpitInputClass, cockpitLabelClass, cockpitSelectClass } from '@/src/components/cockpit/Input';
 import CategoryPicker from '@/src/components/vendeur/CategoryPicker';
 import DescriptionEditor from '@/src/components/vendeur/DescriptionEditor';
 import Select from '@/src/components/ui/select';
@@ -59,24 +59,24 @@ const NouveauProduitPage = () => {
   };
 
   return (
-    <div>
+    <div className="font-cockpit-body">
       <div className="flex items-center justify-between gap-4 mb-6">
-        <h2 className="text-lg font-bold text-foreground">Nouveau produit</h2>
-        <Link href="/vendeur/produits" className="text-sm font-semibold text-body hover:text-foreground">
+        <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Nouveau produit</h1>
+        <Link href="/vendeur/produits" className="text-sm font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface">
           Annuler
         </Link>
       </div>
 
-      <form onSubmit={handleSubmit} className="border border-[#e0e0e0] rounded-[5px] p-5 max-w-2xl space-y-4">
+      <form onSubmit={handleSubmit} className="border border-cockpit-outline-variant/40 rounded-xl p-5 max-w-2xl space-y-4">
         {error && (
-          <p className="text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+          <p className="text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">
             {error}
           </p>
         )}
 
         <div>
-          <label className={labelClass} htmlFor="product-name">
-            Nom du produit <span className="text-discount">*</span>
+          <label className={cockpitLabelClass} htmlFor="product-name">
+            Nom du produit <span className="text-cockpit-error">*</span>
           </label>
           <input
             id="product-name"
@@ -85,7 +85,7 @@ const NouveauProduitPage = () => {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Ex : Crème hydratante au karité"
-            className={inputClass}
+            className={cockpitInputClass}
           />
         </div>
 
@@ -94,10 +94,10 @@ const NouveauProduitPage = () => {
         <CategoryPicker value={category} onChange={setCategory} />
 
         <div>
-          <label className={labelClass} htmlFor="product-unit">
+          <label className={cockpitLabelClass} htmlFor="product-unit">
             Unité
           </label>
-          <Select id="product-unit" value={unitPkId} onChange={(e) => setUnitPkId(e.target.value)}>
+          <Select id="product-unit" value={unitPkId} onChange={(e) => setUnitPkId(e.target.value)} className={cockpitSelectClass}>
             <option value="">Sélectionner...</option>
             {units.map((u) => (
               <option key={u.pkId} value={u.pkId}>{u.name}</option>
@@ -107,8 +107,8 @@ const NouveauProduitPage = () => {
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className={labelClass} htmlFor="product-price">
-              Prix (FCFA) <span className="text-discount">*</span>
+            <label className={cockpitLabelClass} htmlFor="product-price">
+              Prix (FCFA) <span className="text-cockpit-error">*</span>
             </label>
             <input
               id="product-price"
@@ -118,12 +118,12 @@ const NouveauProduitPage = () => {
               required
               value={price}
               onChange={(e) => setPrice(e.target.value)}
-              className={inputClass}
+              className={cockpitInputClass}
             />
           </div>
           <div>
-            <label className={labelClass} htmlFor="product-stock">
-              Stock <span className="text-discount">*</span>
+            <label className={cockpitLabelClass} htmlFor="product-stock">
+              Stock <span className="text-cockpit-error">*</span>
             </label>
             <input
               id="product-stock"
@@ -133,19 +133,19 @@ const NouveauProduitPage = () => {
               required
               value={stock}
               onChange={(e) => setStock(e.target.value)}
-              className={inputClass}
+              className={cockpitInputClass}
             />
           </div>
         </div>
 
-        <p className="text-xs text-body">
+        <p className="text-xs text-cockpit-on-surface-variant">
           Vous pourrez ajouter des photos et des variantes (couleur, taille...) une fois le produit créé.
         </p>
 
         <button
           type="submit"
           disabled={loading || !vendor}
-          className="bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-[5px] disabled:opacity-60"
+          className="bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-xl disabled:opacity-60"
         >
           {loading ? 'Création...' : 'Créer le produit'}
         </button>

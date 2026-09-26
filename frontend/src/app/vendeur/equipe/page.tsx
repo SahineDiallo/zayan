@@ -14,16 +14,16 @@ const VendeurEquipePage = () => {
   if (!vendor.my_permissions?.is_owner) return <NoSectionAccess />;
 
   return (
-    <div>
+    <div className="font-cockpit-body">
       <div className="flex items-center justify-between gap-4 mb-6">
-        <h2 className="text-lg font-bold text-foreground">Équipe</h2>
+        <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Équipe</h1>
       </div>
 
-      <p className="text-sm text-body mb-6">
+      <p className="text-sm text-cockpit-on-surface-variant mb-6">
         Ajoutez des personnes pour gérer votre boutique avec vous — jusqu&apos;à 3 membres au total.
       </p>
 
-      <div className="border border-[#e0e0e0] rounded-[5px] p-5">
+      <div className="border border-cockpit-outline-variant/40 rounded-xl p-5">
         {isLoading ? (
           <div className="space-y-4">
             {Array.from({ length: 2 }).map((_, i) => (

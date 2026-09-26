@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { Loader2, Plus, Trash2, Upload } from 'lucide-react';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { inputClass, labelClass } from '@/src/lib/formStyles';
+import { cockpitInputClass, cockpitLabelClass, cockpitSelectClass } from '@/src/components/cockpit/Input';
 import { useProductAttributes } from '@/src/hooks/useProductAttributes';
 import Select from '@/src/components/ui/select';
 import LocationPicker from '@/src/components/vendeur/LocationPicker';
@@ -183,22 +183,22 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
   };
 
   return (
-    <div>
-      <label className={labelClass}>Variantes (couleur, taille, contenance...)</label>
+    <div className="font-cockpit-body">
+      <label className={cockpitLabelClass}>Variantes (couleur, taille, contenance...)</label>
       {error && (
-        <p className="mb-3 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+        <p className="mb-3 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">
           {error}
         </p>
       )}
 
-      <div className="border border-[#e0e0e0] rounded-[5px] p-4 mb-4">
+      <div className="border border-cockpit-outline-variant/40 rounded-xl p-4 mb-4">
         {selections.map((selection) => {
           const attribute = attributes.find((a) => a.pkId === selection.attributePkId);
           return (
             <div key={selection.attributePkId} className="mb-4 last:mb-0">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-semibold text-foreground">{selection.attributeName}</span>
-                <button type="button" onClick={() => removeSelection(selection.attributePkId)} className="text-body hover:text-discount">
+                <span className="text-sm font-semibold text-cockpit-on-surface">{selection.attributeName}</span>
+                <button type="button" onClick={() => removeSelection(selection.attributePkId)} className="text-cockpit-on-surface-variant hover:text-cockpit-error">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -210,8 +210,8 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
                     onClick={() => toggleValue(selection.attributePkId, value.pkId)}
                     className={`px-3 py-1.5 text-xs font-medium rounded-full border transition-colors ${
                       selection.valueIds.includes(value.pkId)
-                        ? 'bg-primary text-white border-primary'
-                        : 'border-[#e0e0e0] text-body hover:border-primary'
+                        ? 'bg-cockpit-primary-container text-white border-cockpit-primary-container'
+                        : 'border-cockpit-outline-variant/40 text-cockpit-on-surface-variant hover:border-cockpit-primary-container'
                     }`}
                   >
                     {value.value}
@@ -224,12 +224,12 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
                   value={newValueByAttribute[selection.attributePkId] || ''}
                   onChange={(e) => setNewValueByAttribute((prev) => ({ ...prev, [selection.attributePkId]: e.target.value }))}
                   placeholder="Nouvelle valeur (ex: Rouge)"
-                  className={`${inputClass} flex-1`}
+                  className={`${cockpitInputClass} flex-1`}
                 />
                 <button
                   type="button"
                   onClick={() => createValue(selection.attributePkId)}
-                  className="shrink-0 px-3 h-9 text-xs font-semibold border border-[#e0e0e0] rounded-[3px] hover:border-primary hover:text-primary transition-colors"
+                  className="shrink-0 px-3 h-9 text-xs font-semibold border border-cockpit-outline-variant/40 rounded-lg hover:border-cockpit-primary-container hover:text-cockpit-primary-container transition-colors"
                 >
                   Ajouter
                 </button>
@@ -238,7 +238,7 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
           );
         })}
 
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#f0f0f0] mt-2">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-cockpit-outline-variant/30 mt-2">
           <Select
             value=""
             onChange={(e) => addExistingAttribute(e.target.value)}
@@ -252,18 +252,18 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
                 <option key={a.pkId} value={a.pkId}>{a.name}</option>
               ))}
           </Select>
-          <span className="text-xs text-body">ou</span>
+          <span className="text-xs text-cockpit-on-surface-variant">ou</span>
           <input
             type="text"
             value={newAttributeName}
             onChange={(e) => setNewAttributeName(e.target.value)}
             placeholder="Nouvel attribut (ex: Couleur)"
-            className={`${inputClass} w-auto`}
+            className={`${cockpitInputClass} w-auto`}
           />
           <button
             type="button"
             onClick={createAttribute}
-            className="shrink-0 px-3 h-9 text-xs font-semibold border border-[#e0e0e0] rounded-[3px] hover:border-primary hover:text-primary transition-colors flex items-center gap-1"
+            className="shrink-0 px-3 h-9 text-xs font-semibold border border-cockpit-outline-variant/40 rounded-lg hover:border-cockpit-primary-container hover:text-cockpit-primary-container transition-colors flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
             Créer
@@ -275,7 +275,7 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
             type="button"
             onClick={handleGenerate}
             disabled={!canGenerate || generating}
-            className="mt-4 bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-5 py-2.5 rounded-[5px] disabled:opacity-60 flex items-center gap-2"
+            className="mt-4 bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold px-5 py-2.5 rounded-xl disabled:opacity-60 flex items-center gap-2"
           >
             {generating && <Loader2 className="w-4 h-4 animate-spin" />}
             Générer les variantes
@@ -284,21 +284,21 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
       </div>
 
       {variants.length > 0 && (
-        <div className="border border-[#e0e0e0] rounded-[5px] divide-y divide-[#f0f0f0]">
+        <div className="border border-cockpit-outline-variant/40 rounded-xl divide-y divide-cockpit-outline-variant/20">
           {variants.map((variant) => (
             <div key={variant.pkId} className="flex flex-wrap items-center gap-3 p-3">
               <button
                 type="button"
                 onClick={() => fileInputRefs.current[variant.pkId]?.click()}
                 aria-label="Changer la photo de la variante"
-                className="relative shrink-0 w-11 h-11 rounded-[4px] border border-[#e0e0e0] overflow-hidden bg-[#f8f8f8] hover:border-primary transition-colors flex items-center justify-center"
+                className="relative shrink-0 w-11 h-11 rounded-lg border border-cockpit-outline-variant/40 overflow-hidden bg-cockpit-surface-low hover:border-cockpit-primary-container transition-colors flex items-center justify-center"
               >
                 {uploadingVariantId === variant.pkId ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-body" />
+                  <Loader2 className="w-4 h-4 animate-spin text-cockpit-on-surface-variant" />
                 ) : hasRealImage(variant.image) ? (
                   <Image src={variant.image} alt="" fill sizes="44px" className="object-cover" />
                 ) : (
-                  <Upload className="w-4 h-4 text-body" />
+                  <Upload className="w-4 h-4 text-cockpit-on-surface-variant" />
                 )}
               </button>
               <input
@@ -309,12 +309,12 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
                 onChange={(e) => uploadVariantImage(variant.pkId, e.target.files?.[0])}
               />
               <div className="flex-1 min-w-[140px]">
-                <p className="text-sm font-medium text-foreground">
+                <p className="text-sm font-medium text-cockpit-on-surface">
                   {variant.attribute_values && variant.attribute_values.length > 0
                     ? variant.attribute_values.map((v) => v.value).join(' / ')
                     : 'Variante par défaut'}
                 </p>
-                <p className="text-xs text-body">{variant.sku}</p>
+                <p className="text-xs text-cockpit-on-surface-variant">{variant.sku}</p>
               </div>
               <input
                 type="number"
@@ -322,7 +322,7 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
                 step="1"
                 defaultValue={variant.price}
                 onBlur={(e) => e.target.value !== String(variant.price) && updateVariantField(variant.pkId, 'price', e.target.value)}
-                className={`${inputClass} w-28`}
+                className={`${cockpitInputClass} w-28`}
                 placeholder="Prix"
               />
               <input
@@ -331,16 +331,17 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
                 step="1"
                 defaultValue={variant.stock}
                 onBlur={(e) => e.target.value !== String(variant.stock) && updateVariantField(variant.pkId, 'stock', e.target.value)}
-                className={`${inputClass} w-24`}
+                className={`${cockpitInputClass} w-24`}
                 placeholder="Stock"
               />
               <LocationPicker
                 value={variant.location?.pkId ?? null}
                 onChange={(locationPkId) => updateVariantLocation(variant.pkId, locationPkId)}
                 wrapperClassName="w-40"
+                className={cockpitSelectClass}
               />
-              {savingVariantId === variant.pkId && <Loader2 className="w-4 h-4 animate-spin text-body" />}
-              <button type="button" onClick={() => deleteVariant(variant.pkId)} aria-label="Supprimer la variante" className="text-body hover:text-discount">
+              {savingVariantId === variant.pkId && <Loader2 className="w-4 h-4 animate-spin text-cockpit-on-surface-variant" />}
+              <button type="button" onClick={() => deleteVariant(variant.pkId)} aria-label="Supprimer la variante" className="text-cockpit-on-surface-variant hover:text-cockpit-error">
                 <Trash2 className="w-4 h-4" />
               </button>
             </div>

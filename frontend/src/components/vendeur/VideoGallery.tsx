@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ChevronUp, ChevronDown, Loader2, Trash2, Plus, Music2 } from 'lucide-react';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { inputClass, labelClass } from '@/src/lib/formStyles';
+import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import type { ProductVideo } from '@/src/lib/api';
 
 interface VideoGalleryProps {
@@ -70,26 +70,26 @@ const VideoGallery = ({ productId, videos, onChange }: VideoGalleryProps) => {
   const atLimit = videos.length >= MAX_VIDEOS;
 
   return (
-    <div>
-      <label className={labelClass}>Vidéos TikTok ({videos.length}/{MAX_VIDEOS})</label>
+    <div className="font-cockpit-body">
+      <label className={cockpitLabelClass}>Vidéos TikTok ({videos.length}/{MAX_VIDEOS})</label>
       {error && (
-        <p className="mb-3 text-sm text-discount bg-discount/10 border border-discount/30 rounded-[3px] px-3 py-2">
+        <p className="mb-3 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">
           {error}
         </p>
       )}
 
       {videos.length > 0 && (
-        <ul className="mb-3 divide-y divide-[#f0f0f0] border border-[#e0e0e0] rounded-[5px]">
+        <ul className="mb-3 divide-y divide-cockpit-outline-variant/20 border border-cockpit-outline-variant/40 rounded-xl">
           {videos.map((v, index) => (
             <li key={v.pkId} className="flex items-center gap-3 px-3 py-2.5">
-              <span className="w-8 h-8 rounded-[3px] bg-[#f8f8f8] flex items-center justify-center shrink-0 text-body">
+              <span className="w-8 h-8 rounded-lg bg-cockpit-surface-low flex items-center justify-center shrink-0 text-cockpit-on-surface-variant">
                 <Music2 className="w-4 h-4" />
               </span>
               <a
                 href={v.tiktok_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 min-w-0 text-sm text-foreground hover:text-primary transition-colors truncate"
+                className="flex-1 min-w-0 text-sm text-cockpit-on-surface hover:text-cockpit-primary-container transition-colors truncate"
               >
                 {v.tiktok_url}
               </a>
@@ -99,7 +99,7 @@ const VideoGallery = ({ productId, videos, onChange }: VideoGalleryProps) => {
                   onClick={() => handleReorder(index, -1)}
                   disabled={index === 0}
                   aria-label="Déplacer vers le haut"
-                  className="p-1.5 text-body hover:text-primary transition-colors disabled:opacity-30"
+                  className="p-1.5 text-cockpit-on-surface-variant hover:text-cockpit-primary-container transition-colors disabled:opacity-30"
                 >
                   <ChevronUp className="w-3.5 h-3.5" />
                 </button>
@@ -108,7 +108,7 @@ const VideoGallery = ({ productId, videos, onChange }: VideoGalleryProps) => {
                   onClick={() => handleReorder(index, 1)}
                   disabled={index === videos.length - 1}
                   aria-label="Déplacer vers le bas"
-                  className="p-1.5 text-body hover:text-primary transition-colors disabled:opacity-30"
+                  className="p-1.5 text-cockpit-on-surface-variant hover:text-cockpit-primary-container transition-colors disabled:opacity-30"
                 >
                   <ChevronDown className="w-3.5 h-3.5" />
                 </button>
@@ -116,7 +116,7 @@ const VideoGallery = ({ productId, videos, onChange }: VideoGalleryProps) => {
                   type="button"
                   onClick={() => handleDelete(v.pkId)}
                   aria-label="Supprimer"
-                  className="p-1.5 text-body hover:text-discount transition-colors"
+                  className="p-1.5 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -133,20 +133,20 @@ const VideoGallery = ({ productId, videos, onChange }: VideoGalleryProps) => {
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://www.tiktok.com/@boutique/video/..."
-            className={`${inputClass} flex-1`}
+            className={`${cockpitInputClass} flex-1`}
           />
           <button
             type="button"
             onClick={handleAdd}
             disabled={adding || !url.trim()}
-            className="shrink-0 px-3 h-9 text-xs font-semibold border border-[#e0e0e0] rounded-[3px] hover:border-primary hover:text-primary transition-colors disabled:opacity-60 flex items-center gap-1.5"
+            className="shrink-0 px-3 h-9 text-xs font-semibold border border-cockpit-outline-variant/40 rounded-lg hover:border-cockpit-primary-container hover:text-cockpit-primary-container transition-colors disabled:opacity-60 flex items-center gap-1.5"
           >
             {adding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
             Ajouter
           </button>
         </div>
       ) : (
-        <p className="text-xs text-body">Maximum {MAX_VIDEOS} vidéos atteint.</p>
+        <p className="text-xs text-cockpit-on-surface-variant">Maximum {MAX_VIDEOS} vidéos atteint.</p>
       )}
     </div>
   );

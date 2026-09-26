@@ -28,10 +28,10 @@ const TrendIndicator = ({ changePct, goodWhenUp = true }: TrendIndicatorProps) =
   const Icon = isUp ? TrendingUp : TrendingDown;
   const colorClass =
     goodWhenUp === null || changePct === 0
-      ? 'text-body'
+      ? 'text-cockpit-on-surface-variant'
       : isUp === goodWhenUp
         ? 'text-[#2a7a25]'
-        : 'text-discount';
+        : 'text-cockpit-error';
   return (
     <span className={`inline-flex items-center gap-0.5 text-xs font-semibold ${colorClass}`}>
       {(isUp || isDown) && <Icon className="w-3.5 h-3.5" strokeWidth={2} />}
@@ -51,18 +51,18 @@ interface StatCardProps {
 }
 
 const StatCard = ({ icon: Icon, label, value, changePct, goodWhenUp, isLoading, compact }: StatCardProps) => (
-  <div className={`border border-[#e0e0e0] rounded-[5px] flex items-center gap-3 ${compact ? 'p-4' : 'p-5'}`}>
-    <Icon className={`${compact ? 'w-6 h-6' : 'w-7 h-7'} text-primary shrink-0`} strokeWidth={1.5} />
+  <div className={`border border-cockpit-outline-variant/40 rounded-xl flex items-center gap-3 ${compact ? 'p-4' : 'p-5'}`}>
+    <Icon className={`${compact ? 'w-6 h-6' : 'w-7 h-7'} text-cockpit-primary-container shrink-0`} strokeWidth={1.5} />
     <div className="min-w-0 w-full">
       {isLoading ? (
         <Skeleton className={compact ? 'h-4 w-16 mb-1.5' : 'h-5 w-20 mb-1.5'} />
       ) : (
-        <p className={`${compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'} font-bold text-foreground leading-tight break-words`}>
+        <p className={`${compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'} font-cockpit-display font-bold text-cockpit-on-surface leading-tight break-words`}>
           {value}
         </p>
       )}
       <div className="flex items-center gap-1.5 flex-wrap">
-        <p className="text-xs text-body">{label}</p>
+        <p className="font-cockpit-body text-xs text-cockpit-on-surface-variant">{label}</p>
         {!isLoading && changePct !== undefined && <TrendIndicator changePct={changePct} goodWhenUp={goodWhenUp} />}
       </div>
     </div>
