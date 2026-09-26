@@ -2,11 +2,8 @@
 import type { Metadata } from "next";
 import { Albert_Sans } from "next/font/google";
 import "./globals.css";
-import CookieConsentBanner from "../components/CookieConsentBanner";
-import ExitIntentPopup from "../components/ExitIntentPopup";
-import Footer from "../components/Footer";
-import Header from "../components/Header";
 import { Providers } from "../components/Providers";
+import SiteChrome from "../components/SiteChrome";
 
 const albertSans = Albert_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
@@ -24,17 +21,7 @@ export default function RootLayout({
     <html lang="fr">
       <body className={albertSans.className}>
         <Providers>
-          <Header />
-          
-          {/* Main Content injected here */}
-          <main className="min-h-screen">
-            {children}
-          </main>
-
-          <Footer />
-
-          <CookieConsentBanner />
-          <ExitIntentPopup />
+          <SiteChrome>{children}</SiteChrome>
         </Providers>
       </body>
     </html>

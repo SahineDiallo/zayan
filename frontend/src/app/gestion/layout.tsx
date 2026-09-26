@@ -28,25 +28,25 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
 
   if (isLoading) {
     return (
-      <>
+      <div className="min-h-screen">
         <PageHeader title="Administration" />
         <div className="site-container px-4 py-10">
           <Skeleton className="h-8 w-48 mb-4" />
           <Skeleton className="h-64 w-full" />
         </div>
-      </>
+      </div>
     );
   }
 
   const isAdmin = user?.is_staff || user?.role === 'ADMIN';
   if (!isAdmin) {
     return (
-      <>
+      <div className="min-h-screen">
         <PageHeader title="Administration" />
         <div className="container mx-auto px-4 py-16 text-center text-body">
           Accès réservé à l&apos;équipe Zayan.
         </div>
-      </>
+      </div>
     );
   }
 
@@ -56,7 +56,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
     }`;
 
   return (
-    <>
+    <div className="min-h-screen">
       <PageHeader title="Administration" />
       <section className="py-8 md:py-10">
         <div className="site-container px-4 grid grid-cols-1 md:grid-cols-[200px_1fr] gap-8">
@@ -83,7 +83,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
       <AnimatePresence>
         {categoriesOpen && <CategoriesManager onClose={() => setCategoriesOpen(false)} />}
       </AnimatePresence>
-    </>
+    </div>
   );
 };
 

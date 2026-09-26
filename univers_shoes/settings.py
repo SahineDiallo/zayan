@@ -164,9 +164,11 @@ CORS_ALLOWED_ORIGINS = [
     # Développement
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "http://localhost:3010",
+    "http://127.0.0.1:3010",
     "http://localhost:8000",
     "http://127.0.0.1:8000",
-    
+
     # Production
     f"https://{PRODUCTION_DOMAIN}",
     "https://www.zayan-sn.com",
@@ -180,9 +182,11 @@ CSRF_TRUSTED_ORIGINS = [
     # Développement
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "http://localhost:3010",
+    "http://127.0.0.1:3010",
     "http://localhost:8000",
     "http://127.0.0.1:8000",
-    
+
     # Production
     f"https://{PRODUCTION_DOMAIN}",
     "https://www.zayan-sn.com",

@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=Manrope:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 :root {
@@ -16,6 +17,48 @@
   /* Logo silhouette magenta — used only for the vendor CTA + Google button accent */
   --brand-rose: #c81cc8;
   --brand-rose-dark: #a814a8;
+
+  /* ---------------------------------------------------------------------
+   * Merchant Cockpit — the /vendeur dashboard's own design system.
+   * Deliberately namespaced (cockpit-*) and never touches the tokens
+   * above: the public storefront and the vendor dashboard are two
+   * different visual products sharing one codebase. See
+   * frontend/src/app/vendeur/layout.tsx for where this gets applied
+   * (a `cockpit` class on the dashboard's root wrapper).
+   * ------------------------------------------------------------------- */
+  --cockpit-surface: #f8f9fa;
+  --cockpit-surface-dim: #d9dadb;
+  --cockpit-surface-bright: #f8f9fa;
+  --cockpit-surface-lowest: #ffffff;
+  --cockpit-surface-low: #f3f4f5;
+  --cockpit-surface-container: #edeeef;
+  --cockpit-surface-high: #e7e8e9;
+  --cockpit-surface-highest: #e1e3e4;
+  --cockpit-on-surface: #191c1d;
+  --cockpit-on-surface-variant: #594046;
+  --cockpit-outline: #8d7075;
+  --cockpit-outline-variant: #e0bec4;
+  --cockpit-primary: #970046;
+  --cockpit-on-primary: #ffffff;
+  --cockpit-primary-container: #be185d;
+  --cockpit-on-primary-container: #ffd5dd;
+  --cockpit-primary-fixed: #ffd9e0;
+  --cockpit-secondary: #575e70;
+  --cockpit-on-secondary: #ffffff;
+  --cockpit-secondary-container: #d9dff5;
+  --cockpit-on-secondary-container: #5c6274;
+  --cockpit-tertiary: #96004c;
+  --cockpit-on-tertiary: #ffffff;
+  --cockpit-tertiary-container: #c10464;
+  --cockpit-on-tertiary-container: #ffd5df;
+  --cockpit-error: #ba1a1a;
+  --cockpit-on-error: #ffffff;
+  --cockpit-error-container: #ffdad6;
+  --cockpit-on-error-container: #93000a;
+  --cockpit-success: #1a8a4a;
+  --cockpit-success-container: #e6f7ec;
+  --cockpit-warning: #b8720a;
+  --cockpit-warning-container: #fdf2e0;
 }
 @layer utilities {
   .animate-marquee {
@@ -43,6 +86,44 @@
   --color-discount: var(--color-discount);
   --color-rose-brand: var(--brand-rose);
   --color-rose-brand-dark: var(--brand-rose-dark);
+
+  /* Merchant Cockpit tokens — see the :root block above for values/context. */
+  --font-cockpit-display: "Bodoni Moda", serif;
+  --font-cockpit-body: "Manrope", sans-serif;
+
+  --color-cockpit-surface: var(--cockpit-surface);
+  --color-cockpit-surface-dim: var(--cockpit-surface-dim);
+  --color-cockpit-surface-bright: var(--cockpit-surface-bright);
+  --color-cockpit-surface-lowest: var(--cockpit-surface-lowest);
+  --color-cockpit-surface-low: var(--cockpit-surface-low);
+  --color-cockpit-surface-container: var(--cockpit-surface-container);
+  --color-cockpit-surface-high: var(--cockpit-surface-high);
+  --color-cockpit-surface-highest: var(--cockpit-surface-highest);
+  --color-cockpit-on-surface: var(--cockpit-on-surface);
+  --color-cockpit-on-surface-variant: var(--cockpit-on-surface-variant);
+  --color-cockpit-outline: var(--cockpit-outline);
+  --color-cockpit-outline-variant: var(--cockpit-outline-variant);
+  --color-cockpit-primary: var(--cockpit-primary);
+  --color-cockpit-on-primary: var(--cockpit-on-primary);
+  --color-cockpit-primary-container: var(--cockpit-primary-container);
+  --color-cockpit-on-primary-container: var(--cockpit-on-primary-container);
+  --color-cockpit-primary-fixed: var(--cockpit-primary-fixed);
+  --color-cockpit-secondary: var(--cockpit-secondary);
+  --color-cockpit-on-secondary: var(--cockpit-on-secondary);
+  --color-cockpit-secondary-container: var(--cockpit-secondary-container);
+  --color-cockpit-on-secondary-container: var(--cockpit-on-secondary-container);
+  --color-cockpit-tertiary: var(--cockpit-tertiary);
+  --color-cockpit-on-tertiary: var(--cockpit-on-tertiary);
+  --color-cockpit-tertiary-container: var(--cockpit-tertiary-container);
+  --color-cockpit-on-tertiary-container: var(--cockpit-on-tertiary-container);
+  --color-cockpit-error: var(--cockpit-error);
+  --color-cockpit-on-error: var(--cockpit-on-error);
+  --color-cockpit-error-container: var(--cockpit-error-container);
+  --color-cockpit-on-error-container: var(--cockpit-on-error-container);
+  --color-cockpit-success: var(--cockpit-success);
+  --color-cockpit-success-container: var(--cockpit-success-container);
+  --color-cockpit-warning: var(--cockpit-warning);
+  --color-cockpit-warning-container: var(--cockpit-warning-container);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -58,6 +139,22 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Merchant Cockpit scope — applied to the /vendeur dashboard's root wrapper
+   (see frontend/src/app/vendeur/layout.tsx). Sets the dashboard's own
+   background/text/font defaults without touching the storefront's body
+   styles above. */
+.cockpit {
+  background: var(--cockpit-surface);
+  color: var(--cockpit-on-surface);
+  font-family: var(--font-cockpit-body);
+}
+.cockpit h1,
+.cockpit h2,
+.cockpit h3,
+.cockpit .font-display {
+  font-family: var(--font-cockpit-display);
 }
 .heading-section {
     font-family: 'Cormorant Garamond', serif;

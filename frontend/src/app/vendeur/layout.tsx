@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Boxes, ChevronDown, CreditCard, Layers, LayoutDashboard, LogOut, MapPin, Package, Receipt, Settings, ShoppingBag, Store, Truck, Users, Wallet, Banknote, Contact } from 'lucide-react';
-import PageHeader from '@/src/components/PageHeader';
+import { Bell, Boxes, ChevronDown, CreditCard, Grid2x2, Layers, LayoutDashboard, LogOut, MapPin, Package, Receipt, Search, Settings, ShoppingBag, Store, Truck, Users, Wallet, Banknote, Contact, X } from 'lucide-react';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorOrders } from '@/src/hooks/useVendorOrders';
@@ -102,6 +102,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
 
   const [newOrderCount, setNewOrderCount] = useState(0);
   const seenOrderNumbers = useRef<Set<string> | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Which sidebar groups are expanded. Starts empty (nothing expanded) so
   // there's no first-paint flash of every group open before localStorage/the
@@ -176,6 +177,10 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
     if (pathname === '/vendeur/commandes') setNewOrderCount(0);
   }, [pathname]);
 
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
   const handleLogout = async () => {
     await logout();
     router.push('/');
@@ -183,50 +188,49 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
 
   if (sessionLoading || (isAuthenticated && vendorLoading)) {
     return (
-      <>
-        <PageHeader title="Tableau de bord vendeur" />
-        <div className="container mx-auto px-4 py-8 flex gap-8">
-          <div className="hidden lg:block w-56 shrink-0 space-y-3">
-            {Array.from({ length: 7 }).map((_, i) => (
-              <Skeleton key={i} className="h-8 w-full" />
-            ))}
-          </div>
-          <div className="flex-1 space-y-3">
-            <Skeleton className="h-6 w-40 mb-4" />
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-32 w-full" />
-          </div>
+      <div className="cockpit min-h-screen flex">
+        <div className="hidden md:block w-64 shrink-0 border-r border-cockpit-outline-variant/40 bg-cockpit-surface-lowest p-4 space-y-3">
+          {Array.from({ length: 7 }).map((_, i) => (
+            <Skeleton key={i} className="h-8 w-full" />
+          ))}
         </div>
-      </>
+        <div className="flex-1 p-8 space-y-3">
+          <Skeleton className="h-6 w-40 mb-4" />
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-32 w-full" />
+        </div>
+      </div>
     );
   }
 
   if (!isAuthenticated) {
     return (
-      <>
-        <PageHeader title="Tableau de bord vendeur" />
-        <div className="container mx-auto px-4 py-16 max-w-lg text-center">
-          <p className="text-foreground mb-6">Vous devez être connecté pour accéder à votre tableau de bord.</p>
+      <div className="cockpit min-h-screen flex items-center justify-center px-4">
+        <div className="max-w-lg text-center">
+          <p className="text-cockpit-on-surface mb-6 font-cockpit-body">
+            Vous devez être connecté pour accéder à votre tableau de bord.
+          </p>
           <Link
             href="/devenir-vendeur"
-            className="inline-block bg-rose-brand hover:bg-rose-brand-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-full"
+            className="inline-block bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-cockpit-on-primary text-sm font-semibold px-7 py-2.5 rounded-lg"
           >
             Se connecter avec Google
           </Link>
         </div>
-      </>
+      </div>
     );
   }
 
   if (!vendor) {
     return (
-      <>
-        <PageHeader title="Tableau de bord vendeur" />
-        <div className="container mx-auto px-4 py-16 max-w-lg text-center">
-          <p className="text-foreground mb-6">Vous n&apos;avez pas encore de boutique sur Zayan.</p>
+      <div className="cockpit min-h-screen flex items-center justify-center px-4">
+        <div className="max-w-lg text-center">
+          <p className="text-cockpit-on-surface mb-6 font-cockpit-body">
+            Vous n&apos;avez pas encore de boutique sur Zayan.
+          </p>
           <Link
             href="/devenir-vendeur"
-            className="inline-block bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-[5px]"
+            className="inline-block bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-cockpit-on-primary text-sm font-semibold px-7 py-2.5 rounded-lg"
           >
             Devenir vendeur
           </Link>
@@ -234,102 +238,265 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-2 text-sm font-medium text-body hover:text-foreground transition-colors"
+              className="inline-flex items-center gap-2 text-sm font-medium text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors"
             >
               <LogOut className="w-4 h-4" />
               Déconnexion
             </button>
           </div>
         </div>
-      </>
+      </div>
     );
   }
 
+  const isItemVisible = (item: NavItem) => {
+    if (item.hideOnPosOnly && vendor.plan_features.pos_only) return false;
+    if (item.hideWithoutClientsPage && vendor.plan_features.clients_page === false) return false;
+    if (item.permission === null) return true;
+    const perms = vendor.my_permissions;
+    if (item.permission === 'owner') return perms?.is_owner ?? false;
+    if (item.permission === 'pos' && !vendor.plan_features.pos) return false;
+    return perms?.[item.permission] ?? false;
+  };
+  const allVisibleItems = navGroups.flatMap((g) => g.items.filter(isItemVisible));
+  // Bottom tab bar: a fixed, sensible quick-access set (mirrors the mockup's
+  // Accueil/Caisse/Ventes/Dépenses/Plus), each shown only if the vendor
+  // actually has access to it — "Plus" always opens the full nav sheet.
+  const quickAccessHrefs = ['/vendeur', '/vendeur/caisse', '/vendeur/commandes', '/vendeur/depenses'];
+  const quickAccessItems = quickAccessHrefs
+    .map((href) => allVisibleItems.find((item) => item.href === href))
+    .filter((item): item is NavItem => Boolean(item));
+
   return (
-    <>
-      <PageHeader title={vendor.name} />
+    <div className="cockpit min-h-screen flex">
+      {/* Sidebar */}
+      <aside className="hidden md:flex md:w-64 shrink-0 flex-col border-r border-cockpit-outline-variant/30 bg-cockpit-surface-lowest sticky top-0 h-screen">
+        <div className="flex items-center gap-2 px-5 h-16 shrink-0">
+          <span className="font-cockpit-display text-lg font-bold tracking-tight text-cockpit-on-surface">ZAYAN</span>
+          <span className="text-[10px] font-cockpit-body font-bold tracking-[0.12em] text-cockpit-primary-container uppercase mt-0.5">
+            Merchant Cockpit
+          </span>
+        </div>
 
-      <section className="py-8 md:py-10">
-        <div className="site-container px-4 grid grid-cols-1 md:grid-cols-[220px_1fr] gap-8">
-          <nav className="flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto border-b md:border-b-0 md:border-r border-[#e0e0e0] pb-2 md:pb-0 md:pr-4 md:sticky md:top-14 md:self-start md:max-h-[calc(100vh-4.5rem)]">
-            <div className="hidden md:flex items-center gap-1.5 px-3 pb-3 mb-1 border-b border-[#e0e0e0]">
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-rose-brand" />
-              <span className="text-xs font-semibold text-foreground">{vendor.plan_info.name}</span>
-              {vendor.subscription_status === 'TRIALING' && (
-                <span className="text-[10px] text-body">· essai {vendor.trial_days_left} j</span>
-              )}
+        <div className="px-4 pb-3">
+          <div className="flex items-center gap-2.5 rounded-lg border border-cockpit-outline-variant/40 px-3 py-2.5">
+            {vendor.logo ? (
+              <Image src={vendor.logo} alt={vendor.name} width={32} height={32} className="rounded-full object-cover shrink-0" />
+            ) : (
+              <div className="w-8 h-8 rounded-full bg-cockpit-primary-container/15 flex items-center justify-center shrink-0">
+                <Store className="w-4 h-4 text-cockpit-primary-container" />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-cockpit-on-surface truncate font-cockpit-body">{vendor.name}</p>
+              <p className="flex items-center gap-1 text-[11px] text-cockpit-on-surface-variant">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-cockpit-primary-container shrink-0" />
+                Boutique {vendor.is_active ? 'en ligne' : 'désactivée'}
+              </p>
             </div>
-            {navGroups.map((group) => {
-              const visibleItems = group.items.filter((item) => {
-                if (item.hideOnPosOnly && vendor.plan_features.pos_only) return false;
-                if (item.hideWithoutClientsPage && vendor.plan_features.clients_page === false) return false;
-                if (item.permission === null) return true;
-                const perms = vendor.my_permissions;
-                if (item.permission === 'owner') return perms?.is_owner ?? false;
-                if (item.permission === 'pos' && !vendor.plan_features.pos) return false;
-                return perms?.[item.permission] ?? false;
-              });
-              if (visibleItems.length === 0) return null;
+          </div>
+        </div>
 
-              const renderItem = (item: NavItem) => {
+        <nav className="flex-1 overflow-y-auto px-2 pb-2">
+          {navGroups.map((group) => {
+            const visibleItems = group.items.filter(isItemVisible);
+            if (visibleItems.length === 0) return null;
+
+            const renderItem = (item: NavItem) => {
+              const active = item.exact ? pathname === item.href : pathname?.startsWith(item.href);
+              const Icon = item.icon;
+              const showBadge = item.href === '/vendeur/commandes' && newOrderCount > 0;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors font-cockpit-body ${
+                    active
+                      ? 'bg-cockpit-primary-container text-cockpit-on-primary'
+                      : 'text-cockpit-on-surface-variant hover:bg-cockpit-surface-container hover:text-cockpit-on-surface'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  {item.label}
+                  {showBadge && (
+                    <span className="bg-cockpit-error text-white text-[10px] font-semibold rounded-full px-1.5 py-0.5 min-w-4.5 text-center ml-auto">
+                      {newOrderCount}
+                    </span>
+                  )}
+                </Link>
+              );
+            };
+
+            // Ungrouped items (Aperçu) render flat, no header/toggle.
+            if (!group.label) {
+              return <div key="ungrouped" className="space-y-0.5 mb-1">{visibleItems.map(renderItem)}</div>;
+            }
+
+            const isOpen = groupsInitialized ? openGroups.has(group.label) : false;
+            return (
+              <div key={group.label} className="mb-1">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.label as string)}
+                  className="flex w-full items-center justify-between gap-2 px-3 pt-3 pb-1.5 text-[11px] font-cockpit-body font-bold uppercase tracking-[0.08em] text-cockpit-on-surface-variant/70 hover:text-cockpit-on-surface transition-colors"
+                >
+                  {group.label}
+                  <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {isOpen && <div className="space-y-0.5">{visibleItems.map(renderItem)}</div>}
+              </div>
+            );
+          })}
+        </nav>
+
+        <div className="p-3 border-t border-cockpit-outline-variant/30 space-y-2">
+          <div className="rounded-lg bg-cockpit-surface-container px-3 py-2.5">
+            <p className="text-[10px] font-cockpit-body font-bold uppercase tracking-wide text-cockpit-on-surface-variant/70">
+              Plan actuel
+            </p>
+            <p className="text-sm font-bold text-cockpit-primary-container font-cockpit-body">
+              {vendor.plan_info.name}
+              {vendor.subscription_status === 'TRIALING' && (
+                <span className="ml-1.5 text-[11px] font-medium text-cockpit-on-surface-variant">
+                  · essai {vendor.trial_days_left} j
+                </span>
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold font-cockpit-body whitespace-nowrap text-cockpit-on-surface-variant hover:bg-cockpit-surface-container hover:text-cockpit-on-surface transition-colors"
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            Déconnexion
+          </button>
+        </div>
+      </aside>
+
+      {/* Main column */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Topbar */}
+        <header className="sticky top-0 z-30 h-16 shrink-0 flex items-center gap-4 border-b border-cockpit-outline-variant/30 bg-cockpit-surface-lowest/90 backdrop-blur px-4 md:px-6">
+          <div className="md:hidden font-cockpit-display text-base font-bold text-cockpit-on-surface">ZAYAN</div>
+          <div className="hidden md:flex flex-1 max-w-md items-center gap-2 rounded-lg border border-cockpit-outline-variant/40 bg-cockpit-surface px-3 py-2">
+            <Search className="w-4 h-4 text-cockpit-on-surface-variant shrink-0" />
+            <input
+              type="text"
+              placeholder="Rechercher produit, commande, client..."
+              className="w-full bg-transparent text-sm font-cockpit-body text-cockpit-on-surface placeholder:text-cockpit-on-surface-variant/70 outline-none"
+            />
+          </div>
+          <div className="ml-auto flex items-center gap-3">
+            <Link
+              href={`/boutiques/${vendor.slug}`}
+              target="_blank"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-cockpit-outline-variant/40 px-3 py-2 text-xs font-semibold font-cockpit-body text-cockpit-on-surface hover:bg-cockpit-surface-container transition-colors"
+            >
+              <Store className="w-3.5 h-3.5" />
+              {vendor.name}
+            </Link>
+            <button
+              type="button"
+              className="relative w-9 h-9 rounded-full flex items-center justify-center text-cockpit-on-surface-variant hover:bg-cockpit-surface-container transition-colors"
+              aria-label="Notifications"
+            >
+              <Bell className="w-[18px] h-[18px]" />
+              {newOrderCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-cockpit-error" />
+              )}
+            </button>
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-full bg-cockpit-primary flex items-center justify-center text-cockpit-on-primary text-xs font-bold shrink-0">
+                {vendor.name.slice(0, 2).toUpperCase()}
+              </div>
+              <div className="hidden lg:block leading-tight">
+                <p className="text-xs font-bold text-cockpit-on-surface font-cockpit-body">{vendor.name}</p>
+                <p className="text-[11px] text-cockpit-on-surface-variant font-cockpit-body">Admin Boutique</p>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 pb-20 md:p-8 md:pb-8">{children}</main>
+      </div>
+
+      {/* Mobile bottom tab bar */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 flex items-center justify-around h-16 bg-cockpit-surface-lowest/95 backdrop-blur border-t border-cockpit-outline-variant/30 pb-[env(safe-area-inset-bottom,0px)]">
+        {quickAccessItems.map((item) => {
+          const active = item.exact ? pathname === item.href : pathname?.startsWith(item.href);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex flex-col items-center justify-center gap-0.5 min-w-14 h-12 font-cockpit-body transition-colors ${
+                active ? 'text-cockpit-primary-container' : 'text-cockpit-on-surface-variant'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span className={`text-[10px] ${active ? 'font-bold' : 'font-medium'}`}>{item.label}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          className="flex flex-col items-center justify-center gap-0.5 min-w-14 h-12 text-cockpit-on-surface-variant font-cockpit-body"
+        >
+          <Grid2x2 className="w-5 h-5" />
+          <span className="text-[10px] font-medium">Plus</span>
+        </button>
+      </nav>
+
+      {/* Mobile "Plus" full nav sheet */}
+      {mobileMenuOpen && (
+        <div className="md:hidden fixed inset-0 z-50">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setMobileMenuOpen(false)} />
+          <div className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-2xl bg-cockpit-surface-lowest p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
+            <div className="flex items-center justify-between mb-3">
+              <span className="font-cockpit-display text-base font-bold text-cockpit-on-surface">Menu</span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Fermer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-cockpit-on-surface-variant hover:bg-cockpit-surface-container"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {allVisibleItems.map((item) => {
                 const active = item.exact ? pathname === item.href : pathname?.startsWith(item.href);
                 const Icon = item.icon;
-                const showBadge = item.href === '/vendeur/commandes' && newOrderCount > 0;
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[5px] text-sm font-medium whitespace-nowrap transition-colors ${
-                      active ? 'bg-primary/10 text-primary' : 'text-body hover:bg-[#f8f8f8] hover:text-foreground'
-                    } ${group.label ? 'md:ml-1' : ''}`}
+                    className={`flex flex-col items-center justify-center gap-1.5 rounded-lg py-3.5 px-2 text-center font-cockpit-body transition-colors ${
+                      active
+                        ? 'bg-cockpit-primary-container text-cockpit-on-primary'
+                        : 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
+                    }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    {item.label}
-                    {showBadge && (
-                      <span className="bg-discount text-white text-[10px] font-semibold rounded-full px-1.5 py-0.5 min-w-4.5 text-center">
-                        {newOrderCount}
-                      </span>
-                    )}
+                    <Icon className="w-5 h-5" />
+                    <span className="text-xs font-semibold leading-tight">{item.label}</span>
                   </Link>
                 );
-              };
-
-              // Ungrouped items (Aperçu) render flat, no header/toggle.
-              if (!group.label) {
-                return <div key="ungrouped" className="contents">{visibleItems.map(renderItem)}</div>;
-              }
-
-              const isOpen = groupsInitialized ? openGroups.has(group.label) : false;
-              return (
-                <div key={group.label} className="contents md:block">
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(group.label as string)}
-                    className="hidden md:flex w-full items-center justify-between gap-2 px-3 pt-3 pb-1.5 text-xs font-semibold uppercase tracking-wide text-body/70 hover:text-foreground transition-colors"
-                  >
-                    {group.label}
-                    <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-                  </button>
-                  {/* Mobile: no collapse, every group's items just render inline in the horizontal scroller. */}
-                  <div className="contents md:hidden">{visibleItems.map(renderItem)}</div>
-                  {isOpen && <div className="hidden md:contents">{visibleItems.map(renderItem)}</div>}
-                </div>
-              );
-            })}
+              })}
+            </div>
             <button
               type="button"
               onClick={handleLogout}
-              className="flex items-center gap-2.5 px-3 py-2.5 rounded-[5px] text-sm font-medium whitespace-nowrap text-body hover:bg-[#f8f8f8] hover:text-foreground transition-colors md:mt-4 md:pt-4 md:border-t md:border-[#e0e0e0]"
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-cockpit-outline-variant/40 py-3 text-sm font-semibold font-cockpit-body text-cockpit-on-surface-variant"
             >
-              <LogOut className="w-4 h-4 shrink-0" />
+              <LogOut className="w-4 h-4" />
               Déconnexion
             </button>
-          </nav>
-
-          <div className="min-w-0">{children}</div>
+          </div>
         </div>
-      </section>
-    </>
+      )}
+    </div>
   );
 };
 
