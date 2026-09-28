@@ -92,7 +92,7 @@ const ComboChart = ({
         formatter={(value, name) => [name === barName ? barFormatter(Number(value)) : lineFormatter(Number(value)), name]}
       />
       <Legend wrapperStyle={{ fontSize: 12 }} />
-      <Bar yAxisId="left" dataKey={barKey} name={barName} fill={barColor} radius={[3, 3, 0, 0]} barSize={18} />
+      <Bar yAxisId="left" dataKey={barKey} name={barName} fill={barColor} radius={[3, 3, 0, 0]} barSize={32} />
       <Line yAxisId="right" dataKey={lineKey} name={lineName} type="monotone" stroke={lineColor} strokeWidth={2} dot={false} />
     </ComposedChart>
   </ResponsiveContainer>
