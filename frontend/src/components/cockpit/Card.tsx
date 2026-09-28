@@ -35,6 +35,8 @@ export const CockpitStat = ({
   hint,
   trend,
   icon,
+  badge,
+  progressPct,
   className,
 }: {
   label: string;
@@ -43,6 +45,12 @@ export const CockpitStat = ({
   hint?: React.ReactNode;
   trend?: { direction: 'up' | 'down'; label: string };
   icon?: React.ReactNode;
+  // A secondary top-right badge shown instead of `trend` — e.g. a "71.6% mix"
+  // pill that isn't a positive/negative delta, just contextual info.
+  badge?: React.ReactNode;
+  // 0-100. Renders a thin tinted progress bar under the hint line, matching
+  // the mockup's mix/share visualization under each KPI card.
+  progressPct?: number;
   className?: string;
 }) => (
   <CockpitCard className={cn('p-4', className)}>
@@ -63,11 +71,20 @@ export const CockpitStat = ({
           {trend.direction === 'up' ? '↑' : '↓'} {trend.label}
         </span>
       )}
+      {!trend && badge}
     </div>
     <div className="font-cockpit-display text-[28px] leading-none font-semibold text-cockpit-on-surface">
       {value}
       {unit && <span className="font-cockpit-body text-sm font-medium text-cockpit-on-surface-variant ml-1">{unit}</span>}
     </div>
     {hint && <p className="font-cockpit-body text-xs text-cockpit-on-surface-variant mt-2">{hint}</p>}
+    {progressPct !== undefined && (
+      <div className="w-full bg-cockpit-surface-container h-1 rounded-full mt-3 overflow-hidden">
+        <div
+          className="bg-cockpit-primary-container h-full rounded-full"
+          style={{ width: `${Math.max(0, Math.min(100, progressPct))}%` }}
+        />
+      </div>
+    )}
   </CockpitCard>
 );

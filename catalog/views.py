@@ -1635,16 +1635,20 @@ class OrderViewSet(viewsets.ModelViewSet):
                 Q(order__customer_name__icontains=search_param) |
                 Q(order__customer_phone__icontains=search_param)
             )
+        start_date_val = None
+        end_date_val = None
         start_param = request.query_params.get('start_date')
         if start_param:
             try:
-                items = items.filter(order__created_at__date__gte=date.fromisoformat(start_param))
+                start_date_val = date.fromisoformat(start_param)
+                items = items.filter(order__created_at__date__gte=start_date_val)
             except ValueError:
                 pass
         end_param = request.query_params.get('end_date')
         if end_param:
             try:
-                items = items.filter(order__created_at__date__lte=date.fromisoformat(end_param))
+                end_date_val = date.fromisoformat(end_param)
+                items = items.filter(order__created_at__date__lte=end_date_val)
             except ValueError:
                 pass
 
@@ -1654,10 +1658,53 @@ class OrderViewSet(viewsets.ModelViewSet):
                 'count': qs.values('order_id').distinct().count(),
             }
 
+        # A "vs previous period" delta only means something when the vendor
+        # has actually picked a date range — otherwise there's no well-defined
+        # "previous period" to compare against, so previous/deltas stay null
+        # and the frontend hides the trend badges rather than showing a
+        # fabricated or misleading number.
+        previous = None
+        if start_date_val and end_date_val:
+            span = (end_date_val - start_date_val) + timedelta(days=1)
+            prev_end = start_date_val - timedelta(days=1)
+            prev_start = prev_end - span + timedelta(days=1)
+            # Re-apply every non-date filter to the same base queryset so the
+            # comparison is apples-to-apples with the current period.
+            prev_items = OrderItem.objects.filter(product__vendor_id__in=vendor_ids)
+            prev_items = prev_items.filter(
+                Q(order__payment_status=PaymentStatus.PAID)
+                | Q(order__payment_method=PaymentMethod.CASH)
+                | Q(order__channel=OrderChannel.POS)
+            )
+            if status_param:
+                prev_items = prev_items.filter(status=status_param)
+            if channel_param:
+                prev_items = prev_items.filter(order__channel=channel_param)
+            if payment_method_param:
+                prev_items = prev_items.filter(order__payment_method=payment_method_param)
+            if category_param:
+                prev_items = prev_items.filter(product__category__slug=category_param)
+            if search_param:
+                prev_items = prev_items.filter(
+                    Q(order__order_number__icontains=search_param) |
+                    Q(order__customer_name__icontains=search_param) |
+                    Q(order__customer_phone__icontains=search_param)
+                )
+            prev_items = prev_items.filter(
+                order__created_at__date__gte=prev_start,
+                order__created_at__date__lte=prev_end,
+            )
+            previous = {
+                'total': channel_metrics(prev_items),
+                'online': channel_metrics(prev_items.filter(order__channel=OrderChannel.ONLINE)),
+                'pos': channel_metrics(prev_items.filter(order__channel=OrderChannel.POS)),
+            }
+
         return Response({
             'total': channel_metrics(items),
             'online': channel_metrics(items.filter(order__channel=OrderChannel.ONLINE)),
             'pos': channel_metrics(items.filter(order__channel=OrderChannel.POS)),
+            'previous': previous,
         })
 
     @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])

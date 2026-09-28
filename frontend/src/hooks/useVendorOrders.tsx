@@ -92,6 +92,17 @@ interface SalesSummary {
   total: ChannelMetrics;
   online: ChannelMetrics;
   pos: ChannelMetrics;
+  // Only present when both startDate and endDate were passed — the backend
+  // has no well-defined "previous period" otherwise, so this is null rather
+  // than a fabricated comparison.
+  previous: { total: ChannelMetrics; online: ChannelMetrics; pos: ChannelMetrics } | null;
+}
+
+// Percent change vs the previous period, or null when there's nothing to
+// compare against (no previous data, or the previous value was zero).
+export function deltaPct(current: number, previous: number | undefined): number | null {
+  if (previous === undefined || previous <= 0) return null;
+  return ((current - previous) / previous) * 100;
 }
 
 interface UseVendorSalesSummaryParams {
@@ -135,6 +146,7 @@ export function useVendorSalesSummary(params: UseVendorSalesSummaryParams = {}) 
     total: data?.total ?? empty,
     online: data?.online ?? empty,
     pos: data?.pos ?? empty,
+    previous: data?.previous ?? null,
     isLoading: isAuthenticated ? isLoading : false,
   };
 }
