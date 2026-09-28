@@ -68,7 +68,7 @@ const ComboChart = ({
   lineFormatter,
 }: ComboChartProps) => (
   <ResponsiveContainer width="100%" height="100%">
-    <ComposedChart data={data} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
+    <ComposedChart data={data} margin={{ top: 4, right: 4, left: 4, bottom: 0 }} barCategoryGap="10%" barGap={0}>
       <CartesianGrid strokeDasharray="3 3" stroke="#eee" vertical={false} />
       <XAxis
         dataKey="label"
@@ -92,7 +92,7 @@ const ComboChart = ({
         formatter={(value, name) => [name === barName ? barFormatter(Number(value)) : lineFormatter(Number(value)), name]}
       />
       <Legend wrapperStyle={{ fontSize: 12 }} />
-      <Bar yAxisId="left" dataKey={barKey} name={barName} fill={barColor} radius={[3, 3, 0, 0]} barSize={32} />
+      <Bar yAxisId="left" dataKey={barKey} name={barName} fill={barColor} radius={[3, 3, 0, 0]} maxBarSize={36} />
       <Line yAxisId="right" dataKey={lineKey} name={lineName} type="monotone" stroke={lineColor} strokeWidth={2} dot={false} />
     </ComposedChart>
   </ResponsiveContainer>

@@ -54,9 +54,15 @@ const DateField = React.forwardRef<HTMLButtonElement, DateFieldProps>(
               type="button"
               disabled={disabled}
               className={cn(
-                'w-full h-9 pl-3.5 pr-9 text-sm border border-[#e0e0e0] rounded-[3px] outline-none focus:border-primary transition-colors bg-white cursor-pointer hover:border-primary/60 inline-flex items-center text-left disabled:cursor-not-allowed disabled:opacity-50',
+                'w-full h-9 text-sm border border-[#e0e0e0] rounded-[3px] outline-none focus:border-primary transition-colors bg-white cursor-pointer hover:border-primary/60 inline-flex items-center text-left disabled:cursor-not-allowed disabled:opacity-50',
                 !selected && 'text-body',
-                className
+                className,
+                // Always wins over any px-*/pr-* the caller's className may
+                // carry (e.g. cockpitInputClass) — the calendar icon is
+                // absolutely positioned at right-3 and needs this space
+                // reserved, or it renders on top of the date text instead
+                // of clear of it.
+                'pl-3.5 pr-9'
               )}
             >
               {selected ? formatDisplay(selected) : 'jj/mm/aaaa'}
