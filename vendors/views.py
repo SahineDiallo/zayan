@@ -16,7 +16,7 @@ from accounts.models import Role
 from accounts.serializers import RegisterSerializer
 
 from .access import VendorPermission, require_vendor_access, require_vendor_owner
-from .models import Vendor, VendorBanner, VendorDeliveryZone, VendorStaff, VendorStaffRole, VendorTestimonial
+from .models import Vendor, VendorBanner, VendorDeliveryZone, VendorStaff, VendorStaffRole, VendorStatus, VendorTestimonial
 from .plans import public_plans
 from .permissions import IsVendorStaffOrReadOnly
 from .serializers import (
@@ -413,3 +413,40 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
 def plans_list(request):
     """Public catalogue of subscription packages for the selection screen."""
     return Response(public_plans())
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def public_marketing_stats(request):
+    """A handful of real, non-sensitive aggregate numbers for the public
+    marketing site (marchands.zayan-sn.com's stats row) — deliberately just
+    counts/rates, never revenue or any one vendor's figures, since this is
+    an unauthenticated, cross-origin endpoint anyone can call."""
+    from catalog.models import Delivery, DeliveryStatus, Product
+
+    active_vendor_count = Vendor.objects.filter(
+        status=VendorStatus.APPROVED, is_active=True,
+    ).count()
+
+    active_product_count = Product.objects.filter(
+        is_active=True, is_archived=False,
+    ).count()
+
+    terminal_deliveries = Delivery.objects.filter(
+        status__in=[DeliveryStatus.DELIVERED, DeliveryStatus.FAILED],
+    )
+    delivered_count = terminal_deliveries.filter(status=DeliveryStatus.DELIVERED).count()
+    terminal_count = terminal_deliveries.count()
+    # Below a small sample size the rate is too noisy to publish as a trust
+    # signal — falls back to None (the frontend keeps its static copy)
+    # rather than showing e.g. "100%" off of 2 deliveries.
+    delivery_success_rate = (
+        round((delivered_count / terminal_count) * 100, 1)
+        if terminal_count >= 20 else None
+    )
+
+    return Response({
+        "active_vendor_count": active_vendor_count,
+        "active_product_count": active_product_count,
+        "delivery_success_rate": delivery_success_rate,
+    })

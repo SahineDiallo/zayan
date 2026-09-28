@@ -172,6 +172,9 @@ CORS_ALLOWED_ORIGINS = [
     # Production
     f"https://{PRODUCTION_DOMAIN}",
     "https://www.zayan-sn.com",
+    # marchands.zayan-sn.com — a separate static marketing site (raw HTML/JS,
+    # no build step) that fetch()es /api/public/marketing-stats/ client-side.
+    "https://marchands.zayan-sn.com",
 ]
 
 # Si vous utilisez CORS_ALLOW_ALL_ORIGINS pendant le développement uniquement
@@ -190,6 +193,7 @@ CSRF_TRUSTED_ORIGINS = [
     # Production
     f"https://{PRODUCTION_DOMAIN}",
     "https://www.zayan-sn.com",
+    "https://marchands.zayan-sn.com",
 ]
 
 

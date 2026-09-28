@@ -4,7 +4,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import include
 from catalog.views import category_tree_view, category_subtree_view
-from vendors.views import plans_list
+from vendors.views import plans_list, public_marketing_stats
 from vendors.subscription_views import (
     subscription_state, subscription_pay, subscription_reconcile,
     subscription_request_upgrade, subscription_cancel_pending_upgrade,
@@ -19,6 +19,7 @@ urlpatterns = [
     path("api/", include("catalog.urls")),
     path("api/accounts/", include("accounts.urls")),
     path("api/plans/", plans_list, name="plans-list"),
+    path("api/public/marketing-stats/", public_marketing_stats, name="public-marketing-stats"),
     path("api/subscription/", subscription_state, name="subscription-state"),
     path("api/subscription/pay/", subscription_pay, name="subscription-pay"),
     path("api/subscription/reconcile/<str:payment_id>/", subscription_reconcile, name="subscription-reconcile"),
