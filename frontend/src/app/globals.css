@@ -1,5 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Albert+Sans:ital,wght@0,100..900;1,100..900&display=swap');
 @import "tailwindcss";
 
 :root {
@@ -87,9 +87,12 @@
   --color-rose-brand: var(--brand-rose);
   --color-rose-brand-dark: var(--brand-rose-dark);
 
-  /* Merchant Cockpit tokens — see the :root block above for values/context. */
-  --font-cockpit-display: "Fraunces", serif;
-  --font-cockpit-body: "Manrope", sans-serif;
+  /* Merchant Cockpit tokens — see the :root block above for values/context.
+     Matches the marketplace body font (Albert Sans, loaded via next/font on
+     <body> in layout.tsx) so /vendeur, /connexion and /devenir-vendeur feel
+     consistent with the storefront. */
+  --font-cockpit-display: "Albert Sans", sans-serif;
+  --font-cockpit-body: "Albert Sans", sans-serif;
 
   --color-cockpit-surface: var(--cockpit-surface);
   --color-cockpit-surface-dim: var(--cockpit-surface-dim);
