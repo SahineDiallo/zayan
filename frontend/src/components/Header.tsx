@@ -84,8 +84,13 @@ const Header = () => {
                 Admin
               </Link>
             )}
+            {!isAuthenticated && (
+              <Link href="/connexion" className="hidden sm:block text-sm font-semibold text-foreground hover:text-rose-brand transition-colors whitespace-nowrap">
+                Se connecter
+              </Link>
+            )}
             <Link
-              href={isAuthenticated ? '/vendeur' : '/devenir-vendeur'}
+              href={isAuthenticated ? '/vendeur' : 'https://marchands.zayan-sn.com'}
               className="hidden sm:flex items-center gap-1.5 rounded-md bg-rose-brand hover:bg-rose-brand-dark px-3.5 py-2 text-sm font-semibold text-white transition-colors whitespace-nowrap"
             >
               <Store className="w-4 h-4" />

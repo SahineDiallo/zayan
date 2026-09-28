@@ -24,7 +24,7 @@ const AProposPage = () => (
     <LegalSection title="Vous êtes une marque beauté ?">
       <p>
         Si vous vendez des produits de beauté à Dakar et souhaitez toucher plus de clients,{' '}
-        <Link href="/devenir-vendeur" className="text-primary font-semibold hover:underline">
+        <Link href="https://marchands.zayan-sn.com" className="text-primary font-semibold hover:underline">
           créez votre boutique sur Zayan
         </Link>
         .

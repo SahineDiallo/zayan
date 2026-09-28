@@ -211,7 +211,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
             Vous devez être connecté pour accéder à votre tableau de bord.
           </p>
           <Link
-            href="/devenir-vendeur"
+            href="/connexion?next=/vendeur"
             className="inline-block bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-cockpit-on-primary text-sm font-semibold px-7 py-2.5 rounded-lg"
           >
             Se connecter avec Google

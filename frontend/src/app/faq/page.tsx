@@ -44,7 +44,7 @@ const FaqPage = () => (
     <LegalSection title="Comment devenir vendeur sur Zayan ?">
       <p>
         Rendez-vous sur notre page{' '}
-        <Link href="/devenir-vendeur" className="text-primary font-semibold hover:underline">
+        <Link href="https://marchands.zayan-sn.com" className="text-primary font-semibold hover:underline">
           Devenir vendeur
         </Link>{' '}
         pour créer votre boutique.

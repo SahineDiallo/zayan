@@ -244,13 +244,23 @@ const MobileMenu = () => {
         <div className="border-t border-[#eee] p-4 space-y-3">
           <SheetClose asChild>
             <Link
-              href={isAuthenticated ? '/vendeur' : '/devenir-vendeur'}
+              href={isAuthenticated ? '/vendeur' : 'https://marchands.zayan-sn.com'}
               className="flex items-center justify-center gap-2 rounded-md bg-rose-brand hover:bg-rose-brand-dark px-4 py-2.5 text-sm font-semibold text-white transition-colors"
             >
               <Store className="w-4 h-4" />
               {isAuthenticated ? 'Ma boutique' : 'Vendre sur Zayan'}
             </Link>
           </SheetClose>
+          {!isAuthenticated && (
+            <SheetClose asChild>
+              <Link
+                href="/connexion"
+                className="flex items-center justify-center gap-2 rounded-md border border-[#e0e0e0] px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-rose-brand"
+              >
+                Se connecter
+              </Link>
+            </SheetClose>
+          )}
           <a href={`tel:${CONTACT_PHONE.replace(/\s/g, '')}`} className="flex items-center gap-2 text-sm text-body">
             <Phone className="w-4 h-4 text-primary" />
             {CONTACT_PHONE}
