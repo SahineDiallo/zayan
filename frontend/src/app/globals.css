@@ -1,5 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Manrope:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 :root {
@@ -88,7 +88,7 @@
   --color-rose-brand-dark: var(--brand-rose-dark);
 
   /* Merchant Cockpit tokens — see the :root block above for values/context. */
-  --font-cockpit-display: "Bodoni Moda", serif;
+  --font-cockpit-display: "Fraunces", serif;
   --font-cockpit-body: "Manrope", sans-serif;
 
   --color-cockpit-surface: var(--cockpit-surface);
