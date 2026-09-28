@@ -2,7 +2,6 @@
 
 import {
   Bar,
-  CartesianGrid,
   Cell,
   ComposedChart,
   Legend,
@@ -68,8 +67,7 @@ const ComboChart = ({
   lineFormatter,
 }: ComboChartProps) => (
   <ResponsiveContainer width="100%" height="100%">
-    <ComposedChart data={data} margin={{ top: 4, right: 4, left: 4, bottom: 0 }} barCategoryGap="10%" barGap={0}>
-      <CartesianGrid strokeDasharray="3 3" stroke="#eee" vertical={false} />
+    <ComposedChart data={data} margin={{ top: 4, right: 4, left: 4, bottom: 0 }} barCategoryGap="20%" barGap={0}>
       <XAxis
         dataKey="label"
         tick={{ fill: '#666666', fontSize: 11 }}
@@ -88,11 +86,11 @@ const ComboChart = ({
       />
       <Tooltip
         contentStyle={{ border: '1px solid #e0e0e0', borderRadius: 5, fontSize: 13 }}
-        cursor={{ fill: '#f8f8f8' }}
+        cursor={false}
         formatter={(value, name) => [name === barName ? barFormatter(Number(value)) : lineFormatter(Number(value)), name]}
       />
       <Legend wrapperStyle={{ fontSize: 12 }} />
-      <Bar yAxisId="left" dataKey={barKey} name={barName} fill={barColor} radius={[3, 3, 0, 0]} maxBarSize={36} />
+      <Bar yAxisId="left" dataKey={barKey} name={barName} fill={barColor} radius={[3, 3, 0, 0]} />
       <Line yAxisId="right" dataKey={lineKey} name={lineName} type="monotone" stroke={lineColor} strokeWidth={2} dot={false} />
     </ComposedChart>
   </ResponsiveContainer>
