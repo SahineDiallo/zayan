@@ -12,6 +12,7 @@ interface UseVendorProductsParams {
   category?: string;
   startDate?: string;
   endDate?: string;
+  stockStatus?: 'low' | 'out' | 'in_stock';
 }
 
 interface FetchMineResult {
@@ -30,6 +31,7 @@ async function fetchMine(params: UseVendorProductsParams): Promise<FetchMineResu
   if (params.category) qs.set('category', params.category);
   if (params.startDate) qs.set('start_date', params.startDate);
   if (params.endDate) qs.set('end_date', params.endDate);
+  if (params.stockStatus) qs.set('stock_status', params.stockStatus);
   const query = qs.toString();
 
   const data = await apiClient.get<PaginatedResponse | Product[]>(`/products/mine/${query ? `?${query}` : ''}`);
@@ -46,7 +48,7 @@ export function useVendorProducts(params: UseVendorProductsParams = {}) {
     isAuthenticated
       ? [
           'products-mine', params.page, params.search, params.ordering, params.isActive, params.isArchived,
-          params.category, params.startDate, params.endDate,
+          params.category, params.startDate, params.endDate, params.stockStatus,
         ]
       : null,
     () => fetchMine(params),

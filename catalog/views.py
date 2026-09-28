@@ -816,12 +816,38 @@ class ProductViewSet(viewsets.ModelViewSet):
         if end_date:
             products = products.filter(created_at__date__lte=end_date)
 
-        # This viewset's SearchFilter/OrderingFilter (search_fields/ordering_fields
-        # above) only apply automatically to list() — a custom @action has to opt
-        # in explicitly. Deliberately not routed through self.get_queryset(): that
-        # applies the public-catalog visibility/category/price machinery, which
-        # has nothing to do with "my products" and could react to stray params.
-        products = self.filter_queryset(products)
+        # Stock is tracked per-variant (every product, SIMPLE or VARIABLE, has
+        # at least one real ProductVariant row) — annotate the per-product
+        # total so "low"/"out" filtering and the -stock_total sort both match
+        # what the Produits table's StockBadge actually displays.
+        products = products.annotate(stock_total=Sum('variants__stock'))
+        stock_status_param = request.query_params.get('stock_status')
+        if stock_status_param == 'out':
+            products = products.filter(stock_total=0)
+        elif stock_status_param == 'low':
+            products = products.filter(stock_total__gt=0, stock_total__lt=self.LOW_STOCK_THRESHOLD)
+        elif stock_status_param == 'in_stock':
+            products = products.filter(stock_total__gte=self.LOW_STOCK_THRESHOLD)
+
+        # search_fields (class-level, shared with the public catalog's list())
+        # only covers name/description — a vendor searching their own catalog
+        # also expects a SKU match, so that's handled here explicitly instead
+        # of widening the shared SearchFilter (which would also affect public
+        # search and needs its own dedupe story for a to-many join).
+        search_param = request.query_params.get('search')
+        if search_param:
+            products = products.filter(
+                Q(name__icontains=search_param)
+                | Q(description__icontains=search_param)
+                | Q(sku__icontains=search_param)
+                | Q(variants__sku__icontains=search_param)
+            ).distinct()
+
+        ordering_param = request.query_params.get('ordering')
+        if ordering_param in ('stock_total', '-stock_total'):
+            products = products.order_by(ordering_param)
+        elif ordering_param and ordering_param.lstrip('-') in self.ordering_fields:
+            products = products.order_by(ordering_param)
 
         page = self.paginate_queryset(products)
         serializer = self.get_serializer(page if page is not None else products, many=True)
@@ -915,6 +941,57 @@ class ProductViewSet(viewsets.ModelViewSet):
         # updated_at field (only touched by save()) needs setting explicitly.
         affected = qs.update(is_active=(action_name == 'activate'), updated_at=timezone.now())
         return Response({'action': action_name, 'affected': affected})
+
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated], url_path='duplicate')
+    def duplicate(self, request, slug=None):
+        """Clone a product (core fields + variants) as a new draft — a quick
+        way to create a near-identical listing (e.g. a new scent/size line)
+        without retyping everything. The clone starts inactive so the vendor
+        reviews/adjusts it (name, price, stock) before it goes live; gallery
+        images and videos are NOT copied (they're file-backed, not just rows,
+        and a fresh listing shouldn't silently inherit another product's
+        photos beyond the shared cover image field, which is just a path)."""
+        original = self.get_object()
+        vendor_ids = permitted_vendor_ids(request.user, VendorPermission.PRODUCTS)
+        if original.vendor_id not in vendor_ids:
+            raise PermissionDenied("Vous n'avez pas accès à ce produit.")
+
+        with transaction.atomic():
+            clone = Product.objects.create(
+                name=f"{original.name} (copie)",
+                description=original.description,
+                ingredients=original.ingredients,
+                image=original.image,
+                sku='',
+                product_type=original.product_type,
+                fournisseur=original.fournisseur,
+                vendor=original.vendor,
+                unit=original.unit,
+                category=original.category,
+                is_active=False,
+                is_archived=False,
+            )
+            for variant in original.variants.all():
+                new_variant = ProductVariant.objects.create(
+                    product=clone,
+                    # None, not '' — ProductVariant.sku is unique=True, and an
+                    # empty string is still a real value for that constraint
+                    # (unlike NULL), so duplicating more than one variant (or
+                    # duplicating twice) would collide on a shared ''.
+                    sku=None,
+                    price=variant.price,
+                    promo_price=variant.promo_price,
+                    stock=0,
+                    size=variant.size,
+                    color=variant.color,
+                    image=variant.image,
+                    is_active=variant.is_active,
+                    location=variant.location,
+                )
+                new_variant.attribute_values.set(variant.attribute_values.all())
+
+        serializer = self.get_serializer(clone)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @staticmethod
     def _has_real_image(image_field):

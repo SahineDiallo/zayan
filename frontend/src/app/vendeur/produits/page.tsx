@@ -4,9 +4,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import debounce from 'lodash/debounce';
-import { ChevronLeft, ChevronRight, Package, Plus, Search, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle, ChevronLeft, ChevronRight, Copy, Download, Package, Plus, Search, Trash2, TrendingUp,
+} from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorProducts, useVendorProductCategories } from '@/src/hooks/useVendorProducts';
+import { useVendorInventory } from '@/src/hooks/useVendorInventory';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { hasRealImage } from '@/src/lib/utils';
@@ -15,11 +18,13 @@ import { getPageNumbers } from '@/src/lib/pagination';
 import Select from '@/src/components/ui/select';
 import DateField from '@/src/components/ui/dateField';
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from '@/src/components/ui/pagination';
+import { CockpitStat } from '@/src/components/cockpit/Card';
 import { Skeleton, SkeletonTableRows } from '@/src/components/ui/skeleton';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import type { Product } from '@/src/lib/api';
 
 type StatusFilter = 'all' | 'active' | 'draft' | 'archived';
+type StockFilter = 'all' | 'in_stock' | 'low' | 'out';
 
 const formatPrice = (product: Product) => {
   const prices = product.variants.map((v) => Number(v.promo_price ?? v.price)).filter((p) => !Number.isNaN(p));
@@ -33,6 +38,11 @@ const formatPrice = (product: Product) => {
 const totalStock = (product: Product) => product.variants.reduce((sum, v) => sum + v.stock, 0);
 
 const LOW_STOCK_THRESHOLD = 5;
+const PAGE_SIZE = 24; // mirrors StandardResultsSetPagination.page_size (catalog/views.py)
+const HEALTHY_STOCK_REFERENCE = 40; // progress-bar denominator, matches the mockup's visual scale
+
+const stockBarColor = (stock: number) =>
+  stock === 0 ? 'bg-cockpit-error' : stock < LOW_STOCK_THRESHOLD ? 'bg-cockpit-warning' : 'bg-cockpit-success';
 
 const StockBadge = ({ stock }: { stock: number }) => {
   if (stock === 0) {
@@ -41,8 +51,23 @@ const StockBadge = ({ stock }: { stock: number }) => {
   if (stock < LOW_STOCK_THRESHOLD) {
     return <span className="text-xs font-semibold px-2 py-1 rounded shrink-0 bg-cockpit-warning-container text-cockpit-warning">Stock faible ({stock})</span>;
   }
-  return <span className="text-cockpit-on-surface-variant">{stock}</span>;
+  return <span className="text-xs font-semibold px-2 py-1 rounded shrink-0 bg-cockpit-secondary-container text-cockpit-secondary">{stock} en stock</span>;
 };
+
+const StockCell = ({ stock }: { stock: number }) => (
+  <div className="min-w-[110px]">
+    <StockBadge stock={stock} />
+    <div className="w-full bg-cockpit-surface-container h-1 rounded-full mt-1.5 overflow-hidden">
+      <div
+        className={`h-full rounded-full ${stockBarColor(stock)}`}
+        style={{ width: `${Math.min(100, (stock / HEALTHY_STOCK_REFERENCE) * 100)}%` }}
+      />
+    </div>
+  </div>
+);
+
+const rowTint = (stock: number) =>
+  stock === 0 ? 'bg-cockpit-error-container/20' : stock < LOW_STOCK_THRESHOLD ? 'bg-cockpit-warning-container/20' : '';
 
 const ProduitsPage = () => {
   const { vendor } = useVendor();
@@ -53,21 +78,34 @@ const ProduitsPage = () => {
   const [ordering, setOrdering] = useState('-created_at');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [stockFilter, setStockFilter] = useState<StockFilter>('all');
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
   const [deletingSlug, setDeletingSlug] = useState<string | null>(null);
   const [archivingSlug, setArchivingSlug] = useState<string | null>(null);
+  const [duplicatingSlug, setDuplicatingSlug] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isActive = status === 'all' || status === 'archived' ? undefined : status === 'active';
   const isArchived = status === 'archived' ? true : status === 'all' ? undefined : false;
-  const { products, totalPages, isLoading, refresh } = useVendorProducts({
-    page, search, ordering, isActive, isArchived, startDate, endDate, category,
+  const stockStatus = stockFilter === 'all' ? undefined : stockFilter;
+  const { products, count, totalPages, isLoading, refresh } = useVendorProducts({
+    page, search, ordering, isActive, isArchived, startDate, endDate, category, stockStatus,
   });
   const { categories } = useVendorProductCategories();
+  const { summary: inventorySummary, rows: inventoryRows } = useVendorInventory({ ordering: '-stock_value' });
   const hasFiltersApplied =
-    search !== '' || status !== 'all' || startDate !== '' || endDate !== '' || category !== '';
+    search !== '' || status !== 'all' || startDate !== '' || endDate !== '' || category !== '' || stockFilter !== 'all';
+
+  // Real, derived from the loaded inventory rows (per-variant sales velocity
+  // from the last INVENTORY_SALES_WINDOW_DAYS) — the mockup's "Top Ventes"
+  // leaderboard, driven by actual data rather than placeholder numbers.
+  const topSellers = useMemo(
+    () => [...inventoryRows].sort((a, b) => b.avg_monthly_sales - a.avg_monthly_sales).slice(0, 2),
+    [inventoryRows]
+  );
 
   const debouncedSetSearch = useMemo(
     () =>
@@ -95,6 +133,12 @@ const ProduitsPage = () => {
 
   const handleCategoryChange = (value: string) => {
     setCategory(value);
+    setPage(1);
+    setSelectedIds(new Set());
+  };
+
+  const handleStockFilterChange = (value: StockFilter) => {
+    setStockFilter(value);
     setPage(1);
     setSelectedIds(new Set());
   };
@@ -161,6 +205,68 @@ const ProduitsPage = () => {
     }
   };
 
+  const handleDuplicate = async (product: Product) => {
+    setError(null);
+    setDuplicatingSlug(product.slug);
+    try {
+      await apiClient.post(`/products/${product.slug}/duplicate/`);
+      await refresh();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Impossible de dupliquer ce produit.'));
+    } finally {
+      setDuplicatingSlug(null);
+    }
+  };
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const qs = new URLSearchParams();
+      if (search) qs.set('search', search);
+      if (isActive !== undefined) qs.set('is_active', String(isActive));
+      if (isArchived !== undefined) qs.set('is_archived', String(isArchived));
+      if (category) qs.set('category', category);
+      if (startDate) qs.set('start_date', startDate);
+      if (endDate) qs.set('end_date', endDate);
+      if (stockStatus) qs.set('stock_status', stockStatus);
+      if (ordering) qs.set('ordering', ordering);
+      qs.set('page_size', '100');
+
+      const allProducts: Product[] = [];
+      for (let p = 1; p <= 20; p += 1) {
+        qs.set('page', String(p));
+        const data = await apiClient.get<{ results: Product[]; next: string | null } | Product[]>(
+          `/products/mine/?${qs.toString()}`
+        );
+        const pageRows = Array.isArray(data) ? data : data.results;
+        allProducts.push(...pageRows);
+        const hasNext = !Array.isArray(data) && Boolean(data.next);
+        if (!hasNext) break;
+      }
+
+      const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+      const header = ['Nom', 'SKU', 'Catégorie', 'Prix', 'Stock', 'Statut'];
+      const lines = allProducts.map((p) => [
+        p.name,
+        p.sku || '',
+        p.category?.name ?? '',
+        formatPrice(p),
+        String(totalStock(p)),
+        p.is_archived ? 'Archivé' : p.is_active ? 'Actif' : 'Brouillon',
+      ].map(esc).join(','));
+      const csv = [header.map(esc).join(','), ...lines].join('\n');
+      const blob = new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `produits-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleBulkAction = async (action: 'activate' | 'deactivate' | 'archive' | 'unarchive' | 'delete') => {
     if (action === 'delete') {
       const confirmed = confirm(
@@ -195,15 +301,31 @@ const ProduitsPage = () => {
 
   return (
     <div className="font-cockpit-body">
-      <div className="flex items-center justify-between gap-4 mb-6">
-        <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Gestion des Produits & Inventaire</h1>
-        <Link
-          href="/vendeur/produits/nouveau"
-          className="inline-flex items-center gap-2 bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold px-4 py-2.5 rounded-xl"
-        >
-          <Plus className="w-4 h-4" />
-          Nouveau produit
-        </Link>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Gestion des Produits & Inventaire</h1>
+          <p className="text-sm text-cockpit-on-surface-variant mt-1">
+            Gérez vos articles, niveaux de stocks et statuts de publication.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={exporting}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cockpit-surface-lowest border border-cockpit-outline-variant/40 text-cockpit-on-surface shadow-sm hover:bg-cockpit-surface-container transition-all text-sm font-semibold disabled:opacity-50"
+          >
+            <Download className="w-4 h-4 text-cockpit-primary-container" />
+            {exporting ? 'Export...' : 'Exporter CSV'}
+          </button>
+          <Link
+            href="/vendeur/produits/nouveau"
+            className="inline-flex items-center gap-2 bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold px-4 py-2.5 rounded-xl"
+          >
+            <Plus className="w-4 h-4" />
+            Nouveau produit
+          </Link>
+        </div>
       </div>
 
       {error && (
@@ -211,6 +333,58 @@ const ProduitsPage = () => {
           {error}
         </p>
       )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <CockpitStat
+          label="Catalogue actif"
+          value={count}
+          unit="produits référencés"
+          hint={`${categories.length} catégorie${categories.length > 1 ? 's' : ''} active${categories.length > 1 ? 's' : ''}`}
+        />
+        <CockpitStat
+          label="Valeur marchande"
+          value={inventorySummary ? `${Math.round(inventorySummary.total_stock_value).toLocaleString('fr-FR')}` : <Skeleton className="h-7 w-24" />}
+          unit="FCFA"
+          hint="Calculé au prix de vente"
+          progressPct={inventorySummary ? Math.min(100, (inventorySummary.total_stock_value / 5_000_000) * 100) : undefined}
+        />
+        <CockpitStat
+          label="Alertes stock"
+          value={inventorySummary ? inventorySummary.out_of_stock_count + inventorySummary.low_stock_count : <Skeleton className="h-7 w-10" />}
+          icon={<AlertTriangle className="w-4 h-4" />}
+          hint={inventorySummary ? `${inventorySummary.out_of_stock_count} rupture • ${inventorySummary.low_stock_count} faible(s)` : undefined}
+          badge={
+            inventorySummary && (inventorySummary.out_of_stock_count + inventorySummary.low_stock_count) > 0 ? (
+              <button
+                type="button"
+                onClick={() => handleStockFilterChange('low')}
+                className="font-cockpit-body text-xs font-semibold rounded-full px-1.5 py-0.5 text-cockpit-error bg-cockpit-error-container"
+              >
+                Filtrer
+              </button>
+            ) : undefined
+          }
+          className={inventorySummary && (inventorySummary.out_of_stock_count + inventorySummary.low_stock_count) > 0 ? 'ring-1 ring-cockpit-error/20' : undefined}
+        />
+        <CockpitStat
+          label="Top ventes (90j)"
+          value={
+            topSellers.length > 0 ? (
+              <div className="space-y-1">
+                {topSellers.map((row) => (
+                  <div key={row.pkId} className="flex items-center justify-between text-sm font-medium">
+                    <span className="truncate max-w-[120px] font-cockpit-body text-cockpit-on-surface">{row.product_name}</span>
+                    <span className="text-cockpit-primary-container font-semibold shrink-0 ml-2">{row.avg_monthly_sales}/mois</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <span className="text-base text-cockpit-on-surface-variant font-normal">Pas encore de ventes</span>
+            )
+          }
+          icon={<TrendingUp className="w-4 h-4" />}
+        />
+      </div>
 
       {selectedIds.size > 0 ? (
         <div className="flex items-center gap-3 mb-4 border border-cockpit-outline-variant/40 rounded-xl px-4 py-3 bg-cockpit-surface-low">
@@ -303,6 +477,17 @@ const ProduitsPage = () => {
             ))}
           </Select>
           <Select
+            value={stockFilter}
+            onChange={(e) => handleStockFilterChange(e.target.value as StockFilter)}
+            className={cockpitSelectClass}
+            wrapperClassName="w-full sm:w-48 shrink-0"
+          >
+            <option value="all">Tous les stocks</option>
+            <option value="in_stock">En stock (≥ 5)</option>
+            <option value="low">Stock faible (&lt; 5)</option>
+            <option value="out">Rupture totale</option>
+          </Select>
+          <Select
             value={ordering}
             onChange={(e) => handleOrderingChange(e.target.value)}
             className={cockpitSelectClass}
@@ -312,6 +497,8 @@ const ProduitsPage = () => {
             <option value="created_at">Plus ancien</option>
             <option value="name">Nom (A → Z)</option>
             <option value="-name">Nom (Z → A)</option>
+            <option value="stock_total">Stock : plus bas</option>
+            <option value="-stock_total">Stock : plus haut</option>
           </Select>
         </div>
       )}
@@ -395,6 +582,7 @@ const ProduitsPage = () => {
                   setSearch('');
                   setStatus('all');
                   setCategory('');
+                  setStockFilter('all');
                   setStartDate('');
                   setEndDate('');
                   setPage(1);
@@ -420,74 +608,90 @@ const ProduitsPage = () => {
         <>
           {/* Mobile — card list */}
           <div className="sm:hidden space-y-3">
-            {products.map((product) => (
-              <div key={product.pkId} className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-4">
-                <div className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.has(product.pkId)}
-                    onChange={() => toggleOne(product.pkId)}
-                    className="w-4 h-4 accent-cockpit-primary-container shrink-0"
-                  />
-                  <div className="relative w-11 h-11 shrink-0 rounded-xl overflow-hidden bg-cockpit-surface-low">
-                    {hasRealImage(product.image) && (
-                      <Image src={product.image} alt={product.name} fill sizes="44px" className="object-cover" />
-                    )}
+            {products.map((product) => {
+              const stock = totalStock(product);
+              return (
+                <div key={product.pkId} className={`rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-4 ${rowTint(stock)}`}>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(product.pkId)}
+                      onChange={() => toggleOne(product.pkId)}
+                      className="w-4 h-4 accent-cockpit-primary-container shrink-0"
+                    />
+                    <div className="relative w-11 h-11 shrink-0 rounded-xl overflow-hidden bg-cockpit-surface-low">
+                      {hasRealImage(product.image) && (
+                        <Image src={product.image} alt={product.name} fill sizes="44px" className="object-cover" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={`/vendeur/produits/${product.slug}/modifier`}
+                        className="font-medium text-cockpit-on-surface truncate block hover:underline"
+                      >
+                        {product.name}
+                      </Link>
+                      <p className="text-xs text-cockpit-on-surface-variant truncate">
+                        {product.sku ? `SKU: ${product.sku} • ` : ''}{product.category?.name ?? '—'}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between mt-3">
+                    <span className="font-semibold text-cockpit-on-surface">{formatPrice(product)}</span>
+                    <div className="flex items-center gap-2">
+                      <StockBadge stock={stock} />
+                      <span
+                        className={`text-xs font-semibold px-2 py-1 rounded shrink-0 ${
+                          product.is_archived
+                            ? 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
+                            : product.is_active
+                              ? 'bg-cockpit-success-container text-cockpit-success'
+                              : 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
+                        }`}
+                      >
+                        {product.is_archived ? 'Archivé' : product.is_active ? 'Actif' : 'Brouillon'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-3 mt-3 border-t border-cockpit-outline-variant/20">
                     <Link
                       href={`/vendeur/produits/${product.slug}/modifier`}
-                      className="font-medium text-cockpit-on-surface truncate block hover:underline"
+                      className="text-sm font-semibold text-cockpit-primary-container hover:underline"
                     >
-                      {product.name}
+                      {stock === 0 ? 'Réapprovisionner' : 'Modifier'}
                     </Link>
-                    <p className="text-xs text-cockpit-on-surface-variant">{product.category?.name ?? '—'}</p>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleDuplicate(product)}
+                        disabled={duplicatingSlug === product.slug}
+                        aria-label="Dupliquer"
+                        className="p-1.5 text-cockpit-on-surface-variant hover:bg-cockpit-surface-container rounded-lg transition-colors disabled:opacity-50"
+                      >
+                        <Copy className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleArchive(product)}
+                        disabled={archivingSlug === product.slug}
+                        className="text-sm font-medium text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors disabled:opacity-50"
+                      >
+                        {product.is_archived ? 'Désarchiver' : 'Archiver'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(product)}
+                        disabled={deletingSlug === product.slug}
+                        aria-label="Supprimer"
+                        className="p-1.5 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-                <div className="flex items-center justify-between mt-3">
-                  <span className="font-semibold text-cockpit-on-surface">{formatPrice(product)}</span>
-                  <div className="flex items-center gap-2">
-                    <StockBadge stock={totalStock(product)} />
-                    <span
-                      className={`text-xs font-semibold px-2 py-1 rounded shrink-0 ${
-                        product.is_archived
-                          ? 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
-                          : product.is_active
-                            ? 'bg-cockpit-success-container text-cockpit-success'
-                            : 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
-                      }`}
-                    >
-                      {product.is_archived ? 'Archivé' : product.is_active ? 'Actif' : 'Brouillon'}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between pt-3 mt-3 border-t border-cockpit-outline-variant/20">
-                  <Link
-                    href={`/vendeur/produits/${product.slug}/modifier`}
-                    className="text-sm font-semibold text-cockpit-primary-container hover:underline"
-                  >
-                    Modifier
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleArchive(product)}
-                    disabled={archivingSlug === product.slug}
-                    className="text-sm font-medium text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors disabled:opacity-50"
-                  >
-                    {product.is_archived ? 'Désarchiver' : 'Archiver'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(product)}
-                    disabled={deletingSlug === product.slug}
-                    aria-label="Supprimer"
-                    className="text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-50"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Desktop — data table */}
@@ -507,134 +711,172 @@ const ProduitsPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-cockpit-outline-variant/20">
-                {products.map((product) => (
-                  <tr key={product.pkId} className="hover:bg-cockpit-surface-low transition-colors">
-                    <td className="px-3 py-3">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.has(product.pkId)}
-                        onChange={() => toggleOne(product.pkId)}
-                        className="w-4 h-4 accent-cockpit-primary-container"
-                      />
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="relative w-11 h-11 shrink-0 rounded-xl overflow-hidden bg-cockpit-surface-low">
-                          {hasRealImage(product.image) && (
-                            <Image src={product.image} alt={product.name} fill sizes="44px" className="object-cover" />
-                          )}
+                {products.map((product) => {
+                  const stock = totalStock(product);
+                  return (
+                    <tr key={product.pkId} className={`hover:bg-cockpit-surface-low transition-colors ${rowTint(stock)}`}>
+                      <td className="px-3 py-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(product.pkId)}
+                          onChange={() => toggleOne(product.pkId)}
+                          className="w-4 h-4 accent-cockpit-primary-container"
+                        />
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="relative w-11 h-11 shrink-0 rounded-xl overflow-hidden bg-cockpit-surface-low">
+                            {hasRealImage(product.image) && (
+                              <Image src={product.image} alt={product.name} fill sizes="44px" className="object-cover" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-medium text-cockpit-on-surface truncate max-w-[220px]">{product.name}</p>
+                            {product.sku && (
+                              <p className="text-xs text-cockpit-on-surface-variant truncate max-w-[220px]">SKU: {product.sku}</p>
+                            )}
+                          </div>
                         </div>
-                        <span className="font-medium text-cockpit-on-surface truncate max-w-[220px]">{product.name}</span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{product.category?.name ?? '—'}</td>
-                    <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{formatPrice(product)}</td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      <StockBadge stock={totalStock(product)} />
-                    </td>
-                    <td className="px-3 py-3">
-                      <span
-                        className={`text-xs font-semibold px-2 py-1 rounded shrink-0 ${
-                          product.is_archived
-                            ? 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
-                            : product.is_active
-                              ? 'bg-cockpit-success-container text-cockpit-success'
-                              : 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
-                        }`}
-                      >
-                        {product.is_archived ? 'Archivé' : product.is_active ? 'Actif' : 'Brouillon'}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="flex items-center justify-end gap-3">
-                        <Link
-                          href={`/vendeur/produits/${product.slug}/modifier`}
-                          className="shrink-0 text-sm font-semibold text-cockpit-primary-container hover:underline whitespace-nowrap"
+                      </td>
+                      <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{product.category?.name ?? '—'}</td>
+                      <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{formatPrice(product)}</td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        <StockCell stock={stock} />
+                      </td>
+                      <td className="px-3 py-3">
+                        <span
+                          className={`text-xs font-semibold px-2 py-1 rounded shrink-0 ${
+                            product.is_archived
+                              ? 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
+                              : product.is_active
+                                ? 'bg-cockpit-success-container text-cockpit-success'
+                                : 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
+                          }`}
                         >
-                          Modifier
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleArchive(product)}
-                          disabled={archivingSlug === product.slug}
-                          className="shrink-0 text-sm font-medium text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors whitespace-nowrap disabled:opacity-50"
-                        >
-                          {product.is_archived ? 'Désarchiver' : 'Archiver'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(product)}
-                          disabled={deletingSlug === product.slug}
-                          aria-label="Supprimer"
-                          className="shrink-0 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-50"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {product.is_archived ? 'Archivé' : product.is_active ? 'Actif' : 'Brouillon'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex items-center justify-end gap-2">
+                          {stock === 0 ? (
+                            <Link
+                              href={`/vendeur/produits/${product.slug}/modifier`}
+                              className="shrink-0 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-cockpit-error text-white hover:bg-cockpit-error/90 transition-colors whitespace-nowrap"
+                            >
+                              Réappro express
+                            </Link>
+                          ) : stock < LOW_STOCK_THRESHOLD ? (
+                            <Link
+                              href={`/vendeur/produits/${product.slug}/modifier`}
+                              className="shrink-0 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-cockpit-warning text-white hover:bg-cockpit-warning/90 transition-colors whitespace-nowrap"
+                            >
+                              Réappro
+                            </Link>
+                          ) : (
+                            <Link
+                              href={`/vendeur/produits/${product.slug}/modifier`}
+                              className="shrink-0 text-sm font-semibold text-cockpit-primary-container hover:underline whitespace-nowrap"
+                            >
+                              Modifier
+                            </Link>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDuplicate(product)}
+                            disabled={duplicatingSlug === product.slug}
+                            title="Dupliquer"
+                            className="shrink-0 p-1.5 rounded-lg text-cockpit-on-surface-variant hover:bg-cockpit-surface-container transition-colors disabled:opacity-50"
+                          >
+                            <Copy className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleArchive(product)}
+                            disabled={archivingSlug === product.slug}
+                            className="shrink-0 text-sm font-medium text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors whitespace-nowrap disabled:opacity-50"
+                          >
+                            {product.is_archived ? 'Désarchiver' : 'Archiver'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(product)}
+                            disabled={deletingSlug === product.slug}
+                            aria-label="Supprimer"
+                            className="shrink-0 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-50"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </>
       )}
 
-      {totalPages > 1 && (
-        <div className="mt-6 flex justify-center">
-          <Pagination>
-            <PaginationContent>
-              <PaginationItem>
-                <button
-                  type="button"
-                  onClick={() => handlePageChange(Math.max(1, page - 1))}
-                  disabled={page === 1}
-                  aria-label="Page précédente"
-                  className={`inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
-                    page === 1 ? 'opacity-40 cursor-not-allowed text-cockpit-on-surface-variant' : 'hover:bg-cockpit-surface-container text-cockpit-on-surface'
-                  }`}
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-              </PaginationItem>
+      {products.length > 0 && (
+        <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p className="text-sm text-cockpit-on-surface-variant">
+            Affichage de {(page - 1) * PAGE_SIZE + 1} à {(page - 1) * PAGE_SIZE + products.length} sur {count} produit{count > 1 ? 's' : ''}
+          </p>
+          {totalPages > 1 && (
+            <Pagination>
+              <PaginationContent>
+                <PaginationItem>
+                  <button
+                    type="button"
+                    onClick={() => handlePageChange(Math.max(1, page - 1))}
+                    disabled={page === 1}
+                    aria-label="Page précédente"
+                    className={`inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
+                      page === 1 ? 'opacity-40 cursor-not-allowed text-cockpit-on-surface-variant' : 'hover:bg-cockpit-surface-container text-cockpit-on-surface'
+                    }`}
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                </PaginationItem>
 
-              {pageNumbers.map((pageNum, idx) =>
-                pageNum === 'ellipsis' ? (
-                  <PaginationItem key={`ellipsis-${idx}`}>
-                    <PaginationEllipsis />
-                  </PaginationItem>
-                ) : (
-                  <PaginationItem key={pageNum}>
-                    <button
-                      type="button"
-                      onClick={() => handlePageChange(pageNum)}
-                      aria-label={`Page ${pageNum}`}
-                      aria-current={page === pageNum ? 'page' : undefined}
-                      className={`min-w-9 h-9 px-3 rounded-lg text-sm font-medium transition-colors ${
-                        page === pageNum ? 'bg-cockpit-primary-container text-white' : 'hover:bg-cockpit-surface-container text-cockpit-on-surface'
-                      }`}
-                    >
-                      {pageNum}
-                    </button>
-                  </PaginationItem>
-                )
-              )}
+                {pageNumbers.map((pageNum, idx) =>
+                  pageNum === 'ellipsis' ? (
+                    <PaginationItem key={`ellipsis-${idx}`}>
+                      <PaginationEllipsis />
+                    </PaginationItem>
+                  ) : (
+                    <PaginationItem key={pageNum}>
+                      <button
+                        type="button"
+                        onClick={() => handlePageChange(pageNum)}
+                        aria-label={`Page ${pageNum}`}
+                        aria-current={page === pageNum ? 'page' : undefined}
+                        className={`min-w-9 h-9 px-3 rounded-lg text-sm font-medium transition-colors ${
+                          page === pageNum ? 'bg-cockpit-primary-container text-white' : 'hover:bg-cockpit-surface-container text-cockpit-on-surface'
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    </PaginationItem>
+                  )
+                )}
 
-              <PaginationItem>
-                <button
-                  type="button"
-                  onClick={() => handlePageChange(Math.min(totalPages, page + 1))}
-                  disabled={page === totalPages}
-                  aria-label="Page suivante"
-                  className={`inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
-                    page === totalPages ? 'opacity-40 cursor-not-allowed text-cockpit-on-surface-variant' : 'hover:bg-cockpit-surface-container text-cockpit-on-surface'
-                  }`}
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
+                <PaginationItem>
+                  <button
+                    type="button"
+                    onClick={() => handlePageChange(Math.min(totalPages, page + 1))}
+                    disabled={page === totalPages}
+                    aria-label="Page suivante"
+                    className={`inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
+                      page === totalPages ? 'opacity-40 cursor-not-allowed text-cockpit-on-surface-variant' : 'hover:bg-cockpit-surface-container text-cockpit-on-surface'
+                    }`}
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          )}
         </div>
       )}
     </div>
