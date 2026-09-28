@@ -3,6 +3,14 @@ import { apiClient } from '@/src/lib/apiClient';
 
 export type ExpenseCategory = 'RENT' | 'ELECTRICITY' | 'WATER' | 'SUPPLIES' | 'SALARY' | 'TRANSPORT' | 'OTHER';
 export type ExpenseRecurrence = 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+export type ExpensePaymentMethod = 'WAVE' | 'ORANGE_MONEY' | 'CASH' | 'TRANSFER';
+
+export const EXPENSE_PAYMENT_METHOD_LABELS: Record<ExpensePaymentMethod, string> = {
+  WAVE: 'Wave',
+  ORANGE_MONEY: 'Orange Money',
+  CASH: 'Espèces',
+  TRANSFER: 'Virement',
+};
 
 export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   RENT: 'Loyer',
@@ -29,6 +37,7 @@ export interface VendorExpense {
   amount: string;
   date: string;
   notes: string;
+  payment_method: ExpensePaymentMethod | '';
   staff_member: string | null;
   staff_member_name: string | null;
   recurrence: ExpenseRecurrence;
@@ -41,7 +50,12 @@ export interface VendorExpense {
 export interface ExpenseSummary {
   month_total: string;
   by_category: { category: ExpenseCategory; total: string }[];
+  fixed_total: string;
+  variable_total: string;
   recurring_count: number;
+  gross_revenue: string;
+  net_margin_amount: string;
+  net_margin_pct: number | null;
 }
 
 export interface SalaryRow {

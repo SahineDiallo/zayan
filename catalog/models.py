@@ -1305,11 +1305,33 @@ class ExpenseCategory(models.TextChoices):
     OTHER = "OTHER", "Autre"
 
 
+# A cost's "nature" for the Dépenses page's Charges Fixes / Variables split —
+# a fixed mapping from category, not a vendor-editable field: rent/utilities/
+# salaries recur at a predictable amount regardless of sales volume, while
+# supplies/transport/other scale with activity. OTHER defaults to variable
+# (the more conservative assumption for an unclassified cost).
+FIXED_EXPENSE_CATEGORIES = {
+    ExpenseCategory.RENT, ExpenseCategory.ELECTRICITY, ExpenseCategory.WATER, ExpenseCategory.SALARY,
+}
+
+
 class ExpenseRecurrence(models.TextChoices):
     NONE = "NONE", "Ponctuelle"
     DAILY = "DAILY", "Quotidienne"
     WEEKLY = "WEEKLY", "Hebdomadaire"
     MONTHLY = "MONTHLY", "Mensuelle"
+
+
+class ExpensePaymentMethod(models.TextChoices):
+    """How the vendor themself paid a cost — distinct from catalog.PaymentMethod,
+    which is how a *customer* paid for an order. Kept separate rather than
+    reusing that enum: an expense is never paid by card-on-delivery or mobile
+    money in the customer-checkout sense, and conflating the two would let
+    irrelevant options leak into this picker."""
+    WAVE = "WAVE", "Wave"
+    ORANGE_MONEY = "ORANGE_MONEY", "Orange Money"
+    CASH = "CASH", "Espèces"
+    TRANSFER = "TRANSFER", "Virement"
 
 
 class Expense(TimeStampedModel):
@@ -1330,6 +1352,10 @@ class Expense(TimeStampedModel):
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     date = models.DateField(help_text="Date de la dépense")
     notes = models.TextField(blank=True)
+    payment_method = models.CharField(
+        max_length=20, choices=ExpensePaymentMethod.choices, blank=True,
+        help_text="Comment cette dépense a été réglée (facultatif)",
+    )
 
     # Optional link for category=SALARY rows — lets the expense list show
     # who a salary payment was for without duplicating a payroll system.

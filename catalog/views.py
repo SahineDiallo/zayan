@@ -239,16 +239,18 @@ class ExpenseViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
     def summary(self, request):
-        """?vendor=<id> -> this month's total spend, split by category, plus
-        the count of active recurring templates — powers the one big number
-        at the top of the Dépenses page."""
+        """?vendor=<id> -> this month's total spend, split by category and by
+        fixed/variable nature, plus a net-margin estimate against this
+        month's gross revenue (same 'committed sale' rule as sales_summary),
+        and the count of active recurring templates — powers the Dépenses
+        page's KPI cards and donut chart."""
         vendor_id = request.query_params.get('vendor')
         vendor = get_object_or_404(Vendor, pk=vendor_id)
         require_vendor_access(request.user, vendor, VendorPermission.EXPENSES)
 
         from django.db.models import Sum
         from django.utils import timezone
-        from .models import ExpenseRecurrence
+        from .models import ExpenseRecurrence, FIXED_EXPENSE_CATEGORIES
 
         today = timezone.localdate()
         month_qs = Expense.objects.filter(
@@ -259,13 +261,40 @@ class ExpenseViewSet(viewsets.ModelViewSet):
         by_category = list(
             month_qs.values('category').annotate(total=Sum('amount')).order_by('-total')
         )
+        fixed_total = sum(
+            (row['total'] for row in by_category if row['category'] in FIXED_EXPENSE_CATEGORIES),
+            Decimal('0'),
+        )
+        variable_total = (total or 0) - fixed_total
         recurring_count = Expense.objects.filter(
             vendor=vendor, is_active=True
         ).exclude(recurrence=ExpenseRecurrence.NONE).count()
+
+        # Gross revenue for the same calendar month, same committed-sale rule
+        # as OrderViewSet.sales_summary()/mine() — a Wave order only counts
+        # once paid; CASH and any POS sale count once placed.
+        gross_revenue = OrderItem.objects.filter(
+            product__vendor=vendor,
+        ).filter(
+            Q(order__payment_status=PaymentStatus.PAID)
+            | Q(order__payment_method=PaymentMethod.CASH)
+            | Q(order__channel=OrderChannel.POS)
+        ).filter(
+            order__created_at__year=today.year, order__created_at__month=today.month,
+        ).aggregate(total=Sum('line_total'))['total'] or 0
+
+        net_margin_amount = gross_revenue - (total or 0)
+        net_margin_pct = round((net_margin_amount / gross_revenue) * 100, 1) if gross_revenue > 0 else None
+
         return Response({
             'month_total': total,
             'by_category': by_category,
+            'fixed_total': fixed_total,
+            'variable_total': variable_total,
             'recurring_count': recurring_count,
+            'gross_revenue': gross_revenue,
+            'net_margin_amount': net_margin_amount,
+            'net_margin_pct': net_margin_pct,
         })
 
     @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])

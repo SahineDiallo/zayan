@@ -666,7 +666,7 @@ class ExpenseSerializer(serializers.ModelSerializer):
         model = Expense
         fields = [
             'pkId', 'vendor', 'category', 'label', 'amount', 'date', 'notes',
-            'staff_member', 'staff_member_name',
+            'payment_method', 'staff_member', 'staff_member_name',
             'recurrence', 'next_due_date', 'is_active', 'generated_from',
             'created_at',
         ]
