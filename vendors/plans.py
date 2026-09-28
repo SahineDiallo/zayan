@@ -241,6 +241,27 @@ def plan_commission_rate(plan_code: str):
     return plan_config(plan_code).get("commission_rate", 0)
 
 
+# Rank among the *recurring* plans only, lowest to highest — used to decide
+# whether a requested plan is a genuine upgrade. Diankh Bi is deliberately
+# excluded: it's a one-time-fee + per-sale-commission model, not a tier on
+# this ladder, so switching to/from it isn't a same-day self-serve "upgrade".
+RECURRING_PLAN_RANK = {
+    VendorPlan.LINGUERE: 1,
+    VendorPlan.DALINCOR: 2,
+    VendorPlan.WURUS: 3,
+}
+
+
+def is_recurring_upgrade(current_plan: str, target_plan: str) -> bool:
+    """True only if both plans are on the recurring ladder and target is
+    strictly higher than current."""
+    current_rank = RECURRING_PLAN_RANK.get(current_plan)
+    target_rank = RECURRING_PLAN_RANK.get(target_plan)
+    if current_rank is None or target_rank is None:
+        return False
+    return target_rank > current_rank
+
+
 def public_plans() -> list[dict]:
     """Shape served at GET /api/plans/ for the selection screen."""
     return [

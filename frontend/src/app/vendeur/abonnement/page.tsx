@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { CheckCircle2, Clock, Loader2, ShieldAlert } from 'lucide-react';
+import {
+  Check, CheckCircle2, Clock, Loader2, ShieldAlert, Sparkles,
+} from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
+import { usePlans } from '@/src/hooks/usePlans';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { apiClient } from '@/src/lib/apiClient';
@@ -13,9 +16,21 @@ const fmt = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleStr
 const fmtDate = (s: string | null) =>
   s ? new Date(s).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) : '—';
 
+interface SubHistoryEntry {
+  id: string;
+  status: string;
+  amount: number;
+  billing_period: string;
+  paid_at: string | null;
+  created_at: string;
+  is_renewal: boolean;
+}
+
 interface SubState {
   plan: string;
   plan_name: string;
+  pending_plan: string | null;
+  pending_plan_name: string | null;
   billing: 'ONCE' | 'RECURRING';
   billing_period: 'MONTH' | 'YEAR';
   subscription_status: 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED';
@@ -51,7 +66,15 @@ interface SubState {
     wave_launch_url: string;
     created_at: string;
   };
+  history: SubHistoryEntry[];
 }
+
+const PAYMENT_STATUS_LABELS: Record<string, { label: string; cls: string }> = {
+  COMPLETED: { label: 'Payé', cls: 'bg-cockpit-success-container text-[#27ae60]' },
+  PENDING: { label: 'En attente', cls: 'bg-cockpit-warning-container text-cockpit-warning' },
+  FAILED: { label: 'Échoué', cls: 'bg-cockpit-error-container text-cockpit-error' },
+  CANCELLED: { label: 'Annulé', cls: 'bg-cockpit-surface-container text-cockpit-on-surface-variant' },
+};
 
 const STATUS_UI: Record<SubState['subscription_status'], { label: string; cls: string; Icon: typeof Clock }> = {
   TRIALING: { label: 'Période d’essai', cls: 'bg-cockpit-warning-container text-cockpit-warning', Icon: Clock },
@@ -73,6 +96,9 @@ const VendeurAbonnementPage = () => {
   const [commPaying, setCommPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reconciling, setReconciling] = useState(justReturned === 'ok' || justComm === 'ok');
+  const { plans } = usePlans();
+  const [upgradingTo, setUpgradingTo] = useState<string | null>(null);
+  const [upgradeError, setUpgradeError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -170,6 +196,32 @@ const VendeurAbonnementPage = () => {
     }
   };
 
+  const requestUpgrade = async (planCode: string) => {
+    setUpgradingTo(planCode);
+    setUpgradeError(null);
+    try {
+      await apiClient.post('/subscription/request-upgrade/', { plan: planCode });
+      await load();
+    } catch (err) {
+      setUpgradeError(extractErrorMessage(err, 'Impossible de programmer ce changement de formule.'));
+    } finally {
+      setUpgradingTo(null);
+    }
+  };
+
+  const cancelPendingUpgrade = async () => {
+    setUpgradingTo('cancel');
+    setUpgradeError(null);
+    try {
+      await apiClient.post('/subscription/cancel-pending-upgrade/');
+      await load();
+    } catch (err) {
+      setUpgradeError(extractErrorMessage(err, "Impossible d'annuler ce changement de formule."));
+    } finally {
+      setUpgradingTo(null);
+    }
+  };
+
   const s = state;
   const su = s ? STATUS_UI[s.subscription_status] : null;
   const annualAmount = s?.price_year ?? null;
@@ -178,7 +230,7 @@ const VendeurAbonnementPage = () => {
   const cta = isActive ? 'Renouveler maintenant' : 'Activer mon abonnement';
 
   return (
-    <div className="max-w-2xl space-y-6 font-cockpit-body">
+    <div className="max-w-4xl space-y-6 font-cockpit-body">
       <div>
         <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Abonnement & Facturation</h1>
         <p className="mt-1 text-sm text-cockpit-on-surface-variant">Votre offre Zayan et son renouvellement.</p>
@@ -341,7 +393,93 @@ const VendeurAbonnementPage = () => {
                 </p>
               </div>
             </div>
+
+            {s.pending_plan_name && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-cockpit-primary-fixed/30 px-4 py-3">
+                <p className="text-sm text-cockpit-on-surface">
+                  <Sparkles className="inline h-4 w-4 mb-0.5 mr-1 text-cockpit-primary-container" />
+                  Passage à <strong>{s.pending_plan_name}</strong> programmé pour votre prochain renouvellement
+                  {s.paid_until ? ` (${fmtDate(s.paid_until)})` : ''}.
+                </p>
+                <button
+                  type="button"
+                  onClick={cancelPendingUpgrade}
+                  disabled={upgradingTo === 'cancel'}
+                  className="text-xs font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface underline disabled:opacity-50"
+                >
+                  Annuler
+                </button>
+              </div>
+            )}
           </div>
+
+          {plans.length > 0 && (
+            <div>
+              <p className="text-sm font-semibold text-cockpit-on-surface mb-3">Nos formules Zayan Business</p>
+              {upgradeError && <p className="mb-3 text-sm text-cockpit-error">{upgradeError}</p>}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {plans.filter((p) => p.billing === 'RECURRING').map((p) => {
+                  const isCurrent = p.code === s.plan;
+                  const isPending = p.code === s.pending_plan;
+                  const rank: Record<string, number> = { LINGUERE: 1, DALINCOR: 2, WURUS: 3 };
+                  const isUpgrade = rank[p.code] > rank[s.plan];
+                  return (
+                    <div
+                      key={p.code}
+                      className={`rounded-2xl border p-5 flex flex-col justify-between ${
+                        isCurrent ? 'border-cockpit-primary-container ring-1 ring-cockpit-primary-container' : 'border-cockpit-outline-variant/30'
+                      } bg-cockpit-surface-lowest`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <h3 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface">{p.name}</h3>
+                          {isCurrent && (
+                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-cockpit-primary-container text-white">
+                              Formule en cours
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-cockpit-on-surface-variant mb-3">{p.tagline}</p>
+                        <p className="text-2xl font-bold text-cockpit-on-surface mb-3">
+                          {fmt(p.price_month)} <span className="text-sm font-normal text-cockpit-on-surface-variant">FCFA/mois</span>
+                        </p>
+                        <ul className="space-y-1.5 mb-4">
+                          {p.highlights.slice(0, 4).map((h) => (
+                            <li key={h} className="flex items-start gap-2 text-xs text-cockpit-on-surface">
+                              <Check className="h-3.5 w-3.5 text-cockpit-primary-container shrink-0 mt-0.5" />
+                              <span>{h}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      {isCurrent ? (
+                        <button type="button" disabled className="w-full py-2.5 rounded-xl text-sm font-semibold bg-cockpit-surface-container text-cockpit-on-surface-variant cursor-default">
+                          Formule en cours
+                        </button>
+                      ) : isPending ? (
+                        <button type="button" disabled className="w-full py-2.5 rounded-xl text-sm font-semibold bg-cockpit-primary-fixed/40 text-cockpit-primary-container cursor-default">
+                          Programmé
+                        </button>
+                      ) : isUpgrade ? (
+                        <button
+                          type="button"
+                          onClick={() => requestUpgrade(p.code)}
+                          disabled={upgradingTo !== null || Boolean(s.pending_plan)}
+                          className="w-full py-2.5 rounded-xl text-sm font-semibold bg-cockpit-primary-container text-white hover:bg-cockpit-primary transition-colors disabled:opacity-50"
+                        >
+                          {upgradingTo === p.code ? 'Programmation...' : `Passer à ${p.name}`}
+                        </button>
+                      ) : (
+                        <p className="text-xs text-center text-cockpit-on-surface-variant py-2.5">
+                          Contactez le support pour rétrograder
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-5">
             <p className="text-sm font-semibold text-cockpit-on-surface">Payer mon abonnement</p>
@@ -384,11 +522,47 @@ const VendeurAbonnementPage = () => {
             </button>
           </div>
 
-          {s.last_payment && (
-            <p className="text-xs text-cockpit-on-surface-variant">
-              Dernier paiement : {fmt(s.last_payment.amount)} FCFA · {s.last_payment.status} ·{' '}
-              {fmtDate(s.last_payment.created_at)}
-            </p>
+          {s.history.length > 0 && (
+            <div className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest overflow-hidden">
+              <div className="px-5 py-4 border-b border-cockpit-outline-variant/20">
+                <p className="text-sm font-semibold text-cockpit-on-surface">Historique des paiements</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm min-w-[480px]">
+                  <thead>
+                    <tr className="bg-cockpit-surface-low text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
+                      <th className="px-5 py-2.5">Date</th>
+                      <th className="px-5 py-2.5">Période</th>
+                      <th className="px-5 py-2.5 text-right">Montant</th>
+                      <th className="px-5 py-2.5 text-right">Statut</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-cockpit-outline-variant/20">
+                    {s.history.map((h) => {
+                      const statusUi = PAYMENT_STATUS_LABELS[h.status] ?? PAYMENT_STATUS_LABELS.PENDING;
+                      return (
+                        <tr key={h.id}>
+                          <td className="px-5 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
+                            {fmtDate(h.paid_at ?? h.created_at)}
+                          </td>
+                          <td className="px-5 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
+                            {h.billing_period === 'YEAR' ? 'Annuel' : 'Mensuel'}{h.is_renewal ? ' · renouvellement' : ''}
+                          </td>
+                          <td className="px-5 py-3 text-right font-semibold text-cockpit-on-surface whitespace-nowrap">
+                            {fmt(h.amount)} FCFA
+                          </td>
+                          <td className="px-5 py-3 text-right">
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${statusUi.cls}`}>
+                              {statusUi.label}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
         </>
       )}

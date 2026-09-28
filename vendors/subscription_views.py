@@ -13,7 +13,7 @@ from rest_framework.response import Response
 
 from .access import require_vendor_owner
 from .models import SubscriptionPayment, Vendor
-from .plans import plan_billing, plan_config, plan_price
+from .plans import PLANS, VendorPlan, is_recurring_upgrade, plan_billing, plan_config, plan_price
 from .services import subscription
 
 logger = logging.getLogger(__name__)
@@ -61,9 +61,31 @@ def _state(vendor):
     grace_ends_at = (until + timedelta(days=grace_days)) if until else None
     in_grace = bool(renewal_due and grace_ends_at and grace_ends_at > now)
 
+    # Full billing history for the Abonnement page's invoice table — every
+    # charge attempt, not just the most recent (that's `last_payment` below,
+    # kept for existing callers). Capped at 50: a vendor billed monthly for
+    # years is still well under that, and this is a display list, not an
+    # export.
+    history = [
+        {
+            "id": str(p.id),
+            "status": p.status,
+            "amount": p.amount,
+            "billing_period": p.billing_period,
+            "paid_at": p.paid_at,
+            "created_at": p.created_at,
+            "is_renewal": p.is_renewal,
+        }
+        for p in vendor.subscription_payments.order_by("-created_at")[:50]
+    ]
+
+    pending_plan_name = plan_config(vendor.pending_plan)["name"] if vendor.pending_plan else None
+
     return {
         "plan": vendor.plan,
         "plan_name": cfg["name"],
+        "pending_plan": vendor.pending_plan,
+        "pending_plan_name": pending_plan_name,
         "billing": billing,
         "billing_period": vendor.plan_billing_period,
         "subscription_status": vendor.subscription_status,
@@ -86,6 +108,7 @@ def _state(vendor):
             "wave_launch_url": last.wave_launch_url,
             "created_at": last.created_at,
         },
+        "history": history,
     }
 
 
@@ -169,6 +192,53 @@ def subscription_reconcile(request, payment_id):
         "subscription_status": vendor.subscription_status,
         "paid_until": vendor.paid_until,
     })
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def subscription_request_upgrade(request):
+    """Queue an upgrade to a higher recurring tier — takes effect at the next
+    successful renewal (apply_subscription_result), never immediately: no
+    proration is computed, so applying it mid-cycle would either shortchange
+    the vendor for days already paid at the old rate or overcharge them
+    early. Downgrades and any move to/from Diankh Bi aren't offered here."""
+    vendor = _my_vendor(request.user)
+    if not vendor:
+        return Response({"detail": "Aucune boutique."}, status=404)
+    require_vendor_owner(request.user, vendor,
+                         message="Seul(e) le/la propriétaire peut changer de formule.")
+
+    target_plan = (request.data or {}).get("plan")
+    if target_plan not in VendorPlan.values:
+        return Response({"detail": "Formule invalide."}, status=400)
+    if not is_recurring_upgrade(vendor.plan, target_plan):
+        return Response(
+            {"detail": "Seul un passage vers une formule supérieure est disponible ici. "
+                       "Contactez le support pour toute autre demande."},
+            status=400,
+        )
+
+    vendor.pending_plan = target_plan
+    vendor.save(update_fields=["pending_plan", "updated_at"])
+    return Response({
+        "pending_plan": vendor.pending_plan,
+        "pending_plan_name": plan_config(vendor.pending_plan)["name"],
+        "effective_at": vendor.paid_until,
+    })
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def subscription_cancel_pending_upgrade(request):
+    """Undo a queued upgrade before it takes effect."""
+    vendor = _my_vendor(request.user)
+    if not vendor:
+        return Response({"detail": "Aucune boutique."}, status=404)
+    require_vendor_owner(request.user, vendor,
+                         message="Seul(e) le/la propriétaire peut changer de formule.")
+    vendor.pending_plan = None
+    vendor.save(update_fields=["pending_plan", "updated_at"])
+    return Response({"pending_plan": None})
 
 
 @api_view(["POST"])

@@ -86,6 +86,12 @@ class Vendor(TimeStampedModel):
         default="MONTH",
     )
     plan_selected_at = models.DateTimeField(null=True, blank=True)
+    # An upgrade requested mid-cycle: takes effect on the next successful
+    # renewal (apply_subscription_result), not immediately — no proration.
+    # Only ever a *higher* recurring tier than the current plan; downgrades
+    # and any move to/from Diankh Bi (a different billing model entirely)
+    # aren't offered through this field yet. None means no upgrade pending.
+    pending_plan = models.CharField(max_length=20, choices=VendorPlan.choices, null=True, blank=True)
     # Paid access runs until here. While TRIALING it mirrors trial_ends_at.
     # Not used by Diankh Bi (one-time inscription — see inscription_paid_at).
     paid_until = models.DateTimeField(null=True, blank=True)

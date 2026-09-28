@@ -49,22 +49,30 @@ def _frontend_return_urls():
 
 
 def create_subscription_checkout(vendor, billing_period, *, is_renewal=False):
-    """Build a PENDING SubscriptionPayment + a Wave checkout session for it."""
+    """Build a PENDING SubscriptionPayment + a Wave checkout session for it.
+
+    If the vendor has a pending_plan (a queued upgrade — see
+    subscription_request_upgrade), the next payment they make — whichever
+    endpoint triggers it, there's no separate "renewal-only" flow in this
+    codebase — is charged at the NEW plan's price and tagged with that plan:
+    apply_subscription_result reads payment.plan back off this row to know
+    which plan to actually switch the vendor to once it's paid."""
     from vendors.plans import plan_billing
-    if plan_billing(vendor.plan) == "ONCE":
+    charge_plan = vendor.pending_plan or vendor.plan
+    if plan_billing(charge_plan) == "ONCE":
         billing_period = "ONCE"
     elif billing_period == "YEAR":
         billing_period = "YEAR"
     else:
         billing_period = "MONTH"
-    amount = plan_price(vendor.plan, billing_period)
+    amount = plan_price(charge_plan, billing_period)
     if not amount:
         raise SubscriptionError(
-            f"L'offre {plan_config(vendor.plan)['name']} n'a pas de tarif {billing_period.lower()}."
+            f"L'offre {plan_config(charge_plan)['name']} n'a pas de tarif {billing_period.lower()}."
         )
 
     payment = SubscriptionPayment.objects.create(
-        vendor=vendor, plan=vendor.plan, billing_period=billing_period,
+        vendor=vendor, plan=charge_plan, billing_period=billing_period,
         amount=int(amount), is_renewal=is_renewal,
     )
     success_url, error_url = _frontend_return_urls()
@@ -139,7 +147,17 @@ def apply_subscription_result(payment, session, *, source):
             vendor.paid_until = end
             vendor.subscription_status = SubscriptionStatus.ACTIVE
             vendor.plan_billing_period = payment.billing_period
-            vendor.save(update_fields=["paid_until", "subscription_status", "plan_billing_period", "updated_at"])
+            update_fields = ["paid_until", "subscription_status", "plan_billing_period", "updated_at"]
+            # This payment was charged at the pending_plan's price (see
+            # create_subscription_checkout) — now that it's actually paid,
+            # apply the switch and clear the pending flag.
+            if vendor.pending_plan and payment.plan == vendor.pending_plan:
+                logger.info("Vendor %s upgraded %s -> %s on payment %s",
+                            vendor.name, vendor.plan, payment.plan, payment.id)
+                vendor.plan = payment.plan
+                vendor.pending_plan = None
+                update_fields += ["plan", "pending_plan"]
+            vendor.save(update_fields=update_fields)
             logger.info("Subscription %s COMPLETED via %s — %s paid until %s",
                         payment.id, source, vendor.name, end.date())
         try:
