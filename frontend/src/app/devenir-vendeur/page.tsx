@@ -2,18 +2,39 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Check, ImageIcon, Loader2 } from 'lucide-react';
-import PageHeader from '@/src/components/PageHeader';
 import PlanSelector from '@/src/components/vendeur/PlanSelector';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
 import { usePlans, type BillingPeriod, type PlanCode } from '@/src/hooks/usePlans';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { inputClass, labelClass } from '@/src/lib/formStyles';
+
+const cockpitInputClass =
+  'w-full h-11 px-4 text-sm bg-white border border-cockpit-outline-variant/50 rounded-lg outline-none focus:border-cockpit-primary-container focus:ring-2 focus:ring-cockpit-primary-container/15 transition-colors font-cockpit-body text-cockpit-on-surface placeholder:text-cockpit-on-surface-variant/60';
+const cockpitLabelClass = 'block text-sm font-medium text-cockpit-on-surface mb-1.5 font-cockpit-body';
 
 const STEPS = ['Identité', 'Visuels', 'Paiement'] as const;
+
+/* ---------- Standalone header ---------- */
+
+function StandaloneHeader() {
+  return (
+    <header className="border-b border-cockpit-outline-variant/20 bg-cockpit-surface-lowest">
+      <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-1.5">
+          <span className="font-cockpit-display text-xl font-bold text-cockpit-on-surface">Zayan</span>
+          <span className="h-2 w-2 rounded-full bg-cockpit-primary-container" />
+        </Link>
+        <Link href="/connexion" className="text-sm font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors">
+          Déjà un compte ?
+        </Link>
+      </div>
+    </header>
+  );
+}
 
 /* ---------- Step indicator ---------- */
 
@@ -28,22 +49,22 @@ function StepIndicator({ current }: { current: number }) {
             <div key={label} className="flex flex-1 items-center last:flex-none">
               <div className="flex items-center gap-2">
                 <span
-                  className={`flex h-8 w-8 items-center justify-center rounded-full border text-sm font-semibold transition-colors ${
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border text-sm font-semibold transition-colors font-cockpit-body ${
                     done
-                      ? 'border-rose-brand bg-rose-brand text-white'
+                      ? 'border-cockpit-primary-container bg-cockpit-primary-container text-white'
                       : active
-                        ? 'border-rose-brand text-rose-brand'
-                        : 'border-[#ddd] text-body'
+                        ? 'border-cockpit-primary-container text-cockpit-primary-container'
+                        : 'border-cockpit-outline-variant/50 text-cockpit-on-surface-variant'
                   }`}
                 >
                   {done ? <Check className="h-4 w-4" /> : i + 1}
                 </span>
-                <span className={`hidden text-sm font-medium sm:block ${active || done ? 'text-foreground' : 'text-body'}`}>
+                <span className={`hidden text-sm font-medium sm:block font-cockpit-body ${active || done ? 'text-cockpit-on-surface' : 'text-cockpit-on-surface-variant'}`}>
                   {label}
                 </span>
               </div>
               {i < STEPS.length - 1 && (
-                <span className={`mx-3 h-px flex-1 ${done ? 'bg-rose-brand' : 'bg-[#e0e0e0]'}`} />
+                <span className={`mx-3 h-px flex-1 ${done ? 'bg-cockpit-primary-container' : 'bg-cockpit-outline-variant/30'}`} />
               )}
             </div>
           );
@@ -72,14 +93,14 @@ function ImagePicker({
 
   return (
     <div>
-      <label htmlFor={id} className={labelClass}>
-        {label} {required ? <span className="text-discount">*</span> : <span className="font-normal text-body">(optionnel)</span>}
+      <label htmlFor={id} className={cockpitLabelClass}>
+        {label} {required ? <span className="text-cockpit-error">*</span> : <span className="font-normal text-cockpit-on-surface-variant">(optionnel)</span>}
       </label>
       <div className="flex items-center gap-4">
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className={`relative flex shrink-0 items-center justify-center overflow-hidden border border-dashed border-[#ccc] bg-[#fafafa] text-body transition-colors hover:border-rose-brand ${
+          className={`relative flex shrink-0 items-center justify-center overflow-hidden border border-dashed border-cockpit-outline-variant/50 bg-cockpit-surface-low text-cockpit-on-surface-variant transition-colors hover:border-cockpit-primary-container ${
             shape === 'circle' ? 'h-20 w-20 rounded-full' : 'h-20 w-36 rounded-lg'
           }`}
         >
@@ -89,11 +110,11 @@ function ImagePicker({
             <ImageIcon className="h-6 w-6" />
           )}
         </button>
-        <div className="min-w-0 text-sm text-body">
+        <div className="min-w-0 text-sm text-cockpit-on-surface-variant font-cockpit-body">
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="font-semibold text-rose-brand hover:underline"
+            className="font-semibold text-cockpit-primary-container hover:underline"
           >
             {file ? 'Changer' : 'Choisir un fichier'}
           </button>
@@ -179,30 +200,30 @@ function OnboardingWizard({
   };
 
   return (
-    <div className="mx-auto max-w-xl">
-      <p className="text-sm text-body">Bonjour {firstName || 'et bienvenue'} 👋</p>
-      <h2 className="mt-1 text-2xl font-bold text-foreground">Créons votre boutique</h2>
-      <p className="mt-1 text-sm text-body">Trois étapes rapides. Vous pourrez tout modifier plus tard.</p>
+    <div className="mx-auto max-w-xl font-cockpit-body">
+      <p className="text-sm text-cockpit-on-surface-variant">Bonjour {firstName || 'et bienvenue'} 👋</p>
+      <h2 className="mt-1 font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Créons votre boutique</h2>
+      <p className="mt-1 text-sm text-cockpit-on-surface-variant">Trois étapes rapides. Vous pourrez tout modifier plus tard.</p>
 
-      <p className="mt-3 text-sm text-body">
-        Offre&nbsp;: <span className="font-semibold text-foreground">{planName}</span>
+      <p className="mt-3 text-sm text-cockpit-on-surface-variant">
+        Offre&nbsp;: <span className="font-semibold text-cockpit-on-surface">{planName}</span>
         <span className="mx-1.5">·</span>
         {plan === 'DIANKH_BI'
           ? 'inscription unique + 6% par vente'
           : `${billing === 'YEAR' ? 'annuel' : 'mensuel'} · 7 j d’essai`}
-        <button type="button" onClick={onChangePlan} className="ml-2 font-semibold text-rose-brand hover:underline">
+        <button type="button" onClick={onChangePlan} className="ml-2 font-semibold text-cockpit-primary-container hover:underline">
           Modifier
         </button>
       </p>
 
-      <div className="mt-8 rounded-2xl border border-[#eee] bg-white p-6 md:p-8">
+      <div className="mt-8 rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-6 md:p-8 shadow-sm">
         <StepIndicator current={step} />
 
         {step === 0 && (
           <div className="space-y-4">
             <div>
-              <label htmlFor="shop-name" className={labelClass}>
-                Nom de la boutique <span className="text-discount">*</span>
+              <label htmlFor="shop-name" className={cockpitLabelClass}>
+                Nom de la boutique <span className="text-cockpit-error">*</span>
               </label>
               <input
                 id="shop-name"
@@ -210,13 +231,13 @@ function OnboardingWizard({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Ex : Awa Cosmetics"
-                className={inputClass}
+                className={cockpitInputClass}
                 autoFocus
               />
             </div>
             <div>
-              <label htmlFor="shop-desc" className={labelClass}>
-                Description courte <span className="text-discount">*</span>
+              <label htmlFor="shop-desc" className={cockpitLabelClass}>
+                Description courte <span className="text-cockpit-error">*</span>
               </label>
               <textarea
                 id="shop-desc"
@@ -224,9 +245,9 @@ function OnboardingWizard({
                 onChange={(e) => setDescription(e.target.value.slice(0, 200))}
                 rows={3}
                 placeholder="Présentez votre boutique en une phrase ou deux."
-                className={`${inputClass} h-auto resize-none py-2`}
+                className={`${cockpitInputClass} h-auto resize-none py-2`}
               />
-              <p className="mt-1 text-right text-xs text-body">{description.length}/200</p>
+              <p className="mt-1 text-right text-xs text-cockpit-on-surface-variant">{description.length}/200</p>
             </div>
           </div>
         )}
@@ -256,8 +277,8 @@ function OnboardingWizard({
         {step === 2 && (
           <div className="space-y-4">
             <div>
-              <label htmlFor="wave-number" className={labelClass}>
-                Numéro Wave <span className="text-discount">*</span>
+              <label htmlFor="wave-number" className={cockpitLabelClass}>
+                Numéro Wave <span className="text-cockpit-error">*</span>
               </label>
               <input
                 id="wave-number"
@@ -265,24 +286,24 @@ function OnboardingWizard({
                 value={waveNumber}
                 onChange={(e) => setWaveNumber(e.target.value)}
                 placeholder="77 123 45 67"
-                className={inputClass}
+                className={cockpitInputClass}
                 autoFocus
               />
-              <p className="mt-1 text-xs text-body">C’est sur ce numéro que les acheteurs vous paient.</p>
+              <p className="mt-1 text-xs text-cockpit-on-surface-variant">C’est sur ce numéro que les acheteurs vous paient.</p>
             </div>
-            <label className="flex items-center gap-2 text-sm text-body">
+            <label className="flex items-center gap-2 text-sm text-cockpit-on-surface-variant">
               <input
                 type="checkbox"
                 checked={sameNumber}
                 onChange={(e) => setSameNumber(e.target.checked)}
-                className="h-4 w-4 accent-rose-brand"
+                className="h-4 w-4 accent-cockpit-primary-container"
               />
               Mon numéro WhatsApp est le même
             </label>
             {!sameNumber && (
               <div>
-                <label htmlFor="whatsapp-number" className={labelClass}>
-                  Numéro WhatsApp <span className="text-discount">*</span>
+                <label htmlFor="whatsapp-number" className={cockpitLabelClass}>
+                  Numéro WhatsApp <span className="text-cockpit-error">*</span>
                 </label>
                 <input
                   id="whatsapp-number"
@@ -290,22 +311,22 @@ function OnboardingWizard({
                   value={whatsappNumber}
                   onChange={(e) => setWhatsappNumber(e.target.value)}
                   placeholder="77 123 45 67"
-                  className={inputClass}
+                  className={cockpitInputClass}
                 />
-                <p className="mt-1 text-xs text-body">Vous recevrez vos commandes ici.</p>
+                <p className="mt-1 text-xs text-cockpit-on-surface-variant">Vous recevrez vos commandes ici.</p>
               </div>
             )}
           </div>
         )}
 
-        {error && <p className="mt-4 text-sm text-discount">{error}</p>}
+        {error && <p className="mt-4 text-sm text-cockpit-error">{error}</p>}
 
         <div className="mt-8 flex items-center justify-between">
           <button
             type="button"
             onClick={() => setStep((s) => Math.max(0, s - 1))}
             disabled={step === 0 || submitting}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-body transition-colors hover:text-foreground disabled:invisible"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-cockpit-on-surface-variant transition-colors hover:text-cockpit-on-surface disabled:invisible"
           >
             <ArrowLeft className="h-4 w-4" />
             Retour
@@ -314,7 +335,7 @@ function OnboardingWizard({
             type="button"
             onClick={next}
             disabled={!stepValid || submitting}
-            className="inline-flex items-center gap-2 rounded-full bg-rose-brand px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-full bg-cockpit-primary-container px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cockpit-primary disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? (
               <><Loader2 className="h-4 w-4 animate-spin" /> Création...</>
@@ -364,13 +385,13 @@ const DevenirVendeurPage = () => {
   if (loading || (isAuthenticated && vendor)) {
     body = (
       <div className="flex justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-body" />
+        <Loader2 className="h-6 w-6 animate-spin text-cockpit-on-surface-variant" />
       </div>
     );
   } else if (!choice) {
     body = plansLoading ? (
       <div className="flex justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-body" />
+        <Loader2 className="h-6 w-6 animate-spin text-cockpit-on-surface-variant" />
       </div>
     ) : (
       <div className="mx-auto max-w-5xl">
@@ -390,12 +411,12 @@ const DevenirVendeurPage = () => {
   }
 
   return (
-    <>
-      <PageHeader title="Devenir vendeur" />
+    <div className="min-h-screen bg-cockpit-surface font-cockpit-body">
+      <StandaloneHeader />
       <section className="py-12 md:py-16">
-        <div className="container mx-auto px-4">{body}</div>
+        <div className="max-w-5xl mx-auto px-6">{body}</div>
       </section>
-    </>
+    </div>
   );
 };
 

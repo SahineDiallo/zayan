@@ -10,11 +10,11 @@ import Header from './Header';
 // The vendor dashboard (Merchant Cockpit) and the Zayan staff admin console
 // are standalone apps with their own shell (sidebar + topbar, no storefront
 // nav or footer) — they should never feel like they're embedded inside the
-// public marketplace. Every other route, including /devenir-vendeur and
-// /connexion, keeps the normal storefront chrome (Header/Footer via
-// PageHeader) — the marketing landing page itself now lives at
-// marchands.zayan-sn.com, a separate static site outside this app.
-const STANDALONE_PREFIXES = ['/vendeur', '/gestion'];
+// public marketplace. /connexion and /devenir-vendeur are also standalone:
+// a focused sign-in/onboarding flow reads as more professional and less
+// distracting without the marketplace's search bar, category nav and
+// footer around it. Every other route keeps the normal storefront chrome.
+const STANDALONE_PREFIXES = ['/vendeur', '/gestion', '/connexion', '/devenir-vendeur'];
 // Only /vendeur has the new Merchant Cockpit design system — /gestion (Zayan
 // staff admin) hasn't been redesigned yet, so it stays on the storefront's
 // look even though it also skips the public Header/Footer above.
