@@ -2358,7 +2358,13 @@ class OrderViewSet(viewsets.ModelViewSet):
 
         order.subtotal = sum((i.line_total for i in processed_items), Decimal('0'))
         order.shipping_cost = 0
-        order.total = order.subtotal
+        # A flat FCFA discount the cashier can apply at checkout (e.g. a
+        # loyalty/negotiated price break) — never negative, never more than
+        # the subtotal, so total can't go below 0.
+        discount = Decimal(str(request.data.get('discount', 0) or 0))
+        discount = max(Decimal('0'), min(discount, order.subtotal))
+        order.discount = discount
+        order.total = order.subtotal - discount
         order.save()
 
         # Diankh Bi (commission plan): the vendor took the cash in-shop, so the

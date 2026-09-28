@@ -2,7 +2,7 @@ from decimal import Decimal
 from rest_framework import serializers
 from .models import (
     Category, Product, ProductVariant, Location,
-    Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem,
+    Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderChannel, OrderItem,
     Unit, ProductAttribute, ProductAttributeValue, ProductImage, ProductVideo,
     Expense,
 )
@@ -533,11 +533,18 @@ class VendorOrderSerializer(serializers.ModelSerializer):
 
     def get_vendor_total(self, obj):
         vendor_ids = self.context['vendor_ids']
-        total = sum(
+        items_total = sum(
             (i.line_total for i in obj.items.all() if i.product.vendor_id in vendor_ids),
             Decimal('0'),
         )
-        return total
+        # A POS sale is always single-vendor by construction (pos_sale()
+        # rejects any item that isn't the cashier's own product), so its
+        # order.total already IS this vendor's full total — and unlike a
+        # multi-vendor online order, it may carry a POS-applied discount
+        # that a plain items-sum would silently ignore.
+        if obj.channel == OrderChannel.POS:
+            return obj.total
+        return items_total
 
 
 class OrderItemStatusSerializer(serializers.ModelSerializer):

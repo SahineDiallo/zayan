@@ -3,15 +3,17 @@
 import { useCallback, useMemo, useState } from 'react';
 import Image from 'next/image';
 import debounce from 'lodash/debounce';
-import { ArrowLeft, Minus, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react';
+import {
+  ArrowLeft, Pause, Minus, Plus, Receipt, Search, ShoppingBag, Trash2, X,
+} from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorProducts, useVendorProductCategories } from '@/src/hooks/useVendorProducts';
+import { useVendorSalesSummary } from '@/src/hooks/useVendorOrders';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { hasRealImage } from '@/src/lib/utils';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { Skeleton } from '@/src/components/ui/skeleton';
-import Select from '@/src/components/ui/select';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import type { Product, ProductVariant, VendorOrder, PosPaymentMethod } from '@/src/lib/api';
 
@@ -101,16 +103,22 @@ const CaissePage = () => {
   const [category, setCategory] = useState<string>('');
   const { products, isLoading } = useVendorProducts({ search, isActive: true, category: category || undefined });
   const { categories } = useVendorProductCategories(true);
+  const today = new Date().toISOString().slice(0, 10);
+  const { total: todaySales } = useVendorSalesSummary({ channel: 'POS', startDate: today, endDate: today });
 
   const [ticket, setTicket] = useState<TicketLine[]>([]);
+  const [heldTickets, setHeldTickets] = useState<{ id: string; ticket: TicketLine[]; heldAt: string }[]>([]);
   const [variantPickerProduct, setVariantPickerProduct] = useState<Product | null>(null);
   const [showTicketModal, setShowTicketModal] = useState(false);
+  const [showHeldModal, setShowHeldModal] = useState(false);
   const [step, setStep] = useState<Step>('building');
   const [showCustomerFields, setShowCustomerFields] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PosPaymentMethod>('CASH');
   const [cashReceived, setCashReceived] = useState('');
+  const [discountInput, setDiscountInput] = useState('');
+  const [editingDiscount, setEditingDiscount] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -127,7 +135,9 @@ const CaissePage = () => {
     [debouncedSetSearch]
   );
 
-  const total = ticket.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+  const subtotal = ticket.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+  const discountNum = Math.max(0, Math.min(Number(discountInput) || 0, subtotal));
+  const total = subtotal - discountNum;
   const cashReceivedNum = Number(cashReceived) || 0;
   const change = cashReceivedNum - total;
 
@@ -190,10 +200,39 @@ const CaissePage = () => {
     setCustomerPhone('');
     setPaymentMethod('CASH');
     setCashReceived('');
+    setDiscountInput('');
+    setEditingDiscount(false);
     setLastOrder(null);
     setError(null);
     setWarnings([]);
     setReceiptSentMsg(null);
+  };
+
+  const holdCurrentTicket = () => {
+    if (ticket.length === 0) return;
+    setHeldTickets((prev) => [
+      ...prev,
+      { id: `held-${Date.now()}`, ticket, heldAt: new Date().toISOString() },
+    ]);
+    resetTicket();
+  };
+
+  const resumeHeldTicket = (id: string) => {
+    const held = heldTickets.find((h) => h.id === id);
+    if (!held) return;
+    setTicket(held.ticket);
+    setHeldTickets((prev) => prev.filter((h) => h.id !== id));
+    setShowHeldModal(false);
+  };
+
+  const discardHeldTicket = (id: string) => {
+    setHeldTickets((prev) => prev.filter((h) => h.id !== id));
+  };
+
+  const clearCurrentTicket = () => {
+    if (ticket.length === 0) return;
+    if (!confirm('Vider le ticket en cours ?')) return;
+    setTicket([]);
   };
 
   const handleConfirmSale = async () => {
@@ -206,6 +245,7 @@ const CaissePage = () => {
         customer_name: customerName || undefined,
         customer_phone: customerPhone || undefined,
         payment_method: paymentMethod,
+        discount: discountNum || undefined,
         items: ticket.map((l) => ({
           product_id: l.productId,
           variant_id: l.variantId,
@@ -324,9 +364,42 @@ const CaissePage = () => {
           ))}
         </div>
 
-        <div className="flex items-center justify-between px-1 mb-6">
-          <span className="text-base font-semibold text-cockpit-on-surface">Total à payer</span>
-          <span className="text-2xl font-bold text-cockpit-on-surface">{formatFCFA(total)}</span>
+        <div className="px-1 mb-6 space-y-1.5">
+          <div className="flex items-center justify-between text-sm text-cockpit-on-surface-variant">
+            <span>Sous-total ({ticket.length} article{ticket.length > 1 ? 's' : ''})</span>
+            <span>{formatFCFA(subtotal)}</span>
+          </div>
+          <div className="flex items-center justify-between text-sm text-cockpit-on-surface-variant">
+            <span className="flex items-center gap-1.5">
+              Remise
+              <button
+                type="button"
+                onClick={() => setEditingDiscount((v) => !v)}
+                className="text-cockpit-primary-container hover:underline text-xs font-semibold"
+              >
+                (Modifier)
+              </button>
+            </span>
+            <span className={discountNum > 0 ? 'text-cockpit-success font-medium' : undefined}>
+              {discountNum > 0 ? `-${formatFCFA(discountNum)}` : formatFCFA(0)}
+            </span>
+          </div>
+          {editingDiscount && (
+            <input
+              type="number"
+              inputMode="numeric"
+              min="0"
+              max={subtotal}
+              value={discountInput}
+              onChange={(e) => setDiscountInput(e.target.value)}
+              placeholder="Montant de la remise (FCFA)"
+              className={`${cockpitInputClass} text-sm`}
+            />
+          )}
+          <div className="flex items-center justify-between pt-2 mt-1 border-t border-cockpit-outline-variant/30">
+            <span className="text-base font-semibold text-cockpit-on-surface">Total net à payer</span>
+            <span className="text-2xl font-bold text-cockpit-on-surface">{formatFCFA(total)}</span>
+          </div>
         </div>
 
         <label className={cockpitLabelClass}>Mode de paiement</label>
@@ -512,8 +585,42 @@ const CaissePage = () => {
 
   return (
     <div className="font-cockpit-body">
-      <div className="flex items-center justify-between gap-4 mb-6">
-        <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Caisse</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6 border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest rounded-xl p-4">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-cockpit-primary-fixed flex items-center justify-center text-cockpit-primary-container shrink-0">
+            <Receipt className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="font-cockpit-display text-lg font-bold text-cockpit-on-surface flex items-center gap-2">
+              Caisse
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-cockpit-success">
+                <span className="w-1.5 h-1.5 rounded-full bg-cockpit-success animate-pulse" />
+                Session ouverte
+              </span>
+            </p>
+            <p className="text-xs text-cockpit-on-surface-variant">Vendeur : {vendor.name}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-6">
+          <div>
+            <p className="text-[10px] font-bold uppercase text-cockpit-on-surface-variant/70">Ventes du jour</p>
+            <p className="text-lg font-bold text-cockpit-on-surface">{formatFCFA(todaySales.revenue)}</p>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold uppercase text-cockpit-on-surface-variant/70">Transactions</p>
+            <p className="text-lg font-bold text-cockpit-on-surface">{todaySales.count} ticket{todaySales.count > 1 ? 's' : ''}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowHeldModal(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-cockpit-surface-container hover:bg-cockpit-surface-high text-cockpit-on-surface text-sm font-semibold transition-colors"
+          >
+            <Pause className="w-4 h-4" />
+            En attente {heldTickets.length > 0 ? `(${heldTickets.length})` : ''}
+          </button>
+        </div>
       </div>
 
       <div className="grid md:grid-cols-[1fr_360px] gap-6 pb-20 md:pb-0">
@@ -579,17 +686,32 @@ const CaissePage = () => {
                 const inTicketQty = ticket
                   .filter((l) => l.productId === product.pkId)
                   .reduce((sum, l) => sum + l.quantity, 0);
+                const totalStock = (product.variants ?? []).reduce((sum, v) => sum + v.stock, 0);
+                const lowStock = totalStock > 0 && totalStock < 5;
+                const outOfStock = totalStock === 0;
                 return (
                   <button
                     key={product.pkId}
                     type="button"
                     onClick={() => handleTapProduct(product)}
-                    className="relative text-left border border-cockpit-outline-variant/40 rounded-xl overflow-hidden hover:border-cockpit-primary-container transition-colors"
+                    disabled={outOfStock}
+                    className="relative text-left border border-cockpit-outline-variant/40 rounded-xl overflow-hidden hover:border-cockpit-primary-container transition-colors disabled:opacity-50 disabled:hover:border-cockpit-outline-variant/40"
                   >
                     <div className="relative aspect-square bg-cockpit-surface-low">
                       {hasRealImage(product.image) && (
                         <Image src={product.image} alt={product.name} fill sizes="180px" className="object-cover" />
                       )}
+                      <span
+                        className={`absolute top-1.5 left-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                          outOfStock
+                            ? 'bg-cockpit-error text-white'
+                            : lowStock
+                              ? 'bg-cockpit-warning text-white'
+                              : 'bg-cockpit-success-container text-cockpit-success'
+                        }`}
+                      >
+                        {outOfStock ? 'Épuisé' : lowStock ? `Reste ${totalStock}` : `Stock: ${totalStock}`}
+                      </span>
                       {inTicketQty > 0 && (
                         <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-cockpit-primary-container text-white text-xs font-semibold flex items-center justify-center">
                           {inTicketQty}
@@ -610,9 +732,37 @@ const CaissePage = () => {
         </div>
 
         <div className="border border-cockpit-outline-variant/40 rounded-xl p-4 h-fit md:sticky md:top-4">
-          <h3 className="text-sm font-bold text-cockpit-on-surface mb-3">Ticket</h3>
+          <div className="flex items-center justify-between mb-3">
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-cockpit-on-surface">Client comptoir</h3>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={holdCurrentTicket}
+                disabled={ticket.length === 0}
+                title="Mettre le ticket en attente"
+                className="p-1.5 rounded-lg text-cockpit-on-surface-variant hover:bg-cockpit-surface-container transition-colors disabled:opacity-40"
+              >
+                <Pause className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={clearCurrentTicket}
+                disabled={ticket.length === 0}
+                title="Vider le ticket"
+                className="p-1.5 rounded-lg text-cockpit-on-surface-variant hover:text-cockpit-error hover:bg-cockpit-error-container transition-colors disabled:opacity-40"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
           {ticket.length === 0 ? (
-            <p className="text-sm text-cockpit-on-surface-variant py-6 text-center">Aucun article sélectionné.</p>
+            <div className="py-8 text-center">
+              <ShoppingBag className="w-8 h-8 text-cockpit-on-surface-variant/50 mx-auto mb-2" />
+              <p className="text-sm text-cockpit-on-surface-variant">Le ticket de caisse est vide.</p>
+              <p className="text-xs text-cockpit-on-surface-variant/70 mt-0.5">Touchez un produit pour commencer la vente.</p>
+            </div>
           ) : (
             <div className="mb-4">
               <TicketLines ticket={ticket} onUpdateQuantity={updateQuantity} onRemove={removeLine} />
@@ -661,9 +811,20 @@ const CaissePage = () => {
           >
             <div className="flex items-center justify-between p-4 border-b border-cockpit-outline-variant/30">
               <h3 className="text-sm font-bold text-cockpit-on-surface">Ticket</h3>
-              <button type="button" onClick={() => setShowTicketModal(false)} aria-label="Fermer">
-                <X className="w-4 h-4 text-cockpit-on-surface-variant" />
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => { holdCurrentTicket(); setShowTicketModal(false); }}
+                  disabled={ticket.length === 0}
+                  title="Mettre en attente"
+                  className="p-1.5 rounded-lg text-cockpit-on-surface-variant hover:bg-cockpit-surface-container transition-colors disabled:opacity-40"
+                >
+                  <Pause className="w-4 h-4" />
+                </button>
+                <button type="button" onClick={() => setShowTicketModal(false)} aria-label="Fermer" className="p-1.5">
+                  <X className="w-4 h-4 text-cockpit-on-surface-variant" />
+                </button>
+              </div>
             </div>
             <div className="overflow-y-auto px-4 flex-1">
               <TicketLines ticket={ticket} onUpdateQuantity={updateQuantity} onRemove={removeLine} />
@@ -685,6 +846,64 @@ const CaissePage = () => {
                 Encaisser
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {showHeldModal && (
+        <div
+          className="fixed inset-0 z-40 bg-black/40 flex items-end sm:items-center justify-center"
+          onClick={() => setShowHeldModal(false)}
+        >
+          <div
+            className="bg-cockpit-surface-lowest rounded-t-[10px] sm:rounded-2xl w-full sm:max-w-md max-h-[80vh] overflow-y-auto p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-bold text-cockpit-on-surface">Tickets en attente</h3>
+              <button type="button" onClick={() => setShowHeldModal(false)} aria-label="Fermer">
+                <X className="w-4 h-4 text-cockpit-on-surface-variant" />
+              </button>
+            </div>
+            {heldTickets.length === 0 ? (
+              <p className="text-sm text-cockpit-on-surface-variant text-center py-8">Aucun ticket en attente.</p>
+            ) : (
+              <div className="space-y-2">
+                {heldTickets.map((h) => {
+                  const heldTotal = h.ticket.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+                  const itemCount = h.ticket.reduce((sum, l) => sum + l.quantity, 0);
+                  return (
+                    <div key={h.id} className="flex items-center justify-between gap-3 border border-cockpit-outline-variant/40 rounded-xl px-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-cockpit-on-surface">
+                          {itemCount} article{itemCount > 1 ? 's' : ''} · {formatFCFA(heldTotal)}
+                        </p>
+                        <p className="text-xs text-cockpit-on-surface-variant">
+                          Mis en attente à {new Date(h.heldAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => resumeHeldTicket(h.id)}
+                          className="text-xs font-semibold text-cockpit-primary-container hover:underline px-2"
+                        >
+                          Reprendre
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => discardHeldTicket(h.id)}
+                          aria-label="Supprimer"
+                          className="p-1.5 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}
