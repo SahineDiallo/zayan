@@ -197,7 +197,7 @@ const VentesPage = () => {
     search, status: statusParam, channel: channelParam, paymentMethod: paymentMethodParam,
     category: category || undefined, startDate, endDate,
   };
-  const { orders, totalPages, isLoading, refresh } = useVendorOrders({ page, ordering, ...filterParams });
+  const { orders, count: totalOrderCount, totalPages, isLoading, refresh } = useVendorOrders({ page, ordering, ...filterParams });
   const summary = useVendorSalesSummary(filterParams);
   const { categories } = useVendorProductCategories();
   const hasFiltersApplied =
@@ -295,7 +295,17 @@ const VentesPage = () => {
   return (
     <div className="font-cockpit-body">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
-        <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Ventes & Transactions</h1>
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-cockpit-on-surface-variant/70 mb-1">
+            Rapports &amp; Revenus <span className="mx-1 text-cockpit-outline-variant">/</span> Cockpit Marchand
+          </p>
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Ventes & Transactions</h1>
+            <span className="text-[11px] font-semibold text-cockpit-on-surface-variant bg-cockpit-surface-container px-2 py-0.5 rounded-full">
+              Temps Réel
+            </span>
+          </div>
+        </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -322,6 +332,7 @@ const VentesPage = () => {
           value={summary.isLoading ? <Skeleton className="h-7 w-24" /> : formatFCFA(summary.total.revenue)}
           hint={`${summary.total.count} transaction${summary.total.count > 1 ? 's' : ''} payée${summary.total.count > 1 ? 's' : ''}`}
           icon={<Wallet className="w-4 h-4" />}
+          iconBg="bg-cockpit-primary-fixed/50"
           trend={totalDelta !== null ? { direction: totalDelta >= 0 ? 'up' : 'down', label: `${totalDelta >= 0 ? '+' : ''}${totalDelta.toFixed(1)}%` } : undefined}
           progressPct={100}
         />
@@ -337,6 +348,8 @@ const VentesPage = () => {
             </span>
           }
           icon={<Clock className="w-4 h-4" />}
+          iconBg="bg-cockpit-secondary-container/60"
+          iconColor="text-cockpit-secondary"
           badge={
             <span className="font-cockpit-body text-xs font-semibold rounded-full px-1.5 py-0.5 text-cockpit-primary-container bg-cockpit-primary-fixed/40">
               {onlineMix.toFixed(1)}% mix
@@ -356,6 +369,8 @@ const VentesPage = () => {
             </span>
           }
           icon={<ShieldCheck className="w-4 h-4" />}
+          iconBg="bg-cockpit-tertiary-container/20"
+          iconColor="text-cockpit-tertiary"
           badge={
             <span className="font-cockpit-body text-xs font-semibold rounded-full px-1.5 py-0.5 text-cockpit-on-surface-variant bg-cockpit-surface-container">
               {posMix.toFixed(1)}% mix
@@ -367,6 +382,8 @@ const VentesPage = () => {
           label="Panier moyen"
           value={summary.isLoading ? <Skeleton className="h-7 w-24" /> : formatFCFA(avgBasket)}
           hint="Global, tous canaux confondus"
+          icon={<Receipt className="w-4 h-4" />}
+          iconBg="bg-cockpit-primary-fixed/30"
           badge={
             <span className="font-cockpit-body text-xs font-semibold rounded-full px-1.5 py-0.5 text-cockpit-on-surface-variant bg-cockpit-surface-container">
               Global
@@ -489,6 +506,20 @@ const VentesPage = () => {
         </div>
       </div>
 
+      {!isLoading && orders.length > 0 && (
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <h2 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface">Historique des transactions</h2>
+            <span className="text-xs font-semibold text-cockpit-on-surface-variant bg-cockpit-surface-container px-2.5 py-1 rounded-full">
+              {totalOrderCount} commande{totalOrderCount > 1 ? 's' : ''}
+            </span>
+          </div>
+          {totalPages > 1 && (
+            <span className="text-sm text-cockpit-on-surface-variant">Page {page} sur {totalPages}</span>
+          )}
+        </div>
+      )}
+
       {isLoading ? (
         <>
           {/* Mobile skeleton — card list */}
@@ -600,20 +631,27 @@ const VentesPage = () => {
             <table className="w-full text-sm min-w-[900px]">
               <thead>
                 <tr className="bg-cockpit-surface-low border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
-                  <th className="px-3 py-3">Date</th>
+                  <th className="px-3 py-3">Date &amp; heure</th>
                   <th className="px-3 py-3">Client</th>
                   <th className="px-3 py-3">Canal</th>
                   <th className="px-3 py-3">Paiement</th>
-                  <th className="px-3 py-3">Articles</th>
+                  <th className="px-3 py-3">Panier</th>
                   <th className="px-3 py-3">Statut</th>
                   <th className="px-3 py-3 text-right">Total</th>
                   <th className="px-3 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-cockpit-outline-variant/20">
-                {orders.map((order) => (
+                {orders.map((order) => {
+                  const isCancelled = distinctItemStatuses(order).some(({ status: s }) => s === 'CANCELLED');
+                  return (
                   <tr key={order.pkId} className="hover:bg-cockpit-surface-low transition-colors">
-                    <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{formatDate(order.created_at)}</td>
+                    <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
+                      <div>{formatDate(order.created_at)}</div>
+                      <div className="text-xs text-cockpit-on-surface-variant/70">
+                        {new Date(order.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} • #{order.order_number}
+                      </div>
+                    </td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-2.5">
                         <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs uppercase shrink-0 ${avatarTint(order.customer_name)}`}>
@@ -641,7 +679,7 @@ const VentesPage = () => {
                         ))}
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-right font-semibold text-cockpit-on-surface whitespace-nowrap">
+                    <td className={`px-3 py-3 text-right font-semibold whitespace-nowrap ${isCancelled ? 'text-cockpit-on-surface-variant line-through' : 'text-cockpit-on-surface'}`}>
                       {formatFCFA(order.vendor_total)}
                     </td>
                     <td className="px-3 py-3">
@@ -665,7 +703,8 @@ const VentesPage = () => {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

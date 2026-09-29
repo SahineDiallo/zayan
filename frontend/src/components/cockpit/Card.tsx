@@ -35,6 +35,8 @@ export const CockpitStat = ({
   hint,
   trend,
   icon,
+  iconBg,
+  iconColor,
   badge,
   progressPct,
   className,
@@ -45,6 +47,10 @@ export const CockpitStat = ({
   hint?: React.ReactNode;
   trend?: { direction: 'up' | 'down'; label: string };
   icon?: React.ReactNode;
+  // When set, renders `icon` inside a colored rounded chip (matching the
+  // mockup's per-card icon tiles) instead of a bare colored glyph.
+  iconBg?: string;
+  iconColor?: string;
   // A secondary top-right badge shown instead of `trend` — e.g. a "71.6% mix"
   // pill that isn't a positive/negative delta, just contextual info.
   badge?: React.ReactNode;
@@ -58,7 +64,13 @@ export const CockpitStat = ({
       <span className="font-cockpit-body text-[11px] font-bold uppercase tracking-wide text-cockpit-on-surface-variant/80">
         {label}
       </span>
-      {icon && <span className="text-cockpit-primary-container shrink-0">{icon}</span>}
+      {icon && iconBg ? (
+        <span className={cn('h-8 w-8 rounded-lg flex items-center justify-center shrink-0', iconBg, iconColor ?? 'text-cockpit-primary-container')}>
+          {icon}
+        </span>
+      ) : (
+        icon && <span className="text-cockpit-primary-container shrink-0">{icon}</span>
+      )}
       {trend && (
         <span
           className={cn(
