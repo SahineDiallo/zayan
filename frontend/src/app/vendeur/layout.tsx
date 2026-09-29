@@ -262,7 +262,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
   // Bottom tab bar: a fixed, sensible quick-access set (mirrors the mockup's
   // Accueil/Caisse/Ventes/Dépenses/Plus), each shown only if the vendor
   // actually has access to it — "Plus" always opens the full nav sheet.
-  const quickAccessHrefs = ['/vendeur', '/vendeur/caisse', '/vendeur/commandes', '/vendeur/depenses'];
+  const quickAccessHrefs = ['/vendeur', '/vendeur/caisse', '/vendeur/ventes', '/vendeur/depenses'];
   const quickAccessItems = quickAccessHrefs
     .map((href) => allVisibleItems.find((item) => item.href === href))
     .filter((item): item is NavItem => Boolean(item));

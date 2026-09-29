@@ -555,7 +555,47 @@ const VendeurDepensesPage = () => {
           <p className="text-sm text-cockpit-on-surface-variant py-8 text-center">Aucune dépense ne correspond à ces filtres.</p>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Mobile — card list, one expense per card */}
+            <div className="sm:hidden space-y-2">
+              {pageItems.map((item) => {
+                const accent = CATEGORY_ACCENTS[CATEGORY_OPTIONS.findIndex(([v]) => v === item.category) % CATEGORY_ACCENTS.length];
+                const CategoryIcon = accent.icon;
+                const payment = PAYMENT_METHOD_STYLE[item.payment_method];
+                const PaymentIcon = payment.icon;
+                return (
+                  <div key={item.pkId} className="bg-cockpit-surface-lowest rounded-xl p-3 shadow-sm flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${accent.iconBg} ${accent.iconText}`}>
+                        <CategoryIcon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-cockpit-on-surface truncate">{item.label}</p>
+                        <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-cockpit-on-surface-variant">
+                          <span className={`flex items-center gap-0.5 ${payment.className}`}>
+                            <PaymentIcon className="w-3 h-3" />
+                            {item.payment_method ? EXPENSE_PAYMENT_METHOD_LABELS[item.payment_method] : '—'}
+                          </span>
+                          <span className="text-cockpit-outline-variant font-bold">•</span>
+                          <span>{new Date(item.date + 'T00:00:00').toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end shrink-0 ml-2">
+                      <span className="text-sm font-bold text-cockpit-on-surface whitespace-nowrap">-{fmtFCFA(item.amount)}</span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(item.pkId)}
+                        className="text-[11px] font-semibold text-cockpit-primary-container mt-0.5"
+                      >
+                        Modifier
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden sm:block overflow-x-auto">
               <table className="w-full text-sm min-w-[720px]">
                 <thead>
                   <tr className="bg-cockpit-surface-low border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
