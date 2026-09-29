@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
-  Check, CheckCircle2, Clock, Loader2, ShieldAlert, Sparkles,
+  Check, CheckCircle2, Clock, Download, Loader2, ShieldAlert, Sparkles, Zap,
 } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
 import { usePlans } from '@/src/hooks/usePlans';
@@ -231,9 +231,39 @@ const VendeurAbonnementPage = () => {
 
   return (
     <div className="max-w-4xl space-y-6 font-cockpit-body">
-      <div>
-        <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Abonnement & Facturation</h1>
-        <p className="mt-1 text-sm text-cockpit-on-surface-variant">Votre offre Zayan et son renouvellement.</p>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-cockpit-on-surface-variant/70 mb-1">
+            Gestion <span className="mx-1 text-cockpit-outline-variant">/</span> Abonnement &amp; Formules
+          </p>
+          <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Mon Abonnement &amp; Facturation</h1>
+          <p className="mt-1 text-sm text-cockpit-on-surface-variant">
+            Gérez votre offre Zayan, vos options de paiement mobile et vos factures.
+          </p>
+        </div>
+        {s && !loading && (
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-cockpit-surface-lowest border border-cockpit-outline-variant/40 text-cockpit-on-surface shadow-sm hover:bg-cockpit-surface-container transition-colors text-sm font-semibold"
+            >
+              <Download className="w-4 h-4" />
+              Relevé annuel (PDF)
+            </button>
+            {s.billing === 'RECURRING' && (
+              <button
+                type="button"
+                onClick={startPayment}
+                disabled={paying}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-cockpit-primary-container text-white shadow-sm hover:bg-cockpit-primary transition-colors text-sm font-semibold disabled:opacity-60"
+              >
+                {paying ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
+                Prolonger la formule
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {reconciling && (
@@ -360,36 +390,38 @@ const VendeurAbonnementPage = () => {
           )}
 
           <div className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-sm text-cockpit-on-surface-variant">Offre actuelle</p>
-                <p className="text-lg font-bold text-cockpit-on-surface">{s.plan_name}</p>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               {su && (
                 <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${su.cls}`}>
                   <su.Icon className="h-3.5 w-3.5" />
-                  {su.label}
+                  Abonnement {su.label.toLowerCase()}
+                </span>
+              )}
+              {s.subscription_status === 'TRIALING' && (
+                <span className="text-xs font-semibold text-cockpit-on-surface-variant">
+                  {s.trial_days_left} jour{s.trial_days_left > 1 ? 's' : ''} restants
                 </span>
               )}
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
-              {s.subscription_status === 'TRIALING' ? (
-                <div>
-                  <p className="text-cockpit-on-surface-variant">Essai jusqu’au</p>
-                  <p className="font-medium text-cockpit-on-surface">
-                    {fmtDate(s.trial_ends_at)} · {s.trial_days_left} j restants
-                  </p>
-                </div>
-              ) : (
-                <div>
-                  <p className="text-cockpit-on-surface-variant">Accès payé jusqu’au</p>
-                  <p className="font-medium text-cockpit-on-surface">{fmtDate(s.paid_until)}</p>
-                </div>
-              )}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <p className="text-cockpit-on-surface-variant">Tarif</p>
-                <p className="font-medium text-cockpit-on-surface">
-                  {fmt(s.price_month)} F/mois{s.price_year ? ` · ${fmt(s.price_year)} F/an` : ''}
+                <p className="text-sm text-cockpit-on-surface-variant">Formule {s.plan_name}</p>
+                <p className="mt-1 text-3xl font-bold text-cockpit-on-surface">
+                  {fmt(s.price_month)} <span className="text-sm font-normal text-cockpit-on-surface-variant">FCFA / mois</span>
+                </p>
+                {s.price_year && (
+                  <p className="text-xs text-cockpit-on-surface-variant mt-0.5">ou {fmt(s.price_year)} FCFA / an</p>
+                )}
+              </div>
+              <div className="bg-cockpit-surface-container rounded-xl p-3.5">
+                <p className="text-[10px] font-bold uppercase text-cockpit-on-surface-variant/70">
+                  {s.subscription_status === 'TRIALING' ? 'Fin de la période d’essai' : 'Prochaine échéance'}
+                </p>
+                <p className="text-sm font-bold text-cockpit-on-surface mt-0.5">
+                  {fmtDate(s.subscription_status === 'TRIALING' ? s.trial_ends_at : s.paid_until)}
+                </p>
+                <p className="text-xs text-cockpit-on-surface-variant mt-1">
+                  Accès actif jusqu&apos;à cette date. Vos catalogues et caisses restent opérationnels sans interruption.
                 </p>
               </div>
             </div>
