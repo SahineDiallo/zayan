@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import Image from 'next/image';
 import debounce from 'lodash/debounce';
 import {
-  ArrowLeft, Pause, Minus, Plus, Receipt, Search, ShoppingBag, Trash2, X,
+  ArrowLeft, Pause, Minus, Plus, Receipt, RotateCcw, Search, ShoppingBag, Trash2, X,
 } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorProducts, useVendorProductCategories } from '@/src/hooks/useVendorProducts';
@@ -57,17 +57,20 @@ const TicketLines = ({ ticket, onUpdateQuantity, onRemove }: TicketLinesProps) =
     {ticket.map((l) => (
       <div key={l.key} className="py-2.5">
         <div className="flex items-start justify-between gap-2 mb-1.5">
-          <p className="text-sm text-cockpit-on-surface min-w-0 truncate">
-            {l.productName}
-            {l.variantLabel && <span className="text-cockpit-on-surface-variant"> ({l.variantLabel})</span>}
-          </p>
+          <div className="min-w-0">
+            <p className="text-sm text-cockpit-on-surface truncate">
+              {l.productName}
+              {l.variantLabel && <span className="text-cockpit-on-surface-variant"> ({l.variantLabel})</span>}
+            </p>
+            <p className="text-xs text-cockpit-on-surface-variant">{formatFCFA(l.unitPrice)} × {l.quantity}</p>
+          </div>
           <button
             type="button"
             onClick={() => onRemove(l.key)}
             aria-label="Retirer"
             className="shrink-0 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
         <div className="flex items-center justify-between">
@@ -75,16 +78,16 @@ const TicketLines = ({ ticket, onUpdateQuantity, onRemove }: TicketLinesProps) =
             <button
               type="button"
               onClick={() => onUpdateQuantity(l.key, -1)}
-              className="w-6 h-6 flex items-center justify-center rounded border border-cockpit-outline-variant/40 hover:border-cockpit-primary-container transition-colors"
+              className="w-6 h-6 flex items-center justify-center rounded-md bg-cockpit-surface-container hover:bg-cockpit-surface-high transition-colors"
             >
               <Minus className="w-3 h-3" />
             </button>
-            <span className="text-sm font-medium w-5 text-center">{l.quantity}</span>
+            <span className="text-sm font-semibold w-5 text-center">{l.quantity}</span>
             <button
               type="button"
               onClick={() => onUpdateQuantity(l.key, 1)}
               disabled={l.quantity >= l.stock}
-              className="w-6 h-6 flex items-center justify-center rounded border border-cockpit-outline-variant/40 hover:border-cockpit-primary-container transition-colors disabled:opacity-40"
+              className="w-6 h-6 flex items-center justify-center rounded-md bg-cockpit-surface-container hover:bg-cockpit-surface-high transition-colors disabled:opacity-40"
             >
               <Plus className="w-3 h-3" />
             </button>
@@ -592,20 +595,21 @@ const CaissePage = () => {
           </div>
           <div>
             <p className="font-cockpit-display text-lg font-bold text-cockpit-on-surface flex items-center gap-2">
-              Caisse
+              Terminal POS #01
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-cockpit-success">
                 <span className="w-1.5 h-1.5 rounded-full bg-cockpit-success animate-pulse" />
                 Session ouverte
               </span>
             </p>
-            <p className="text-xs text-cockpit-on-surface-variant">Vendeur : {vendor.name}</p>
+            <p className="text-xs text-cockpit-on-surface-variant">Vendeur : <span className="font-semibold text-cockpit-on-surface">{vendor.name}</span></p>
           </div>
         </div>
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-4 px-4 py-2 rounded-lg bg-cockpit-surface-container">
           <div>
             <p className="text-[10px] font-bold uppercase text-cockpit-on-surface-variant/70">Ventes du jour</p>
             <p className="text-lg font-bold text-cockpit-on-surface">{formatFCFA(todaySales.revenue)}</p>
           </div>
+          <div className="h-8 w-px bg-cockpit-outline-variant/40" />
           <div>
             <p className="text-[10px] font-bold uppercase text-cockpit-on-surface-variant/70">Transactions</p>
             <p className="text-lg font-bold text-cockpit-on-surface">{todaySales.count} ticket{todaySales.count > 1 ? 's' : ''}</p>
@@ -619,6 +623,14 @@ const CaissePage = () => {
           >
             <Pause className="w-4 h-4" />
             En attente {heldTickets.length > 0 ? `(${heldTickets.length})` : ''}
+          </button>
+          <button
+            type="button"
+            onClick={() => { if (ticket.length === 0 || confirm('Vider le ticket en cours et démarrer un nouveau ticket ?')) resetTicket(); }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-cockpit-surface-container hover:bg-cockpit-surface-high text-cockpit-on-surface text-sm font-semibold transition-colors"
+          >
+            <RotateCcw className="w-4 h-4" />
+            Nouveau ticket
           </button>
         </div>
       </div>
@@ -719,10 +731,21 @@ const CaissePage = () => {
                       )}
                     </div>
                     <div className="p-2">
+                      {product.category?.name && (
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-cockpit-primary-container truncate">{product.category.name}</p>
+                      )}
                       <p className="text-xs font-medium text-cockpit-on-surface line-clamp-2 min-h-8">{product.name}</p>
-                      <p className="text-sm font-semibold text-cockpit-on-surface mt-1">
-                        {formatFCFA(Number(product.min_price))}
-                      </p>
+                      <div className="flex items-center justify-between mt-1">
+                        <p className="text-sm font-semibold text-cockpit-on-surface">
+                          {formatFCFA(Number(product.min_price))}
+                        </p>
+                        <span
+                          aria-hidden
+                          className="w-6 h-6 rounded-lg bg-cockpit-surface-container flex items-center justify-center text-cockpit-on-surface shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
                     </div>
                   </button>
                 );
@@ -733,8 +756,11 @@ const CaissePage = () => {
 
         <div className="border border-cockpit-outline-variant/40 rounded-xl p-4 h-fit md:sticky md:top-4">
           <div className="flex items-center justify-between mb-3">
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold text-cockpit-on-surface">Client comptoir</h3>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-cockpit-primary-fixed flex items-center justify-center text-cockpit-primary-container shrink-0">
+                <ShoppingBag className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm font-bold text-cockpit-on-surface truncate">Client comptoir</h3>
             </div>
             <div className="flex items-center gap-1 shrink-0">
               <button
