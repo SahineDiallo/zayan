@@ -2,11 +2,9 @@
 
 import { useMemo, useState } from 'react';
 import {
-  Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip,
-} from 'recharts';
-import {
-  Banknote, ChevronLeft, ChevronRight, Landmark, Pencil, Plus, Receipt, Scale, ShieldCheck,
-  Trash2, TrendingDown, TrendingUp, Wallet, X,
+  Banknote, Building2, ChevronLeft, ChevronRight, Download, Flame, Landmark, Lightbulb,
+  Package, Pencil, Plus, Receipt, Router, Scale, ShieldCheck, Trash2, TrendingDown, TrendingUp,
+  Truck, Wallet, X, Zap,
 } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
 import {
@@ -31,7 +29,25 @@ const CATEGORY_OPTIONS = Object.entries(EXPENSE_CATEGORY_LABELS) as [ExpenseCate
 const RECURRENCE_OPTIONS = Object.entries(EXPENSE_RECURRENCE_LABELS) as [ExpenseRecurrence, string][];
 const PAYMENT_METHOD_OPTIONS = Object.entries(EXPENSE_PAYMENT_METHOD_LABELS) as [ExpensePaymentMethod, string][];
 
-const DONUT_COLORS = ['#970046', '#be185d', '#575e70', '#e87ba4', '#96004c', '#999999'];
+// Per-category accent (dot color + icon), matching the mockup's colored
+// legend dots and table row icon chips — cycled by index so any category set
+// still gets a distinct look.
+const CATEGORY_ACCENTS: { dot: string; iconBg: string; iconText: string; icon: React.ElementType }[] = [
+  { dot: '#970046', iconBg: 'bg-cockpit-primary-fixed/50', iconText: 'text-cockpit-primary-container', icon: Building2 },
+  { dot: '#be185d', iconBg: 'bg-cockpit-primary-fixed/30', iconText: 'text-cockpit-primary', icon: Zap },
+  { dot: '#575e70', iconBg: 'bg-cockpit-secondary-container/60', iconText: 'text-cockpit-secondary', icon: Router },
+  { dot: '#ffd5dd', iconBg: 'bg-cockpit-surface-container', iconText: 'text-cockpit-on-surface', icon: Package },
+  { dot: '#e1e3e4', iconBg: 'bg-cockpit-surface-container', iconText: 'text-cockpit-on-surface-variant', icon: Truck },
+  { dot: '#96004c', iconBg: 'bg-cockpit-primary-fixed/40', iconText: 'text-cockpit-primary-container', icon: Banknote },
+];
+
+const PAYMENT_METHOD_STYLE: Record<ExpensePaymentMethod | '', { icon: React.ElementType; className: string }> = {
+  WAVE: { icon: Zap, className: 'text-[#00A4DE] font-semibold' },
+  ORANGE_MONEY: { icon: Flame, className: 'text-[#FF7900] font-semibold' },
+  CASH: { icon: Wallet, className: 'text-cockpit-on-surface' },
+  TRANSFER: { icon: Landmark, className: 'text-cockpit-on-surface' },
+  '': { icon: Wallet, className: 'text-cockpit-on-surface-variant' },
+};
 
 const PAGE_SIZE = 5;
 
@@ -256,12 +272,32 @@ const VendeurDepensesPage = () => {
       }));
   }, [expenses]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const donutData = (summary?.by_category ?? []).map((c) => ({
-    name: EXPENSE_CATEGORY_LABELS[c.category],
-    value: Number(c.total),
-  }));
-  const dominant = donutData.length > 0 ? [...donutData].sort((a, b) => b.value - a.value)[0] : null;
-  const dominantPct = dominant && summary ? (dominant.value / Number(summary.month_total)) * 100 : null;
+  const monthTotal = Number(summary?.month_total ?? 0);
+  const donutData = (summary?.by_category ?? [])
+    .map((c, i) => ({
+      name: EXPENSE_CATEGORY_LABELS[c.category],
+      value: Number(c.total),
+      pct: monthTotal > 0 ? (Number(c.total) / monthTotal) * 100 : 0,
+      accent: CATEGORY_ACCENTS[i % CATEGORY_ACCENTS.length],
+    }))
+    .sort((a, b) => b.value - a.value);
+  const dominant = donutData.length > 0 ? donutData[0] : null;
+
+  // Donut drawn as stacked SVG stroke arcs (matches the mockup exactly),
+  // circumference for r=40 is 2*PI*40 ≈ 251.33.
+  const CIRCUMFERENCE = 251.33;
+  let donutOffset = 0;
+  const donutArcs = donutData.map((d) => {
+    const arc = { ...d, dasharray: (d.pct / 100) * CIRCUMFERENCE, offset: -donutOffset };
+    donutOffset += (d.pct / 100) * CIRCUMFERENCE;
+    return arc;
+  });
+
+  const peakWeek = weeklyBars.length > 0 ? [...weeklyBars].sort((a, b) => b.total - a.total)[0] : null;
+  const daysElapsedThisMonth = now.getDate();
+  const dailyAverage = monthTotal > 0 ? monthTotal / daysElapsedThisMonth : 0;
+  const netMarginAmount = Number(summary?.net_margin_amount ?? 0);
+  const coveragePct = monthTotal > 0 ? Math.max(0, Math.min(100, ((netMarginAmount + monthTotal) / monthTotal) * 100)) : 100;
 
   const handleDelete = async (id: string) => {
     if (!confirm('Supprimer cette dépense ?')) return;
@@ -279,24 +315,36 @@ const VendeurDepensesPage = () => {
   if (!vendor) return null;
   if (!vendor.my_permissions?.expenses) return <NoSectionAccess />;
 
+  const monthLabel = now.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+
   return (
     <div className="font-cockpit-body">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-1">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[11px] font-bold uppercase text-cockpit-primary-container bg-cockpit-primary-fixed/40 px-2 py-0.5 rounded-lg">
+            <span className="text-[11px] font-bold uppercase text-cockpit-primary-container bg-cockpit-primary-fixed/50 px-2 py-0.5 rounded-full tracking-wider">
               Trésorerie & Marges
             </span>
+            <span className="text-[11px] font-semibold text-cockpit-on-surface-variant flex items-center gap-1">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+              Exercice {monthLabel}
+            </span>
           </div>
-          <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Dépenses & Charges d&apos;exploitation</h1>
+          <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface tracking-tight">Dépenses & Charges d&apos;exploitation</h1>
           <p className="text-sm text-cockpit-on-surface-variant mt-1 max-w-xl">
-            Suivez vos sorties d&apos;argent, arbitrez vos charges fixes et mesurez la marge nette réelle de votre boutique.
+            Suivez vos sorties d&apos;argent, arbitrez vos charges fixes et mesurez la marge nette réelle de votre boutique {vendor.name}.
           </p>
         </div>
-        <CockpitButton type="button" onClick={() => setShowNewModal(true)}>
-          <Plus className="w-4 h-4" />
-          Nouvelle dépense
-        </CockpitButton>
+        <div className="flex items-center gap-2 shrink-0">
+          <CockpitButton type="button" variant="secondary" onClick={() => window.print()}>
+            <Download className="w-4 h-4" />
+            Rapport PDF
+          </CockpitButton>
+          <CockpitButton type="button" onClick={() => setShowNewModal(true)}>
+            <Plus className="w-4 h-4" />
+            Nouvelle dépense
+          </CockpitButton>
+        </div>
       </div>
 
       {error && (
@@ -321,13 +369,19 @@ const VendeurDepensesPage = () => {
         <CockpitStat
           label="Charges variables"
           value={summaryLoading ? <Skeleton className="h-7 w-24" /> : fmtFCFA(summary?.variable_total ?? 0)}
-          icon={<Wallet className="w-4 h-4" />}
+          icon={<Zap className="w-4 h-4" />}
           hint="Fournitures, transport, autres"
           progressPct={summary && Number(summary.month_total) > 0 ? (Number(summary.variable_total) / Number(summary.month_total)) * 100 : undefined}
         />
         <CockpitStat
           label="Marge nette estimée"
-          value={summaryLoading ? <Skeleton className="h-7 w-24" /> : fmtFCFA(summary?.net_margin_amount ?? 0)}
+          value={
+            summaryLoading ? (
+              <Skeleton className="h-7 w-24" />
+            ) : (
+              <span className={netMarginAmount >= 0 ? 'text-emerald-800' : 'text-cockpit-error'}>{fmtFCFA(summary?.net_margin_amount ?? 0)}</span>
+            )
+          }
           icon={summary && Number(summary.net_margin_amount) >= 0 ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}
           hint={summary?.net_margin_pct !== null && summary?.net_margin_pct !== undefined ? `${summary.net_margin_pct}% de rentabilité` : 'Pas encore de ventes ce mois-ci'}
           badge={
@@ -340,12 +394,12 @@ const VendeurDepensesPage = () => {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-        <CockpitCard>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-6">
+        <CockpitCard className="lg:col-span-5">
           <div className="flex items-start justify-between mb-4">
             <div>
               <h3 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface">Ventilation des charges</h3>
-              <p className="text-xs text-cockpit-on-surface-variant">Répartition par catégorie ce mois-ci</p>
+              <p className="text-xs text-cockpit-on-surface-variant">Répartition budgétaire de la période</p>
             </div>
             <span className="text-xs font-semibold text-cockpit-on-surface-variant bg-cockpit-surface-container px-2.5 py-1 rounded-full shrink-0">
               {donutData.length} poste{donutData.length > 1 ? 's' : ''}
@@ -356,41 +410,58 @@ const VendeurDepensesPage = () => {
           ) : donutData.length === 0 ? (
             <div className="h-56 flex items-center justify-center text-sm text-cockpit-on-surface-variant">Aucune dépense ce mois-ci</div>
           ) : (
-            <div className="flex items-center gap-6">
-              <div className="relative w-40 h-40 shrink-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={donutData} dataKey="value" nameKey="name" innerRadius={48} outerRadius={70} paddingAngle={2} strokeWidth={0}>
-                      {donutData.map((_, i) => (
-                        <Cell key={i} fill={DONUT_COLORS[i % DONUT_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(value) => fmtFCFA(Number(value))} contentStyle={{ border: '1px solid #e0e0e0', borderRadius: 8, fontSize: 12 }} />
-                  </PieChart>
-                </ResponsiveContainer>
-                {dominant && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-[9px] font-bold uppercase text-cockpit-on-surface-variant/70">Dominante</span>
-                    <span className="text-sm font-bold text-cockpit-primary-container text-center leading-tight px-2">
-                      {dominant.name} {dominantPct ? `${dominantPct.toFixed(0)}%` : ''}
-                    </span>
-                  </div>
-                )}
+            <>
+              <div className="flex flex-col sm:flex-row items-center justify-around gap-4 py-1">
+                <div className="relative w-40 h-40 shrink-0">
+                  <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" fill="transparent" r="40" stroke="#f3f4f5" strokeWidth="12" />
+                    {donutArcs.map((d) => (
+                      <circle
+                        key={d.name}
+                        cx="50" cy="50" fill="transparent" r="40" strokeWidth="12"
+                        stroke={d.accent.dot}
+                        strokeDasharray={`${d.dasharray} ${CIRCUMFERENCE}`}
+                        strokeDashoffset={d.offset}
+                      />
+                    ))}
+                  </svg>
+                  {dominant && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                      <span className="text-[9px] font-bold uppercase text-cockpit-on-surface-variant/70">Dominante</span>
+                      <span className="text-sm font-bold text-cockpit-primary-container text-center leading-tight px-2">
+                        {dominant.name} {dominant.pct.toFixed(0)}%
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-2.5 w-full sm:w-auto min-w-0">
+                  {donutData.map((d) => (
+                    <div key={d.name} className="flex items-center justify-between sm:justify-start gap-4">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="h-3 w-3 rounded-full shrink-0" style={{ background: d.accent.dot }} />
+                        <span className="text-sm text-cockpit-on-surface font-medium truncate">{d.name}</span>
+                      </div>
+                      <span className="text-xs text-cockpit-on-surface-variant font-semibold shrink-0">
+                        {d.pct.toFixed(0)}% ({fmtFCFA(d.value)})
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <div className="flex-1 space-y-2 min-w-0">
-                {donutData.map((d, i) => (
-                  <div key={d.name} className="flex items-center gap-2 text-sm">
-                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: DONUT_COLORS[i % DONUT_COLORS.length] }} />
-                    <span className="text-cockpit-on-surface truncate flex-1">{d.name}</span>
-                    <span className="text-cockpit-on-surface-variant text-xs shrink-0">{fmtFCFA(d.value)}</span>
+              {dominant && dominant.pct < 45 && (
+                <div className="mt-4 p-2.5 bg-cockpit-surface-container rounded-lg flex items-center justify-between text-cockpit-on-surface-variant gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Lightbulb className="w-4 h-4 text-cockpit-primary-container shrink-0" />
+                    <span className="text-xs truncate">Poids de « {dominant.name} » maîtrisé : conforme au ratio &lt; 45%</span>
                   </div>
-                ))}
-              </div>
-            </div>
+                  <span className="text-[10px] font-bold uppercase text-cockpit-primary-container shrink-0">Optimal</span>
+                </div>
+              )}
+            </>
           )}
         </CockpitCard>
 
-        <CockpitCard>
+        <CockpitCard className="lg:col-span-7">
           <div className="mb-4">
             <h3 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface">Évolution hebdomadaire des décaissements</h3>
             <p className="text-xs text-cockpit-on-surface-variant">Dépenses ponctuelles par semaine, ce mois-ci</p>
@@ -400,14 +471,37 @@ const VendeurDepensesPage = () => {
           ) : weeklyBars.length === 0 ? (
             <div className="h-56 flex items-center justify-center text-sm text-cockpit-on-surface-variant">Aucune dépense ponctuelle ce mois-ci</div>
           ) : (
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={weeklyBars} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
-                  <Tooltip formatter={(value) => fmtFCFA(Number(value))} contentStyle={{ border: '1px solid #e0e0e0', borderRadius: 8, fontSize: 12 }} />
-                  <Bar dataKey="total" fill="#970046" radius={[6, 6, 0, 0]} barSize={40} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <>
+              <div className="h-44 w-full flex items-end justify-between gap-3 px-2 pt-4">
+                {weeklyBars.map((w) => {
+                  const maxTotal = Math.max(...weeklyBars.map((b) => b.total), 1);
+                  const heightPct = Math.max(6, (w.total / maxTotal) * 100);
+                  return (
+                    <div key={w.weekStart} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
+                      <span className="text-xs font-semibold text-cockpit-on-surface">{fmtFCFA(w.total)}</span>
+                      <div className="w-full bg-cockpit-surface-container rounded-t-lg overflow-hidden flex flex-col justify-end h-32">
+                        <div className="w-full bg-cockpit-primary-container rounded-t-lg" style={{ height: `${heightPct}%` }} />
+                      </div>
+                      <span className="text-xs text-cockpit-on-surface-variant">{w.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-3 gap-2 pt-2">
+                <div className="p-2.5 rounded-lg bg-cockpit-surface-container flex flex-col">
+                  <span className="text-[10px] font-bold uppercase text-cockpit-on-surface-variant/70">Pic de décaissement</span>
+                  <span className="text-sm text-cockpit-on-surface font-bold truncate">{peakWeek?.label ?? '—'}</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-cockpit-surface-container flex flex-col">
+                  <span className="text-[10px] font-bold uppercase text-cockpit-on-surface-variant/70">Moyenne quotidienne</span>
+                  <span className="text-sm text-cockpit-on-surface font-bold truncate">{fmtFCFA(dailyAverage)} / jour</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-cockpit-surface-container flex flex-col">
+                  <span className="text-[10px] font-bold uppercase text-cockpit-on-surface-variant/70">Solde prévisionnel</span>
+                  <span className="text-sm text-cockpit-primary-container font-bold truncate">Couvert à {coveragePct.toFixed(0)}%</span>
+                </div>
+              </div>
+            </>
           )}
         </CockpitCard>
       </div>
@@ -465,18 +559,22 @@ const VendeurDepensesPage = () => {
               <table className="w-full text-sm min-w-[720px]">
                 <thead>
                   <tr className="bg-cockpit-surface-low border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
-                    <th className="px-3 py-3">Désignation</th>
+                    <th className="px-3 py-3">Désignation de la dépense</th>
                     <th className="px-3 py-3">Poste budgétaire</th>
                     <th className="px-3 py-3">Récurrence</th>
                     <th className="px-3 py-3">Mode de règlement</th>
-                    <th className="px-3 py-3">Date</th>
+                    <th className="px-3 py-3">Date valeur</th>
                     <th className="px-3 py-3 text-right">Montant</th>
                     <th className="px-3 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-cockpit-outline-variant/20">
-                  {pageItems.map((item) =>
-                    editingId === item.pkId ? (
+                  {pageItems.map((item) => {
+                    const accent = CATEGORY_ACCENTS[CATEGORY_OPTIONS.findIndex(([v]) => v === item.category) % CATEGORY_ACCENTS.length];
+                    const CategoryIcon = accent.icon;
+                    const payment = PAYMENT_METHOD_STYLE[item.payment_method];
+                    const PaymentIcon = payment.icon;
+                    return editingId === item.pkId ? (
                       <EditExpenseRow
                         key={item.pkId}
                         item={item}
@@ -484,25 +582,35 @@ const VendeurDepensesPage = () => {
                         onSaved={() => { setEditingId(null); handleChange(); }}
                       />
                     ) : (
-                      <tr key={item.pkId} className="hover:bg-cockpit-surface-low transition-colors">
-                        <td className="px-3 py-3">
-                          <p className="font-medium text-cockpit-on-surface truncate max-w-[220px]">{item.label}</p>
-                          {item.staff_member_name && <p className="text-xs text-cockpit-on-surface-variant">{item.staff_member_name}</p>}
+                      <tr key={item.pkId} className="hover:bg-cockpit-surface-low/70 transition-colors">
+                        <td className="px-3 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <div className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 ${accent.iconBg} ${accent.iconText}`}>
+                              <CategoryIcon className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-cockpit-on-surface truncate max-w-[220px]">{item.label}</p>
+                              {item.staff_member_name && <p className="text-xs text-cockpit-on-surface-variant truncate">{item.staff_member_name}</p>}
+                            </div>
+                          </div>
                         </td>
-                        <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{EXPENSE_CATEGORY_LABELS[item.category]}</td>
-                        <td className="px-3 py-3 whitespace-nowrap">
+                        <td className="px-3 py-3.5 text-cockpit-on-surface-variant whitespace-nowrap">{EXPENSE_CATEGORY_LABELS[item.category]}</td>
+                        <td className="px-3 py-3.5 whitespace-nowrap">
                           <span className="text-xs font-semibold px-2 py-1 rounded-full bg-cockpit-surface-container text-cockpit-on-surface-variant">
                             {EXPENSE_RECURRENCE_LABELS[item.recurrence]}
                           </span>
                         </td>
-                        <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
-                          {item.payment_method ? EXPENSE_PAYMENT_METHOD_LABELS[item.payment_method] : '—'}
+                        <td className="px-3 py-3.5 whitespace-nowrap">
+                          <div className={`flex items-center gap-1.5 text-sm ${payment.className}`}>
+                            <PaymentIcon className="w-4 h-4" />
+                            {item.payment_method ? EXPENSE_PAYMENT_METHOD_LABELS[item.payment_method] : '—'}
+                          </div>
                         </td>
-                        <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
+                        <td className="px-3 py-3.5 text-cockpit-on-surface-variant whitespace-nowrap">
                           {new Date(item.date + 'T00:00:00').toLocaleDateString('fr-FR')}
                         </td>
-                        <td className="px-3 py-3 text-right font-semibold text-cockpit-on-surface whitespace-nowrap">{fmtFCFA(item.amount)}</td>
-                        <td className="px-3 py-3">
+                        <td className="px-3 py-3.5 text-right font-bold text-cockpit-on-surface whitespace-nowrap">{fmtFCFA(item.amount)}</td>
+                        <td className="px-3 py-3.5">
                           <div className="flex items-center justify-end gap-1">
                             <button
                               type="button"
@@ -524,8 +632,8 @@ const VendeurDepensesPage = () => {
                           </div>
                         </td>
                       </tr>
-                    )
-                  )}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
