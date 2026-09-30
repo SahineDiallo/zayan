@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.decorators import action, api_view, permission_classes
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import MethodNotAllowed, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
@@ -73,6 +73,7 @@ class VendorViewSet(viewsets.ModelViewSet):
     # full PUT would correctly require both.
     _SETTINGS_FIELDS = {
         "name", "description", "phone", "email", "wave_number", "whatsapp_number",
+        "ninea", "rccm", "legal_address",
         "is_active", "default_delivery_fee", "logo", "banner",
     }
     _STOREFRONT_FIELDS = {
@@ -128,6 +129,33 @@ class VendorViewSet(viewsets.ModelViewSet):
         vendor.rejection_reason = request.data.get("rejection_reason", "")
         vendor.save(update_fields=["status", "rejection_reason"])
         return Response(VendorSelfSerializer(vendor).data)
+
+    def destroy(self, request, *args, **kwargs):
+        # A hard delete here would cascade-destroy every order, invoice and
+        # settlement tied to this vendor with no confirmation and no way
+        # back — never expose it. Account closure is the close_account
+        # action below (soft: is_active=False + status=CLOSED, nothing is
+        # deleted). Kept as a 405 rather than removing the route so a stray
+        # client call gets an explicit, diagnosable error instead of a 404.
+        raise MethodNotAllowed("DELETE", detail="Utilisez /close/ pour fermer une boutique — la suppression définitive n'est pas proposée.")
+
+    @action(detail=True, methods=["post"])
+    def close(self, request, slug=None):
+        """Vendor-initiated account closure (the settings 'danger zone').
+        Soft only: hides the shop everywhere is_active already does, plus
+        marks status=CLOSED so it can't be silently re-activated by flipping
+        is_active back on, and can't be missed in an admin review. Nothing
+        about the vendor's products/orders/invoices is touched or deleted."""
+        vendor = self.get_object()
+        require_vendor_owner(
+            request.user, vendor,
+            message="Seul(e) le/la propriétaire peut fermer cette boutique.",
+        )
+        vendor.status = VendorStatus.CLOSED
+        vendor.is_active = False
+        vendor.closed_at = timezone.now()
+        vendor.save(update_fields=["status", "is_active", "closed_at", "updated_at"])
+        return Response(VendorSelfSerializer(vendor, context={"request": request}).data)
 
     @action(detail=True, methods=["get"])
     def categories(self, request, slug=None):

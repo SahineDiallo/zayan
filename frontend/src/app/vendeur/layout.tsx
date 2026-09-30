@@ -272,29 +272,20 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
     <div className="cockpit min-h-screen flex">
       {/* Sidebar */}
       <aside className="hidden md:flex md:w-64 shrink-0 flex-col border-r border-cockpit-outline-variant/30 bg-cockpit-surface-lowest sticky top-0 h-screen">
-        <div className="flex items-center gap-2 px-5 h-16 shrink-0">
-          <span className="font-cockpit-display text-lg font-bold tracking-tight text-cockpit-on-surface">ZAYAN</span>
-          <span className="text-[10px] font-cockpit-body font-bold tracking-[0.12em] text-cockpit-primary-container uppercase mt-0.5">
-            Merchant Cockpit
-          </span>
-        </div>
-
-        <div className="px-4 pb-3">
-          <div className="flex items-center gap-2.5 rounded-lg border border-cockpit-outline-variant/40 px-3 py-2.5">
-            {vendor.logo ? (
-              <Image src={vendor.logo} alt={vendor.name} width={32} height={32} className="rounded-full object-cover shrink-0" />
-            ) : (
-              <div className="w-8 h-8 rounded-full bg-cockpit-primary-container/15 flex items-center justify-center shrink-0">
-                <Store className="w-4 h-4 text-cockpit-primary-container" />
-              </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-cockpit-on-surface truncate font-cockpit-body">{vendor.name}</p>
-              <p className="flex items-center gap-1 text-[11px] text-cockpit-on-surface-variant">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-cockpit-primary-container shrink-0" />
-                Boutique {vendor.is_active ? 'en ligne' : 'désactivée'}
-              </p>
+        <div className="flex items-center gap-2.5 px-5 h-16 shrink-0">
+          {vendor.logo ? (
+            <Image src={vendor.logo} alt={vendor.name} width={32} height={32} className="rounded-full object-cover shrink-0" />
+          ) : (
+            <div className="w-8 h-8 rounded-full bg-cockpit-primary-container/15 flex items-center justify-center shrink-0">
+              <Store className="w-4 h-4 text-cockpit-primary-container" />
             </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="font-cockpit-display text-sm font-bold text-cockpit-on-surface truncate leading-tight">{vendor.name}</p>
+            <p className="flex items-center gap-1 text-[11px] text-cockpit-on-surface-variant">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-cockpit-primary-container shrink-0" />
+              Boutique {vendor.is_active ? 'en ligne' : 'désactivée'}
+            </p>
           </div>
         </div>
 
@@ -379,7 +370,16 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Topbar */}
         <header className="sticky top-0 z-30 h-16 shrink-0 flex items-center gap-4 border-b border-cockpit-outline-variant/30 bg-cockpit-surface-lowest/90 backdrop-blur px-4 md:px-6">
-          <div className="md:hidden font-cockpit-display text-base font-bold text-cockpit-on-surface">ZAYAN</div>
+          <div className="md:hidden flex items-center gap-2 min-w-0">
+            {vendor.logo ? (
+              <Image src={vendor.logo} alt={vendor.name} width={28} height={28} className="rounded-full object-cover shrink-0" />
+            ) : (
+              <div className="w-7 h-7 rounded-full bg-cockpit-primary-container/15 flex items-center justify-center shrink-0">
+                <Store className="w-3.5 h-3.5 text-cockpit-primary-container" />
+              </div>
+            )}
+            <span className="font-cockpit-display text-sm font-bold text-cockpit-on-surface truncate">{vendor.name}</span>
+          </div>
           <div className="hidden md:flex flex-1 max-w-md items-center gap-2 rounded-lg border border-cockpit-outline-variant/40 bg-cockpit-surface px-3 py-2">
             <Search className="w-4 h-4 text-cockpit-on-surface-variant shrink-0" />
             <input

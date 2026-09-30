@@ -161,8 +161,9 @@ class VendorSelfSerializer(serializers.ModelSerializer):
         fields = [
             "id", "name", "slug", "logo", "banner", "description",
             "phone", "email", "wave_number", "whatsapp_number",
+            "ninea", "rccm", "legal_address",
             "default_delivery_fee", "is_active", "delivery_zones",
-            "status", "rejection_reason", "commission_rate",
+            "status", "rejection_reason", "commission_rate", "closed_at",
             "plan", "subscription_status", "plan_billing_period", "trial_ends_at", "trial_days_left",
             "paid_until", "inscription_paid_at",
             "plan_info", "plan_features", "plan_limits", "commission_owed",
@@ -170,6 +171,7 @@ class VendorSelfSerializer(serializers.ModelSerializer):
             "featured_products", "featured_product_ids", "banners", "testimonials",
             "my_permissions", "created_at", "updated_at",
         ]
+        read_only_fields = ["status", "closed_at"]
         read_only_fields = [
             "slug", "status", "rejection_reason", "commission_rate",
             "plan", "subscription_status", "plan_billing_period", "trial_ends_at", "paid_until",

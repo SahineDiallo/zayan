@@ -15,6 +15,12 @@ class VendorStatus(models.TextChoices):
     APPROVED = "APPROVED", "Approuvée"
     REJECTED = "REJECTED", "Rejetée"
     SUSPENDED = "SUSPENDED", "Suspendue"
+    # Vendor-initiated closure (the "danger zone" delete-my-account action).
+    # Soft only — never destroys products/orders/invoices — hides the shop
+    # everywhere and blocks re-activation via the normal is_active toggle.
+    # Distinct from SUSPENDED, which is an admin action against the vendor's
+    # wishes.
+    CLOSED = "CLOSED", "Fermée par le marchand"
 
 
 class StorefrontTemplate(models.TextChoices):
@@ -80,6 +86,7 @@ class Vendor(TimeStampedModel):
         related_name="approved_vendors",
     )
     rejection_reason = models.TextField(blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
 
     # Subscription package — see vendors/plans.py for what each one unlocks.
     plan = models.CharField(max_length=20, choices=VendorPlan.choices, default=VendorPlan.LINGUERE)

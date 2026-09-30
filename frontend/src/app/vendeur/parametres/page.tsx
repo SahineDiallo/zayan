@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { AlertTriangle, Trash2 } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
+import { useSession } from '@/src/hooks/useSession';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
@@ -13,6 +15,12 @@ import QuartierMultiSelect from '@/src/components/vendeur/QuartierMultiSelect';
 
 const VendeurParametresPage = () => {
   const { vendor, refresh } = useVendor();
+  const { logout } = useSession();
+  const router = useRouter();
+
+  const [closeConfirmText, setCloseConfirmText] = useState('');
+  const [closing, setClosing] = useState(false);
+  const [closeError, setCloseError] = useState<string | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -126,6 +134,20 @@ const VendeurParametresPage = () => {
       await refresh();
     } catch {
       setZoneError('Impossible de supprimer cette zone pour le moment.');
+    }
+  };
+
+  const handleCloseAccount = async () => {
+    if (!vendor || closeConfirmText.trim() !== vendor.name) return;
+    setClosing(true);
+    setCloseError(null);
+    try {
+      await apiClient.post(`/vendors/${vendor.slug}/close/`);
+      await logout();
+      router.push('/');
+    } catch (err) {
+      setCloseError(extractErrorMessage(err, 'Impossible de fermer la boutique pour le moment.'));
+      setClosing(false);
     }
   };
 
@@ -372,6 +394,44 @@ const VendeurParametresPage = () => {
           {changingPassword ? 'Enregistrement...' : 'Modifier le mot de passe'}
         </button>
       </form>
+
+      {vendor.my_permissions?.is_owner && (
+        <div className="border border-cockpit-error/40 rounded-xl p-5">
+          <div className="flex items-center gap-2 mb-1">
+            <AlertTriangle className="w-5 h-5 text-cockpit-error" />
+            <h2 className="font-cockpit-display text-lg font-bold text-cockpit-error">Zone de danger</h2>
+          </div>
+          <p className="text-sm text-cockpit-on-surface-variant mb-5">
+            Fermer votre boutique la rend invisible sur Zayan et désactive votre accès au tableau de bord.
+            Vos commandes, factures et données ne sont pas supprimées — contactez le support si vous avez besoin de les récupérer plus tard.
+          </p>
+
+          {closeError && (
+            <p className="mb-4 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">{closeError}</p>
+          )}
+
+          <label htmlFor="close-confirm" className={cockpitLabelClass}>
+            Tapez <span className="font-bold text-cockpit-on-surface">{vendor.name}</span> pour confirmer
+          </label>
+          <input
+            id="close-confirm"
+            type="text"
+            value={closeConfirmText}
+            onChange={(e) => setCloseConfirmText(e.target.value)}
+            className={`${cockpitInputClass} mb-4 max-w-sm`}
+            autoComplete="off"
+          />
+
+          <button
+            type="button"
+            onClick={handleCloseAccount}
+            disabled={closing || closeConfirmText.trim() !== vendor.name}
+            className="bg-cockpit-error hover:opacity-90 transition-opacity text-white text-sm font-semibold px-7 py-2.5 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {closing ? 'Fermeture...' : 'Fermer ma boutique définitivement'}
+          </button>
+        </div>
+      )}
     </div>
   );
 };
