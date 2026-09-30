@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, Boxes, ChevronDown, CreditCard, Grid2x2, Layers, LayoutDashboard, LogOut, MapPin, Package, Receipt, Search, Settings, ShoppingBag, Store, Truck, Users, Wallet, Banknote, Contact, X } from 'lucide-react';
+import { Bell, Boxes, ChevronDown, CreditCard, FileText, Grid2x2, Layers, LayoutDashboard, LogOut, MapPin, Package, Receipt, Search, Settings, ShoppingBag, Store, Truck, Users, Wallet, Banknote, Contact, X } from 'lucide-react';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorOrders } from '@/src/hooks/useVendorOrders';
@@ -69,6 +69,7 @@ const navGroups: NavGroup[] = [
     items: [
       { href: '/vendeur/equipe', label: 'Équipe', icon: Users, exact: false, permission: 'owner' },
       { href: '/vendeur/depenses', label: 'Dépenses', icon: Banknote, exact: false, permission: 'expenses' },
+      { href: '/vendeur/facturation', label: 'Facturation', icon: FileText, exact: false, permission: 'orders' },
       { href: '/vendeur/abonnement', label: 'Abonnement', icon: CreditCard, exact: false, permission: 'owner' },
     ],
   },

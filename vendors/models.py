@@ -63,6 +63,13 @@ class Vendor(TimeStampedModel):
         help_text="Reçoit les notifications de nouvelle commande",
     )
 
+    # Legal/tax identity — optional, filled in by the vendor in Paramètres.
+    # Shown on generated invoices/proformas when present; the document is
+    # still generated without them, just without the NINEA/RCCM lines.
+    ninea = models.CharField(max_length=20, blank=True, help_text="Numéro d'Identification National des Entreprises et Associations")
+    rccm = models.CharField(max_length=30, blank=True, help_text="Numéro Registre du Commerce et du Crédit Mobilier")
+    legal_address = models.CharField(max_length=255, blank=True, help_text="Adresse légale affichée sur les factures")
+
     status = models.CharField(max_length=20, choices=VendorStatus.choices, default=VendorStatus.PENDING)
     approved_at = models.DateTimeField(null=True, blank=True)
     approved_by = models.ForeignKey(

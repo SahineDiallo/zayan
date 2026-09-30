@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     'vendors',
     'catalog',
     'cart',
+    'invoicing',
     "pages",
 ]
 

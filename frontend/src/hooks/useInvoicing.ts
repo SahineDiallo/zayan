@@ -1,0 +1,154 @@
+import useSWR from 'swr';
+import { apiClient } from '@/src/lib/apiClient';
+
+export type DocumentType = 'INVOICE' | 'PROFORMA' | 'CREDIT_NOTE';
+export type DocumentStatus = 'DRAFT' | 'SENT' | 'PAID' | 'OVERDUE' | 'CANCELLED' | 'ACCEPTED' | 'CONVERTED';
+
+export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
+  INVOICE: 'Facture',
+  PROFORMA: 'Devis proforma',
+  CREDIT_NOTE: 'Avoir',
+};
+
+export const DOCUMENT_STATUS_LABELS: Record<DocumentStatus, string> = {
+  DRAFT: 'Brouillon',
+  SENT: 'Envoyée',
+  PAID: 'Payée',
+  OVERDUE: 'En retard',
+  CANCELLED: 'Annulée',
+  ACCEPTED: 'Acceptée',
+  CONVERTED: 'Convertie',
+};
+
+export interface InvoiceItem {
+  id: string;
+  description: string;
+  quantity: string;
+  unit_price: string;
+  line_total: string;
+}
+
+export interface InvoiceDocument {
+  id: string;
+  vendor: string;
+  document_type: DocumentType;
+  number: string;
+  status: DocumentStatus;
+  client_name: string;
+  client_phone: string;
+  client_email: string;
+  client_address: string;
+  issue_date: string;
+  due_date: string | null;
+  validity_days: number | null;
+  tva_rate: string;
+  subtotal_ht: string;
+  tva_amount: string;
+  total_ttc: string;
+  notes: string;
+  converted_from: string | null;
+  credits_document: string | null;
+  paid_at: string | null;
+  pdf_url: string | null;
+  items: InvoiceItem[];
+  created_at: string;
+}
+
+export interface InvoiceSummary {
+  month_invoiced_total: number;
+  pending_proforma_count: number;
+  pending_proforma_value: number;
+  overdue_count: number;
+  overdue_value: number;
+  has_legal_identity: boolean;
+}
+
+export interface InvoiceItemInput {
+  description: string;
+  quantity: string;
+  unit_price: string;
+}
+
+export interface InvoiceDocumentInput {
+  vendor: string;
+  document_type: DocumentType;
+  client_name: string;
+  client_phone?: string;
+  client_email?: string;
+  client_address?: string;
+  issue_date: string;
+  due_date?: string;
+  validity_days?: number;
+  tva_rate?: string;
+  notes?: string;
+  items: InvoiceItemInput[];
+}
+
+interface PaginatedDocuments {
+  count: number;
+  results: InvoiceDocument[];
+}
+
+async function fetchDocuments(vendorId: string, filters: { type?: string; status?: string; search?: string }): Promise<InvoiceDocument[]> {
+  const qs = new URLSearchParams({ vendor: vendorId });
+  if (filters.type) qs.set('type', filters.type);
+  if (filters.status) qs.set('status', filters.status);
+  if (filters.search) qs.set('search', filters.search);
+  const data = await apiClient.get<PaginatedDocuments | InvoiceDocument[]>(`/invoicing/documents/?${qs.toString()}`);
+  return Array.isArray(data) ? data : data.results;
+}
+
+async function fetchSummary(vendorId: string): Promise<InvoiceSummary> {
+  return apiClient.get<InvoiceSummary>(`/invoicing/documents/summary/?vendor=${vendorId}`);
+}
+
+export function useInvoiceDocuments(vendorId: string | undefined, filters: { type?: string; status?: string; search?: string } = {}) {
+  const { data, error, isLoading, mutate } = useSWR(
+    vendorId ? ['invoice-documents', vendorId, filters.type, filters.status, filters.search] : null,
+    () => fetchDocuments(vendorId as string, filters),
+    { revalidateOnFocus: false }
+  );
+
+  return {
+    documents: data ?? [],
+    isLoading,
+    error,
+    refresh: () => mutate(),
+  };
+}
+
+export function useInvoiceSummary(vendorId: string | undefined) {
+  const { data, error, isLoading, mutate } = useSWR(
+    vendorId ? ['invoice-summary', vendorId] : null,
+    () => fetchSummary(vendorId as string),
+    { revalidateOnFocus: false }
+  );
+
+  return {
+    summary: data ?? null,
+    isLoading,
+    error,
+    refresh: () => mutate(),
+  };
+}
+
+export async function createInvoiceDocument(input: InvoiceDocumentInput): Promise<InvoiceDocument> {
+  const doc = await apiClient.post<InvoiceDocument>('/invoicing/documents/', input);
+  return apiClient.post<InvoiceDocument>(`/invoicing/documents/${doc.id}/generate_pdf/`);
+}
+
+export async function markDocumentSent(id: string): Promise<InvoiceDocument> {
+  return apiClient.post<InvoiceDocument>(`/invoicing/documents/${id}/mark_sent/`);
+}
+
+export async function markDocumentPaid(id: string): Promise<InvoiceDocument> {
+  return apiClient.post<InvoiceDocument>(`/invoicing/documents/${id}/mark_paid/`);
+}
+
+export async function convertProformaToInvoice(id: string): Promise<InvoiceDocument> {
+  return apiClient.post<InvoiceDocument>(`/invoicing/documents/${id}/convert_to_invoice/`);
+}
+
+export async function deleteInvoiceDocument(id: string): Promise<void> {
+  return apiClient.delete(`/invoicing/documents/${id}/`);
+}

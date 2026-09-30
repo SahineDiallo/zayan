@@ -1,0 +1,514 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import {
+  Ban, CheckCircle2, Clock, Download, FileText, Landmark, Loader2, Plus, ShieldCheck, Trash2, X, Zap,
+} from 'lucide-react';
+import { useVendor } from '@/src/hooks/useVendor';
+import {
+  useInvoiceDocuments, useInvoiceSummary, createInvoiceDocument, markDocumentSent, markDocumentPaid,
+  convertProformaToInvoice, deleteInvoiceDocument,
+  DOCUMENT_TYPE_LABELS, DOCUMENT_STATUS_LABELS,
+  type DocumentType, type InvoiceDocument, type InvoiceItemInput,
+} from '@/src/hooks/useInvoicing';
+import { extractErrorMessage } from '@/src/lib/errors';
+import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
+import { Skeleton } from '@/src/components/ui/skeleton';
+import { CockpitCard, CockpitStat } from '@/src/components/cockpit/Card';
+import { CockpitButton } from '@/src/components/cockpit/Button';
+import { cockpitInputClass, cockpitLabelClass, cockpitSelectClass } from '@/src/components/cockpit/Input';
+import Select from '@/src/components/ui/select';
+
+const fmtFCFA = (n: string | number) => `${Math.round(Number(n)).toLocaleString('fr-FR')} FCFA`;
+const todayISO = () => new Date().toISOString().slice(0, 10);
+
+const STATUS_STYLE: Record<string, string> = {
+  DRAFT: 'bg-cockpit-surface-container text-cockpit-on-surface-variant',
+  SENT: 'bg-cockpit-warning-container text-cockpit-warning',
+  PAID: 'bg-cockpit-success-container text-[#27ae60]',
+  OVERDUE: 'bg-cockpit-error-container text-cockpit-error',
+  CANCELLED: 'bg-cockpit-surface-container text-cockpit-on-surface-variant',
+  ACCEPTED: 'bg-cockpit-primary-fixed/40 text-cockpit-primary-container',
+  CONVERTED: 'bg-cockpit-surface-container text-cockpit-on-surface-variant',
+};
+
+const TYPE_STYLE: Record<DocumentType, string> = {
+  INVOICE: 'bg-cockpit-secondary-container text-cockpit-secondary',
+  PROFORMA: 'bg-cockpit-primary-fixed/40 text-cockpit-primary-container',
+  CREDIT_NOTE: 'bg-cockpit-error-container text-cockpit-error',
+};
+
+/* ---------- New document modal ---------- */
+
+function NewDocumentModal({
+  vendorId, onClose, onSaved,
+}: { vendorId: string; onClose: () => void; onSaved: () => void }) {
+  const [documentType, setDocumentType] = useState<DocumentType>('INVOICE');
+  const [clientName, setClientName] = useState('');
+  const [clientPhone, setClientPhone] = useState('');
+  const [clientEmail, setClientEmail] = useState('');
+  const [clientAddress, setClientAddress] = useState('');
+  const [issueDate, setIssueDate] = useState(todayISO());
+  const [dueDate, setDueDate] = useState('');
+  const [validityDays, setValidityDays] = useState('15');
+  const [tvaRate, setTvaRate] = useState('18');
+  const [notes, setNotes] = useState('');
+  const [items, setItems] = useState<InvoiceItemInput[]>([{ description: '', quantity: '1', unit_price: '' }]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const updateItem = (index: number, patch: Partial<InvoiceItemInput>) => {
+    setItems((prev) => prev.map((it, i) => (i === index ? { ...it, ...patch } : it)));
+  };
+  const addItem = () => setItems((prev) => [...prev, { description: '', quantity: '1', unit_price: '' }]);
+  const removeItem = (index: number) => setItems((prev) => prev.filter((_, i) => i !== index));
+
+  const subtotal = items.reduce((sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.unit_price) || 0), 0);
+  const tvaAmount = subtotal * (Number(tvaRate) || 0) / 100;
+  const total = subtotal + tvaAmount;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const validItems = items.filter((it) => it.description.trim() && Number(it.unit_price) > 0);
+    if (validItems.length === 0) {
+      setError('Ajoutez au moins une ligne avec une désignation et un prix.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await createInvoiceDocument({
+        vendor: vendorId,
+        document_type: documentType,
+        client_name: clientName,
+        client_phone: clientPhone || undefined,
+        client_email: clientEmail || undefined,
+        client_address: clientAddress || undefined,
+        issue_date: issueDate,
+        due_date: documentType !== 'PROFORMA' ? (dueDate || undefined) : undefined,
+        validity_days: documentType === 'PROFORMA' ? Number(validityDays) || undefined : undefined,
+        tva_rate: tvaRate,
+        notes: notes || undefined,
+        items: validItems,
+      });
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Impossible de créer ce document.'));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="relative bg-cockpit-surface-lowest rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-cockpit-outline-variant/20">
+          <h2 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface">Nouvelle facture / proforma</h2>
+          <button type="button" onClick={onClose} aria-label="Fermer" className="p-1.5 rounded-full hover:bg-cockpit-surface-container text-cockpit-on-surface-variant">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {error && <p className="text-sm text-cockpit-error bg-cockpit-error-container rounded-lg px-3 py-2">{error}</p>}
+
+          <div className="flex gap-2">
+            {(['INVOICE', 'PROFORMA'] as DocumentType[]).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setDocumentType(t)}
+                className={`flex-1 py-2.5 rounded-lg text-sm font-semibold border transition-colors ${
+                  documentType === t ? 'bg-cockpit-primary-container text-white border-cockpit-primary-container' : 'border-cockpit-outline-variant/40 text-cockpit-on-surface hover:border-cockpit-primary-container'
+                }`}
+              >
+                {DOCUMENT_TYPE_LABELS[t]}
+              </button>
+            ))}
+          </div>
+
+          <div>
+            <label className={cockpitLabelClass}>Nom du client / entreprise</label>
+            <input type="text" required placeholder="Ex: Hôtel & Spa Terrou-Bi" className={cockpitInputClass} value={clientName} onChange={(e) => setClientName(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={cockpitLabelClass}>Téléphone</label>
+              <input type="tel" className={cockpitInputClass} value={clientPhone} onChange={(e) => setClientPhone(e.target.value)} />
+            </div>
+            <div>
+              <label className={cockpitLabelClass}>Email</label>
+              <input type="email" className={cockpitInputClass} value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} />
+            </div>
+          </div>
+          <div>
+            <label className={cockpitLabelClass}>Adresse (optionnel)</label>
+            <input type="text" className={cockpitInputClass} value={clientAddress} onChange={(e) => setClientAddress(e.target.value)} />
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className={cockpitLabelClass}>Date d&apos;émission</label>
+              <input type="date" required className={cockpitInputClass} value={issueDate} onChange={(e) => setIssueDate(e.target.value)} />
+            </div>
+            {documentType === 'PROFORMA' ? (
+              <div>
+                <label className={cockpitLabelClass}>Validité (jours)</label>
+                <input type="number" min="1" className={cockpitInputClass} value={validityDays} onChange={(e) => setValidityDays(e.target.value)} />
+              </div>
+            ) : (
+              <div>
+                <label className={cockpitLabelClass}>Échéance</label>
+                <input type="date" className={cockpitInputClass} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              </div>
+            )}
+            <div>
+              <label className={cockpitLabelClass}>TVA (%)</label>
+              <input type="number" min="0" max="100" step="0.5" className={cockpitInputClass} value={tvaRate} onChange={(e) => setTvaRate(e.target.value)} />
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className={`${cockpitLabelClass} mb-0`}>Lignes</label>
+              <button type="button" onClick={addItem} className="text-xs font-semibold text-cockpit-primary-container hover:underline">
+                + Ajouter une ligne
+              </button>
+            </div>
+            <div className="space-y-2">
+              {items.map((item, i) => (
+                <div key={i} className="grid grid-cols-[1fr_60px_90px_auto] gap-2 items-center">
+                  <input
+                    type="text" placeholder="Désignation" className={cockpitInputClass}
+                    value={item.description} onChange={(e) => updateItem(i, { description: e.target.value })}
+                  />
+                  <input
+                    type="number" min="0" step="1" placeholder="Qté" className={cockpitInputClass}
+                    value={item.quantity} onChange={(e) => updateItem(i, { quantity: e.target.value })}
+                  />
+                  <input
+                    type="number" min="0" step="1" placeholder="P.U." className={cockpitInputClass}
+                    value={item.unit_price} onChange={(e) => updateItem(i, { unit_price: e.target.value })}
+                  />
+                  <button
+                    type="button" onClick={() => removeItem(i)} disabled={items.length === 1}
+                    aria-label="Retirer" className="p-2 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-30"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className={cockpitLabelClass}>Notes (optionnel)</label>
+            <textarea rows={2} className={`${cockpitInputClass} h-auto resize-none py-2`} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </div>
+
+          <div className="rounded-lg bg-cockpit-surface-container p-3 space-y-1 text-sm">
+            <div className="flex justify-between text-cockpit-on-surface-variant">
+              <span>Sous-total HT</span><span>{fmtFCFA(subtotal)}</span>
+            </div>
+            <div className="flex justify-between text-cockpit-on-surface-variant">
+              <span>TVA ({tvaRate || 0}%)</span><span>{fmtFCFA(tvaAmount)}</span>
+            </div>
+            <div className="flex justify-between font-bold text-cockpit-on-surface pt-1 border-t border-cockpit-outline-variant/30">
+              <span>Total TTC</span><span>{fmtFCFA(total)}</span>
+            </div>
+          </div>
+
+          <CockpitButton type="submit" disabled={saving} className="w-full">
+            {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+            {saving ? 'Création...' : `Créer ${documentType === 'PROFORMA' ? 'le devis' : 'la facture'}`}
+          </CockpitButton>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Page ---------- */
+
+const TABS: { key: string; label: string }[] = [
+  { key: '', label: 'Toutes' },
+  { key: 'INVOICE', label: 'Factures' },
+  { key: 'PROFORMA', label: 'Proformas' },
+  { key: 'CREDIT_NOTE', label: 'Avoirs' },
+];
+
+const VendeurFacturationPage = () => {
+  const { vendor } = useVendor();
+  const [typeFilter, setTypeFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [search, setSearch] = useState('');
+  const [showNewModal, setShowNewModal] = useState(false);
+  const [actioningId, setActioningId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const { documents, isLoading, refresh } = useInvoiceDocuments(vendor?.id, { type: typeFilter || undefined, status: statusFilter || undefined, search: search || undefined });
+  const { summary, isLoading: summaryLoading, refresh: refreshSummary } = useInvoiceSummary(vendor?.id);
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { '': documents.length };
+    documents.forEach((d) => { c[d.document_type] = (c[d.document_type] ?? 0) + 1; });
+    return c;
+  }, [documents]);
+
+  const handleChange = () => { refresh(); refreshSummary(); };
+
+  const handleAction = async (fn: () => Promise<InvoiceDocument>, id: string) => {
+    setActioningId(id);
+    setError(null);
+    try {
+      await fn();
+      handleChange();
+    } catch (err) {
+      setError(extractErrorMessage(err, "Impossible d'effectuer cette action."));
+    } finally {
+      setActioningId(null);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Supprimer ce document ?')) return;
+    setActioningId(id);
+    try {
+      await deleteInvoiceDocument(id);
+      handleChange();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Impossible de supprimer ce document.'));
+    } finally {
+      setActioningId(null);
+    }
+  };
+
+  if (!vendor) return null;
+  if (!vendor.my_permissions?.orders) return <NoSectionAccess />;
+
+  return (
+    <div className="font-cockpit-body">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-1">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-cockpit-on-surface-variant/70 mb-1">
+            Finances &amp; Documents <span className="mx-1 text-cockpit-outline-variant">/</span> Facturation &amp; Devis
+          </p>
+          <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Factures &amp; Devis Proforma</h1>
+          <p className="text-sm text-cockpit-on-surface-variant mt-1 max-w-xl">
+            Émettez des factures, créez des devis proforma pour vos clients et gérez vos avoirs.
+          </p>
+        </div>
+        <CockpitButton type="button" onClick={() => setShowNewModal(true)}>
+          <Plus className="w-4 h-4" />
+          Nouvelle facture / proforma
+        </CockpitButton>
+      </div>
+
+      {error && (
+        <p className="my-4 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">
+          {error}
+        </p>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 my-6">
+        <CockpitStat
+          label="Facturé ce mois"
+          value={summaryLoading ? <Skeleton className="h-7 w-24" /> : fmtFCFA(summary?.month_invoiced_total ?? 0)}
+          icon={<Landmark className="w-4 h-4" />}
+          iconBg="bg-cockpit-secondary-container/60"
+          iconColor="text-cockpit-secondary"
+        />
+        <CockpitStat
+          label="Proformas en attente"
+          value={summaryLoading ? <Skeleton className="h-7 w-24" /> : `${summary?.pending_proforma_count ?? 0} devis`}
+          hint={summary ? `Valeur : ${fmtFCFA(summary.pending_proforma_value)}` : undefined}
+          icon={<Clock className="w-4 h-4" />}
+          iconBg="bg-cockpit-primary-fixed/40"
+        />
+        <CockpitStat
+          label="Impayées / échéance"
+          value={summaryLoading ? <Skeleton className="h-7 w-24" /> : fmtFCFA(summary?.overdue_value ?? 0)}
+          hint={summary ? `${summary.overdue_count} facture${summary.overdue_count > 1 ? 's' : ''}` : undefined}
+          icon={<Ban className="w-4 h-4" />}
+          iconBg="bg-cockpit-error-container"
+          iconColor="text-cockpit-error"
+        />
+        <CockpitStat
+          label="Identité légale"
+          value={summaryLoading ? <Skeleton className="h-7 w-24" /> : (summary?.has_legal_identity ? 'Renseignée' : 'À compléter')}
+          hint={summary?.has_legal_identity ? 'NINEA/RCCM affichés sur vos factures' : 'Ajoutez votre NINEA dans Paramètres'}
+          icon={<ShieldCheck className="w-4 h-4" />}
+          iconBg="bg-cockpit-primary-fixed/50"
+        />
+      </div>
+
+      <CockpitCard>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-1 bg-cockpit-surface-container p-1 rounded-xl">
+            {TABS.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setTypeFilter(tab.key)}
+                className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+                  typeFilter === tab.key ? 'bg-cockpit-surface-lowest text-cockpit-primary-container shadow-sm' : 'text-cockpit-on-surface-variant hover:text-cockpit-on-surface'
+                }`}
+              >
+                {tab.label} {counts[tab.key] !== undefined ? `(${counts[tab.key]})` : ''}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              placeholder="Rechercher client, n° doc..."
+              className={`${cockpitInputClass} w-56`}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <Select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className={cockpitSelectClass}
+              wrapperClassName="w-44"
+            >
+              <option value="">Tous les statuts</option>
+              {Object.entries(DOCUMENT_STATUS_LABELS).map(([value, text]) => (
+                <option key={value} value={value}>{text}</option>
+              ))}
+            </Select>
+          </div>
+        </div>
+
+        {isLoading ? (
+          <div className="space-y-3">
+            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-14" />)}
+          </div>
+        ) : documents.length === 0 ? (
+          <div className="py-12 text-center">
+            <FileText className="w-10 h-10 text-cockpit-on-surface-variant/50 mx-auto mb-3" />
+            <p className="text-sm text-cockpit-on-surface-variant">Aucun document pour l&apos;instant.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[820px]">
+              <thead>
+                <tr className="bg-cockpit-surface-low border-b border-cockpit-outline-variant/30 text-left text-xs font-semibold text-cockpit-on-surface-variant uppercase tracking-wide">
+                  <th className="px-3 py-3">N° Document</th>
+                  <th className="px-3 py-3">Type</th>
+                  <th className="px-3 py-3">Client</th>
+                  <th className="px-3 py-3">Émission</th>
+                  <th className="px-3 py-3 text-right">Montant TTC</th>
+                  <th className="px-3 py-3">Statut</th>
+                  <th className="px-3 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-cockpit-outline-variant/20">
+                {documents.map((doc) => (
+                  <tr key={doc.id} className="hover:bg-cockpit-surface-low transition-colors">
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <p className="font-semibold text-cockpit-on-surface">#{doc.number}</p>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full uppercase ${TYPE_STYLE[doc.document_type]}`}>
+                        {DOCUMENT_TYPE_LABELS[doc.document_type]}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      <p className="text-cockpit-on-surface truncate max-w-[180px]">{doc.client_name}</p>
+                      {doc.client_phone && <p className="text-xs text-cockpit-on-surface-variant">{doc.client_phone}</p>}
+                    </td>
+                    <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
+                      {new Date(doc.issue_date + 'T00:00:00').toLocaleDateString('fr-FR')}
+                      {doc.due_date && (
+                        <div className="text-xs">Échéance : {new Date(doc.due_date + 'T00:00:00').toLocaleDateString('fr-FR')}</div>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-right font-bold text-cockpit-on-surface whitespace-nowrap">
+                      {fmtFCFA(doc.total_ttc)}
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${STATUS_STYLE[doc.status]}`}>
+                        {DOCUMENT_STATUS_LABELS[doc.status]}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        {doc.document_type === 'PROFORMA' && doc.status !== 'CONVERTED' && (
+                          <button
+                            type="button"
+                            onClick={() => handleAction(() => convertProformaToInvoice(doc.id), doc.id)}
+                            disabled={actioningId === doc.id}
+                            title="Convertir en facture"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-cockpit-primary-fixed/40 text-cockpit-primary-container text-xs font-semibold hover:bg-cockpit-primary-fixed/60 transition-colors disabled:opacity-50"
+                          >
+                            <Zap className="w-3.5 h-3.5" />
+                            Convertir
+                          </button>
+                        )}
+                        {doc.status === 'DRAFT' && (
+                          <button
+                            type="button"
+                            onClick={() => handleAction(() => markDocumentSent(doc.id), doc.id)}
+                            disabled={actioningId === doc.id}
+                            title="Marquer envoyée"
+                            className="p-1.5 rounded-lg text-cockpit-on-surface-variant hover:bg-cockpit-surface-container transition-colors disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                          </button>
+                        )}
+                        {doc.document_type !== 'PROFORMA' && (doc.status === 'SENT' || doc.status === 'OVERDUE') && (
+                          <button
+                            type="button"
+                            onClick={() => handleAction(() => markDocumentPaid(doc.id), doc.id)}
+                            disabled={actioningId === doc.id}
+                            title="Marquer payée"
+                            className="p-1.5 rounded-lg text-cockpit-success hover:bg-cockpit-success-container transition-colors disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                          </button>
+                        )}
+                        {doc.pdf_url && (
+                          <a
+                            href={doc.pdf_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Télécharger PDF"
+                            className="p-1.5 rounded-lg text-cockpit-on-surface-variant hover:bg-cockpit-surface-container transition-colors"
+                          >
+                            <Download className="w-4 h-4" />
+                          </a>
+                        )}
+                        {doc.status === 'DRAFT' && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(doc.id)}
+                            disabled={actioningId === doc.id}
+                            title="Supprimer"
+                            className="p-1.5 rounded-lg text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-50"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CockpitCard>
+
+      {showNewModal && vendor && (
+        <NewDocumentModal
+          vendorId={vendor.id}
+          onClose={() => setShowNewModal(false)}
+          onSaved={handleChange}
+        />
+      )}
+    </div>
+  );
+};
+
+export default VendeurFacturationPage;
