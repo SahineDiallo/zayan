@@ -66,7 +66,7 @@ const QUICK_ACTIONS = [
 
 const VendeurOverviewPage = () => {
   const { vendor, refresh: refreshVendor } = useVendor();
-  const [range, setRange] = useState<VendorStatsRange>('30');
+  const [range, setRange] = useState<VendorStatsRange>('7');
   const { stats, isLoading: statsLoading } = useVendorStats(range);
   const { orders: recentOrders, isLoading: ordersLoading } = useVendorOrders({ ordering: '-created_at' });
   // Deliberately separate from stats.pending_orders (which is scoped to the
