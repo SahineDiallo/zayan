@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import {
   Ban, CheckCircle2, Clock, Download, FileText, Landmark, Loader2, Package, Percent, Plus, Search, ShieldCheck, Trash2, User, X, Zap,
 } from 'lucide-react';
-import { useVendor } from '@/src/hooks/useVendor';
+import { useVendor, type Vendor } from '@/src/hooks/useVendor';
 import { useVendorProducts } from '@/src/hooks/useVendorProducts';
 import {
   useInvoiceDocuments, useInvoiceSummary, useInvoiceClients, createInvoiceDocument, createClient,
@@ -305,11 +305,66 @@ function ClientPicker({
   );
 }
 
+/* ---------- Document header preview ---------- */
+// Mirrors the PDF's own header layout (logo/identity left, document title +
+// number + date right) so what the merchant sees while filling the form is
+// the same design that comes out as the final PDF — no surprises later.
+
+const DOCUMENT_TITLES: Record<DocumentType, string> = {
+  INVOICE: 'FACTURE',
+  PROFORMA: 'DEVIS PROFORMA',
+  CREDIT_NOTE: 'AVOIR',
+};
+
+function DocumentHeaderPreview({
+  vendor, documentType, issueDate, dueDate, validityDays,
+}: { vendor: Vendor; documentType: DocumentType; issueDate: string; dueDate: string; validityDays: string }) {
+  const formattedDate = issueDate ? new Date(issueDate + 'T00:00:00').toLocaleDateString('fr-FR') : '—';
+  return (
+    <div className="rounded-xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start gap-3 min-w-0">
+          {vendor.logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={vendor.logo} alt={vendor.name} className="h-12 max-w-[120px] object-contain shrink-0" />
+          ) : (
+            <p className="font-cockpit-display font-bold text-cockpit-on-surface truncate">{vendor.name}</p>
+          )}
+          <div className="text-xs text-cockpit-on-surface-variant min-w-0 pt-1">
+            {vendor.logo && <p className="font-semibold text-cockpit-on-surface truncate">{vendor.name}</p>}
+            {vendor.legal_address && <p className="truncate">{vendor.legal_address}</p>}
+            {vendor.phone && <p>Tél : {vendor.phone}</p>}
+          </div>
+        </div>
+        <div className="text-right shrink-0">
+          <p className="font-cockpit-display text-base font-bold text-cockpit-primary-container">{DOCUMENT_TITLES[documentType]}</p>
+          <p className="text-xs text-cockpit-on-surface-variant mt-0.5">N° généré à l&apos;enregistrement</p>
+          <p className="text-xs text-cockpit-on-surface-variant">Date d&apos;émission : {formattedDate}</p>
+          {documentType === 'PROFORMA' && validityDays && (
+            <p className="text-xs text-cockpit-on-surface-variant">Validité : {validityDays} jours</p>
+          )}
+          {documentType !== 'PROFORMA' && dueDate && (
+            <p className="text-xs text-cockpit-on-surface-variant">
+              Échéance : {new Date(dueDate + 'T00:00:00').toLocaleDateString('fr-FR')}
+            </p>
+          )}
+        </div>
+      </div>
+      {!vendor.logo && (
+        <p className="mt-2 text-[11px] text-cockpit-on-surface-variant/70">
+          Ajoutez un logo dans Paramètres pour qu&apos;il apparaisse ici et sur vos factures.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /* ---------- New document modal ---------- */
 
 function NewDocumentModal({
-  vendorId, defaultTvaRate, onClose, onSaved,
-}: { vendorId: string; defaultTvaRate: string; onClose: () => void; onSaved: () => void }) {
+  vendor, defaultTvaRate, onClose, onSaved,
+}: { vendor: Vendor; defaultTvaRate: string; onClose: () => void; onSaved: () => void }) {
+  const vendorId = vendor.id;
   const [documentType, setDocumentType] = useState<DocumentType>('INVOICE');
   const [clientId, setClientId] = useState<string | null>(null);
   const [clientName, setClientName] = useState('');
@@ -416,7 +471,7 @@ function NewDocumentModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-cockpit-surface-lowest rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+      <div className="relative bg-cockpit-surface-lowest rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between px-6 py-4 border-b border-cockpit-outline-variant/20">
           <h2 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface">Nouvelle facture / proforma</h2>
           <button type="button" onClick={onClose} aria-label="Fermer" className="p-1.5 rounded-full hover:bg-cockpit-surface-container text-cockpit-on-surface-variant">
@@ -444,40 +499,66 @@ function NewDocumentModal({
             ))}
           </div>
 
+          <DocumentHeaderPreview
+            vendor={vendor}
+            documentType={documentType}
+            issueDate={issueDate}
+            dueDate={dueDate}
+            validityDays={validityDays}
+          />
+
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className={`${cockpitLabelClass} mb-0`}>
-                Nom du client / entreprise <RequiredMark />
+                Client <RequiredMark />
               </label>
-              <ClientPicker vendorId={vendorId} onPick={pickClient} />
+              {!clientId && <ClientPicker vendorId={vendorId} onPick={pickClient} />}
             </div>
-            <input
-              type="text" required placeholder="Ex: Hôtel & Spa Terrou-Bi" className={cockpitInputClass}
-              value={clientName}
-              onChange={(e) => { setClientName(e.target.value); setClientId(null); }}
-            />
             {clientId ? (
-              <p className="mt-1 text-xs text-cockpit-primary-container flex items-center gap-1">
-                <User className="w-3 h-3" />
-                Client enregistré sélectionné
-              </p>
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-cockpit-outline-variant/40 bg-cockpit-surface-container px-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-cockpit-on-surface flex items-center gap-1.5 truncate">
+                    <User className="w-3.5 h-3.5 text-cockpit-primary-container shrink-0" />
+                    {clientName}
+                  </p>
+                  {(clientPhone || clientEmail || clientAddress) && (
+                    <p className="text-xs text-cockpit-on-surface-variant truncate">
+                      {[clientPhone, clientEmail, clientAddress].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setClientId(null); setClientName(''); setClientPhone(''); setClientEmail(''); setClientAddress(''); }}
+                  className="text-xs font-semibold text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors shrink-0"
+                >
+                  Changer
+                </button>
+              </div>
             ) : (
-              <FieldHint>Tapez un nom, ou choisissez un client déjà enregistré ci-dessus.</FieldHint>
+              <>
+                <input
+                  type="text" required placeholder="Nom du client / entreprise, ex: Hôtel & Spa Terrou-Bi" className={cockpitInputClass}
+                  value={clientName}
+                  onChange={(e) => { setClientName(e.target.value); setClientId(null); }}
+                />
+                <FieldHint>Tapez un nom, ou choisissez un client déjà enregistré ci-dessus.</FieldHint>
+                <div className="grid grid-cols-2 gap-3 mt-2">
+                  <div>
+                    <label className={cockpitLabelClass}>Téléphone</label>
+                    <input type="tel" placeholder="Optionnel" className={cockpitInputClass} value={clientPhone} onChange={(e) => setClientPhone(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className={cockpitLabelClass}>Email</label>
+                    <input type="email" placeholder="Optionnel" className={cockpitInputClass} value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} />
+                  </div>
+                </div>
+                <div className="mt-2">
+                  <label className={cockpitLabelClass}>Adresse</label>
+                  <input type="text" placeholder="Optionnel" className={cockpitInputClass} value={clientAddress} onChange={(e) => setClientAddress(e.target.value)} />
+                </div>
+              </>
             )}
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={cockpitLabelClass}>Téléphone</label>
-              <input type="tel" placeholder="Optionnel" className={cockpitInputClass} value={clientPhone} onChange={(e) => setClientPhone(e.target.value)} />
-            </div>
-            <div>
-              <label className={cockpitLabelClass}>Email</label>
-              <input type="email" placeholder="Optionnel" className={cockpitInputClass} value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} />
-            </div>
-          </div>
-          <div>
-            <label className={cockpitLabelClass}>Adresse</label>
-            <input type="text" placeholder="Optionnel" className={cockpitInputClass} value={clientAddress} onChange={(e) => setClientAddress(e.target.value)} />
           </div>
           {!clientId && clientName.trim() && (
             <label className="flex items-center gap-2 text-xs text-cockpit-on-surface-variant">
@@ -529,7 +610,7 @@ function NewDocumentModal({
             <div className="space-y-3">
               {items.map((item, i) => (
                 <div key={i} className="border border-cockpit-outline-variant/30 rounded-xl p-2.5 space-y-2">
-                  <div className="grid grid-cols-[1fr_60px_90px_auto] gap-2 items-center">
+                  <div className="grid grid-cols-[1fr_80px_120px_32px] gap-2 items-center">
                     <ProductPicker
                       description={item.description}
                       onPick={(product, variant) => pickProduct(i, product, variant)}
@@ -545,7 +626,7 @@ function NewDocumentModal({
                     />
                     <button
                       type="button" onClick={() => removeItem(i)} disabled={items.length === 1}
-                      aria-label="Retirer" className="p-2 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-30"
+                      aria-label="Retirer" className="p-2 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-30 justify-self-center"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -881,7 +962,7 @@ const VendeurFacturationPage = () => {
 
       {showNewModal && vendor && (
         <NewDocumentModal
-          vendorId={vendor.id}
+          vendor={vendor}
           defaultTvaRate={vendor.default_tva_rate}
           onClose={() => setShowNewModal(false)}
           onSaved={handleChange}
