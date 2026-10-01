@@ -77,7 +77,17 @@ export function useSession(): UseSessionReturn {
       { credential },
     );
     const { needs_onboarding, closed_vendor, ...user } = data;
-    await mutate(user, false);
+    // The backend DOES create a real session here even when closed_vendor is
+    // set (so the reactivation endpoints, which require auth, can be called
+    // right after) — but updating the session cache immediately would flip
+    // isAuthenticated to true before the caller gets to read closedVendor
+    // from this return value, and any effect watching isAuthenticated (e.g.
+    // the login page's own redirect-once-logged-in effect) would navigate
+    // away before the reactivation screen ever renders. Deferring the cache
+    // update until the caller has handled closed_vendor avoids that race.
+    if (!closed_vendor) {
+      await mutate(user, false);
+    }
     return { user, needsOnboarding: needs_onboarding, closedVendor: closed_vendor ?? null };
   };
 

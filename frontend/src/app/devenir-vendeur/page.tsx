@@ -25,8 +25,7 @@ function StandaloneHeader() {
     <header className="border-b border-cockpit-outline-variant/20 bg-cockpit-surface-lowest">
       <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-1.5">
-          <span className="font-cockpit-display text-xl font-bold text-cockpit-on-surface">Zayan</span>
-          <span className="h-2 w-2 rounded-full bg-cockpit-primary-container" />
+          <Image src="/zayan_logo.png" alt="Zayan" width={120} height={32} className="object-contain h-6 w-auto" priority />
         </Link>
         <Link href="/connexion" className="text-sm font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors">
           Déjà un compte ?

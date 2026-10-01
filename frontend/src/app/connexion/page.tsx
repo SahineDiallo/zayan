@@ -143,7 +143,13 @@ const ConnexionPage = () => {
   const router = useRouter();
   const params = useSearchParams();
   const nextPath = params.get('next');
-  const { isLoading, isAuthenticated, loginWithGoogle } = useSession();
+  // The only two things that land here unauthenticated: a returning user
+  // logging back in, and a brand-new merchant sent here from
+  // /devenir-vendeur before they even have an account — those are different
+  // intents and must read differently, even though both end up on the same
+  // Google button.
+  const isSignup = nextPath === '/devenir-vendeur';
+  const { isLoading, isAuthenticated, loginWithGoogle, refresh } = useSession();
   const [error, setError] = useState<string | null>(null);
   const [authenticating, setAuthenticating] = useState(false);
   const [closedVendor, setClosedVendor] = useState<ClosedVendorInfo | null>(null);
@@ -171,8 +177,14 @@ const ConnexionPage = () => {
     }
   };
 
-  const handleReactivated = () => {
-    router.replace(`/vendeur`);
+  const handleReactivated = async () => {
+    // The session cache was never updated after login (see loginWithGoogle's
+    // closed_vendor branch) — the server-side session cookie has been valid
+    // the whole time, but the client's isAuthenticated was deliberately kept
+    // stale until now. Sync it before navigating, or the vendeur layout's
+    // own auth check would bounce straight back to /connexion.
+    await refresh();
+    router.replace('/vendeur');
   };
 
   return (
@@ -217,14 +229,16 @@ const ConnexionPage = () => {
               </Link>
 
               <h2 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface text-center lg:text-left">
-                Connexion
+                {isSignup ? 'Créer votre boutique' : 'Connexion'}
               </h2>
               <p className="mt-2 text-sm text-cockpit-on-surface-variant text-center lg:text-left">
-                Connectez-vous avec votre compte Google pour continuer.
+                {isSignup
+                  ? 'Inscrivez-vous avec votre compte Google pour commencer à vendre sur Zayan.'
+                  : 'Connectez-vous avec votre compte Google pour continuer.'}
               </p>
 
               <div className="mt-10 flex justify-center lg:justify-start">
-                <GoogleSignInButton onCredential={handleCredential} text="signin_with" width={320} />
+                <GoogleSignInButton onCredential={handleCredential} text={isSignup ? 'signup_with' : 'signin_with'} width={320} />
               </div>
 
               {error && (
