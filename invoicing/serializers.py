@@ -1,23 +1,37 @@
 from rest_framework import serializers
 
+from catalog.models import Product, ProductVariant
+
 from .models import InvoiceDocument, InvoiceItem, DocumentStatus
 
 
 class InvoiceItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = InvoiceItem
-        fields = ["id", "description", "quantity", "unit_price", "line_total"]
+        fields = [
+            "id", "product", "variant", "description", "quantity", "unit_price",
+            "discount_type", "discount_value", "line_total",
+        ]
         read_only_fields = ["line_total"]
 
 
 class InvoiceItemWriteSerializer(serializers.ModelSerializer):
     """No `document` field — the parent InvoiceDocumentSerializer assigns it
     after creating the document, same reasoning as OrderItem being nested
-    under Order rather than posted standalone."""
+    under Order rather than posted standalone.
+
+    `product`/`variant` are optional — a line can stay free-text (e.g. a
+    delivery fee with nothing to pick from the catalog) — but when given,
+    ownership is checked in InvoiceDocumentCreateSerializer.validate_items,
+    since that's where the vendor instance is already in scope.
+    """
+
+    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all(), required=False, allow_null=True)
+    variant = serializers.PrimaryKeyRelatedField(queryset=ProductVariant.objects.all(), required=False, allow_null=True)
 
     class Meta:
         model = InvoiceItem
-        fields = ["description", "quantity", "unit_price"]
+        fields = ["product", "variant", "description", "quantity", "unit_price", "discount_type", "discount_value"]
 
 
 class InvoiceDocumentSerializer(serializers.ModelSerializer):
@@ -65,6 +79,17 @@ class InvoiceDocumentCreateSerializer(serializers.ModelSerializer):
     def validate_items(self, value):
         if not value:
             raise serializers.ValidationError("Ajoutez au moins une ligne.")
+        vendor = self.context.get("vendor")
+        if vendor is not None:
+            for item in value:
+                product = item.get("product")
+                variant = item.get("variant")
+                if product and product.vendor_id != vendor.id:
+                    raise serializers.ValidationError("Vous ne pouvez facturer que vos propres produits.")
+                if variant and variant.product.vendor_id != vendor.id:
+                    raise serializers.ValidationError("Vous ne pouvez facturer que vos propres produits.")
+                if variant and product and variant.product_id != product.id:
+                    raise serializers.ValidationError("La variante sélectionnée n'appartient pas à ce produit.")
         return value
 
     def create(self, validated_data):

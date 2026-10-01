@@ -20,11 +20,17 @@ export const DOCUMENT_STATUS_LABELS: Record<DocumentStatus, string> = {
   CONVERTED: 'Convertie',
 };
 
+export type DiscountType = 'NONE' | 'PERCENT' | 'AMOUNT';
+
 export interface InvoiceItem {
   id: string;
+  product: string | null;
+  variant: string | null;
   description: string;
   quantity: string;
   unit_price: string;
+  discount_type: DiscountType;
+  discount_value: string;
   line_total: string;
 }
 
@@ -64,9 +70,13 @@ export interface InvoiceSummary {
 }
 
 export interface InvoiceItemInput {
+  product?: string;
+  variant?: string;
   description: string;
   quantity: string;
   unit_price: string;
+  discount_type?: DiscountType;
+  discount_value?: string;
 }
 
 export interface InvoiceDocumentInput {

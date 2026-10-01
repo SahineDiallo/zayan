@@ -75,6 +75,9 @@ class Vendor(TimeStampedModel):
     ninea = models.CharField(max_length=20, blank=True, help_text="Numéro d'Identification National des Entreprises et Associations")
     rccm = models.CharField(max_length=30, blank=True, help_text="Numéro Registre du Commerce et du Crédit Mobilier")
     legal_address = models.CharField(max_length=255, blank=True, help_text="Adresse légale affichée sur les factures")
+    # Pre-fills the TVA field on every new invoice/proforma — still editable
+    # per document, this just saves re-typing the vendor's usual rate.
+    default_tva_rate = models.DecimalField(max_digits=5, decimal_places=2, default=18)
 
     status = models.CharField(max_length=20, choices=VendorStatus.choices, default=VendorStatus.PENDING)
     approved_at = models.DateTimeField(null=True, blank=True)

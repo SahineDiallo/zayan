@@ -73,7 +73,7 @@ class VendorViewSet(viewsets.ModelViewSet):
     # full PUT would correctly require both.
     _SETTINGS_FIELDS = {
         "name", "description", "phone", "email", "wave_number", "whatsapp_number",
-        "ninea", "rccm", "legal_address",
+        "ninea", "rccm", "legal_address", "default_tva_rate",
         "is_active", "default_delivery_fee", "logo", "banner",
     }
     _STOREFRONT_FIELDS = {

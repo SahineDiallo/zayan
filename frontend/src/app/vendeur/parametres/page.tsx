@@ -36,6 +36,10 @@ const VendeurParametresPage = () => {
   const [waveNumber, setWaveNumber] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [isActive, setIsActive] = useState(true);
+  const [ninea, setNinea] = useState('');
+  const [rccm, setRccm] = useState('');
+  const [legalAddress, setLegalAddress] = useState('');
+  const [defaultTvaRate, setDefaultTvaRate] = useState('18');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -59,6 +63,10 @@ const VendeurParametresPage = () => {
     setWaveNumber(vendor.wave_number);
     setWhatsappNumber(vendor.whatsapp_number);
     setIsActive(vendor.is_active);
+    setNinea(vendor.ninea);
+    setRccm(vendor.rccm);
+    setLegalAddress(vendor.legal_address);
+    setDefaultTvaRate(vendor.default_tva_rate);
   }, [vendor]);
 
   if (!vendor) return null;
@@ -78,6 +86,10 @@ const VendeurParametresPage = () => {
         wave_number: waveNumber,
         whatsapp_number: whatsappNumber,
         is_active: isActive,
+        ninea,
+        rccm,
+        legal_address: legalAddress,
+        default_tva_rate: defaultTvaRate,
       });
       await refresh();
       setSaved(true);
@@ -272,6 +284,32 @@ const VendeurParametresPage = () => {
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="w-4 h-4 accent-cockpit-primary-container" />
           Boutique active (visible par les acheteurs si approuvée)
         </label>
+
+        <h2 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface mt-6 mb-1">Identité légale &amp; facturation</h2>
+        <p className="text-sm text-cockpit-on-surface-variant mb-4">
+          Affichées sur vos factures et devis proforma. Optionnelles, mais recommandées pour des documents conformes.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+          <div>
+            <label htmlFor="settings-ninea" className={cockpitLabelClass}>NINEA <span className="text-cockpit-on-surface-variant font-normal">(optionnel)</span></label>
+            <input id="settings-ninea" type="text" value={ninea} onChange={(e) => setNinea(e.target.value)} className={cockpitInputClass} />
+          </div>
+          <div>
+            <label htmlFor="settings-rccm" className={cockpitLabelClass}>RCCM <span className="text-cockpit-on-surface-variant font-normal">(optionnel)</span></label>
+            <input id="settings-rccm" type="text" value={rccm} onChange={(e) => setRccm(e.target.value)} className={cockpitInputClass} />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+          <div>
+            <label htmlFor="settings-legal-address" className={cockpitLabelClass}>Adresse légale <span className="text-cockpit-on-surface-variant font-normal">(optionnel)</span></label>
+            <input id="settings-legal-address" type="text" value={legalAddress} onChange={(e) => setLegalAddress(e.target.value)} className={cockpitInputClass} />
+          </div>
+          <div>
+            <label htmlFor="settings-tva" className={cockpitLabelClass}>TVA par défaut (%)</label>
+            <input id="settings-tva" type="number" min="0" max="100" step="0.5" value={defaultTvaRate} onChange={(e) => setDefaultTvaRate(e.target.value)} className={cockpitInputClass} />
+            <p className="mt-1 text-xs text-cockpit-on-surface-variant">Pré-remplit le taux de TVA sur chaque nouvelle facture — modifiable au cas par cas.</p>
+          </div>
+        </div>
 
         <button
           type="submit"

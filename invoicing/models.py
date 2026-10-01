@@ -117,11 +117,35 @@ class InvoiceDocument(TimeStampedModel):
         return f"{self.number} — {self.client_name}"
 
 
+class DiscountType(models.TextChoices):
+    NONE = "NONE", "Aucune remise"
+    PERCENT = "PERCENT", "Pourcentage"
+    AMOUNT = "AMOUNT", "Montant fixe"
+
+
 class InvoiceItem(TimeStampedModel):
     document = models.ForeignKey(InvoiceDocument, on_delete=models.CASCADE, related_name="items")
+    # Optional: a line can point at a real catalog product/variant (price and
+    # description pre-filled from it client-side) or stay free-text (e.g. a
+    # "Livraison" or service line with nothing to pick from the catalog).
+    # PROTECT, not CASCADE — same reasoning as catalog.OrderItem: a deleted
+    # product must never silently corrupt a legal document that already
+    # references it.
+    product = models.ForeignKey(
+        "catalog.Product", on_delete=models.PROTECT, null=True, blank=True, related_name="invoice_items"
+    )
+    variant = models.ForeignKey(
+        "catalog.ProductVariant", on_delete=models.PROTECT, null=True, blank=True, related_name="invoice_items"
+    )
     description = models.CharField(max_length=255)
     quantity = models.DecimalField(max_digits=10, decimal_places=2, default=1, validators=[MinValueValidator(0)])
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+
+    discount_type = models.CharField(max_length=10, choices=DiscountType.choices, default=DiscountType.NONE)
+    # Either a percentage (0-100) or a flat FCFA amount, depending on
+    # discount_type — meaningless (and ignored) when discount_type is NONE.
+    discount_value = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
     line_total = models.DecimalField(max_digits=12, decimal_places=2, editable=False)
 
     class Meta:
@@ -130,7 +154,14 @@ class InvoiceItem(TimeStampedModel):
         ordering = ["created_at"]
 
     def save(self, *args, **kwargs):
-        self.line_total = self.quantity * self.unit_price
+        gross = self.quantity * self.unit_price
+        if self.discount_type == DiscountType.PERCENT:
+            discount = gross * min(self.discount_value, 100) / 100
+        elif self.discount_type == DiscountType.AMOUNT:
+            discount = min(self.discount_value, gross)
+        else:
+            discount = 0
+        self.line_total = gross - discount
         super().save(*args, **kwargs)
 
     def __str__(self):

@@ -28,6 +28,19 @@ class InvoiceDocumentViewSet(viewsets.ModelViewSet):
             return InvoiceDocumentCreateSerializer
         return InvoiceDocumentSerializer
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        # Resolved up front (not just in perform_create/update) so
+        # InvoiceDocumentCreateSerializer.validate_items can check that any
+        # product/variant a line references actually belongs to this vendor
+        # — ownership has to be checked before create()/update() run, not
+        # after, or a cross-vendor product reference would already be saved.
+        if self.action == "create":
+            context["vendor"] = self._vendor_from_request(self.request.data)
+        elif self.action in ("update", "partial_update") and self.kwargs.get(self.lookup_url_kwarg or self.lookup_field):
+            context["vendor"] = self.get_object().vendor
+        return context
+
     def get_queryset(self):
         qs = InvoiceDocument.objects.select_related("vendor").prefetch_related("items").filter(
             vendor__staff__user=self.request.user
@@ -47,12 +60,18 @@ class InvoiceDocumentViewSet(viewsets.ModelViewSet):
         return qs
 
     def _vendor_from_request(self, data):
-        vendor_id = data.get("vendor")
-        if not vendor_id:
-            raise ValidationError({"vendor": "Ce champ est requis."})
-        vendor = get_object_or_404(Vendor, pk=vendor_id)
-        require_vendor_access(self.request.user, vendor, VendorPermission.ORDERS)
-        return vendor
+        # Memoized: get_serializer_context (called during is_valid()) and
+        # perform_create (called after) both need this per request — doing
+        # the permission check and DB lookup twice would be harmless but
+        # wasteful.
+        if not hasattr(self, "_resolved_vendor"):
+            vendor_id = data.get("vendor")
+            if not vendor_id:
+                raise ValidationError({"vendor": "Ce champ est requis."})
+            vendor = get_object_or_404(Vendor, pk=vendor_id)
+            require_vendor_access(self.request.user, vendor, VendorPermission.ORDERS)
+            self._resolved_vendor = vendor
+        return self._resolved_vendor
 
     def perform_create(self, serializer):
         vendor = self._vendor_from_request(self.request.data)

@@ -2,7 +2,7 @@
 total computation, proforma-to-invoice conversion, and PDF generation."""
 from rest_framework.test import APITestCase
 
-from catalog.tests.factories import make_user, make_vendor, make_vendor_owner
+from catalog.tests.factories import make_product, make_user, make_vendor, make_vendor_owner
 from vendors.models import VendorStaff, VendorStaffRole
 from invoicing.models import InvoiceDocument, DocumentStatus, DocumentType
 from invoicing.services.pdf import generate_pdf
@@ -176,3 +176,97 @@ class InvoiceDocumentAPITests(APITestCase):
         self.client.force_authenticate(other_owner)
         r2 = self.client.get(f"/api/invoicing/documents/{doc_id}/")
         self.assertEqual(r2.status_code, 404)
+
+    def test_line_can_reference_a_real_product_and_variant(self):
+        product = make_product(self.vendor, name="Huile Barbe", price="6500")
+        variant = product.variants.first()
+        payload = {
+            "vendor": str(self.vendor.id),
+            "document_type": DocumentType.INVOICE,
+            "client_name": "Client Test",
+            "issue_date": "2026-09-24",
+            "tva_rate": "18",
+            "items": [
+                {"product": str(product.id), "variant": str(variant.id), "description": "Huile Barbe", "quantity": "2", "unit_price": "6500"},
+            ],
+        }
+        r = self.client.post("/api/invoicing/documents/", payload, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        doc = InvoiceDocument.objects.get(pk=r.data["id"])
+        item = doc.items.first()
+        self.assertEqual(item.product_id, product.id)
+        self.assertEqual(item.variant_id, variant.id)
+
+    def test_cannot_invoice_another_vendors_product(self):
+        other_vendor = make_vendor()
+        other_product = make_product(other_vendor, name="Produit Concurrent", price="5000")
+        payload = {
+            "vendor": str(self.vendor.id),
+            "document_type": DocumentType.INVOICE,
+            "client_name": "Client Test",
+            "issue_date": "2026-09-24",
+            "tva_rate": "18",
+            "items": [
+                {"product": str(other_product.id), "description": "Produit Concurrent", "quantity": "1", "unit_price": "5000"},
+            ],
+        }
+        r = self.client.post("/api/invoicing/documents/", payload, format="json")
+        self.assertEqual(r.status_code, 400)
+
+    def test_percent_discount_reduces_line_total(self):
+        payload = {
+            "vendor": str(self.vendor.id),
+            "document_type": DocumentType.INVOICE,
+            "client_name": "Client Test",
+            "issue_date": "2026-09-24",
+            "tva_rate": "0",
+            "items": [
+                {"description": "Article", "quantity": "2", "unit_price": "10000", "discount_type": "PERCENT", "discount_value": "10"},
+            ],
+        }
+        r = self.client.post("/api/invoicing/documents/", payload, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        doc = InvoiceDocument.objects.get(pk=r.data["id"])
+        item = doc.items.first()
+        # 2*10000 = 20000 gross, -10% = 18000
+        self.assertEqual(item.line_total, 18000)
+        self.assertEqual(doc.subtotal_ht, 18000)
+
+    def test_fixed_amount_discount_reduces_line_total(self):
+        payload = {
+            "vendor": str(self.vendor.id),
+            "document_type": DocumentType.INVOICE,
+            "client_name": "Client Test",
+            "issue_date": "2026-09-24",
+            "tva_rate": "0",
+            "items": [
+                {"description": "Article", "quantity": "1", "unit_price": "10000", "discount_type": "AMOUNT", "discount_value": "1500"},
+            ],
+        }
+        r = self.client.post("/api/invoicing/documents/", payload, format="json")
+        doc = InvoiceDocument.objects.get(pk=r.data["id"])
+        item = doc.items.first()
+        self.assertEqual(item.line_total, 8500)
+
+    def test_discount_cannot_make_line_total_negative(self):
+        payload = {
+            "vendor": str(self.vendor.id),
+            "document_type": DocumentType.INVOICE,
+            "client_name": "Client Test",
+            "issue_date": "2026-09-24",
+            "tva_rate": "0",
+            "items": [
+                {"description": "Article", "quantity": "1", "unit_price": "1000", "discount_type": "AMOUNT", "discount_value": "9999"},
+            ],
+        }
+        r = self.client.post("/api/invoicing/documents/", payload, format="json")
+        doc = InvoiceDocument.objects.get(pk=r.data["id"])
+        item = doc.items.first()
+        self.assertEqual(item.line_total, 0)
+
+    def test_default_tva_rate_prefills_from_vendor_settings(self):
+        self.vendor.default_tva_rate = 10
+        self.vendor.save(update_fields=["default_tva_rate"])
+        r = self.client.get(f"/api/vendors/{self.vendor.slug}/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(str(r.data["default_tva_rate"]), "10.00")

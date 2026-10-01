@@ -161,7 +161,7 @@ class VendorSelfSerializer(serializers.ModelSerializer):
         fields = [
             "id", "name", "slug", "logo", "banner", "description",
             "phone", "email", "wave_number", "whatsapp_number",
-            "ninea", "rccm", "legal_address",
+            "ninea", "rccm", "legal_address", "default_tva_rate",
             "default_delivery_fee", "is_active", "delivery_zones",
             "status", "rejection_reason", "commission_rate", "closed_at",
             "plan", "subscription_status", "plan_billing_period", "trial_ends_at", "trial_days_left",

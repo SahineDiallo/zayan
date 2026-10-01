@@ -90,6 +90,10 @@ export interface Vendor {
   email: string;
   wave_number: string;
   whatsapp_number: string;
+  ninea: string;
+  rccm: string;
+  legal_address: string;
+  default_tva_rate: string;
   default_delivery_fee: string;
   is_active: boolean;
   delivery_zones: VendorDeliveryZone[];

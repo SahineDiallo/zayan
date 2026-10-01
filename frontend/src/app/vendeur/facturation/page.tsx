@@ -1,15 +1,16 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
-  Ban, CheckCircle2, Clock, Download, FileText, Landmark, Loader2, Plus, ShieldCheck, Trash2, X, Zap,
+  Ban, CheckCircle2, Clock, Download, FileText, Landmark, Loader2, Package, Percent, Plus, Search, ShieldCheck, Trash2, X, Zap,
 } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
+import { useVendorProducts } from '@/src/hooks/useVendorProducts';
 import {
   useInvoiceDocuments, useInvoiceSummary, createInvoiceDocument, markDocumentSent, markDocumentPaid,
   convertProformaToInvoice, deleteInvoiceDocument,
   DOCUMENT_TYPE_LABELS, DOCUMENT_STATUS_LABELS,
-  type DocumentType, type InvoiceDocument, type InvoiceItemInput,
+  type DocumentType, type DiscountType, type InvoiceDocument, type InvoiceItemInput,
 } from '@/src/hooks/useInvoicing';
 import { extractErrorMessage } from '@/src/lib/errors';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
@@ -18,6 +19,7 @@ import { CockpitCard, CockpitStat } from '@/src/components/cockpit/Card';
 import { CockpitButton } from '@/src/components/cockpit/Button';
 import { cockpitInputClass, cockpitLabelClass, cockpitSelectClass } from '@/src/components/cockpit/Input';
 import Select from '@/src/components/ui/select';
+import type { Product, ProductVariant } from '@/src/lib/api';
 
 const fmtFCFA = (n: string | number) => `${Math.round(Number(n)).toLocaleString('fr-FR')} FCFA`;
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -38,11 +40,83 @@ const TYPE_STYLE: Record<DocumentType, string> = {
   CREDIT_NOTE: 'bg-cockpit-error-container text-cockpit-error',
 };
 
+const variantLabelOf = (v: ProductVariant) => [v.size, v.color].filter(Boolean).join(' - ');
+
+/* ---------- Product picker (per line) ---------- */
+
+function ProductPicker({ onPick }: { onPick: (product: Product, variant: ProductVariant) => void }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const { products, isLoading } = useVendorProducts({ search, isActive: true });
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  return (
+    <div className="relative" ref={wrapperRef}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="h-10 px-3 rounded-lg border border-dashed border-cockpit-outline-variant/60 text-cockpit-on-surface-variant hover:border-cockpit-primary-container hover:text-cockpit-primary-container transition-colors flex items-center gap-1.5 text-sm whitespace-nowrap"
+      >
+        <Package className="w-4 h-4" />
+        Choisir un produit
+      </button>
+      {open && (
+        <div className="absolute z-20 top-full left-0 mt-1 w-80 max-h-80 overflow-y-auto bg-cockpit-surface-lowest border border-cockpit-outline-variant/40 rounded-xl shadow-lg p-2">
+          <div className="relative mb-2">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-cockpit-on-surface-variant" />
+            <input
+              type="text"
+              autoFocus
+              placeholder="Rechercher un produit..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className={`${cockpitInputClass} h-9 pl-8 text-sm`}
+            />
+          </div>
+          {isLoading ? (
+            <p className="text-xs text-cockpit-on-surface-variant text-center py-4">Recherche...</p>
+          ) : products.length === 0 ? (
+            <p className="text-xs text-cockpit-on-surface-variant text-center py-4">Aucun produit trouvé.</p>
+          ) : (
+            <div className="space-y-0.5">
+              {products.map((product) =>
+                (product.variants ?? []).map((variant) => (
+                  <button
+                    key={variant.pkId}
+                    type="button"
+                    onClick={() => { onPick(product, variant); setOpen(false); setSearch(''); }}
+                    className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg hover:bg-cockpit-surface-container transition-colors text-left"
+                  >
+                    <span className="text-sm text-cockpit-on-surface truncate">
+                      {product.name}
+                      {variantLabelOf(variant) && <span className="text-cockpit-on-surface-variant"> ({variantLabelOf(variant)})</span>}
+                    </span>
+                    <span className="text-xs font-semibold text-cockpit-on-surface-variant shrink-0">
+                      {Math.round(variant.promo_price ?? variant.price).toLocaleString('fr-FR')} F
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {open && <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+const DISCOUNT_TYPE_LABELS: Record<DiscountType, string> = {
+  NONE: 'Aucune remise',
+  PERCENT: '%',
+  AMOUNT: 'FCFA',
+};
+
 /* ---------- New document modal ---------- */
 
 function NewDocumentModal({
-  vendorId, onClose, onSaved,
-}: { vendorId: string; onClose: () => void; onSaved: () => void }) {
+  vendorId, defaultTvaRate, onClose, onSaved,
+}: { vendorId: string; defaultTvaRate: string; onClose: () => void; onSaved: () => void }) {
   const [documentType, setDocumentType] = useState<DocumentType>('INVOICE');
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
@@ -51,26 +125,51 @@ function NewDocumentModal({
   const [issueDate, setIssueDate] = useState(todayISO());
   const [dueDate, setDueDate] = useState('');
   const [validityDays, setValidityDays] = useState('15');
-  const [tvaRate, setTvaRate] = useState('18');
+  const [tvaRate, setTvaRate] = useState(defaultTvaRate);
   const [notes, setNotes] = useState('');
-  const [items, setItems] = useState<InvoiceItemInput[]>([{ description: '', quantity: '1', unit_price: '' }]);
+  const [items, setItems] = useState<InvoiceItemInput[]>([
+    { description: '', quantity: '1', unit_price: '', discount_type: 'NONE', discount_value: '' },
+  ]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const updateItem = (index: number, patch: Partial<InvoiceItemInput>) => {
     setItems((prev) => prev.map((it, i) => (i === index ? { ...it, ...patch } : it)));
   };
-  const addItem = () => setItems((prev) => [...prev, { description: '', quantity: '1', unit_price: '' }]);
+  const addItem = () => setItems((prev) => [...prev, { description: '', quantity: '1', unit_price: '', discount_type: 'NONE', discount_value: '' }]);
   const removeItem = (index: number) => setItems((prev) => prev.filter((_, i) => i !== index));
+  const pickProduct = (index: number, product: Product, variant: ProductVariant) => {
+    const label = variantLabelOf(variant);
+    updateItem(index, {
+      product: product.pkId,
+      variant: variant.pkId,
+      description: label ? `${product.name} (${label})` : product.name,
+      unit_price: String(variant.promo_price ?? variant.price),
+    });
+  };
 
-  const subtotal = items.reduce((sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.unit_price) || 0), 0);
+  const lineTotal = (it: InvoiceItemInput) => {
+    const gross = (Number(it.quantity) || 0) * (Number(it.unit_price) || 0);
+    const discountValue = Number(it.discount_value) || 0;
+    if (it.discount_type === 'PERCENT') return gross - (gross * Math.min(discountValue, 100) / 100);
+    if (it.discount_type === 'AMOUNT') return Math.max(0, gross - Math.min(discountValue, gross));
+    return gross;
+  };
+
+  const subtotal = items.reduce((sum, it) => sum + lineTotal(it), 0);
   const tvaAmount = subtotal * (Number(tvaRate) || 0) / 100;
   const total = subtotal + tvaAmount;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const validItems = items.filter((it) => it.description.trim() && Number(it.unit_price) > 0);
+    const validItems = items
+      .filter((it) => it.description.trim() && Number(it.unit_price) > 0)
+      .map((it) => ({
+        ...it,
+        discount_type: it.discount_type ?? 'NONE',
+        discount_value: it.discount_type && it.discount_type !== 'NONE' ? (it.discount_value || '0') : '0',
+      }));
     if (validItems.length === 0) {
       setError('Ajoutez au moins une ligne avec une désignation et un prix.');
       return;
@@ -175,27 +274,55 @@ function NewDocumentModal({
                 + Ajouter une ligne
               </button>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-3">
               {items.map((item, i) => (
-                <div key={i} className="grid grid-cols-[1fr_60px_90px_auto] gap-2 items-center">
-                  <input
-                    type="text" placeholder="Désignation" className={cockpitInputClass}
-                    value={item.description} onChange={(e) => updateItem(i, { description: e.target.value })}
-                  />
-                  <input
-                    type="number" min="0" step="1" placeholder="Qté" className={cockpitInputClass}
-                    value={item.quantity} onChange={(e) => updateItem(i, { quantity: e.target.value })}
-                  />
-                  <input
-                    type="number" min="0" step="1" placeholder="P.U." className={cockpitInputClass}
-                    value={item.unit_price} onChange={(e) => updateItem(i, { unit_price: e.target.value })}
-                  />
-                  <button
-                    type="button" onClick={() => removeItem(i)} disabled={items.length === 1}
-                    aria-label="Retirer" className="p-2 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-30"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                <div key={i} className="border border-cockpit-outline-variant/30 rounded-xl p-2.5 space-y-2">
+                  <div className="grid grid-cols-[auto_1fr_60px_90px_auto] gap-2 items-center">
+                    <ProductPicker onPick={(product, variant) => pickProduct(i, product, variant)} />
+                    <input
+                      type="text" required placeholder="Désignation" className={cockpitInputClass}
+                      value={item.description} onChange={(e) => updateItem(i, { description: e.target.value, product: undefined, variant: undefined })}
+                    />
+                    <input
+                      type="number" min="0" step="1" placeholder="Qté" className={cockpitInputClass}
+                      value={item.quantity} onChange={(e) => updateItem(i, { quantity: e.target.value })}
+                    />
+                    <input
+                      type="number" min="0" step="1" placeholder="P.U." className={cockpitInputClass}
+                      value={item.unit_price} onChange={(e) => updateItem(i, { unit_price: e.target.value })}
+                    />
+                    <button
+                      type="button" onClick={() => removeItem(i)} disabled={items.length === 1}
+                      aria-label="Retirer" className="p-2 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors disabled:opacity-30"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2 pl-1">
+                    <Percent className="w-3.5 h-3.5 text-cockpit-on-surface-variant shrink-0" />
+                    <Select
+                      value={item.discount_type ?? 'NONE'}
+                      onChange={(e) => updateItem(i, { discount_type: e.target.value as DiscountType, discount_value: e.target.value === 'NONE' ? '' : item.discount_value })}
+                      className={`${cockpitSelectClass} h-8 text-xs`}
+                      wrapperClassName="w-40"
+                    >
+                      {(Object.keys(DISCOUNT_TYPE_LABELS) as DiscountType[]).map((dt) => (
+                        <option key={dt} value={dt}>{DISCOUNT_TYPE_LABELS[dt]}</option>
+                      ))}
+                    </Select>
+                    {item.discount_type && item.discount_type !== 'NONE' && (
+                      <input
+                        type="number" min="0" step="1"
+                        placeholder={item.discount_type === 'PERCENT' ? '%' : 'FCFA'}
+                        className={`${cockpitInputClass} h-8 w-24 text-xs`}
+                        value={item.discount_value ?? ''}
+                        onChange={(e) => updateItem(i, { discount_value: e.target.value })}
+                      />
+                    )}
+                    <span className="ml-auto text-xs font-semibold text-cockpit-on-surface-variant">
+                      {fmtFCFA(lineTotal(item))}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>
@@ -503,6 +630,7 @@ const VendeurFacturationPage = () => {
       {showNewModal && vendor && (
         <NewDocumentModal
           vendorId={vendor.id}
+          defaultTvaRate={vendor.default_tva_rate}
           onClose={() => setShowNewModal(false)}
           onSaved={handleChange}
         />
