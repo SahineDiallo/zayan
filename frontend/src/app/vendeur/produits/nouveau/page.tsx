@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { Barcode } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useUnits } from '@/src/hooks/useProductAttributes';
 import { apiClient } from '@/src/lib/apiClient';
@@ -10,6 +11,7 @@ import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass, cockpitSelectClass } from '@/src/components/cockpit/Input';
 import CategoryPicker from '@/src/components/vendeur/CategoryPicker';
 import DescriptionEditor from '@/src/components/vendeur/DescriptionEditor';
+import BarcodeScannerModal from '@/src/components/vendeur/BarcodeScannerModal';
 import Select from '@/src/components/ui/select';
 import type { Product } from '@/src/lib/api';
 
@@ -24,6 +26,8 @@ const NouveauProduitPage = () => {
   const [unitPkId, setUnitPkId] = useState('');
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('0');
+  const [barcode, setBarcode] = useState('');
+  const [scanningBarcode, setScanningBarcode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -49,6 +53,7 @@ const NouveauProduitPage = () => {
         product_pkId: product.pkId,
         price,
         stock,
+        barcode: barcode || undefined,
       });
       router.push(`/vendeur/produits/${product.slug}/modifier`);
     } catch (err) {
@@ -73,6 +78,33 @@ const NouveauProduitPage = () => {
             {error}
           </p>
         )}
+
+        <div>
+          <label className={cockpitLabelClass} htmlFor="product-barcode">
+            Code-barres
+          </label>
+          <div className="relative max-w-xs">
+            <input
+              id="product-barcode"
+              type="text"
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              placeholder="Scanner ou laisser vide (généré automatiquement)"
+              className={`${cockpitInputClass} pr-9`}
+            />
+            <button
+              type="button"
+              onClick={() => setScanningBarcode(true)}
+              aria-label="Scanner le code-barres"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-cockpit-on-surface-variant hover:text-cockpit-primary-container transition-colors"
+            >
+              <Barcode className="w-4 h-4" />
+            </button>
+          </div>
+          <p className="mt-1 text-xs text-cockpit-on-surface-variant">
+            Scannez le produit maintenant — vous pourrez remplir le reste ensuite. Laissé vide, un code est généré automatiquement.
+          </p>
+        </div>
 
         <div>
           <label className={cockpitLabelClass} htmlFor="product-name">
@@ -150,6 +182,13 @@ const NouveauProduitPage = () => {
           {loading ? 'Création...' : 'Créer le produit'}
         </button>
       </form>
+
+      {scanningBarcode && (
+        <BarcodeScannerModal
+          onDetected={(code) => { setBarcode(code); setScanningBarcode(false); }}
+          onClose={() => setScanningBarcode(false)}
+        />
+      )}
     </div>
   );
 };

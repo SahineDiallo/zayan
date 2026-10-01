@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { Loader2 } from 'lucide-react';
+import { Barcode, Loader2 } from 'lucide-react';
 import { apiClient, ApiError } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass, cockpitSelectClass } from '@/src/components/cockpit/Input';
@@ -13,6 +13,7 @@ import DescriptionEditor from '@/src/components/vendeur/DescriptionEditor';
 import ImageGallery from '@/src/components/vendeur/ImageGallery';
 import VideoGallery from '@/src/components/vendeur/VideoGallery';
 import VariantAttributeBuilder from '@/src/components/vendeur/VariantAttributeBuilder';
+import BarcodeScannerModal from '@/src/components/vendeur/BarcodeScannerModal';
 import LocationPicker from '@/src/components/vendeur/LocationPicker';
 import Select from '@/src/components/ui/select';
 import { Skeleton, SkeletonFormField } from '@/src/components/ui/skeleton';
@@ -64,6 +65,7 @@ const ModifierProduitPage = () => {
   const [saved, setSaved] = useState(false);
   const [statusSaving, setStatusSaving] = useState(false);
   const [priceStockSaving, setPriceStockSaving] = useState(false);
+  const [scanningBarcode, setScanningBarcode] = useState(false);
 
   const fetchProduct = async () => {
     try {
@@ -324,6 +326,32 @@ const ModifierProduitPage = () => {
         ) : defaultVariant ? (
           <div className="flex flex-wrap items-end gap-3">
             <div>
+              <label className={cockpitLabelClass} htmlFor="variant-barcode">
+                Code-barres
+              </label>
+              <div className="relative w-40">
+                <input
+                  id="variant-barcode"
+                  type="text"
+                  defaultValue={defaultVariant.barcode ?? ''}
+                  onBlur={(e) =>
+                    e.target.value !== (defaultVariant.barcode ?? '') &&
+                    patchVariant(defaultVariant.pkId, { barcode: e.target.value })
+                  }
+                  className={`${cockpitInputClass} pr-8`}
+                  placeholder="Scanner ou saisir"
+                />
+                <button
+                  type="button"
+                  onClick={() => setScanningBarcode(true)}
+                  aria-label="Scanner le code-barres"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-cockpit-on-surface-variant hover:text-cockpit-primary-container transition-colors"
+                >
+                  <Barcode className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div>
               <label className={cockpitLabelClass} htmlFor="variant-price">
                 Prix normal (FCFA)
               </label>
@@ -394,6 +422,16 @@ const ModifierProduitPage = () => {
           <p className="text-sm text-cockpit-on-surface-variant">Aucune variante par défaut trouvée.</p>
         )}
       </div>
+
+      {scanningBarcode && defaultVariant && (
+        <BarcodeScannerModal
+          onDetected={(code) => {
+            setScanningBarcode(false);
+            patchVariant(defaultVariant.pkId, { barcode: code });
+          }}
+          onClose={() => setScanningBarcode(false)}
+        />
+      )}
     </div>
   );
 };

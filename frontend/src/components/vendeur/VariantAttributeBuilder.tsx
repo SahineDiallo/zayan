@@ -2,13 +2,14 @@
 
 import { useRef, useState } from 'react';
 import Image from 'next/image';
-import { Loader2, Plus, Trash2, Upload } from 'lucide-react';
+import { Barcode, Loader2, Plus, Trash2, Upload } from 'lucide-react';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass, cockpitSelectClass } from '@/src/components/cockpit/Input';
 import { useProductAttributes } from '@/src/hooks/useProductAttributes';
 import Select from '@/src/components/ui/select';
 import LocationPicker from '@/src/components/vendeur/LocationPicker';
+import BarcodeScannerModal from '@/src/components/vendeur/BarcodeScannerModal';
 import { hasRealImage } from '@/src/lib/utils';
 import type { ProductVariant } from '@/src/lib/api';
 
@@ -33,6 +34,7 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
   const [generating, setGenerating] = useState(false);
   const [savingVariantId, setSavingVariantId] = useState<string | null>(null);
   const [uploadingVariantId, setUploadingVariantId] = useState<string | null>(null);
+  const [scanningVariantId, setScanningVariantId] = useState<string | null>(null);
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const addExistingAttribute = (attributePkId: string) => {
@@ -130,7 +132,7 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
     }
   };
 
-  const updateVariantField = async (variantId: string, field: 'price' | 'stock', value: string) => {
+  const updateVariantField = async (variantId: string, field: 'price' | 'stock' | 'barcode', value: string) => {
     setSavingVariantId(variantId);
     setError(null);
     try {
@@ -141,6 +143,11 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
     } finally {
       setSavingVariantId(null);
     }
+  };
+
+  const handleScanned = (variantId: string, code: string) => {
+    setScanningVariantId(null);
+    updateVariantField(variantId, 'barcode', code);
   };
 
   const updateVariantLocation = async (variantId: string, locationPkId: string | null) => {
@@ -316,6 +323,23 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
                 </p>
                 <p className="text-xs text-cockpit-on-surface-variant">{variant.sku}</p>
               </div>
+              <div className="relative w-36">
+                <input
+                  type="text"
+                  defaultValue={variant.barcode ?? ''}
+                  onBlur={(e) => e.target.value !== (variant.barcode ?? '') && updateVariantField(variant.pkId, 'barcode', e.target.value)}
+                  className={`${cockpitInputClass} pr-8`}
+                  placeholder="Code-barres"
+                />
+                <button
+                  type="button"
+                  onClick={() => setScanningVariantId(variant.pkId)}
+                  aria-label="Scanner le code-barres"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-cockpit-on-surface-variant hover:text-cockpit-primary-container transition-colors"
+                >
+                  <Barcode className="w-4 h-4" />
+                </button>
+              </div>
               <input
                 type="number"
                 min="0"
@@ -347,6 +371,13 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
             </div>
           ))}
         </div>
+      )}
+
+      {scanningVariantId && (
+        <BarcodeScannerModal
+          onDetected={(code) => handleScanned(scanningVariantId, code)}
+          onClose={() => setScanningVariantId(null)}
+        />
       )}
     </div>
   );

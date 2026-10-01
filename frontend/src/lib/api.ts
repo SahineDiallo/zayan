@@ -100,6 +100,7 @@ export interface Location {
 export interface ProductVariant {
   pkId: string;
   sku: string;
+  barcode: string | null;
   price: number;
   promo_price: number | null;
   stock: number;

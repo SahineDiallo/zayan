@@ -872,6 +872,10 @@ class ProductViewSet(viewsets.ModelViewSet):
                 | Q(description__icontains=search_param)
                 | Q(sku__icontains=search_param)
                 | Q(variants__sku__icontains=search_param)
+                # Exact (not icontains) — a scanned barcode is a precise
+                # value, not a fuzzy fragment, and an EAN-13 substring match
+                # would risk matching unrelated codes.
+                | Q(variants__barcode__iexact=search_param)
             ).distinct()
 
         ordering_param = request.query_params.get('ordering')
@@ -884,6 +888,22 @@ class ProductViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(page if page is not None else products, many=True)
         if page is not None:
             return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
+    def lookup_barcode(self, request):
+        """Exact match for a scanned barcode (POS / product list) — unlike
+        mine()'s fuzzy ?search=, this returns a single unambiguous product
+        or 404, since a barcode scan should jump straight to one item."""
+        code = (request.query_params.get('barcode') or '').strip()
+        if not code:
+            raise ValidationError({"barcode": "Ce champ est requis."})
+        product = Product.objects.filter(
+            vendor__staff__user=request.user, variants__barcode__iexact=code
+        ).select_related('category', 'fournisseur', 'vendor', 'unit').prefetch_related('variants', 'images').first()
+        if not product:
+            return Response({"detail": "Aucun produit ne correspond à ce code-barres."}, status=404)
+        serializer = self.get_serializer(product)
         return Response(serializer.data)
 
     @action(detail=False, methods=["get"], permission_classes=[AllowAny])

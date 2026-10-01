@@ -1,0 +1,96 @@
+"""ProductVariant.barcode — auto-generated EAN-13 when left blank, real
+uniqueness enforcement, and the POS/product-form "scan to find" lookup
+(ProductViewSet.lookup_barcode)."""
+from rest_framework.test import APITestCase
+
+from catalog.models import ProductVariant
+from .factories import make_product, make_vendor, make_vendor_owner
+
+
+def _ean13_is_valid(code):
+    if len(code) != 13 or not code.isdigit():
+        return False
+    total = sum(int(d) * (1 if i % 2 == 0 else 3) for i, d in enumerate(code[:12]))
+    check = (10 - (total % 10)) % 10
+    return check == int(code[12])
+
+
+class BarcodeAutoGenerationTests(APITestCase):
+    def test_blank_barcode_is_auto_generated_as_valid_ean13(self):
+        vendor = make_vendor()
+        product = make_product(vendor)
+        variant = product.variants.first()
+        self.assertIsNotNone(variant.barcode)
+        self.assertTrue(_ean13_is_valid(variant.barcode), variant.barcode)
+
+    def test_explicit_barcode_is_kept(self):
+        vendor = make_vendor()
+        product = make_product(vendor)
+        variant = ProductVariant.objects.create(product=product, price="5000", stock=5, barcode="1234567890123")
+        self.assertEqual(variant.barcode, "1234567890123")
+
+    def test_generated_barcodes_are_unique_across_variants(self):
+        vendor = make_vendor()
+        product = make_product(vendor)
+        codes = set()
+        for _ in range(20):
+            v = ProductVariant.objects.create(product=product, price="1000", stock=1)
+            codes.add(v.barcode)
+        self.assertEqual(len(codes), 20)
+
+
+class LookupBarcodeAPITests(APITestCase):
+    def setUp(self):
+        self.vendor = make_vendor()
+        self.owner = make_vendor_owner(self.vendor)
+        self.client.force_authenticate(self.owner)
+        self.product = make_product(self.vendor, price="5000")
+        self.variant = self.product.variants.first()
+        self.variant.barcode = "2001234500009"
+        self.variant.save(update_fields=["barcode"])
+
+    def test_finds_product_by_exact_barcode(self):
+        r = self.client.get('/api/products/lookup_barcode/?barcode=2001234500009')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.data['slug'], self.product.slug)
+
+    def test_404_for_unknown_barcode(self):
+        r = self.client.get('/api/products/lookup_barcode/?barcode=9999999999999')
+        self.assertEqual(r.status_code, 404, r.content)
+
+    def test_requires_barcode_param(self):
+        r = self.client.get('/api/products/lookup_barcode/')
+        self.assertEqual(r.status_code, 400, r.content)
+
+    def test_cannot_find_other_vendors_product(self):
+        other_owner = make_vendor_owner(make_vendor())
+        self.client.force_authenticate(other_owner)
+        r = self.client.get('/api/products/lookup_barcode/?barcode=2001234500009')
+        self.assertEqual(r.status_code, 404, r.content)
+
+    def test_requires_authentication(self):
+        self.client.force_authenticate(None)
+        r = self.client.get('/api/products/lookup_barcode/?barcode=2001234500009')
+        self.assertIn(r.status_code, (401, 403))
+
+
+class VariantBarcodeSerializerTests(APITestCase):
+    def setUp(self):
+        self.vendor = make_vendor()
+        self.owner = make_vendor_owner(self.vendor)
+        self.client.force_authenticate(self.owner)
+        self.product = make_product(self.vendor, price="5000")
+        self.variant = self.product.variants.first()
+
+    def test_cannot_set_duplicate_barcode(self):
+        other = ProductVariant.objects.create(product=self.product, price="2000", stock=1, barcode="2009999999990")
+        r = self.client.patch(f'/api/variants/{self.variant.id}/', {"barcode": "2009999999990"}, format="json")
+        self.assertEqual(r.status_code, 400, r.content)
+
+    def test_clearing_barcode_sets_it_to_null_not_empty_string(self):
+        self.variant.barcode = "2001111111115"
+        self.variant.save(update_fields=["barcode"])
+        r = self.client.patch(f'/api/variants/{self.variant.id}/', {"barcode": ""}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.variant.refresh_from_db()
+        self.assertIsNone(self.variant.barcode)

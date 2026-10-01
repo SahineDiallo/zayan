@@ -364,6 +364,13 @@ class Location(TimeStampedModel):
         return ids
 
 
+def _ean13_check_digit(digits12):
+    """Standard EAN-13 checksum: odd positions (1-indexed from the left) ×1,
+    even positions ×3, sum mod 10, then 10-that (0 if already 0)."""
+    total = sum(int(d) * (1 if i % 2 == 0 else 3) for i, d in enumerate(digits12))
+    return (10 - (total % 10)) % 10
+
+
 class ProductVariant(TimeStampedModel):
     product = models.ForeignKey(
         Product,
@@ -371,6 +378,14 @@ class ProductVariant(TimeStampedModel):
         related_name="variants"
     )
     sku = models.CharField(max_length=100, unique=True, blank=True, null=True)
+    # A real scannable EAN-13 — distinct from sku (the vendor's own internal
+    # reference, free-text). Auto-generated on creation if the vendor doesn't
+    # scan/type one, so every variant ends up with a barcode a phone/scanner
+    # can read. Prefix 200-299 is reserved by the GS1 standard for in-store/
+    # internal use (never allocated to a real manufacturer), which is exactly
+    # this case — a marketplace generating its own codes, not reselling
+    # branded goods with existing barcodes.
+    barcode = models.CharField(max_length=13, unique=True, blank=True, null=True)
     price = models.DecimalField(max_digits=10, decimal_places=2)
     promo_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     stock = models.PositiveIntegerField(default=0)
@@ -409,12 +424,46 @@ class ProductVariant(TimeStampedModel):
                 base += f"-{slugify(value)[:6].upper()}"
         return base
 
+    def generate_barcode(self):
+        """A fresh, unused EAN-13 under the 200-299 internal-use prefix —
+        random (not derived from the id) so a retry after a collision just
+        means trying again, same pattern as the SKU disambiguation loop
+        below."""
+        import random
+        while True:
+            digits12 = "20" + "".join(str(random.randint(0, 9)) for _ in range(10))
+            candidate = digits12 + str(_ean13_check_digit(digits12))
+            if not ProductVariant.objects.exclude(pk=self.pk).filter(barcode=candidate).exists():
+                return candidate
+
     def save(self, *args, **kwargs):
-        creating = self.pk is None
+        # self.pk is never None here even for a brand-new row: the `id` field
+        # has `default=uuid.uuid4`, so Django populates the pk at instance
+        # construction time, before the first save. `_state.adding` is the
+        # actual insert-vs-update signal Django itself uses and stays True
+        # until the first successful save regardless of PK type.
+        creating = self._state.adding
         super().save(*args, **kwargs)
+        update_fields = []
         if creating and not self.sku:
-            self.sku = self.generate_sku()
-            super().save(update_fields=["sku"])
+            # generate_sku()'s base ("US-{product id prefix}") has no
+            # disambiguation of its own for a variant with no size/color/
+            # attributes (e.g. a plain SIMPLE product) — a second such
+            # variant on the same product would otherwise collide on the
+            # unique constraint. Same retry idiom as generate_barcode().
+            base = self.generate_sku()
+            sku = base
+            counter = 2
+            while ProductVariant.objects.exclude(pk=self.pk).filter(sku=sku).exists():
+                sku = f"{base}-{counter}"
+                counter += 1
+            self.sku = sku
+            update_fields.append("sku")
+        if creating and not self.barcode:
+            self.barcode = self.generate_barcode()
+            update_fields.append("barcode")
+        if update_fields:
+            super().save(update_fields=update_fields)
 
 
 def _regenerate_variant_sku_from_attributes(sender, instance, action, **kwargs):

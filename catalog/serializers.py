@@ -265,7 +265,7 @@ class ProductVariantSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProductVariant
         fields = [
-            'pkId', 'sku', 'price', 'promo_price', 'stock', 'size', 'color', 'location', 'location_pkId',
+            'pkId', 'sku', 'barcode', 'price', 'promo_price', 'stock', 'size', 'color', 'location', 'location_pkId',
             'attribute_values', 'attribute_value_ids', 'image', 'image_upload', 'is_active', 'product_pkId',
         ]
 
@@ -274,6 +274,21 @@ class ProductVariantSerializer(serializers.ModelSerializer):
         if obj.image and request:
             return request.build_absolute_uri(obj.image.url)
         return None
+
+    def validate_barcode(self, value):
+        # An empty string (vendor cleared the field) must become None, not ""
+        # — the column is unique=True and Postgres treats "" as a real,
+        # colliding value, unlike NULL. A cleared field should fall back to
+        # auto-generation on the next save, same as never having set one.
+        value = (value or '').strip()
+        if not value:
+            return None
+        qs = ProductVariant.objects.filter(barcode=value)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Ce code-barres est déjà utilisé par un autre produit.")
+        return value
 
     def _set_attribute_values(self, instance, value_ids):
         values = ProductAttributeValue.objects.filter(id__in=value_ids)

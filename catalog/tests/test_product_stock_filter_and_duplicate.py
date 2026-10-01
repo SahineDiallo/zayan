@@ -132,11 +132,15 @@ class ProductDuplicateTests(APITestCase):
         self.assertEqual(r.data["name"], "Original (copie)")
         self.assertNotEqual(r.data["slug"], product.slug)
 
-    def test_duplicate_starts_inactive_with_zero_stock_and_no_sku(self):
+    def test_duplicate_starts_inactive_with_zero_stock_and_gets_its_own_sku(self):
         """The clone is a draft the vendor must review — it must never go
         live automatically with the original's stock count (that stock is
-        physically still with the original product, not duplicated)."""
+        physically still with the original product, not duplicated). Its
+        variant's sku/barcode are freshly auto-generated (not copied, and
+        not left blank), same as any other newly created variant — a cloned
+        listing still needs its own distinct scannable identity."""
         product = make_product(self.vendor, name="Original", stock=20)
+        original_sku = product.variants.first().sku
 
         r = self.client.post(f"/api/products/{product.slug}/duplicate/")
         self.assertEqual(r.status_code, 201, r.content)
@@ -144,7 +148,8 @@ class ProductDuplicateTests(APITestCase):
         self.assertEqual(r.data["sku"], "")
         self.assertEqual(len(r.data["variants"]), 1)
         self.assertEqual(r.data["variants"][0]["stock"], 0)
-        self.assertIsNone(r.data["variants"][0]["sku"])
+        self.assertIsNotNone(r.data["variants"][0]["sku"])
+        self.assertNotEqual(r.data["variants"][0]["sku"], original_sku)
 
     def test_duplicate_copies_price_and_category(self):
         product = make_product(self.vendor, name="Original", price="7500")

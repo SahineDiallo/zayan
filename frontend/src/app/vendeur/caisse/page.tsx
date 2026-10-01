@@ -4,17 +4,18 @@ import { useCallback, useMemo, useState } from 'react';
 import Image from 'next/image';
 import debounce from 'lodash/debounce';
 import {
-  ArrowLeft, Pause, Minus, Plus, Receipt, RotateCcw, Search, ShoppingBag, Trash2, X,
+  ArrowLeft, Barcode, Pause, Minus, Plus, Receipt, RotateCcw, Search, ShoppingBag, Trash2, X,
 } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorProducts, useVendorProductCategories } from '@/src/hooks/useVendorProducts';
 import { useVendorSalesSummary } from '@/src/hooks/useVendorOrders';
-import { apiClient } from '@/src/lib/apiClient';
+import { apiClient, ApiError } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { hasRealImage } from '@/src/lib/utils';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
+import BarcodeScannerModal from '@/src/components/vendeur/BarcodeScannerModal';
 import type { Product, ProductVariant, VendorOrder, PosPaymentMethod } from '@/src/lib/api';
 
 interface TicketLine {
@@ -128,6 +129,8 @@ const CaissePage = () => {
   const [lastOrder, setLastOrder] = useState<VendorOrder | null>(null);
   const [sendingReceipt, setSendingReceipt] = useState(false);
   const [receiptSentMsg, setReceiptSentMsg] = useState<string | null>(null);
+  const [scanningBarcode, setScanningBarcode] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
 
   const debouncedSetSearch = useMemo(() => debounce((v: string) => setSearch(v), 300), []);
   const handleSearchChange = useCallback(
@@ -180,6 +183,27 @@ const CaissePage = () => {
       return;
     }
     setVariantPickerProduct(product);
+  };
+
+  const handleBarcodeScanned = async (code: string) => {
+    setScanningBarcode(false);
+    setScanError(null);
+    try {
+      const product = await apiClient.get<Product>(`/products/lookup_barcode/?barcode=${encodeURIComponent(code)}`);
+      const variants = product.variants ?? [];
+      const matched = variants.find((v) => v.barcode?.toLowerCase() === code.toLowerCase());
+      if (matched) {
+        addVariant(product, matched);
+      } else {
+        handleTapProduct(product);
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        setScanError(`Aucun produit avec le code-barres ${code}.`);
+      } else {
+        setScanError(extractErrorMessage(err, 'Impossible de rechercher ce code-barres.'));
+      }
+    }
   };
 
   const updateQuantity = (key: string, delta: number) => {
@@ -682,16 +706,27 @@ const CaissePage = () => {
 
       <div className="grid md:grid-cols-[1fr_360px] gap-6 pb-20 md:pb-0">
         <div className="min-w-0">
-          <div className="relative mb-3">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cockpit-on-surface-variant" />
-            <input
-              type="text"
-              value={searchInput}
-              onChange={handleSearchChange}
-              placeholder="Rechercher un produit..."
-              className={`${cockpitInputClass} pl-9`}
-            />
+          <div className="flex items-center gap-2 mb-3">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cockpit-on-surface-variant" />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={handleSearchChange}
+                placeholder="Rechercher un produit..."
+                className={`${cockpitInputClass} pl-9`}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => { setScanError(null); setScanningBarcode(true); }}
+              aria-label="Scanner un code-barres"
+              className="shrink-0 h-10 w-10 flex items-center justify-center rounded-xl border border-cockpit-outline-variant/40 text-cockpit-on-surface-variant hover:border-cockpit-primary-container hover:text-cockpit-primary-container transition-colors"
+            >
+              <Barcode className="w-5 h-5" />
+            </button>
           </div>
+          {scanError && <p className="-mt-2 mb-3 text-xs text-cockpit-error">{scanError}</p>}
 
           {categories.length > 0 && (
             <div className="flex items-center gap-2 overflow-x-auto pb-1 mb-4 -mx-0.5 px-0.5">
@@ -1013,6 +1048,13 @@ const CaissePage = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {scanningBarcode && (
+        <BarcodeScannerModal
+          onDetected={handleBarcodeScanned}
+          onClose={() => setScanningBarcode(false)}
+        />
       )}
     </div>
   );
