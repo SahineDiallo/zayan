@@ -89,6 +89,11 @@ const NouveauProduitPage = () => {
               type="text"
               value={barcode}
               onChange={(e) => setBarcode(e.target.value)}
+              // A hardware scanner sends Enter after typing the code — inside
+              // this <form> that would submit immediately with name/price
+              // still empty. Swallow it here; the real submit stays on the
+              // button at the bottom.
+              onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
               placeholder="Scanner ou laisser vide (généré automatiquement)"
               className={`${cockpitInputClass} pr-9`}
             />

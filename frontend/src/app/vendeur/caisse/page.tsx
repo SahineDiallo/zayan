@@ -307,6 +307,17 @@ const CaissePage = () => {
       )
       .join('');
 
+    const logoHtml = vendor.logo
+      ? `<img src="${escapeHtml(vendor.logo)}" alt="" style="display:block;width:56px;height:56px;border-radius:50%;object-fit:cover;margin:0 auto 8px;" />`
+      : '';
+    const shopDetailLines = [vendor.legal_address, vendor.phone ? `Tél : ${vendor.phone}` : '']
+      .filter(Boolean)
+      .map((line) => `<p class="shop-detail">${escapeHtml(line as string)}</p>`)
+      .join('');
+    const customerHtml = lastOrder.customer_name || lastOrder.customer_phone
+      ? `<p class="order-number">Client : ${escapeHtml([lastOrder.customer_name, lastOrder.customer_phone].filter(Boolean).join(' · '))}</p>`
+      : '';
+
     const html = `<!doctype html>
 <html>
 <head>
@@ -316,16 +327,20 @@ const CaissePage = () => {
   @page { margin: 4mm; }
   body { font-family: -apple-system, Helvetica, Arial, sans-serif; width: 76mm; margin: 0; padding: 4mm; color: #171717; }
   h1 { font-size: 14px; text-align: center; margin: 0 0 2px; }
-  .meta { text-align: center; font-size: 10px; color: #666; margin: 0 0 12px; }
+  .shop-detail { text-align: center; font-size: 10px; color: #666; margin: 0; }
+  .meta { text-align: center; font-size: 10px; color: #666; margin: 10px 0 12px; border-top: 1px dashed #ccc; padding-top: 8px; }
   .order-number { font-size: 11px; color: #666; margin: 0 0 8px; }
   .total { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid #171717; font-weight: 700; font-size: 13px; margin-top: 8px; }
   .thanks { text-align: center; font-size: 10px; color: #666; margin-top: 16px; }
 </style>
 </head>
 <body>
+  ${logoHtml}
   <h1>${escapeHtml(vendor.name)}</h1>
+  ${shopDetailLines}
   <p class="meta">${new Date(lastOrder.created_at).toLocaleString('fr-FR')}</p>
   <p class="order-number">Commande ${escapeHtml(lastOrder.order_number)}</p>
+  ${customerHtml}
   ${itemsHtml}
   <div class="total"><span>Total</span><span>${formatFCFA(Number(lastOrder.vendor_total))}</span></div>
   <p class="thanks">Merci de votre achat !</p>

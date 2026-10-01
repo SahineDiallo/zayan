@@ -338,6 +338,7 @@ const ModifierProduitPage = () => {
                     e.target.value !== (defaultVariant.barcode ?? '') &&
                     patchVariant(defaultVariant.pkId, { barcode: e.target.value })
                   }
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
                   className={`${cockpitInputClass} pr-8`}
                   placeholder="Scanner ou saisir"
                 />

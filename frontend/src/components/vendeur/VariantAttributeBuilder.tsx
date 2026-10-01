@@ -328,6 +328,11 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
                   type="text"
                   defaultValue={variant.barcode ?? ''}
                   onBlur={(e) => e.target.value !== (variant.barcode ?? '') && updateVariantField(variant.pkId, 'barcode', e.target.value)}
+                  // A USB/laser barcode scanner types the code then sends
+                  // Enter, like a keyboard — Enter alone doesn't blur the
+                  // field, so without this the scanned value would just sit
+                  // there unsaved until the vendor clicked away themselves.
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
                   className={`${cockpitInputClass} pr-8`}
                   placeholder="Code-barres"
                 />
