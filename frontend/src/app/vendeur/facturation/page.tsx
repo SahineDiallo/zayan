@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Ban, CheckCircle2, Clock, Download, FileText, Landmark, Loader2, Package, Percent, Plus, Search, ShieldCheck, Trash2, User, X, Zap,
 } from 'lucide-react';
@@ -43,23 +43,41 @@ const TYPE_STYLE: Record<DocumentType, string> = {
 const variantLabelOf = (v: ProductVariant) => [v.size, v.color].filter(Boolean).join(' - ');
 
 /* ---------- Product picker (per line) ---------- */
+//
+// One field, not two: typing directly edits the line's description (for
+// free-text lines like "Livraison" that aren't in the catalog), and the
+// product icon inside the field opens a search dropdown that replaces the
+// text with a real product/variant once picked. Replaces the old design
+// of a separate "Choisir un produit" button sitting next to its own
+// description input — redundant once a product can be searched inline.
 
-function ProductPicker({ onPick }: { onPick: (product: Product, variant: ProductVariant) => void }) {
+function ProductPicker({
+  description, onPick, onDescriptionChange,
+}: {
+  description: string;
+  onPick: (product: Product, variant: ProductVariant) => void;
+  onDescriptionChange: (value: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const { products, isLoading } = useVendorProducts({ search, isActive: true });
-  const wrapperRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="relative" ref={wrapperRef}>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="h-10 px-3 rounded-lg border border-dashed border-cockpit-outline-variant/60 text-cockpit-on-surface-variant hover:border-cockpit-primary-container hover:text-cockpit-primary-container transition-colors flex items-center gap-1.5 text-sm whitespace-nowrap"
-      >
-        <Package className="w-4 h-4" />
-        Choisir un produit
-      </button>
+    <div className="relative">
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-label="Choisir un produit du catalogue"
+          className="absolute left-2 top-1/2 -translate-y-1/2 text-cockpit-on-surface-variant hover:text-cockpit-primary-container transition-colors"
+        >
+          <Package className="w-4 h-4" />
+        </button>
+        <input
+          type="text" required placeholder="Désignation ou produit" className={`${cockpitInputClass} pl-8`}
+          value={description} onChange={(e) => onDescriptionChange(e.target.value)}
+        />
+      </div>
       {open && (
         <div className="absolute z-20 top-full left-0 mt-1 w-80 max-h-80 overflow-y-auto bg-cockpit-surface-lowest border border-cockpit-outline-variant/40 rounded-xl shadow-lg p-2">
           <div className="relative mb-2">
@@ -380,11 +398,11 @@ function NewDocumentModal({
             <div className="space-y-3">
               {items.map((item, i) => (
                 <div key={i} className="border border-cockpit-outline-variant/30 rounded-xl p-2.5 space-y-2">
-                  <div className="grid grid-cols-[auto_1fr_60px_90px_auto] gap-2 items-center">
-                    <ProductPicker onPick={(product, variant) => pickProduct(i, product, variant)} />
-                    <input
-                      type="text" required placeholder="Désignation" className={cockpitInputClass}
-                      value={item.description} onChange={(e) => updateItem(i, { description: e.target.value, product: undefined, variant: undefined })}
+                  <div className="grid grid-cols-[1fr_60px_90px_auto] gap-2 items-center">
+                    <ProductPicker
+                      description={item.description}
+                      onPick={(product, variant) => pickProduct(i, product, variant)}
+                      onDescriptionChange={(value) => updateItem(i, { description: value, product: undefined, variant: undefined })}
                     />
                     <input
                       type="number" min="0" step="1" placeholder="Qté" className={cockpitInputClass}

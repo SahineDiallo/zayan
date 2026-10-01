@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, Boxes, ChevronDown, CreditCard, FileText, Grid2x2, Layers, LayoutDashboard, LogOut, MapPin, Package, Receipt, Search, Settings, ShoppingBag, Store, Truck, Users, Wallet, Banknote, Contact, X } from 'lucide-react';
+import { Bell, Boxes, ChevronDown, CreditCard, FileText, Grid2x2, Layers, LayoutDashboard, LogOut, Mail, MapPin, Package, Phone, Receipt, Search, Settings, ShoppingBag, Store, Truck, Users, Wallet, Banknote, Contact, X } from 'lucide-react';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorOrders } from '@/src/hooks/useVendorOrders';
@@ -95,7 +95,7 @@ function playNotificationBeep() {
 }
 
 const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
-  const { isLoading: sessionLoading, isAuthenticated, logout } = useSession();
+  const { user, isLoading: sessionLoading, isAuthenticated, logout } = useSession();
   const { vendor, isLoading: vendorLoading } = useVendor();
   const { orders, isLoading: ordersLoading } = useVendorOrders();
   const pathname = usePathname();
@@ -104,6 +104,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
   const [newOrderCount, setNewOrderCount] = useState(0);
   const seenOrderNumbers = useRef<Set<string> | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   // Which sidebar groups are expanded. Starts empty (nothing expanded) so
   // there's no first-paint flash of every group open before localStorage/the
@@ -180,6 +181,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     setMobileMenuOpen(false);
+    setProfileMenuOpen(false);
   }, [pathname]);
 
   const handleLogout = async () => {
@@ -407,14 +409,76 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
                 <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-cockpit-error" />
               )}
             </button>
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-cockpit-primary flex items-center justify-center text-cockpit-on-primary text-xs font-bold shrink-0">
-                {vendor.name.slice(0, 2).toUpperCase()}
-              </div>
-              <div className="hidden lg:block leading-tight">
-                <p className="text-xs font-semibold text-cockpit-on-surface font-cockpit-body">{vendor.name}</p>
-                <p className="text-[11px] text-cockpit-on-surface-variant font-cockpit-body">Admin Boutique</p>
-              </div>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                aria-label="Mon profil"
+                aria-expanded={profileMenuOpen}
+                className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-cockpit-surface-container transition-colors"
+              >
+                <div className="w-8 h-8 rounded-full bg-cockpit-primary flex items-center justify-center text-cockpit-on-primary text-xs font-bold shrink-0">
+                  {(user?.first_name?.[0] ?? vendor.name[0] ?? '?').toUpperCase()}
+                </div>
+                <div className="hidden lg:block leading-tight text-left">
+                  <p className="text-xs font-semibold text-cockpit-on-surface font-cockpit-body">
+                    {user?.first_name || user?.last_name ? `${user.first_name} ${user.last_name}`.trim() : vendor.name}
+                  </p>
+                  <p className="text-[11px] text-cockpit-on-surface-variant font-cockpit-body">
+                    {user?.role === 'VENDOR' ? 'Admin Boutique' : (user?.role ?? 'Admin Boutique')}
+                  </p>
+                </div>
+              </button>
+
+              {profileMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setProfileMenuOpen(false)} />
+                  <div className="absolute right-0 top-full mt-2 w-72 bg-cockpit-surface-lowest border border-cockpit-outline-variant/30 rounded-xl shadow-lg z-50 overflow-hidden">
+                    <div className="p-4 border-b border-cockpit-outline-variant/20">
+                      <p className="font-cockpit-display text-sm font-bold text-cockpit-on-surface">
+                        {user?.first_name || user?.last_name ? `${user.first_name} ${user.last_name}`.trim() : vendor.name}
+                      </p>
+                      <p className="text-xs text-cockpit-on-surface-variant mt-0.5">{vendor.name}</p>
+                    </div>
+                    <div className="p-4 space-y-2.5">
+                      {user?.email && (
+                        <div className="flex items-start gap-2 text-xs text-cockpit-on-surface">
+                          <Mail className="w-3.5 h-3.5 text-cockpit-on-surface-variant shrink-0 mt-0.5" />
+                          <span className="break-all">{user.email}</span>
+                        </div>
+                      )}
+                      {user?.phone && (
+                        <div className="flex items-start gap-2 text-xs text-cockpit-on-surface">
+                          <Phone className="w-3.5 h-3.5 text-cockpit-on-surface-variant shrink-0 mt-0.5" />
+                          <span>{user.phone}</span>
+                        </div>
+                      )}
+                      <div className="flex items-start gap-2 text-xs text-cockpit-on-surface">
+                        <Users className="w-3.5 h-3.5 text-cockpit-on-surface-variant shrink-0 mt-0.5" />
+                        <span>{user?.role === 'VENDOR' ? 'Vendeur' : (user?.role ?? '—')}</span>
+                      </div>
+                    </div>
+                    <div className="border-t border-cockpit-outline-variant/20 p-1.5">
+                      <Link
+                        href="/vendeur/parametres"
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium font-cockpit-body text-cockpit-on-surface-variant hover:bg-cockpit-surface-container hover:text-cockpit-on-surface transition-colors"
+                      >
+                        <Settings className="w-4 h-4" />
+                        Paramètres
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium font-cockpit-body text-cockpit-on-surface-variant hover:bg-cockpit-surface-container hover:text-cockpit-on-surface transition-colors"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        Déconnexion
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </header>
