@@ -11,6 +11,7 @@ from .views import (
     OrderItemViewSet,
     ProductImageViewSet,
     ProductVideoViewSet,
+    MarketingImageViewSet,
     UnitViewSet,
     ProductAttributeViewSet,
     ProductAttributeValueViewSet,
@@ -44,6 +45,7 @@ router.register(r'orders', OrderViewSet, basename='order')
 router.register(r'order-items', OrderItemViewSet, basename='order-item')
 router.register(r'product-images', ProductImageViewSet, basename='product-image')
 router.register(r'product-videos', ProductVideoViewSet, basename='product-video')
+router.register(r'marketing-images', MarketingImageViewSet, basename='marketing-image')
 router.register(r'units', UnitViewSet, basename='unit')
 router.register(r'product-attributes', ProductAttributeViewSet, basename='product-attribute')
 router.register(r'product-attribute-values', ProductAttributeValueViewSet, basename='product-attribute-value')

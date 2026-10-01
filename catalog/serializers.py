@@ -4,7 +4,7 @@ from .models import (
     Category, Product, ProductVariant, Location,
     Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderChannel, OrderItem,
     Unit, ProductAttribute, ProductAttributeValue, ProductImage, ProductVideo,
-    Expense,
+    Expense, MarketingImage,
 )
 from vendors.serializers import VendorPublicSerializer
 
@@ -177,6 +177,24 @@ class ProductVideoSerializer(serializers.ModelSerializer):
             except Product.DoesNotExist:
                 raise serializers.ValidationError({"product_pkId": "Product not found."})
         return ProductVideo.objects.create(product=product, **validated_data)
+
+
+class MarketingImageSerializer(serializers.ModelSerializer):
+    # `image` carries the uploaded file on write, same as any ModelSerializer
+    # ImageField; `image_url` is the absolute URL the frontend actually
+    # needs back, since a WhatsApp send requires a publicly reachable link,
+    # not the bare /media/... path a plain ImageField would serialize.
+    image_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MarketingImage
+        fields = ['id', 'image', 'image_url', 'created_at']
+        read_only_fields = ['id', 'created_at']
+        extra_kwargs = {'image': {'write_only': True}}
+
+    def get_image_url(self, obj):
+        request = self.context.get('request')
+        return request.build_absolute_uri(obj.image.url) if request else obj.image.url
 
 
 class LocationSerializer(serializers.ModelSerializer):

@@ -1,6 +1,7 @@
 from decimal import Decimal
 from itertools import product as cartesian_product
 
+from django.conf import settings
 from rest_framework import viewsets
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.decorators import api_view
@@ -13,7 +14,7 @@ from .models import (
     Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem, OrderStatus,
     OrderChannel, PaymentMethod, PaymentStatus,
     Unit, ProductAttribute, ProductAttributeValue, ProductImage, ProductVideo,
-    Expense, ExpenseCategory,
+    Expense, ExpenseCategory, MarketingImage,
 )
 from .serializers import (
     CategorySerializer,
@@ -36,6 +37,7 @@ from .serializers import (
     ProductSuggestionSerializer,
     LocationSerializer,
     ExpenseSerializer,
+    MarketingImageSerializer,
 )
 from .permissions import (
     IsProductVendorStaffOrReadOnly,
@@ -1339,6 +1341,40 @@ class ProductVideoViewSet(viewsets.ModelViewSet):
         instance.delete()
 
 
+class MarketingImageViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    """Upload-only gallery for images attached to a one-off WhatsApp
+    marketing send (see OrderViewSet.send_marketing_message) — separate from
+    ProductImage since these aren't part of a product's permanent gallery."""
+    serializer_class = MarketingImageSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return MarketingImage.objects.filter(
+            vendor_id__in=permitted_vendor_ids(self.request.user, VendorPermission.ORDERS)
+        )
+
+    def _vendor(self):
+        vendor_id = self.request.data.get("vendor") or self.request.query_params.get("vendor")
+        vendor = get_object_or_404(Vendor, pk=vendor_id) if vendor_id else None
+        if not vendor:
+            raise ValidationError({"vendor": "Ce champ est requis."})
+        require_vendor_access(
+            self.request.user, vendor, VendorPermission.ORDERS,
+            message="Vous n'êtes pas autorisé à envoyer des messages marketing pour cette boutique.",
+        )
+        return vendor
+
+    def perform_create(self, serializer):
+        serializer.save(vendor=self._vendor())
+
+    def perform_destroy(self, instance):
+        require_vendor_access(
+            self.request.user, instance.vendor, VendorPermission.ORDERS,
+            message="Vous n'êtes pas autorisé à supprimer cette image.",
+        )
+        instance.delete()
+
+
 class UnitViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Unit.objects.all()
     serializer_class = UnitSerializer
@@ -1869,6 +1905,66 @@ class OrderViewSet(viewsets.ModelViewSet):
         if page is not None:
             return self.get_paginated_response(page)
         return Response(results)
+
+    @action(detail=False, methods=['post'], permission_classes=[IsAuthenticated])
+    def send_marketing_message(self, request):
+        """Sends a WhatsApp marketing message (text + a product link +
+        optional images) to a vendor's chosen clients — the only write path
+        clients() has no equivalent for, since that endpoint is read-only."""
+        vendor_ids = set(permitted_vendor_ids(request.user, VendorPermission.ORDERS))
+
+        phones = request.data.get('customer_phones') or []
+        if not isinstance(phones, list) or not phones:
+            raise ValidationError({"customer_phones": "Sélectionnez au moins un client."})
+
+        message = (request.data.get('message') or '').strip()
+        if not message:
+            raise ValidationError({"message": "Le message ne peut pas être vide."})
+
+        product = None
+        product_id = request.data.get('product')
+        if product_id:
+            product = get_object_or_404(Product, pk=product_id)
+            if product.vendor_id not in vendor_ids:
+                raise PermissionDenied("Ce produit n'appartient pas à l'une de vos boutiques.")
+
+        # Every targeted phone must actually be one of this vendor's own
+        # customers (from a committed order) — the same Q used by clients()
+        # — so this can't be used to spam arbitrary numbers.
+        valid_phones = set(
+            OrderItem.objects.filter(product__vendor_id__in=vendor_ids)
+            .filter(
+                Q(order__payment_status=PaymentStatus.PAID)
+                | Q(order__payment_method=PaymentMethod.CASH)
+                | Q(order__channel=OrderChannel.POS)
+            )
+            .values_list('order__customer_phone', flat=True)
+        )
+        targets = [p for p in phones if p in valid_phones]
+        if not targets:
+            raise ValidationError({"customer_phones": "Aucun des numéros fournis ne correspond à vos clients."})
+
+        image_urls = []
+        image_ids = request.data.get('image_ids') or []
+        if image_ids:
+            owned_images = MarketingImage.objects.filter(id__in=image_ids, vendor_id__in=vendor_ids)
+            image_urls += [request.build_absolute_uri(img.image.url) for img in owned_images]
+        if product and product.image:
+            image_urls.append(request.build_absolute_uri(product.image.url))
+
+        text = message
+        if product:
+            product_url = f"{settings.FRONTEND_URL.rstrip('/')}/produits/{product.slug}"
+            text = f"{message}\n\n🛍️ {product.name}\n{product_url}"
+
+        sent, failed = [], []
+        for phone in targets:
+            ok = whatsapp_service.send_text(phone, text)
+            for url in image_urls:
+                whatsapp_service.send_image(phone, url)
+            (sent if ok else failed).append(phone)
+
+        return Response({"sent": sent, "failed": failed})
 
     @staticmethod
     def _period_metrics(items):

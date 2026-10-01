@@ -1381,3 +1381,20 @@ class Expense(TimeStampedModel):
 
     def __str__(self):
         return f"{self.vendor.name} · {self.label} · {self.amount:,.0f} FCFA"
+
+
+class MarketingImage(TimeStampedModel):
+    """An image uploaded specifically to attach to a WhatsApp marketing
+    message (a promo banner, a flyer...) — kept separate from ProductImage
+    since it isn't part of the product's permanent gallery, just a one-off
+    asset for a campaign send."""
+    vendor = models.ForeignKey("vendors.Vendor", on_delete=models.CASCADE, related_name="marketing_images")
+    image = models.ImageField(upload_to="marketing/")
+
+    class Meta:
+        verbose_name = "Image marketing"
+        verbose_name_plural = "Images marketing"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.vendor.name} — image marketing {self.id}"
