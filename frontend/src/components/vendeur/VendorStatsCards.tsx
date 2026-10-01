@@ -51,7 +51,7 @@ interface StatCardProps {
 }
 
 const StatCard = ({ icon: Icon, label, value, changePct, goodWhenUp, isLoading, compact }: StatCardProps) => (
-  <div className={`border border-cockpit-outline-variant/40 rounded-xl flex items-center gap-3 ${compact ? 'p-4' : 'p-5'}`}>
+  <div className={`border border-cockpit-outline-variant/40 bg-cockpit-surface-lowest rounded-xl flex items-center gap-3 ${compact ? 'p-4' : 'p-5'}`}>
     <Icon className={`${compact ? 'w-6 h-6' : 'w-7 h-7'} text-cockpit-primary-container shrink-0`} strokeWidth={1.5} />
     <div className="min-w-0 w-full">
       {isLoading ? (

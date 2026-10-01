@@ -4,8 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
-  AlertTriangle, CheckCircle2, Check, ChevronRight, Clock, CreditCard, Link as LinkIcon,
-  PackagePlus, QrCode, Share2, Sparkles, Store, Truck, Wallet, XCircle,
+  AlertTriangle, CheckCircle2, Check, ChevronRight, Clock, CreditCard,
+  Share2, Sparkles, Store, Truck, XCircle,
 } from 'lucide-react';
 import { useVendor, type VendorStatus } from '@/src/hooks/useVendor';
 import { useVendorStats } from '@/src/hooks/useVendorStats';
@@ -57,13 +57,6 @@ const PAYMENT_METHOD_LABEL: Record<string, string> = {
 
 const fmtFCFA = (n: number | string) => `${Math.round(Number(n)).toLocaleString('fr-FR')} F`;
 
-const QUICK_ACTIONS = [
-  { href: '/vendeur/caisse', label: 'Vente Caisse', icon: Wallet, primary: true, permission: 'pos' as const },
-  { href: '/vendeur/produits/nouveau', label: 'Nouveau Produit', icon: PackagePlus, permission: 'products' as const },
-  { href: '/vendeur/parametres', label: 'Lien Wave/OM', icon: LinkIcon, permission: 'settings' as const },
-  { href: '/vendeur/boutique', label: 'QR / Partage', icon: QrCode, permission: 'storefront' as const },
-];
-
 const VendeurOverviewPage = () => {
   const { vendor, refresh: refreshVendor } = useVendor();
   const [range, setRange] = useState<VendorStatsRange>('7');
@@ -92,11 +85,6 @@ const VendeurOverviewPage = () => {
   const pendingCount = pendingOrdersCount;
   const worstStockRow = lowStockRows[0] ?? null;
   const lowStockCount = inventorySummary?.low_stock_count ?? 0;
-
-  const visibleActions = QUICK_ACTIONS.filter((a) => {
-    if (a.permission === 'pos') return vendor.plan_features.pos;
-    return vendor.my_permissions?.[a.permission] ?? false;
-  });
 
   const toggleShopOpen = async () => {
     setTogglingShop(true);
@@ -314,36 +302,6 @@ const VendeurOverviewPage = () => {
       <VendorStatsCards stats={stats} isLoading={statsLoading} />
 
       <VendorSecondaryStatsCards stats={stats} isLoading={statsLoading} />
-
-      {/* Quick actions */}
-      {visibleActions.length > 0 && (
-        <div className="rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-4 md:p-5">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-cockpit-body text-base font-bold text-cockpit-on-surface">Actions Rapides</h2>
-            <span className="font-cockpit-body text-[11px] font-bold uppercase tracking-wide text-cockpit-primary-container">Marchand express</span>
-          </div>
-          <div className="grid grid-cols-4 gap-2">
-            {visibleActions.map((action) => (
-              <Link
-                key={action.href}
-                href={action.href}
-                className="flex flex-col items-center gap-1.5 p-1 active:scale-95 transition-transform text-center group"
-              >
-                <div
-                  className={`w-12 h-12 rounded-full flex items-center justify-center shadow-sm transition-colors ${
-                    action.primary
-                      ? 'bg-cockpit-primary-container text-white group-hover:bg-cockpit-primary'
-                      : 'bg-cockpit-surface-container text-cockpit-on-surface group-hover:bg-cockpit-surface-high'
-                  }`}
-                >
-                  <action.icon className="w-5 h-5" />
-                </div>
-                <span className="font-cockpit-body text-[11px] font-bold text-cockpit-on-surface leading-tight">{action.label}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
 
       <VendorStatsCharts stats={stats} range={range} onRangeChange={setRange} isLoading={statsLoading} />
 
