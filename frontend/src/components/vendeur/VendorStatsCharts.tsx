@@ -67,7 +67,7 @@ const ComboChart = ({
   lineFormatter,
 }: ComboChartProps) => (
   <ResponsiveContainer width="100%" height="100%">
-    <ComposedChart data={data} margin={{ top: 4, right: 4, left: 4, bottom: 0 }} barCategoryGap="20%" barGap={0}>
+    <ComposedChart data={data} margin={{ top: 4, right: 4, left: 4, bottom: 0 }} barCategoryGap="10%" barGap={0}>
       <XAxis
         dataKey="label"
         tick={{ fill: '#666666', fontSize: 11 }}
