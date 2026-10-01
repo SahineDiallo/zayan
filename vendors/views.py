@@ -157,6 +157,84 @@ class VendorViewSet(viewsets.ModelViewSet):
         vendor.save(update_fields=["status", "is_active", "closed_at", "updated_at"])
         return Response(VendorSelfSerializer(vendor, context={"request": request}).data)
 
+    @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
+    def request_reactivation(self, request, slug=None):
+        """Step 1 of restoring a self-closed shop: the returning owner types
+        the WhatsApp number on file, and if it matches, a 6-digit code is
+        sent to that same number — proving they still control it, not just
+        the Google account, before anything is reopened."""
+        from catalog.services.whatsapp import SendmakoService, normalize_senegal_phone
+        from .models import VendorReactivationCode
+
+        vendor = self.get_object()
+        require_vendor_owner(
+            request.user, vendor,
+            message="Seul(e) le/la propriétaire peut réactiver cette boutique.",
+        )
+        if vendor.status != VendorStatus.CLOSED:
+            raise ValidationError("Cette boutique n'est pas fermée.")
+        if not vendor.whatsapp_number:
+            raise ValidationError(
+                "Aucun numéro WhatsApp n'est enregistré pour cette boutique. Contactez le support Zayan."
+            )
+
+        submitted = normalize_senegal_phone(request.data.get("whatsapp_number"))
+        on_file = normalize_senegal_phone(vendor.whatsapp_number)
+        if not submitted or submitted != on_file:
+            raise ValidationError({"whatsapp_number": "Ce numéro ne correspond pas à celui enregistré pour cette boutique."})
+
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        VendorReactivationCode.objects.update_or_create(
+            vendor=vendor,
+            defaults={"code": code, "expires_at": timezone.now() + timezone.timedelta(minutes=10), "attempts": 0},
+        )
+        sent = SendmakoService().send_text(
+            vendor.whatsapp_number,
+            f"Votre code de réactivation Zayan : {code}\nValable 10 minutes.",
+        )
+        if not sent:
+            raise ValidationError("Impossible d'envoyer le code WhatsApp pour le moment. Réessayez dans un instant.")
+        return Response({"detail": "Code envoyé."})
+
+    @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
+    def confirm_reactivation(self, request, slug=None):
+        """Step 2: checks the code the owner just received and, if correct,
+        restores the shop to exactly the state close() took it out of."""
+        from .models import VendorReactivationCode
+
+        vendor = self.get_object()
+        require_vendor_owner(
+            request.user, vendor,
+            message="Seul(e) le/la propriétaire peut réactiver cette boutique.",
+        )
+        if vendor.status != VendorStatus.CLOSED:
+            raise ValidationError("Cette boutique n'est pas fermée.")
+
+        try:
+            record = vendor.reactivation_code
+        except VendorReactivationCode.DoesNotExist:
+            raise ValidationError("Demandez d'abord un code de réactivation.")
+
+        if timezone.now() > record.expires_at:
+            record.delete()
+            raise ValidationError("Ce code a expiré. Demandez-en un nouveau.")
+        if record.attempts >= 5:
+            record.delete()
+            raise ValidationError("Trop de tentatives. Demandez un nouveau code.")
+
+        submitted_code = (request.data.get("code") or "").strip()
+        if submitted_code != record.code:
+            record.attempts += 1
+            record.save(update_fields=["attempts", "updated_at"])
+            raise ValidationError({"code": "Code incorrect."})
+
+        record.delete()
+        vendor.status = VendorStatus.APPROVED
+        vendor.is_active = True
+        vendor.closed_at = None
+        vendor.save(update_fields=["status", "is_active", "closed_at", "updated_at"])
+        return Response(VendorSelfSerializer(vendor, context={"request": request}).data)
+
     @action(detail=True, methods=["get"])
     def categories(self, request, slug=None):
         """The real categories this vendor's own products belong to, one tile

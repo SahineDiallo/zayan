@@ -26,9 +26,18 @@ async function fetchMe(): Promise<SessionUser | null> {
   }
 }
 
+export interface ClosedVendorInfo {
+  id: string;
+  name: string;
+  slug: string;
+  closed_at: string;
+  has_whatsapp: boolean;
+}
+
 interface GoogleAuthResult {
   user: SessionUser;
   needsOnboarding: boolean;
+  closedVendor: ClosedVendorInfo | null;
 }
 
 interface UseSessionReturn {
@@ -40,6 +49,14 @@ interface UseSessionReturn {
   loginWithGoogle: (credential: string) => Promise<GoogleAuthResult>;
   logout: () => Promise<void>;
   refresh: () => Promise<SessionUser | null | undefined>;
+}
+
+export async function requestVendorReactivation(slug: string, whatsappNumber: string): Promise<void> {
+  await apiClient.post(`/vendors/${slug}/request_reactivation/`, { whatsapp_number: whatsappNumber });
+}
+
+export async function confirmVendorReactivation(slug: string, code: string): Promise<void> {
+  await apiClient.post(`/vendors/${slug}/confirm_reactivation/`, { code });
 }
 
 export function useSession(): UseSessionReturn {
@@ -55,13 +72,13 @@ export function useSession(): UseSessionReturn {
   };
 
   const loginWithGoogle = async (credential: string): Promise<GoogleAuthResult> => {
-    const data = await apiClient.post<SessionUser & { needs_onboarding: boolean }>(
+    const data = await apiClient.post<SessionUser & { needs_onboarding: boolean; closed_vendor?: ClosedVendorInfo }>(
       '/accounts/google/',
       { credential },
     );
-    const { needs_onboarding, ...user } = data;
+    const { needs_onboarding, closed_vendor, ...user } = data;
     await mutate(user, false);
-    return { user, needsOnboarding: needs_onboarding };
+    return { user, needsOnboarding: needs_onboarding, closedVendor: closed_vendor ?? null };
   };
 
   const logout = async () => {

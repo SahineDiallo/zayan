@@ -90,6 +90,29 @@ def google_auth(request):
         user.save()
 
     login(request, user, backend="accounts.backends.PhoneOrUsernameBackend")
+
+    # A returning owner of a shop they closed themselves (see
+    # VendorViewSet.close) still has their VendorStaff row — needs_onboarding
+    # would be False and they'd land back in a dashboard for a dead shop with
+    # no explanation. Surface that explicitly instead, with what's needed to
+    # restore it, rather than letting them hit a confusing error downstream.
+    from vendors.models import Vendor, VendorStatus, VendorStaffRole
+    closed_vendor = Vendor.objects.filter(
+        staff__user=user, staff__role=VendorStaffRole.OWNER, status=VendorStatus.CLOSED,
+    ).distinct().first()
+    if closed_vendor is not None:
+        return Response({
+            **UserSerializer(user).data,
+            "needs_onboarding": False,
+            "closed_vendor": {
+                "id": str(closed_vendor.id),
+                "name": closed_vendor.name,
+                "slug": closed_vendor.slug,
+                "closed_at": closed_vendor.closed_at,
+                "has_whatsapp": bool(closed_vendor.whatsapp_number),
+            },
+        })
+
     needs_onboarding = not user.vendor_memberships.exists()
     return Response({**UserSerializer(user).data, "needs_onboarding": needs_onboarding})
 

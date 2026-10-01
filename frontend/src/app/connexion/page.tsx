@@ -5,11 +5,127 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { AnimatePresence } from 'framer-motion';
-import { ShieldCheck, Sparkles, Store } from 'lucide-react';
+import { AlertTriangle, Loader2, Lock, MessageCircle, ShieldCheck, Sparkles, Store } from 'lucide-react';
 import GoogleSignInButton from '@/src/components/auth/GoogleSignInButton';
 import AuthLoadingScreen from '@/src/components/auth/AuthLoadingScreen';
-import { useSession } from '@/src/hooks/useSession';
+import {
+  useSession, requestVendorReactivation, confirmVendorReactivation, type ClosedVendorInfo,
+} from '@/src/hooks/useSession';
+import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
+import { CockpitButton } from '@/src/components/cockpit/Button';
 import { extractErrorMessage } from '@/src/lib/errors';
+
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/* ---------- Closed-shop reactivation flow ---------- */
+
+function ReactivationFlow({ vendor, onReactivated }: { vendor: ClosedVendorInfo; onReactivated: () => void }) {
+  const [step, setStep] = useState<'intro' | 'number' | 'code'>('intro');
+  const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [code, setCode] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSendCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      await requestVendorReactivation(vendor.slug, whatsappNumber);
+      setStep('code');
+    } catch (err) {
+      setError(extractErrorMessage(err, "Impossible d'envoyer le code. Vérifiez le numéro."));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConfirmCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      await confirmVendorReactivation(vendor.slug, code);
+      onReactivated();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Code incorrect. Réessayez.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="w-full max-w-sm">
+      <div className="w-12 h-12 rounded-full bg-cockpit-error-container flex items-center justify-center mb-6">
+        <AlertTriangle className="w-6 h-6 text-cockpit-error" />
+      </div>
+
+      <h2 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">
+        Boutique désactivée
+      </h2>
+      <p className="mt-2 text-sm text-cockpit-on-surface-variant">
+        La boutique <strong>{vendor.name}</strong> a été désactivée le <strong>{formatDate(vendor.closed_at)}</strong>.
+      </p>
+
+      {!vendor.has_whatsapp ? (
+        <p className="mt-6 text-sm text-cockpit-on-surface-variant bg-cockpit-surface-container rounded-lg px-3 py-2.5">
+          Aucun numéro WhatsApp n&apos;est enregistré pour cette boutique. Contactez le support Zayan pour la réactiver.
+        </p>
+      ) : step === 'intro' ? (
+        <div className="mt-6">
+          <p className="text-sm text-cockpit-on-surface-variant mb-4">
+            Pour la réactiver, confirmez le numéro WhatsApp associé à cette boutique. Un code de vérification vous sera envoyé.
+          </p>
+          <CockpitButton type="button" onClick={() => setStep('number')} className="w-full">
+            Réactiver ma boutique
+          </CockpitButton>
+        </div>
+      ) : step === 'number' ? (
+        <form onSubmit={handleSendCode} className="mt-6 space-y-4">
+          {error && <p className="text-sm text-cockpit-error bg-cockpit-error-container rounded-lg px-3 py-2">{error}</p>}
+          <div>
+            <label className={cockpitLabelClass}>Numéro WhatsApp de la boutique</label>
+            <input
+              type="tel" required autoFocus placeholder="77 123 45 67" className={cockpitInputClass}
+              value={whatsappNumber} onChange={(e) => setWhatsappNumber(e.target.value)}
+            />
+          </div>
+          <CockpitButton type="submit" disabled={loading} className="w-full">
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageCircle className="w-4 h-4" />}
+            {loading ? 'Envoi...' : 'Recevoir le code par WhatsApp'}
+          </CockpitButton>
+        </form>
+      ) : (
+        <form onSubmit={handleConfirmCode} className="mt-6 space-y-4">
+          <p className="text-sm text-cockpit-on-surface-variant">
+            Un code à 6 chiffres a été envoyé par WhatsApp au numéro enregistré.
+          </p>
+          {error && <p className="text-sm text-cockpit-error bg-cockpit-error-container rounded-lg px-3 py-2">{error}</p>}
+          <div>
+            <label className={cockpitLabelClass}>Code de vérification</label>
+            <input
+              type="text" inputMode="numeric" maxLength={6} required autoFocus
+              placeholder="123456" className={`${cockpitInputClass} tracking-[0.3em] text-center font-semibold`}
+              value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            />
+          </div>
+          <CockpitButton type="submit" disabled={loading || code.length !== 6} className="w-full">
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
+            {loading ? 'Vérification...' : 'Confirmer et réactiver'}
+          </CockpitButton>
+          <button
+            type="button"
+            onClick={() => { setStep('number'); setCode(''); setError(null); }}
+            className="w-full text-xs font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface"
+          >
+            Changer de numéro
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
 
 const HIGHLIGHTS = [
   { icon: Store, text: 'Gérez votre boutique, vos commandes et votre caisse en un seul endroit' },
@@ -30,23 +146,33 @@ const ConnexionPage = () => {
   const { isLoading, isAuthenticated, loginWithGoogle } = useSession();
   const [error, setError] = useState<string | null>(null);
   const [authenticating, setAuthenticating] = useState(false);
+  const [closedVendor, setClosedVendor] = useState<ClosedVendorInfo | null>(null);
 
   useEffect(() => {
-    if (!isLoading && isAuthenticated) {
+    if (!isLoading && isAuthenticated && !closedVendor) {
       router.replace(nextPath || '/');
     }
-  }, [isLoading, isAuthenticated, nextPath, router]);
+  }, [isLoading, isAuthenticated, closedVendor, nextPath, router]);
 
   const handleCredential = async (credential: string) => {
     setError(null);
     setAuthenticating(true);
     try {
-      const { needsOnboarding } = await loginWithGoogle(credential);
+      const { needsOnboarding, closedVendor: closed } = await loginWithGoogle(credential);
+      if (closed) {
+        setClosedVendor(closed);
+        setAuthenticating(false);
+        return;
+      }
       router.replace(needsOnboarding ? '/devenir-vendeur' : nextPath || '/');
     } catch (err) {
       setAuthenticating(false);
       setError(extractErrorMessage(err, 'La connexion Google a échoué. Réessayez.'));
     }
+  };
+
+  const handleReactivated = () => {
+    router.replace(`/vendeur`);
   };
 
   return (
@@ -57,9 +183,8 @@ const ConnexionPage = () => {
           <div className="absolute -top-32 -left-32 w-96 h-96 bg-cockpit-primary-container/30 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-cockpit-tertiary-container/20 rounded-full blur-3xl pointer-events-none" />
 
-          <Link href="/" className="relative z-10 flex items-center gap-1.5">
-            <span className="font-cockpit-display text-2xl font-bold">Zayan</span>
-            <span className="h-2 w-2 rounded-full bg-cockpit-primary-container" />
+          <Link href="/" className="relative z-10 inline-flex items-center bg-white px-3 py-1.5 rounded w-fit">
+            <Image src="/zayan_logo.png" alt="Zayan" width={120} height={32} className="object-contain h-6 w-auto" priority />
           </Link>
 
           <div className="relative z-10 max-w-md">
@@ -83,32 +208,36 @@ const ConnexionPage = () => {
 
         {/* Form panel */}
         <div className="flex items-center justify-center px-6 py-16">
-          <div className="w-full max-w-sm">
-            <Link href="/" className="lg:hidden flex items-center gap-1.5 mb-10 justify-center">
-              <Image src="/zayan_logo.png" alt="Zayan" width={120} height={32} className="object-contain h-7 w-auto" priority />
-            </Link>
+          {closedVendor ? (
+            <ReactivationFlow vendor={closedVendor} onReactivated={handleReactivated} />
+          ) : (
+            <div className="w-full max-w-sm">
+              <Link href="/" className="lg:hidden flex items-center gap-1.5 mb-10 justify-center">
+                <Image src="/zayan_logo.png" alt="Zayan" width={120} height={32} className="object-contain h-7 w-auto" priority />
+              </Link>
 
-            <h2 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface text-center lg:text-left">
-              Connexion
-            </h2>
-            <p className="mt-2 text-sm text-cockpit-on-surface-variant text-center lg:text-left">
-              Connectez-vous avec votre compte Google pour continuer.
-            </p>
-
-            <div className="mt-10 flex justify-center lg:justify-start">
-              <GoogleSignInButton onCredential={handleCredential} text="signin_with" width={320} />
-            </div>
-
-            {error && (
-              <p className="mt-4 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2 text-center lg:text-left">
-                {error}
+              <h2 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface text-center lg:text-left">
+                Connexion
+              </h2>
+              <p className="mt-2 text-sm text-cockpit-on-surface-variant text-center lg:text-left">
+                Connectez-vous avec votre compte Google pour continuer.
               </p>
-            )}
 
-            <p className="mt-8 text-xs text-cockpit-on-surface-variant text-center lg:text-left">
-              En continuant, vous acceptez les conditions d&apos;utilisation de Zayan.
-            </p>
-          </div>
+              <div className="mt-10 flex justify-center lg:justify-start">
+                <GoogleSignInButton onCredential={handleCredential} text="signin_with" width={320} />
+              </div>
+
+              {error && (
+                <p className="mt-4 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2 text-center lg:text-left">
+                  {error}
+                </p>
+              )}
+
+              <p className="mt-8 text-xs text-cockpit-on-surface-variant text-center lg:text-left">
+                En continuant, vous acceptez les conditions d&apos;utilisation de Zayan.
+              </p>
+            </div>
+          )}
         </div>
       </div>
       <AnimatePresence>{authenticating && <AuthLoadingScreen key="auth-splash" />}</AnimatePresence>

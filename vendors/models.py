@@ -320,3 +320,22 @@ class VendorDeliveryZone(TimeStampedModel):
 
     def __str__(self):
         return f"{self.vendor.name} - {self.zone_name} ({self.fee} FCFA)"
+
+
+class VendorReactivationCode(TimeStampedModel):
+    """A one-time WhatsApp code sent to confirm a returning owner's identity
+    before re-opening a shop they previously closed themselves (see
+    VendorViewSet.close). Short-lived and single-use — a fresh code
+    invalidates any earlier one for the same vendor (see request_reactivation),
+    so there's never more than one row per vendor worth checking."""
+    vendor = models.OneToOneField(Vendor, on_delete=models.CASCADE, related_name="reactivation_code")
+    code = models.CharField(max_length=6)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Code de réactivation"
+        verbose_name_plural = "Codes de réactivation"
+
+    def __str__(self):
+        return f"{self.vendor.name} — code de réactivation"
