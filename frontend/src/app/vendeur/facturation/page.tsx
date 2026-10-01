@@ -130,6 +130,101 @@ const DISCOUNT_TYPE_LABELS: Record<DiscountType, string> = {
   AMOUNT: 'FCFA',
 };
 
+/* ---------- Required-field marker + helper text ---------- */
+// A single shared convention for the whole form: a red asterisk after any
+// required label, nothing after an optional one, and a small line of grey
+// helper text under any field worth explaining — so "is this required?"
+// is never a guessing game.
+
+function RequiredMark() {
+  return <span className="text-cockpit-error">*</span>;
+}
+
+function FieldHint({ children }: { children: React.ReactNode }) {
+  return <p className="mt-1 text-xs text-cockpit-on-surface-variant">{children}</p>;
+}
+
+/* ---------- Inline "create client" form (inside the picker) ---------- */
+
+function CreateClientForm({
+  vendorId, initialName, onCreated, onCancel,
+}: { vendorId: string; initialName: string; onCreated: (client: InvoiceClient) => void; onCancel: () => void }) {
+  const [name, setName] = useState(initialName);
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [address, setAddress] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSave = async () => {
+    if (!name.trim()) {
+      setError('Le nom du client est requis.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const client = await createClient({
+        vendor: vendorId,
+        name: name.trim(),
+        phone: phone || undefined,
+        email: email || undefined,
+        address: address || undefined,
+      });
+      onCreated(client);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Impossible de créer ce client.'));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="p-2.5 space-y-2.5">
+      <p className="text-xs font-semibold text-cockpit-on-surface">Nouveau client</p>
+      {error && <p className="text-xs text-cockpit-error bg-cockpit-error-container rounded-lg px-2.5 py-1.5">{error}</p>}
+      <div>
+        <label className="text-xs font-medium text-cockpit-on-surface">
+          Nom du client / entreprise <RequiredMark />
+        </label>
+        <input
+          type="text" autoFocus placeholder="Ex: Hôtel & Spa Terrou-Bi"
+          className={`${cockpitInputClass} h-9 text-sm mt-1`}
+          value={name} onChange={(e) => setName(e.target.value)}
+        />
+      </div>
+      <div>
+        <label className="text-xs font-medium text-cockpit-on-surface">Téléphone</label>
+        <input
+          type="tel" placeholder="Optionnel" className={`${cockpitInputClass} h-9 text-sm mt-1`}
+          value={phone} onChange={(e) => setPhone(e.target.value)}
+        />
+        <FieldHint>Utile pour envoyer le document par WhatsApp plus tard.</FieldHint>
+      </div>
+      <div>
+        <label className="text-xs font-medium text-cockpit-on-surface">Email</label>
+        <input
+          type="email" placeholder="Optionnel" className={`${cockpitInputClass} h-9 text-sm mt-1`}
+          value={email} onChange={(e) => setEmail(e.target.value)}
+        />
+      </div>
+      <div>
+        <label className="text-xs font-medium text-cockpit-on-surface">Adresse</label>
+        <input
+          type="text" placeholder="Optionnel" className={`${cockpitInputClass} h-9 text-sm mt-1`}
+          value={address} onChange={(e) => setAddress(e.target.value)}
+        />
+        <FieldHint>Affichée sur la facture si renseignée.</FieldHint>
+      </div>
+      <div className="flex items-center gap-2 pt-1">
+        <CockpitButton type="button" size="sm" disabled={saving} onClick={handleSave} className="flex-1">
+          {saving ? 'Création...' : 'Créer le client'}
+        </CockpitButton>
+        <CockpitButton type="button" size="sm" variant="ghost" onClick={onCancel}>Annuler</CockpitButton>
+      </div>
+    </div>
+  );
+}
+
 /* ---------- Client picker ---------- */
 
 function ClientPicker({
@@ -137,7 +232,10 @@ function ClientPicker({
 }: { vendorId: string; onPick: (client: InvoiceClient) => void }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const { clients, isLoading } = useInvoiceClients(vendorId, search || undefined);
+  const [creating, setCreating] = useState(false);
+  const { clients, isLoading, refresh } = useInvoiceClients(vendorId, search || undefined);
+
+  const close = () => { setOpen(false); setSearch(''); setCreating(false); };
 
   return (
     <div className="relative">
@@ -150,40 +248,59 @@ function ClientPicker({
         Choisir un client existant
       </button>
       {open && (
-        <div className="absolute z-20 top-full left-0 mt-1 w-72 max-h-72 overflow-y-auto bg-cockpit-surface-lowest border border-cockpit-outline-variant/40 rounded-xl shadow-lg p-2">
-          <div className="relative mb-2">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-cockpit-on-surface-variant" />
-            <input
-              type="text"
-              autoFocus
-              placeholder="Rechercher un client..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className={`${cockpitInputClass} h-9 pl-8 text-sm`}
+        <div className="absolute z-20 top-full left-0 mt-1 w-72 max-h-96 overflow-y-auto bg-cockpit-surface-lowest border border-cockpit-outline-variant/40 rounded-xl shadow-lg">
+          {creating ? (
+            <CreateClientForm
+              vendorId={vendorId}
+              initialName={search}
+              onCreated={(client) => { onPick(client); refresh(); close(); }}
+              onCancel={() => setCreating(false)}
             />
-          </div>
-          {isLoading ? (
-            <p className="text-xs text-cockpit-on-surface-variant text-center py-4">Recherche...</p>
-          ) : clients.length === 0 ? (
-            <p className="text-xs text-cockpit-on-surface-variant text-center py-4">Aucun client enregistré.</p>
           ) : (
-            <div className="space-y-0.5">
-              {clients.map((client) => (
-                <button
-                  key={client.id}
-                  type="button"
-                  onClick={() => { onPick(client); setOpen(false); setSearch(''); }}
-                  className="w-full flex flex-col gap-0.5 px-2.5 py-2 rounded-lg hover:bg-cockpit-surface-container transition-colors text-left"
-                >
-                  <span className="text-sm text-cockpit-on-surface font-medium truncate">{client.name}</span>
-                  {client.phone && <span className="text-xs text-cockpit-on-surface-variant">{client.phone}</span>}
-                </button>
-              ))}
+            <div className="p-2">
+              <div className="relative mb-2">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-cockpit-on-surface-variant" />
+                <input
+                  type="text"
+                  autoFocus
+                  placeholder="Rechercher un client..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className={`${cockpitInputClass} h-9 pl-8 text-sm`}
+                />
+              </div>
+              {isLoading ? (
+                <p className="text-xs text-cockpit-on-surface-variant text-center py-4">Recherche...</p>
+              ) : clients.length === 0 ? (
+                <p className="text-xs text-cockpit-on-surface-variant text-center py-3">Aucun client trouvé.</p>
+              ) : (
+                <div className="space-y-0.5 mb-1">
+                  {clients.map((client) => (
+                    <button
+                      key={client.id}
+                      type="button"
+                      onClick={() => { onPick(client); close(); }}
+                      className="w-full flex flex-col gap-0.5 px-2.5 py-2 rounded-lg hover:bg-cockpit-surface-container transition-colors text-left"
+                    >
+                      <span className="text-sm text-cockpit-on-surface font-medium truncate">{client.name}</span>
+                      {client.phone && <span className="text-xs text-cockpit-on-surface-variant">{client.phone}</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setCreating(true)}
+                className="w-full flex items-center gap-1.5 px-2.5 py-2 rounded-lg hover:bg-cockpit-surface-container transition-colors text-left text-sm font-semibold text-cockpit-primary-container border-t border-cockpit-outline-variant/20 mt-1 pt-2"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Créer {search.trim() ? `« ${search.trim()} »` : 'un nouveau client'}
+              </button>
             </div>
           )}
         </div>
       )}
-      {open && <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />}
+      {open && <div className="fixed inset-0 z-10" onClick={close} />}
     </div>
   );
 }
@@ -307,6 +424,9 @@ function NewDocumentModal({
           </button>
         </div>
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <p className="text-xs text-cockpit-on-surface-variant -mt-1">
+            <RequiredMark /> Champ obligatoire — les autres sont optionnels.
+          </p>
           {error && <p className="text-sm text-cockpit-error bg-cockpit-error-container rounded-lg px-3 py-2">{error}</p>}
 
           <div className="flex gap-2">
@@ -326,7 +446,9 @@ function NewDocumentModal({
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className={`${cockpitLabelClass} mb-0`}>Nom du client / entreprise</label>
+              <label className={`${cockpitLabelClass} mb-0`}>
+                Nom du client / entreprise <RequiredMark />
+              </label>
               <ClientPicker vendorId={vendorId} onPick={pickClient} />
             </div>
             <input
@@ -334,26 +456,28 @@ function NewDocumentModal({
               value={clientName}
               onChange={(e) => { setClientName(e.target.value); setClientId(null); }}
             />
-            {clientId && (
+            {clientId ? (
               <p className="mt-1 text-xs text-cockpit-primary-container flex items-center gap-1">
                 <User className="w-3 h-3" />
                 Client enregistré sélectionné
               </p>
+            ) : (
+              <FieldHint>Tapez un nom, ou choisissez un client déjà enregistré ci-dessus.</FieldHint>
             )}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={cockpitLabelClass}>Téléphone</label>
-              <input type="tel" className={cockpitInputClass} value={clientPhone} onChange={(e) => setClientPhone(e.target.value)} />
+              <input type="tel" placeholder="Optionnel" className={cockpitInputClass} value={clientPhone} onChange={(e) => setClientPhone(e.target.value)} />
             </div>
             <div>
               <label className={cockpitLabelClass}>Email</label>
-              <input type="email" className={cockpitInputClass} value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} />
+              <input type="email" placeholder="Optionnel" className={cockpitInputClass} value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} />
             </div>
           </div>
           <div>
-            <label className={cockpitLabelClass}>Adresse (optionnel)</label>
-            <input type="text" className={cockpitInputClass} value={clientAddress} onChange={(e) => setClientAddress(e.target.value)} />
+            <label className={cockpitLabelClass}>Adresse</label>
+            <input type="text" placeholder="Optionnel" className={cockpitInputClass} value={clientAddress} onChange={(e) => setClientAddress(e.target.value)} />
           </div>
           {!clientId && clientName.trim() && (
             <label className="flex items-center gap-2 text-xs text-cockpit-on-surface-variant">
@@ -368,29 +492,36 @@ function NewDocumentModal({
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className={cockpitLabelClass}>Date d&apos;émission</label>
+              <label className={cockpitLabelClass}>
+                Date d&apos;émission <RequiredMark />
+              </label>
               <input type="date" required className={cockpitInputClass} value={issueDate} onChange={(e) => setIssueDate(e.target.value)} />
             </div>
             {documentType === 'PROFORMA' ? (
               <div>
                 <label className={cockpitLabelClass}>Validité (jours)</label>
-                <input type="number" min="1" className={cockpitInputClass} value={validityDays} onChange={(e) => setValidityDays(e.target.value)} />
+                <input type="number" min="1" placeholder="Optionnel" className={cockpitInputClass} value={validityDays} onChange={(e) => setValidityDays(e.target.value)} />
+                <FieldHint>Durée pendant laquelle ce devis reste valable.</FieldHint>
               </div>
             ) : (
               <div>
                 <label className={cockpitLabelClass}>Échéance</label>
-                <input type="date" className={cockpitInputClass} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                <input type="date" placeholder="Optionnel" className={cockpitInputClass} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                <FieldHint>Date limite de paiement.</FieldHint>
               </div>
             )}
             <div>
               <label className={cockpitLabelClass}>TVA (%)</label>
               <input type="number" min="0" max="100" step="0.5" className={cockpitInputClass} value={tvaRate} onChange={(e) => setTvaRate(e.target.value)} />
+              <FieldHint>Pré-rempli depuis vos paramètres, modifiable ici.</FieldHint>
             </div>
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className={`${cockpitLabelClass} mb-0`}>Lignes</label>
+              <label className={`${cockpitLabelClass} mb-0`}>
+                Lignes <RequiredMark />
+              </label>
               <button type="button" onClick={addItem} className="text-xs font-semibold text-cockpit-primary-container hover:underline">
                 + Ajouter une ligne
               </button>
