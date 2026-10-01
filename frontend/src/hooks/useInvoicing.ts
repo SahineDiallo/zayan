@@ -79,9 +79,30 @@ export interface InvoiceItemInput {
   discount_value?: string;
 }
 
+export interface InvoiceClient {
+  id: string;
+  vendor: string;
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+  notes: string;
+  created_at: string;
+}
+
+export interface InvoiceClientInput {
+  vendor: string;
+  name: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  notes?: string;
+}
+
 export interface InvoiceDocumentInput {
   vendor: string;
   document_type: DocumentType;
+  client?: string;
   client_name: string;
   client_phone?: string;
   client_email?: string;
@@ -110,6 +131,37 @@ async function fetchDocuments(vendorId: string, filters: { type?: string; status
 
 async function fetchSummary(vendorId: string): Promise<InvoiceSummary> {
   return apiClient.get<InvoiceSummary>(`/invoicing/documents/summary/?vendor=${vendorId}`);
+}
+
+interface PaginatedClients {
+  count: number;
+  results: InvoiceClient[];
+}
+
+async function fetchClients(vendorId: string, search?: string): Promise<InvoiceClient[]> {
+  const qs = new URLSearchParams({ vendor: vendorId });
+  if (search) qs.set('search', search);
+  const data = await apiClient.get<PaginatedClients | InvoiceClient[]>(`/invoicing/clients/?${qs.toString()}`);
+  return Array.isArray(data) ? data : data.results;
+}
+
+export function useInvoiceClients(vendorId: string | undefined, search?: string) {
+  const { data, error, isLoading, mutate } = useSWR(
+    vendorId ? ['invoice-clients', vendorId, search] : null,
+    () => fetchClients(vendorId as string, search),
+    { revalidateOnFocus: false }
+  );
+
+  return {
+    clients: data ?? [],
+    isLoading,
+    error,
+    refresh: () => mutate(),
+  };
+}
+
+export async function createClient(input: InvoiceClientInput): Promise<InvoiceClient> {
+  return apiClient.post<InvoiceClient>('/invoicing/clients/', input);
 }
 
 export function useInvoiceDocuments(vendorId: string | undefined, filters: { type?: string; status?: string; search?: string } = {}) {

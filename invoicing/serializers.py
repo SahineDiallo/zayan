@@ -2,7 +2,14 @@ from rest_framework import serializers
 
 from catalog.models import Product, ProductVariant
 
-from .models import InvoiceDocument, InvoiceItem, DocumentStatus
+from .models import Client, InvoiceDocument, InvoiceItem, DocumentStatus
+
+
+class ClientSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Client
+        fields = ["id", "vendor", "name", "phone", "email", "address", "notes", "created_at"]
+        read_only_fields = ["id", "vendor", "created_at"]
 
 
 class InvoiceItemSerializer(serializers.ModelSerializer):
@@ -41,7 +48,7 @@ class InvoiceDocumentSerializer(serializers.ModelSerializer):
     class Meta:
         model = InvoiceDocument
         fields = [
-            "id", "vendor", "document_type", "number", "status",
+            "id", "vendor", "document_type", "number", "status", "client",
             "client_name", "client_phone", "client_email", "client_address",
             "issue_date", "due_date", "validity_days",
             "tva_rate", "subtotal_ht", "tva_amount", "total_ttc",
@@ -67,14 +74,21 @@ class InvoiceDocumentCreateSerializer(serializers.ModelSerializer):
     never trusted from the client body."""
 
     items = InvoiceItemWriteSerializer(many=True)
+    client = serializers.PrimaryKeyRelatedField(queryset=Client.objects.all(), required=False, allow_null=True)
 
     class Meta:
         model = InvoiceDocument
         fields = [
-            "id", "document_type", "client_name", "client_phone", "client_email", "client_address",
+            "id", "document_type", "client", "client_name", "client_phone", "client_email", "client_address",
             "issue_date", "due_date", "validity_days", "tva_rate", "notes", "items",
         ]
         read_only_fields = ["id"]
+
+    def validate_client(self, value):
+        vendor = self.context.get("vendor")
+        if value is not None and vendor is not None and value.vendor_id != vendor.id:
+            raise serializers.ValidationError("Ce client n'appartient pas à votre boutique.")
+        return value
 
     def validate_items(self, value):
         if not value:

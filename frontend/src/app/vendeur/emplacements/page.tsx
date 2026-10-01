@@ -76,7 +76,7 @@ const EmplacementsPage = () => {
   return (
     <div className="max-w-2xl font-cockpit-body">
       <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
-        <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Emplacements</h1>
+        <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Entrepôt</h1>
         <button
           type="button"
           onClick={() => setShowCreate((v) => !v)}
@@ -89,7 +89,7 @@ const EmplacementsPage = () => {
 
       <div className="flex items-center flex-wrap gap-1 text-sm text-cockpit-on-surface-variant mb-4">
         <button type="button" onClick={jumpToRoot} className="hover:text-cockpit-primary-container hover:underline font-medium">
-          Tous les emplacements
+          Entrepôt
         </button>
         {path.map((loc, i) => (
           <span key={loc.pkId} className="flex items-center gap-1">

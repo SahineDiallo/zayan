@@ -4,7 +4,7 @@ from rest_framework.test import APITestCase
 
 from catalog.tests.factories import make_product, make_user, make_vendor, make_vendor_owner
 from vendors.models import VendorStaff, VendorStaffRole
-from invoicing.models import InvoiceDocument, DocumentStatus, DocumentType
+from invoicing.models import Client, InvoiceDocument, DocumentStatus, DocumentType
 from invoicing.services.pdf import generate_pdf
 
 
@@ -270,3 +270,83 @@ class InvoiceDocumentAPITests(APITestCase):
         r = self.client.get(f"/api/vendors/{self.vendor.slug}/")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(str(r.data["default_tva_rate"]), "10.00")
+
+
+class ClientAPITests(APITestCase):
+    def setUp(self):
+        self.vendor = make_vendor()
+        self.owner = make_vendor_owner(self.vendor)
+        self.client.force_authenticate(self.owner)
+
+    def test_owner_can_create_client(self):
+        r = self.client.post("/api/invoicing/clients/", {
+            "vendor": str(self.vendor.id), "name": "Hôtel Terrou-Bi", "phone": "+221771234567",
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(Client.objects.filter(vendor=self.vendor).count(), 1)
+
+    def test_staff_without_orders_permission_cannot_create_client(self):
+        staff_user = make_user()
+        VendorStaff.objects.create(
+            vendor=self.vendor, user=staff_user, role=VendorStaffRole.STAFF, can_manage_orders=False,
+        )
+        self.client.force_authenticate(staff_user)
+        r = self.client.post("/api/invoicing/clients/", {
+            "vendor": str(self.vendor.id), "name": "Client X",
+        }, format="json")
+        self.assertEqual(r.status_code, 403)
+
+    def test_other_vendor_cannot_see_client(self):
+        other_vendor = make_vendor()
+        other_owner = make_vendor_owner(other_vendor)
+        r = self.client.post("/api/invoicing/clients/", {
+            "vendor": str(self.vendor.id), "name": "Client Privé",
+        }, format="json")
+        client_id = r.data["id"]
+
+        self.client.force_authenticate(other_owner)
+        r2 = self.client.get(f"/api/invoicing/clients/{client_id}/")
+        self.assertEqual(r2.status_code, 404)
+
+    def test_search_filters_by_name(self):
+        self.client.post("/api/invoicing/clients/", {"vendor": str(self.vendor.id), "name": "Institut Lingeer"}, format="json")
+        self.client.post("/api/invoicing/clients/", {"vendor": str(self.vendor.id), "name": "Hôtel Terrou-Bi"}, format="json")
+        r = self.client.get(f"/api/invoicing/clients/?vendor={self.vendor.id}&search=Lingeer")
+        results = r.data["results"]
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["name"], "Institut Lingeer")
+
+    def test_invoice_can_reference_a_saved_client(self):
+        r = self.client.post("/api/invoicing/clients/", {
+            "vendor": str(self.vendor.id), "name": "Institut Lingeer", "phone": "+221771234567",
+        }, format="json")
+        client_id = r.data["id"]
+        payload = {
+            "vendor": str(self.vendor.id),
+            "document_type": DocumentType.INVOICE,
+            "client": client_id,
+            "client_name": "Institut Lingeer",
+            "client_phone": "+221771234567",
+            "issue_date": "2026-09-24",
+            "tva_rate": "18",
+            "items": [{"description": "Service", "quantity": "1", "unit_price": "10000"}],
+        }
+        r2 = self.client.post("/api/invoicing/documents/", payload, format="json")
+        self.assertEqual(r2.status_code, 201, r2.content)
+        doc = InvoiceDocument.objects.get(pk=r2.data["id"])
+        self.assertEqual(str(doc.client_id), client_id)
+
+    def test_cannot_reference_another_vendors_client(self):
+        other_vendor = make_vendor()
+        other_client = Client.objects.create(vendor=other_vendor, name="Client Concurrent")
+        payload = {
+            "vendor": str(self.vendor.id),
+            "document_type": DocumentType.INVOICE,
+            "client": str(other_client.id),
+            "client_name": "Client Concurrent",
+            "issue_date": "2026-09-24",
+            "tva_rate": "18",
+            "items": [{"description": "Service", "quantity": "1", "unit_price": "10000"}],
+        }
+        r = self.client.post("/api/invoicing/documents/", payload, format="json")
+        self.assertEqual(r.status_code, 400)

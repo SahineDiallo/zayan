@@ -36,11 +36,38 @@ class DocumentStatus(models.TextChoices):
 DEFAULT_TVA_RATE = 18
 
 
+class Client(TimeStampedModel):
+    """A vendor's billing address book — distinct from catalog.Order's
+    customer_name/phone (a marketplace buyer), since an invoicing client is
+    often a B2B account (a hotel, a spa) that may never place a storefront
+    order at all. Reusable across many invoices/proformas."""
+
+    vendor = models.ForeignKey("vendors.Vendor", on_delete=models.CASCADE, related_name="clients")
+    name = models.CharField(max_length=200)
+    phone = models.CharField(max_length=20, blank=True)
+    email = models.EmailField(blank=True)
+    address = models.CharField(max_length=255, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "Client"
+        verbose_name_plural = "Clients"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class InvoiceDocument(TimeStampedModel):
     """A financial document a vendor issues to a client: an invoice, a
-    proforma quote, or a credit note. Client details are stored as plain
-    fields (mirroring catalog.Order's customer_name/email/phone pattern) —
-    there's no Customer model in this codebase to reference instead.
+    proforma quote, or a credit note.
+
+    `client` optionally points at a saved Client (the address book), but the
+    client_name/phone/email/address fields below are always the source of
+    truth for what's actually printed — a snapshot taken when the document
+    is created, same reasoning as catalog.OrderItem snapshotting
+    product_name/unit_price at time of purchase. Editing a Client later
+    never silently changes a document that already references it.
     """
 
     vendor = models.ForeignKey("vendors.Vendor", on_delete=models.CASCADE, related_name="invoice_documents")
@@ -48,6 +75,9 @@ class InvoiceDocument(TimeStampedModel):
     number = models.CharField(max_length=30, unique=True, editable=False)
     status = models.CharField(max_length=15, choices=DocumentStatus.choices, default=DocumentStatus.DRAFT)
 
+    client = models.ForeignKey(
+        Client, on_delete=models.SET_NULL, null=True, blank=True, related_name="documents"
+    )
     client_name = models.CharField(max_length=200)
     client_phone = models.CharField(max_length=20, blank=True)
     client_email = models.EmailField(blank=True)

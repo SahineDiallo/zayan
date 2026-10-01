@@ -2,15 +2,15 @@
 
 import { useMemo, useRef, useState } from 'react';
 import {
-  Ban, CheckCircle2, Clock, Download, FileText, Landmark, Loader2, Package, Percent, Plus, Search, ShieldCheck, Trash2, X, Zap,
+  Ban, CheckCircle2, Clock, Download, FileText, Landmark, Loader2, Package, Percent, Plus, Search, ShieldCheck, Trash2, User, X, Zap,
 } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorProducts } from '@/src/hooks/useVendorProducts';
 import {
-  useInvoiceDocuments, useInvoiceSummary, createInvoiceDocument, markDocumentSent, markDocumentPaid,
-  convertProformaToInvoice, deleteInvoiceDocument,
+  useInvoiceDocuments, useInvoiceSummary, useInvoiceClients, createInvoiceDocument, createClient,
+  markDocumentSent, markDocumentPaid, convertProformaToInvoice, deleteInvoiceDocument,
   DOCUMENT_TYPE_LABELS, DOCUMENT_STATUS_LABELS,
-  type DocumentType, type DiscountType, type InvoiceDocument, type InvoiceItemInput,
+  type DocumentType, type DiscountType, type InvoiceClient, type InvoiceDocument, type InvoiceItemInput,
 } from '@/src/hooks/useInvoicing';
 import { extractErrorMessage } from '@/src/lib/errors';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
@@ -112,16 +112,76 @@ const DISCOUNT_TYPE_LABELS: Record<DiscountType, string> = {
   AMOUNT: 'FCFA',
 };
 
+/* ---------- Client picker ---------- */
+
+function ClientPicker({
+  vendorId, onPick,
+}: { vendorId: string; onPick: (client: InvoiceClient) => void }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const { clients, isLoading } = useInvoiceClients(vendorId, search || undefined);
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="h-9 px-3 rounded-lg border border-dashed border-cockpit-outline-variant/60 text-cockpit-on-surface-variant hover:border-cockpit-primary-container hover:text-cockpit-primary-container transition-colors flex items-center gap-1.5 text-xs whitespace-nowrap"
+      >
+        <User className="w-3.5 h-3.5" />
+        Choisir un client existant
+      </button>
+      {open && (
+        <div className="absolute z-20 top-full left-0 mt-1 w-72 max-h-72 overflow-y-auto bg-cockpit-surface-lowest border border-cockpit-outline-variant/40 rounded-xl shadow-lg p-2">
+          <div className="relative mb-2">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-cockpit-on-surface-variant" />
+            <input
+              type="text"
+              autoFocus
+              placeholder="Rechercher un client..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className={`${cockpitInputClass} h-9 pl-8 text-sm`}
+            />
+          </div>
+          {isLoading ? (
+            <p className="text-xs text-cockpit-on-surface-variant text-center py-4">Recherche...</p>
+          ) : clients.length === 0 ? (
+            <p className="text-xs text-cockpit-on-surface-variant text-center py-4">Aucun client enregistré.</p>
+          ) : (
+            <div className="space-y-0.5">
+              {clients.map((client) => (
+                <button
+                  key={client.id}
+                  type="button"
+                  onClick={() => { onPick(client); setOpen(false); setSearch(''); }}
+                  className="w-full flex flex-col gap-0.5 px-2.5 py-2 rounded-lg hover:bg-cockpit-surface-container transition-colors text-left"
+                >
+                  <span className="text-sm text-cockpit-on-surface font-medium truncate">{client.name}</span>
+                  {client.phone && <span className="text-xs text-cockpit-on-surface-variant">{client.phone}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {open && <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />}
+    </div>
+  );
+}
+
 /* ---------- New document modal ---------- */
 
 function NewDocumentModal({
   vendorId, defaultTvaRate, onClose, onSaved,
 }: { vendorId: string; defaultTvaRate: string; onClose: () => void; onSaved: () => void }) {
   const [documentType, setDocumentType] = useState<DocumentType>('INVOICE');
+  const [clientId, setClientId] = useState<string | null>(null);
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [clientEmail, setClientEmail] = useState('');
   const [clientAddress, setClientAddress] = useState('');
+  const [saveAsNewClient, setSaveAsNewClient] = useState(false);
   const [issueDate, setIssueDate] = useState(todayISO());
   const [dueDate, setDueDate] = useState('');
   const [validityDays, setValidityDays] = useState('15');
@@ -146,6 +206,14 @@ function NewDocumentModal({
       description: label ? `${product.name} (${label})` : product.name,
       unit_price: String(variant.promo_price ?? variant.price),
     });
+  };
+  const pickClient = (client: InvoiceClient) => {
+    setClientId(client.id);
+    setClientName(client.name);
+    setClientPhone(client.phone);
+    setClientEmail(client.email);
+    setClientAddress(client.address);
+    setSaveAsNewClient(false);
   };
 
   const lineTotal = (it: InvoiceItemInput) => {
@@ -176,9 +244,21 @@ function NewDocumentModal({
     }
     setSaving(true);
     try {
+      let resolvedClientId = clientId ?? undefined;
+      if (!resolvedClientId && saveAsNewClient && clientName.trim()) {
+        const saved = await createClient({
+          vendor: vendorId,
+          name: clientName.trim(),
+          phone: clientPhone || undefined,
+          email: clientEmail || undefined,
+          address: clientAddress || undefined,
+        });
+        resolvedClientId = saved.id;
+      }
       await createInvoiceDocument({
         vendor: vendorId,
         document_type: documentType,
+        client: resolvedClientId,
         client_name: clientName,
         client_phone: clientPhone || undefined,
         client_email: clientEmail || undefined,
@@ -227,8 +307,21 @@ function NewDocumentModal({
           </div>
 
           <div>
-            <label className={cockpitLabelClass}>Nom du client / entreprise</label>
-            <input type="text" required placeholder="Ex: Hôtel & Spa Terrou-Bi" className={cockpitInputClass} value={clientName} onChange={(e) => setClientName(e.target.value)} />
+            <div className="flex items-center justify-between mb-1">
+              <label className={`${cockpitLabelClass} mb-0`}>Nom du client / entreprise</label>
+              <ClientPicker vendorId={vendorId} onPick={pickClient} />
+            </div>
+            <input
+              type="text" required placeholder="Ex: Hôtel & Spa Terrou-Bi" className={cockpitInputClass}
+              value={clientName}
+              onChange={(e) => { setClientName(e.target.value); setClientId(null); }}
+            />
+            {clientId && (
+              <p className="mt-1 text-xs text-cockpit-primary-container flex items-center gap-1">
+                <User className="w-3 h-3" />
+                Client enregistré sélectionné
+              </p>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -244,6 +337,16 @@ function NewDocumentModal({
             <label className={cockpitLabelClass}>Adresse (optionnel)</label>
             <input type="text" className={cockpitInputClass} value={clientAddress} onChange={(e) => setClientAddress(e.target.value)} />
           </div>
+          {!clientId && clientName.trim() && (
+            <label className="flex items-center gap-2 text-xs text-cockpit-on-surface-variant">
+              <input
+                type="checkbox" checked={saveAsNewClient}
+                onChange={(e) => setSaveAsNewClient(e.target.checked)}
+                className="w-3.5 h-3.5 accent-cockpit-primary-container"
+              />
+              Enregistrer ce client pour le retrouver sur une prochaine facture
+            </label>
+          )}
 
           <div className="grid grid-cols-3 gap-3">
             <div>

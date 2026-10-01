@@ -10,9 +10,47 @@ from rest_framework.response import Response
 from vendors.access import VendorPermission, require_vendor_access
 from vendors.models import Vendor
 
-from .models import InvoiceDocument, DocumentStatus, DocumentType
-from .serializers import InvoiceDocumentSerializer, InvoiceDocumentCreateSerializer
+from .models import Client, InvoiceDocument, DocumentStatus, DocumentType
+from .serializers import ClientSerializer, InvoiceDocumentSerializer, InvoiceDocumentCreateSerializer
 from .services.pdf import generate_pdf
+
+
+class ClientViewSet(viewsets.ModelViewSet):
+    """A vendor's billing address book, reused across invoices/proformas.
+    Same vendor-scoping and permission reuse as InvoiceDocumentViewSet."""
+
+    serializer_class = ClientSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        qs = Client.objects.filter(vendor__staff__user=self.request.user).distinct()
+        vendor_id = self.request.query_params.get("vendor")
+        if vendor_id:
+            qs = qs.filter(vendor_id=vendor_id)
+        search = self.request.query_params.get("search")
+        if search:
+            qs = qs.filter(Q(name__icontains=search) | Q(phone__icontains=search))
+        return qs
+
+    def _vendor_from_request(self, data):
+        vendor_id = data.get("vendor")
+        if not vendor_id:
+            raise ValidationError({"vendor": "Ce champ est requis."})
+        vendor = get_object_or_404(Vendor, pk=vendor_id)
+        require_vendor_access(self.request.user, vendor, VendorPermission.ORDERS)
+        return vendor
+
+    def perform_create(self, serializer):
+        vendor = self._vendor_from_request(self.request.data)
+        serializer.save(vendor=vendor)
+
+    def perform_update(self, serializer):
+        require_vendor_access(self.request.user, serializer.instance.vendor, VendorPermission.ORDERS)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        require_vendor_access(self.request.user, instance.vendor, VendorPermission.ORDERS)
+        instance.delete()
 
 
 class InvoiceDocumentViewSet(viewsets.ModelViewSet):

@@ -44,7 +44,7 @@ const navGroups: NavGroup[] = [
       { href: '/vendeur/produits', label: 'Produits', icon: Package, exact: false, permission: 'products' },
       { href: '/vendeur/gammes', label: 'Gammes', icon: Layers, exact: false, permission: 'products', hideOnPosOnly: true },
       { href: '/vendeur/inventaire', label: 'Inventaire', icon: Boxes, exact: false, permission: 'products', hideOnPosOnly: true },
-      { href: '/vendeur/emplacements', label: 'Emplacements', icon: MapPin, exact: false, permission: 'products', hideOnPosOnly: true },
+      { href: '/vendeur/emplacements', label: 'Entrepôt', icon: MapPin, exact: false, permission: 'products', hideOnPosOnly: true },
     ],
   },
   {

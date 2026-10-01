@@ -1,12 +1,18 @@
 from django.contrib import admin
 
-from .models import InvoiceDocument, InvoiceItem
+from .models import Client, InvoiceDocument, InvoiceItem
 
 
 class InvoiceItemInline(admin.TabularInline):
     model = InvoiceItem
     extra = 0
     readonly_fields = ("line_total",)
+
+
+@admin.register(Client)
+class ClientAdmin(admin.ModelAdmin):
+    list_display = ("name", "vendor", "phone", "email")
+    search_fields = ("name", "phone", "vendor__name")
 
 
 @admin.register(InvoiceDocument)
