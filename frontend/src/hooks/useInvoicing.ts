@@ -164,6 +164,88 @@ export async function createClient(input: InvoiceClientInput): Promise<InvoiceCl
   return apiClient.post<InvoiceClient>('/invoicing/clients/', input);
 }
 
+export async function updateClient(id: string, input: Partial<InvoiceClientInput>): Promise<InvoiceClient> {
+  return apiClient.patch<InvoiceClient>(`/invoicing/clients/${id}/`, input);
+}
+
+export async function deleteClient(id: string): Promise<void> {
+  return apiClient.delete(`/invoicing/clients/${id}/`);
+}
+
+export async function backfillClientsFromOrders(vendorId: string): Promise<{ created: number }> {
+  return apiClient.post<{ created: number }>('/invoicing/clients/backfill_from_orders/', { vendor: vendorId });
+}
+
+export interface ClientOrderSummary {
+  order_number: string;
+  created_at: string;
+  status: string;
+  payment_method: string;
+  total: string | number;
+  item_count: number;
+}
+
+export interface ClientHistory {
+  orders: ClientOrderSummary[];
+  orders_total_spent: number;
+  documents: InvoiceDocument[];
+}
+
+export function useClientHistory(clientId: string | undefined) {
+  const { data, error, isLoading, mutate } = useSWR(
+    clientId ? ['client-history', clientId] : null,
+    () => apiClient.get<ClientHistory>(`/invoicing/clients/${clientId}/orders/`),
+    { revalidateOnFocus: false }
+  );
+
+  return {
+    history: data ?? null,
+    isLoading,
+    error,
+    refresh: () => mutate(),
+  };
+}
+
+/* ---------- Client spreadsheet import (Odoo-style field mapping) ---------- */
+
+export interface ImportFieldChoice {
+  key: string;
+  label: string;
+}
+
+export interface ImportPreview {
+  vendor: string;
+  headers: string[];
+  mapping: Record<string, string | null>;
+  field_choices: ImportFieldChoice[];
+  preview_rows: string[][];
+  total_rows: number;
+}
+
+export async function previewClientImport(vendorId: string, file: File): Promise<ImportPreview> {
+  const formData = new FormData();
+  formData.append('vendor', vendorId);
+  formData.append('file', file);
+  return apiClient.post<ImportPreview>('/invoicing/clients/import_preview/', formData);
+}
+
+export interface ImportSummary {
+  created: number;
+  skipped_duplicate: { row: number; name: string; phone: string }[];
+  skipped_duplicate_count: number;
+  skipped_no_name: number;
+}
+
+export async function importClients(
+  vendorId: string, file: File, mapping: Record<string, string | null>
+): Promise<ImportSummary> {
+  const formData = new FormData();
+  formData.append('vendor', vendorId);
+  formData.append('file', file);
+  formData.append('mapping', JSON.stringify(mapping));
+  return apiClient.post<ImportSummary>('/invoicing/clients/import_file/', formData);
+}
+
 export function useInvoiceDocuments(vendorId: string | undefined, filters: { type?: string; status?: string; search?: string } = {}) {
   const { data, error, isLoading, mutate } = useSWR(
     vendorId ? ['invoice-documents', vendorId, filters.type, filters.status, filters.search] : null,

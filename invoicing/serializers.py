@@ -11,6 +11,24 @@ class ClientSerializer(serializers.ModelSerializer):
         fields = ["id", "vendor", "name", "phone", "email", "address", "notes", "created_at"]
         read_only_fields = ["id", "vendor", "created_at"]
 
+    def validate_phone(self, value):
+        value = (value or "").strip()
+        if not value:
+            return value
+        # vendor isn't resolved yet on create (the view sets it in
+        # perform_create, after this validation runs) — the context carries
+        # it explicitly for that case; on update, self.instance.vendor is
+        # already known.
+        vendor = self.context.get("vendor") or (self.instance.vendor if self.instance else None)
+        if vendor is None:
+            return value
+        qs = Client.objects.filter(vendor=vendor, phone=value)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Un client avec ce numéro existe déjà.")
+        return value
+
 
 class InvoiceItemSerializer(serializers.ModelSerializer):
     class Meta:

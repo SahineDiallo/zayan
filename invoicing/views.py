@@ -1,3 +1,5 @@
+import json
+
 from django.db.models import Sum, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -7,12 +9,14 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from catalog.models import Order, OrderChannel, PaymentMethod, PaymentStatus
 from vendors.access import VendorPermission, require_vendor_access
 from vendors.models import Vendor
 
 from .models import Client, InvoiceDocument, DocumentStatus, DocumentType
 from .serializers import ClientSerializer, InvoiceDocumentSerializer, InvoiceDocumentCreateSerializer
 from .services.pdf import generate_pdf
+from .services.import_clients import parse_uploaded_file, FIELD_CHOICES, guess_mapping, import_rows, ImportParseError
 
 
 class ClientViewSet(viewsets.ModelViewSet):
@@ -32,13 +36,24 @@ class ClientViewSet(viewsets.ModelViewSet):
             qs = qs.filter(Q(name__icontains=search) | Q(phone__icontains=search))
         return qs
 
+    def get_serializer_context(self):
+        # Resolved up front so ClientSerializer.validate_phone can check
+        # per-vendor phone uniqueness during is_valid(), same reasoning as
+        # InvoiceDocumentViewSet.get_serializer_context.
+        context = super().get_serializer_context()
+        if self.action == "create":
+            context["vendor"] = self._vendor_from_request(self.request.data)
+        return context
+
     def _vendor_from_request(self, data):
-        vendor_id = data.get("vendor")
-        if not vendor_id:
-            raise ValidationError({"vendor": "Ce champ est requis."})
-        vendor = get_object_or_404(Vendor, pk=vendor_id)
-        require_vendor_access(self.request.user, vendor, VendorPermission.ORDERS)
-        return vendor
+        if not hasattr(self, "_resolved_vendor"):
+            vendor_id = data.get("vendor")
+            if not vendor_id:
+                raise ValidationError({"vendor": "Ce champ est requis."})
+            vendor = get_object_or_404(Vendor, pk=vendor_id)
+            require_vendor_access(self.request.user, vendor, VendorPermission.ORDERS)
+            self._resolved_vendor = vendor
+        return self._resolved_vendor
 
     def perform_create(self, serializer):
         vendor = self._vendor_from_request(self.request.data)
@@ -51,6 +66,135 @@ class ClientViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         require_vendor_access(self.request.user, instance.vendor, VendorPermission.ORDERS)
         instance.delete()
+
+    @action(detail=True, methods=["get"])
+    def orders(self, request, pk=None):
+        """This client's full history: marketplace orders matched by phone
+        (same caveat as OrderViewSet.clients — a shared phone number merges
+        identity) plus any invoicing documents already linked to this exact
+        Client row."""
+        client = self.get_object()
+        require_vendor_access(request.user, client.vendor, VendorPermission.ORDERS)
+
+        orders_qs = Order.objects.none()
+        if client.phone:
+            orders_qs = Order.objects.filter(
+                items__product__vendor=client.vendor, customer_phone=client.phone,
+            ).filter(
+                Q(payment_status=PaymentStatus.PAID)
+                | Q(payment_method=PaymentMethod.CASH)
+                | Q(channel=OrderChannel.POS)
+            ).distinct().order_by("-created_at")
+
+        orders_data = [
+            {
+                "order_number": o.order_number,
+                "created_at": o.created_at,
+                "status": o.status,
+                "payment_method": o.payment_method,
+                "total": o.total,
+                "item_count": o.items.count(),
+            }
+            for o in orders_qs[:200]
+        ]
+        documents = client.documents.order_by("-issue_date", "-created_at")
+        documents_data = InvoiceDocumentSerializer(documents, many=True, context={"request": request}).data
+
+        return Response({
+            "orders": orders_data,
+            "orders_total_spent": sum((o.total for o in orders_qs), 0) if client.phone else 0,
+            "documents": documents_data,
+        })
+
+    @action(detail=False, methods=["post"])
+    def backfill_from_orders(self, request):
+        """Creates a real Client row for every past marketplace buyer
+        (by phone) who doesn't already have one — run once when a vendor
+        first opens the unified Clients page, so every historical customer
+        becomes an editable record with their own detail view. Idempotent:
+        already-backfilled phones are skipped every time this runs again."""
+        vendor = self._vendor_from_request(request.data)
+
+        existing_phones = set(
+            Client.objects.filter(vendor=vendor).exclude(phone="").values_list("phone", flat=True)
+        )
+        rows = (
+            Order.objects.filter(items__product__vendor=vendor)
+            .filter(
+                Q(payment_status=PaymentStatus.PAID)
+                | Q(payment_method=PaymentMethod.CASH)
+                | Q(channel=OrderChannel.POS)
+            )
+            .exclude(customer_phone="")
+            .exclude(customer_phone__in=existing_phones)
+            .order_by("-created_at")
+            .values_list("customer_phone", "customer_name")
+        )
+        # Dedup in Python (not .distinct("customer_phone"), Postgres-only)
+        # so this also runs against the sqlite test database — same
+        # reasoning as OrderViewSet.clients' own name-per-phone lookup.
+        name_by_phone = {}
+        for phone, name in rows:
+            name_by_phone.setdefault(phone, name)
+
+        to_create = [
+            Client(vendor=vendor, name=name or "Client", phone=phone)
+            for phone, name in name_by_phone.items()
+        ]
+        if to_create:
+            Client.objects.bulk_create(to_create)
+        return Response({"created": len(to_create)})
+
+    @action(detail=False, methods=["post"])
+    def import_preview(self, request):
+        """Step 1 of the import: parse the uploaded file and return its
+        headers, a guessed field mapping, and the first few rows so the
+        vendor can review before committing to anything."""
+        vendor = self._vendor_from_request(request.data)
+        uploaded_file = request.FILES.get("file")
+        if not uploaded_file:
+            raise ValidationError({"file": "Ce champ est requis."})
+        try:
+            headers, rows = parse_uploaded_file(uploaded_file)
+        except ImportParseError as e:
+            raise ValidationError({"file": str(e)})
+
+        return Response({
+            "vendor": str(vendor.id),
+            "headers": headers,
+            "mapping": guess_mapping(headers),
+            "field_choices": [{"key": k, "label": l} for k, l in FIELD_CHOICES],
+            "preview_rows": rows[:10],
+            "total_rows": len(rows),
+        })
+
+    @action(detail=False, methods=["post"])
+    def import_file(self, request):
+        """Step 2: re-parses the same file with the vendor's confirmed/
+        adjusted mapping and actually creates the Client rows. The file is
+        re-uploaded (not cached server-side between steps) to keep this
+        endpoint stateless — simplest option for a one-shot import flow."""
+        vendor = self._vendor_from_request(request.data)
+        uploaded_file = request.FILES.get("file")
+        if not uploaded_file:
+            raise ValidationError({"file": "Ce champ est requis."})
+        mapping_raw = request.data.get("mapping")
+        if not mapping_raw:
+            raise ValidationError({"mapping": "Ce champ est requis."})
+        try:
+            mapping = json.loads(mapping_raw) if isinstance(mapping_raw, str) else mapping_raw
+        except (TypeError, ValueError):
+            raise ValidationError({"mapping": "Format invalide."})
+        if "name" not in mapping.values():
+            raise ValidationError({"mapping": "Associez au moins une colonne au champ 'Nom du client'."})
+
+        try:
+            headers, rows = parse_uploaded_file(uploaded_file)
+        except ImportParseError as e:
+            raise ValidationError({"file": str(e)})
+
+        summary = import_rows(vendor, headers, rows, mapping)
+        return Response(summary)
 
 
 class InvoiceDocumentViewSet(viewsets.ModelViewSet):
