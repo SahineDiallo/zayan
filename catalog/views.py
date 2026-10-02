@@ -1292,6 +1292,25 @@ class ProductVariantViewSet(viewsets.ModelViewSet):
                 "Désactivez-la plutôt pour la retirer de la vente."
             )
 
+    @action(detail=True, methods=["post"])
+    def receive_stock(self, request, pk=None):
+        """Scanning an existing product's barcode again (restocking) must add
+        to its count, never create a duplicate product — this is the atomic
+        +N used for that: an F() update, not read-then-write, so two rapid
+        scans of the same barcode can't race and drop a unit."""
+        variant = self.get_object()
+        self._check_vendor_ownership(variant.product.vendor)
+        quantity = request.data.get("quantity", 1)
+        try:
+            quantity = int(quantity)
+        except (TypeError, ValueError):
+            raise ValidationError({"quantity": "Doit être un nombre entier."})
+        if quantity < 1:
+            raise ValidationError({"quantity": "Doit être au moins 1."})
+        ProductVariant.objects.filter(pk=variant.pk).update(stock=F("stock") + quantity)
+        variant.refresh_from_db()
+        return Response(ProductVariantSerializer(variant, context={"request": request}).data)
+
 class ProductImageViewSet(viewsets.ModelViewSet):
     serializer_class = ProductImageSerializer
     permission_classes = [IsProductVendorStaffOrReadOnly]
