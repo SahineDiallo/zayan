@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronRight, Loader2, Lock, Phone, Store } from 'lucide-react';
 import { useSession } from '@/src/hooks/useSession';
@@ -58,6 +59,10 @@ const ConnexionEmployePage = () => {
   return (
     <div className="min-h-screen flex items-center justify-center px-6 py-16 font-cockpit-body bg-cockpit-surface">
       <div className="w-full max-w-sm">
+        <div className="flex justify-center mb-8">
+          <Image src="/zayan_logo.png" alt="Zayan" width={120} height={32} className="object-contain h-7 w-auto" priority />
+        </div>
+
         <h2 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface text-center">
           Espace employé
         </h2>
