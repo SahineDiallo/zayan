@@ -182,6 +182,11 @@ const NouveauProduitPage = () => {
                 <p className="text-xs text-cockpit-on-surface-variant mt-0.5">
                   {fmtFCFA(Number(existingMatch.variant.price))} · {existingMatch.variant.stock} en stock actuellement
                 </p>
+                {existingMatch.variant.is_active === false && (
+                  <p className="text-xs text-cockpit-warning mt-0.5">
+                    Ce produit est actuellement désactivé (non visible en boutique).
+                  </p>
+                )}
               </div>
             </div>
 

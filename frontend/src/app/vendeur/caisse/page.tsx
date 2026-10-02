@@ -185,18 +185,39 @@ const CaissePage = () => {
     setVariantPickerProduct(product);
   };
 
-  const handleBarcodeScanned = async (code: string) => {
+  const handleBarcodeScanned = async (rawCode: string) => {
     setScanningBarcode(false);
     setScanError(null);
+    const code = rawCode.trim();
+    if (!code) {
+      // A misread (camera decoded noise, or a non-product barcode like a
+      // loyalty card) can come back empty or garbled — treat it the same as
+      // "not found" rather than surfacing a raw validation error.
+      setScanError('Code-barres illisible. Réessayez.');
+      return;
+    }
     try {
       const product = await apiClient.get<Product>(`/products/lookup_barcode/?barcode=${encodeURIComponent(code)}`);
       const variants = product.variants ?? [];
       const matched = variants.find((v) => v.barcode?.toLowerCase() === code.toLowerCase());
-      if (matched) {
-        addVariant(product, matched);
-      } else {
+      if (!matched) {
         handleTapProduct(product);
+        return;
       }
+      if (!matched.is_active) {
+        setScanError(`« ${product.name} » n'est plus en vente.`);
+        return;
+      }
+      if (matched.stock < 1) {
+        setScanError(`« ${product.name} » est en rupture de stock.`);
+        return;
+      }
+      const alreadyInTicket = ticket.find((l) => l.key === matched.pkId);
+      if (alreadyInTicket && alreadyInTicket.quantity >= matched.stock) {
+        setScanError(`Stock maximum atteint pour « ${product.name} » (${matched.stock} en stock).`);
+        return;
+      }
+      addVariant(product, matched);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setScanError(`Aucun produit avec le code-barres ${code}.`);

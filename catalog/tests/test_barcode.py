@@ -73,6 +73,32 @@ class LookupBarcodeAPITests(APITestCase):
         r = self.client.get('/api/products/lookup_barcode/?barcode=2001234500009')
         self.assertIn(r.status_code, (401, 403))
 
+    def test_response_exposes_stock_and_is_active_for_the_matched_variant(self):
+        # The POS relies on these two fields to decide whether a scan should
+        # actually be added to the sale (not sellable if inactive or out of
+        # stock) — a regression here would silently let a scan add a dead
+        # item to a sale, or wrongly block a sellable one.
+        self.variant.stock = 7
+        self.variant.is_active = True
+        self.variant.save(update_fields=["stock", "is_active"])
+        r = self.client.get('/api/products/lookup_barcode/?barcode=2001234500009')
+        matched = next(v for v in r.data['variants'] if v['barcode'] == '2001234500009')
+        self.assertEqual(matched['stock'], 7)
+        self.assertTrue(matched['is_active'])
+
+    def test_finds_an_inactive_variant_too(self):
+        # Deliberate: lookup_barcode is also used by the "new product" page
+        # to detect "this barcode already belongs to a product" before
+        # creating a duplicate — that check must still work even if the
+        # existing product was deactivated, so is_active is surfaced to the
+        # caller to decide what to do, not filtered out here.
+        self.variant.is_active = False
+        self.variant.save(update_fields=["is_active"])
+        r = self.client.get('/api/products/lookup_barcode/?barcode=2001234500009')
+        self.assertEqual(r.status_code, 200, r.content)
+        matched = next(v for v in r.data['variants'] if v['barcode'] == '2001234500009')
+        self.assertFalse(matched['is_active'])
+
 
 class VariantBarcodeSerializerTests(APITestCase):
     def setUp(self):
