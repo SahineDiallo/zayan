@@ -114,7 +114,8 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
       {tempPassword && (
         <div className="mb-3 border border-cockpit-primary-container/30 bg-cockpit-primary-fixed/30 rounded-lg px-3 py-3">
           <p className="text-sm text-cockpit-on-surface mb-2">
-            Compte créé pour <strong>{tempPassword.phone}</strong>. Partagez ce mot de passe temporaire — il ne sera plus affiché :
+            Compte créé pour <strong>{tempPassword.phone}</strong>. Partagez ce mot de passe temporaire — il ne sera plus affiché.
+            Ce membre se connectera sur <strong>zayan-sn.com/connexion-employe</strong> avec son numéro et ce mot de passe :
           </p>
           <div className="flex items-center gap-2">
             <code className="flex-1 text-sm font-mono bg-white border border-cockpit-outline-variant/40 rounded-lg px-2.5 py-1.5">

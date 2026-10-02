@@ -4,76 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, Boxes, ChevronDown, CreditCard, FileText, Grid2x2, Layers, LayoutDashboard, LogOut, Mail, MapPin, Package, Phone, Receipt, Search, Settings, ShoppingBag, Store, Truck, Users, Wallet, Banknote, Contact, X } from 'lucide-react';
+import { Bell, ChevronDown, Grid2x2, LogOut, Mail, Phone, Search, Settings, Store, Users, X } from 'lucide-react';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorOrders } from '@/src/hooks/useVendorOrders';
 import { Skeleton } from '@/src/components/ui/skeleton';
-
-type NavPermission = 'products' | 'orders' | 'settings' | 'storefront' | 'pos' | 'owner' | 'expenses' | null;
-
-interface NavItem {
-  href: string;
-  label: string;
-  icon: typeof LayoutDashboard;
-  exact: boolean;
-  permission: NavPermission;
-  hideOnPosOnly?: boolean;
-  hideWithoutClientsPage?: boolean;
-}
-
-interface NavGroup {
-  label: string | null; // null = ungrouped, rendered flat (Aperçu)
-  items: NavItem[];
-}
-
-// Grouped so the sidebar reads as a handful of sections instead of one long
-// flat list of 13 links — each group collapses independently (state kept in
-// localStorage, see navGroupsOpenState below), auto-expanding whichever
-// group contains the page the vendor is currently on.
-const navGroups: NavGroup[] = [
-  {
-    label: null,
-    items: [
-      { href: '/vendeur', label: 'Aperçu', icon: LayoutDashboard, exact: true, permission: null },
-    ],
-  },
-  {
-    label: 'Catalogue',
-    items: [
-      { href: '/vendeur/produits', label: 'Produits', icon: Package, exact: false, permission: 'products' },
-      { href: '/vendeur/gammes', label: 'Gammes', icon: Layers, exact: false, permission: 'products', hideOnPosOnly: true },
-      { href: '/vendeur/inventaire', label: 'Inventaire', icon: Boxes, exact: false, permission: 'products', hideOnPosOnly: true },
-      { href: '/vendeur/emplacements', label: 'Entrepôt', icon: MapPin, exact: false, permission: 'products', hideOnPosOnly: true },
-    ],
-  },
-  {
-    label: 'Ventes',
-    items: [
-      { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag, exact: false, permission: 'orders' },
-      { href: '/vendeur/livraisons', label: 'Livraisons', icon: Truck, exact: false, permission: 'orders' },
-      { href: '/vendeur/ventes', label: 'Ventes', icon: Receipt, exact: false, permission: 'orders' },
-      { href: '/vendeur/clients', label: 'Clients', icon: Contact, exact: false, permission: 'orders', hideWithoutClientsPage: true },
-      { href: '/vendeur/caisse', label: 'Caisse', icon: Wallet, exact: false, permission: 'pos' },
-    ],
-  },
-  {
-    label: 'Boutique',
-    items: [
-      { href: '/vendeur/boutique', label: 'Ma boutique', icon: Store, exact: false, permission: 'storefront', hideOnPosOnly: true },
-      { href: '/vendeur/parametres', label: 'Paramètres', icon: Settings, exact: false, permission: 'settings' },
-    ],
-  },
-  {
-    label: 'Gestion',
-    items: [
-      { href: '/vendeur/equipe', label: 'Équipe', icon: Users, exact: false, permission: 'owner' },
-      { href: '/vendeur/depenses', label: 'Dépenses', icon: Banknote, exact: false, permission: 'expenses' },
-      { href: '/vendeur/facturation', label: 'Facturation', icon: FileText, exact: false, permission: 'orders' },
-      { href: '/vendeur/abonnement', label: 'Abonnement', icon: CreditCard, exact: false, permission: 'owner' },
-    ],
-  },
-];
+import { navGroups, isNavItemVisible, type NavItem } from '@/src/lib/vendorNav';
 
 const NAV_GROUPS_STORAGE_KEY = 'zayan-vendeur-nav-groups-open';
 
@@ -252,15 +188,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
     );
   }
 
-  const isItemVisible = (item: NavItem) => {
-    if (item.hideOnPosOnly && vendor.plan_features.pos_only) return false;
-    if (item.hideWithoutClientsPage && vendor.plan_features.clients_page === false) return false;
-    if (item.permission === null) return true;
-    const perms = vendor.my_permissions;
-    if (item.permission === 'owner') return perms?.is_owner ?? false;
-    if (item.permission === 'pos' && !vendor.plan_features.pos) return false;
-    return perms?.[item.permission] ?? false;
-  };
+  const isItemVisible = (item: NavItem) => isNavItemVisible(item, vendor);
   const allVisibleItems = navGroups.flatMap((g) => g.items.filter(isItemVisible));
   // Bottom tab bar: a fixed, sensible quick-access set (mirrors the mockup's
   // Accueil/Caisse/Ventes/Dépenses/Plus), each shown only if the vendor

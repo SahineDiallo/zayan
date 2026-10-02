@@ -1,0 +1,92 @@
+"""The invited-staff login round trip: owner invites a team member by phone
+(VendorStaffViewSet.create already generates a one-time temporary password),
+and that password must actually authenticate through the legacy phone+
+password endpoint the new /connexion-employe frontend page calls."""
+from rest_framework.test import APITestCase
+
+from catalog.tests.factories import make_vendor, make_vendor_owner
+from vendors.models import VendorPlan, VendorStaff, VendorStaffRole
+
+
+class StaffInviteLoginTests(APITestCase):
+    def setUp(self):
+        self.vendor = make_vendor()
+        self.vendor.plan = VendorPlan.DIANKH_BI  # staff_seats: 2 — LINGUERE (default) is 0
+        self.vendor.save(update_fields=["plan"])
+        self.owner = make_vendor_owner(self.vendor)
+        self.client.force_authenticate(self.owner)
+
+    def test_invite_returns_a_usable_temporary_password(self):
+        r = self.client.post("/api/vendors/staff/", {
+            "vendor": str(self.vendor.id), "phone": "770001122", "first_name": "Awa", "last_name": "Ba",
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        temp_password = r.data["temporary_password"]
+        self.assertTrue(temp_password)
+
+        self.client.logout()
+        r2 = self.client.post("/api/accounts/login/", {"username": "770001122", "password": temp_password}, format="json")
+        self.assertEqual(r2.status_code, 200, r2.content)
+
+    def test_invited_staff_has_no_permissions_until_owner_grants_them(self):
+        r = self.client.post("/api/vendors/staff/", {
+            "vendor": str(self.vendor.id), "phone": "770002233",
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        temp_password = r.data["temporary_password"]
+
+        self.client.logout()
+        self.client.post("/api/accounts/login/", {"username": "770002233", "password": temp_password}, format="json")
+        r2 = self.client.get("/api/vendors/mine/")
+        self.assertEqual(r2.status_code, 200, r2.content)
+        perms = r2.data[0]["my_permissions"]
+        self.assertFalse(perms["is_owner"])
+        self.assertFalse(perms["pos"])
+        self.assertFalse(perms["products"])
+        self.assertFalse(perms["orders"])
+
+    def test_staff_sees_only_granted_section_in_my_permissions(self):
+        r = self.client.post("/api/vendors/staff/", {
+            "vendor": str(self.vendor.id), "phone": "770003344",
+        }, format="json")
+        staff_id = r.data["id"]
+        temp_password = r.data["temporary_password"]
+
+        # Owner grants POS access only — this is exactly the "cashier" case
+        # the connexion-employe redirect logic (firstPermittedPath) is for.
+        self.client.patch(f"/api/vendors/staff/{staff_id}/", {"can_use_pos": True}, format="json")
+
+        self.client.logout()
+        self.client.post("/api/accounts/login/", {"username": "770003344", "password": temp_password}, format="json")
+        r2 = self.client.get("/api/vendors/mine/")
+        perms = r2.data[0]["my_permissions"]
+        self.assertTrue(perms["pos"])
+        self.assertFalse(perms["products"])
+        self.assertFalse(perms["orders"])
+        self.assertFalse(perms["settings"])
+
+    def test_wrong_password_is_rejected(self):
+        self.client.post("/api/vendors/staff/", {
+            "vendor": str(self.vendor.id), "phone": "770004455",
+        }, format="json")
+        self.client.logout()
+        r = self.client.post("/api/accounts/login/", {"username": "770004455", "password": "wrong-password"}, format="json")
+        self.assertEqual(r.status_code, 401, r.content)
+
+    def test_existing_user_with_same_phone_is_reused_not_duplicated(self):
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        existing = User.objects.create(username="existing-staffer", phone="770005566")
+        existing.set_password("already-set-password")
+        existing.save()
+
+        r = self.client.post("/api/vendors/staff/", {
+            "vendor": str(self.vendor.id), "phone": "770005566",
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertNotIn("temporary_password", r.data)  # no new password generated for an existing account
+        self.assertEqual(VendorStaff.objects.filter(vendor=self.vendor, user=existing, role=VendorStaffRole.STAFF).count(), 1)
+
+        self.client.logout()
+        r2 = self.client.post("/api/accounts/login/", {"username": "770005566", "password": "already-set-password"}, format="json")
+        self.assertEqual(r2.status_code, 200, r2.content)

@@ -250,6 +250,15 @@ const ConnexionPage = () => {
               <p className="mt-8 text-xs text-cockpit-on-surface-variant text-center lg:text-left">
                 En continuant, vous acceptez les conditions d&apos;utilisation de Zayan.
               </p>
+
+              {!isSignup && (
+                <p className="mt-4 text-xs text-cockpit-on-surface-variant text-center lg:text-left">
+                  Vous êtes un membre d&apos;équipe ?{' '}
+                  <Link href="/connexion-employe" className="font-semibold text-cockpit-primary-container hover:underline">
+                    Connexion employé
+                  </Link>
+                </p>
+              )}
             </div>
           )}
         </div>
