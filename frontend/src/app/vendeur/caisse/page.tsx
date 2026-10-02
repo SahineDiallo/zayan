@@ -9,6 +9,7 @@ import {
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorProducts, useVendorProductCategories } from '@/src/hooks/useVendorProducts';
 import { useVendorSalesSummary } from '@/src/hooks/useVendorOrders';
+import { useHardwareScanner } from '@/src/hooks/useHardwareScanner';
 import { apiClient, ApiError } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { hasRealImage } from '@/src/lib/utils';
@@ -226,6 +227,12 @@ const CaissePage = () => {
       }
     }
   };
+
+  // A hardware scanner (USB/Bluetooth) needs nothing clicked first — this is
+  // what actually makes "just scan, no touching" work, same as a real till.
+  // Only live while actively building the ticket: once on the payment or
+  // success screen there's nothing left to scan into.
+  useHardwareScanner(handleBarcodeScanned, step === 'building');
 
   const updateQuantity = (key: string, delta: number) => {
     setTicket((prev) =>
@@ -763,6 +770,11 @@ const CaissePage = () => {
             </button>
           </div>
           {scanError && <p className="-mt-2 mb-3 text-xs text-cockpit-error">{scanError}</p>}
+          {!scanError && (
+            <p className="-mt-2 mb-3 text-xs text-cockpit-on-surface-variant">
+              Douchette branchée ? Scannez directement, aucun clic nécessaire — le bouton ci-dessus sert à scanner avec l&apos;appareil photo.
+            </p>
+          )}
 
           {categories.length > 0 && (
             <div className="flex items-center gap-2 overflow-x-auto pb-1 mb-4 -mx-0.5 px-0.5">
