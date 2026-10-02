@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { AnimatePresence } from 'framer-motion';
-import { AlertTriangle, Loader2, Lock, MessageCircle, ShieldCheck, Sparkles, Store } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Loader2, Lock, MessageCircle, ShieldCheck, Sparkles, Store, Users } from 'lucide-react';
 import GoogleSignInButton from '@/src/components/auth/GoogleSignInButton';
 import AuthLoadingScreen from '@/src/components/auth/AuthLoadingScreen';
 import {
@@ -187,6 +187,70 @@ const ConnexionPage = () => {
     router.replace('/vendeur');
   };
 
+  // Plain login is its own simple centered card — no marketing panel, this
+  // isn't a conversion moment, it's someone who already has an account
+  // coming back. Signup (isSignup) and shop-reactivation (closedVendor) both
+  // keep the fuller two-panel layout below, since those are/need to
+  // communicate more.
+  if (!closedVendor && !isSignup) {
+    return (
+      <>
+        <div className="min-h-screen flex items-center justify-center px-6 py-16 font-cockpit-body bg-cockpit-surface">
+          <div className="w-full max-w-sm">
+            <Link href="/" className="flex items-center gap-1.5 mb-10 justify-center">
+              <Image src="/zayan_logo.png" alt="Zayan" width={120} height={32} className="object-contain h-7 w-auto" priority />
+            </Link>
+
+            <h2 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface text-center">
+              Content de vous revoir
+            </h2>
+            <p className="mt-2 text-sm text-cockpit-on-surface-variant text-center">
+              Connectez-vous avec votre compte Google pour accéder à votre boutique.
+            </p>
+
+            <div className="mt-8 flex justify-center">
+              <GoogleSignInButton onCredential={handleCredential} text="signin_with" width={320} />
+            </div>
+
+            {error && (
+              <p className="mt-4 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2 text-center">
+                {error}
+              </p>
+            )}
+
+            <div className="mt-8 flex items-center gap-3">
+              <span className="h-px flex-1 bg-cockpit-outline-variant/40" />
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-cockpit-on-surface-variant">ou</span>
+              <span className="h-px flex-1 bg-cockpit-outline-variant/40" />
+            </div>
+
+            <Link
+              href="/connexion-employe"
+              className="mt-6 flex items-center gap-3 rounded-xl border border-cockpit-outline-variant/40 bg-cockpit-surface-lowest px-4 py-3.5 transition-colors hover:border-cockpit-primary-container hover:bg-cockpit-primary-fixed/10"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cockpit-primary-fixed/40">
+                <Users className="h-4 w-4 text-cockpit-primary-container" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-cockpit-on-surface">Vous êtes un membre d&apos;équipe ?</span>
+                <span className="block text-xs text-cockpit-on-surface-variant">Connectez-vous avec le numéro fourni par votre responsable</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-cockpit-on-surface-variant" />
+            </Link>
+
+            <p className="mt-6 text-xs text-cockpit-on-surface-variant text-center">
+              Pas encore de boutique sur Zayan ?{' '}
+              <Link href="/devenir-vendeur" className="font-semibold text-cockpit-primary-container hover:underline">
+                Créer ma boutique
+              </Link>
+            </p>
+          </div>
+        </div>
+        <AnimatePresence>{authenticating && <AuthLoadingScreen key="auth-splash" />}</AnimatePresence>
+      </>
+    );
+  }
+
   return (
     <>
       <div className="min-h-screen grid lg:grid-cols-2 font-cockpit-body bg-cockpit-surface">
@@ -229,16 +293,14 @@ const ConnexionPage = () => {
               </Link>
 
               <h2 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface text-center lg:text-left">
-                {isSignup ? 'Créer votre boutique' : 'Connexion'}
+                Créer votre boutique
               </h2>
               <p className="mt-2 text-sm text-cockpit-on-surface-variant text-center lg:text-left">
-                {isSignup
-                  ? 'Inscrivez-vous avec votre compte Google pour commencer à vendre sur Zayan.'
-                  : 'Connectez-vous avec votre compte Google pour continuer.'}
+                Inscrivez-vous avec votre compte Google pour commencer à vendre sur Zayan.
               </p>
 
               <div className="mt-10 flex justify-center lg:justify-start">
-                <GoogleSignInButton onCredential={handleCredential} text={isSignup ? 'signup_with' : 'signin_with'} width={320} />
+                <GoogleSignInButton onCredential={handleCredential} text="signup_with" width={320} />
               </div>
 
               {error && (
@@ -251,14 +313,12 @@ const ConnexionPage = () => {
                 En continuant, vous acceptez les conditions d&apos;utilisation de Zayan.
               </p>
 
-              {!isSignup && (
-                <p className="mt-4 text-xs text-cockpit-on-surface-variant text-center lg:text-left">
-                  Vous êtes un membre d&apos;équipe ?{' '}
-                  <Link href="/connexion-employe" className="font-semibold text-cockpit-primary-container hover:underline">
-                    Connexion employé
-                  </Link>
-                </p>
-              )}
+              <p className="mt-4 text-xs text-cockpit-on-surface-variant text-center lg:text-left">
+                Déjà une boutique ?{' '}
+                <Link href="/connexion" className="font-semibold text-cockpit-primary-container hover:underline">
+                  Se connecter
+                </Link>
+              </p>
             </div>
           )}
         </div>

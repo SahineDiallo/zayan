@@ -496,6 +496,18 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
         data = VendorStaffSerializer(staff).data
         if temporary_password:
             data["temporary_password"] = temporary_password
+            # Best-effort: the owner still sees the password on screen (and
+            # can share it themselves) regardless of whether this send
+            # succeeds — a failed WhatsApp send must never block the invite
+            # itself from completing.
+            from catalog.services.whatsapp import SendmakoService
+            data["whatsapp_sent"] = SendmakoService().send_text(
+                phone,
+                f"Vous avez été ajouté(e) à l'équipe de {vendor.name} sur Zayan.\n\n"
+                f"Connectez-vous sur zayan-sn.com/connexion-employe avec :\n"
+                f"Numéro : {phone}\n"
+                f"Mot de passe temporaire : {temporary_password}",
+            )
         return Response(data, status=201)
 
     def perform_destroy(self, instance):

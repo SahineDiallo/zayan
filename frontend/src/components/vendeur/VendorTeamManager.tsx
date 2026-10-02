@@ -33,7 +33,7 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
   const [inviting, setInviting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [tempPassword, setTempPassword] = useState<{ phone: string; password: string } | null>(null);
+  const [tempPassword, setTempPassword] = useState<{ phone: string; password: string; whatsappSent: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const ownerRow = staff.find((s) => s.role === 'OWNER');
@@ -45,12 +45,12 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
     setError(null);
     setInviting(true);
     try {
-      const result = await apiClient.post<VendorStaffMember & { temporary_password?: string }>(
+      const result = await apiClient.post<VendorStaffMember & { temporary_password?: string; whatsapp_sent?: boolean }>(
         '/vendors/staff/',
         { vendor: vendorId, phone, first_name: firstName, last_name: lastName }
       );
       if (result.temporary_password) {
-        setTempPassword({ phone, password: result.temporary_password });
+        setTempPassword({ phone, password: result.temporary_password, whatsappSent: Boolean(result.whatsapp_sent) });
       }
       setPhone('');
       setFirstName('');
@@ -114,8 +114,12 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
       {tempPassword && (
         <div className="mb-3 border border-cockpit-primary-container/30 bg-cockpit-primary-fixed/30 rounded-lg px-3 py-3">
           <p className="text-sm text-cockpit-on-surface mb-2">
-            Compte créé pour <strong>{tempPassword.phone}</strong>. Partagez ce mot de passe temporaire — il ne sera plus affiché.
-            Ce membre se connectera sur <strong>zayan-sn.com/connexion-employe</strong> avec son numéro et ce mot de passe :
+            Compte créé pour <strong>{tempPassword.phone}</strong>, connexion sur <strong>zayan-sn.com/connexion-employe</strong>.{' '}
+            {tempPassword.whatsappSent ? (
+              <>Ses identifiants lui ont été envoyés par WhatsApp — vous pouvez aussi les partager vous-même, ce mot de passe ne sera plus affiché :</>
+            ) : (
+              <>L&apos;envoi WhatsApp automatique a échoué — partagez ce mot de passe temporaire vous-même, il ne sera plus affiché :</>
+            )}
           </p>
           <div className="flex items-center gap-2">
             <code className="flex-1 text-sm font-mono bg-white border border-cockpit-outline-variant/40 rounded-lg px-2.5 py-1.5">

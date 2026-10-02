@@ -2,6 +2,8 @@
 (VendorStaffViewSet.create already generates a one-time temporary password),
 and that password must actually authenticate through the legacy phone+
 password endpoint the new /connexion-employe frontend page calls."""
+from unittest.mock import patch
+
 from rest_framework.test import APITestCase
 
 from catalog.tests.factories import make_vendor, make_vendor_owner
@@ -16,7 +18,8 @@ class StaffInviteLoginTests(APITestCase):
         self.owner = make_vendor_owner(self.vendor)
         self.client.force_authenticate(self.owner)
 
-    def test_invite_returns_a_usable_temporary_password(self):
+    @patch("catalog.services.whatsapp.SendmakoService.send_text", return_value=True)
+    def test_invite_returns_a_usable_temporary_password(self, mock_send):
         r = self.client.post("/api/vendors/staff/", {
             "vendor": str(self.vendor.id), "phone": "770001122", "first_name": "Awa", "last_name": "Ba",
         }, format="json")
@@ -28,7 +31,44 @@ class StaffInviteLoginTests(APITestCase):
         r2 = self.client.post("/api/accounts/login/", {"username": "770001122", "password": temp_password}, format="json")
         self.assertEqual(r2.status_code, 200, r2.content)
 
-    def test_invited_staff_has_no_permissions_until_owner_grants_them(self):
+    @patch("catalog.services.whatsapp.SendmakoService.send_text", return_value=True)
+    def test_invite_sends_credentials_by_whatsapp(self, mock_send):
+        r = self.client.post("/api/vendors/staff/", {
+            "vendor": str(self.vendor.id), "phone": "770009988",
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertTrue(r.data["whatsapp_sent"])
+        mock_send.assert_called_once()
+        sent_phone, sent_text = mock_send.call_args.args
+        self.assertEqual(sent_phone, "770009988")
+        self.assertIn(self.vendor.name, sent_text)
+        self.assertIn(r.data["temporary_password"], sent_text)
+        self.assertIn("connexion-employe", sent_text)
+
+    @patch("catalog.services.whatsapp.SendmakoService.send_text", return_value=False)
+    def test_invite_still_succeeds_if_whatsapp_send_fails(self, mock_send):
+        r = self.client.post("/api/vendors/staff/", {
+            "vendor": str(self.vendor.id), "phone": "770008877",
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertFalse(r.data["whatsapp_sent"])
+        self.assertTrue(r.data["temporary_password"])
+
+    @patch("catalog.services.whatsapp.SendmakoService.send_text", return_value=True)
+    def test_no_whatsapp_sent_when_reusing_an_existing_account(self, mock_send):
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        User.objects.create(username="existing-staffer-2", phone="770007766")
+
+        r = self.client.post("/api/vendors/staff/", {
+            "vendor": str(self.vendor.id), "phone": "770007766",
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertNotIn("whatsapp_sent", r.data)
+        mock_send.assert_not_called()
+
+    @patch("catalog.services.whatsapp.SendmakoService.send_text", return_value=True)
+    def test_invited_staff_has_no_permissions_until_owner_grants_them(self, mock_send):
         r = self.client.post("/api/vendors/staff/", {
             "vendor": str(self.vendor.id), "phone": "770002233",
         }, format="json")
@@ -45,7 +85,8 @@ class StaffInviteLoginTests(APITestCase):
         self.assertFalse(perms["products"])
         self.assertFalse(perms["orders"])
 
-    def test_staff_sees_only_granted_section_in_my_permissions(self):
+    @patch("catalog.services.whatsapp.SendmakoService.send_text", return_value=True)
+    def test_staff_sees_only_granted_section_in_my_permissions(self, mock_send):
         r = self.client.post("/api/vendors/staff/", {
             "vendor": str(self.vendor.id), "phone": "770003344",
         }, format="json")
@@ -65,7 +106,8 @@ class StaffInviteLoginTests(APITestCase):
         self.assertFalse(perms["orders"])
         self.assertFalse(perms["settings"])
 
-    def test_wrong_password_is_rejected(self):
+    @patch("catalog.services.whatsapp.SendmakoService.send_text", return_value=True)
+    def test_wrong_password_is_rejected(self, mock_send):
         self.client.post("/api/vendors/staff/", {
             "vendor": str(self.vendor.id), "phone": "770004455",
         }, format="json")

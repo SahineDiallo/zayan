@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Loader2, Lock, Phone } from 'lucide-react';
+import { ChevronRight, Loader2, Lock, Phone, Store } from 'lucide-react';
 import { useSession } from '@/src/hooks/useSession';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
@@ -111,12 +111,25 @@ const ConnexionEmployePage = () => {
           </CockpitButton>
         </form>
 
-        <p className="mt-8 text-xs text-cockpit-on-surface-variant text-center">
-          Vous êtes propriétaire de boutique ?{' '}
-          <Link href="/connexion" className="font-semibold text-cockpit-primary-container hover:underline">
-            Connectez-vous avec Google
-          </Link>
-        </p>
+        <div className="mt-8 flex items-center gap-3">
+          <span className="h-px flex-1 bg-cockpit-outline-variant/40" />
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-cockpit-on-surface-variant">ou</span>
+          <span className="h-px flex-1 bg-cockpit-outline-variant/40" />
+        </div>
+
+        <Link
+          href="/connexion"
+          className="mt-6 flex items-center gap-3 rounded-xl border border-cockpit-outline-variant/40 bg-cockpit-surface-lowest px-4 py-3.5 transition-colors hover:border-cockpit-primary-container hover:bg-cockpit-primary-fixed/10"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cockpit-primary-fixed/40">
+            <Store className="h-4 w-4 text-cockpit-primary-container" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-cockpit-on-surface">Vous êtes propriétaire de boutique ?</span>
+            <span className="block text-xs text-cockpit-on-surface-variant">Connectez-vous avec votre compte Google</span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-cockpit-on-surface-variant" />
+        </Link>
       </div>
     </div>
   );
