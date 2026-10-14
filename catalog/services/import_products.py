@@ -27,7 +27,10 @@ import csv
 import io
 import unicodedata
 from decimal import Decimal, InvalidOperation
+from urllib.parse import urlparse
 
+import requests
+from django.core.files.base import ContentFile
 from django.db import transaction
 
 import openpyxl
@@ -46,6 +49,7 @@ FIELD_CHOICES = [
     ("price", "Prix"),
     ("promo_price", "Prix promo"),
     ("stock", "Stock"),
+    ("image_url", "Image (URL)"),
 ]
 FIELD_KEYS = {key for key, _ in FIELD_CHOICES}
 REQUIRED_FIELDS = {"name", "category", "price"}
@@ -62,9 +66,65 @@ _HEADER_HINTS = {
     "price": ["prix", "price", "tarif", "prix de vente"],
     "promo_price": ["promo", "prix promo", "prix promotionnel", "solde"],
     "stock": ["stock", "quantite", "quantité", "qty"],
+    "image_url": ["image", "photo", "image url", "url image", "visuel", "picture"],
 }
 
 MAX_ROWS = 2000
+
+# An untrusted, vendor-supplied URL — bounded strictly: short timeout so one
+# dead/slow host can't stall the whole (synchronous, no job queue in this
+# codebase) import request, a real byte cap enforced while streaming (not
+# just a header check, which a server can lie about), and a content-type
+# allowlist so this never silently saves an HTML error page or SVG/script
+# payload as if it were a product photo.
+IMAGE_FETCH_TIMEOUT = 8
+MAX_IMAGE_BYTES = 8 * 1024 * 1024  # 8 MB
+ALLOWED_IMAGE_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+
+
+class ImageDownloadError(Exception):
+    pass
+
+
+def _download_image(url):
+    """Fetch an image URL for the import — raises ImageDownloadError with a
+    human-readable French reason on any failure, never silently returns
+    something unusable. Streamed so MAX_IMAGE_BYTES is enforced against the
+    real transferred size, not a (spoofable) Content-Length header."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise ImageDownloadError("l'URL doit commencer par http:// ou https://.")
+
+    try:
+        resp = requests.get(url, timeout=IMAGE_FETCH_TIMEOUT, stream=True)
+    except requests.RequestException as e:
+        raise ImageDownloadError(f"échec de téléchargement ({e.__class__.__name__}).") from e
+
+    try:
+        if not resp.ok:
+            raise ImageDownloadError(f"le serveur a répondu {resp.status_code}.")
+
+        content_type = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if content_type not in ALLOWED_IMAGE_CONTENT_TYPES:
+            raise ImageDownloadError(f"type de fichier non supporté ({content_type or 'inconnu'}).")
+
+        chunks = []
+        total = 0
+        for chunk in resp.iter_content(chunk_size=65536):
+            total += len(chunk)
+            if total > MAX_IMAGE_BYTES:
+                raise ImageDownloadError("image trop volumineuse (max 8 Mo).")
+            chunks.append(chunk)
+        return b"".join(chunks), content_type
+    finally:
+        resp.close()
+
+
+def _image_filename(url, content_type):
+    ext = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}.get(content_type, "jpg")
+    base = urlparse(url).path.rsplit("/", 1)[-1] or "image"
+    base = "".join(c for c in base if c.isalnum() or c in "-_")[:40] or "image"
+    return f"{base}.{ext}"
 
 
 def _normalize(text):
@@ -261,6 +321,8 @@ def import_rows(vendor, headers, rows, mapping):
                 "category": category,
                 "fournisseur": fournisseurs_by_name.get(_normalize(fournisseur_name)) if fournisseur_name else None,
                 "unit": units_by_name.get(_normalize(unit_name)) if unit_name else None,
+                "image_url": (values.get("image_url") or "").strip(),
+                "row": row_index,
                 "variants": [variant_data],
             }
             groups.append(current_group)
@@ -277,7 +339,23 @@ def import_rows(vendor, headers, rows, mapping):
     # committed — the whole group rolls back and is reported as one error,
     # while every OTHER group in the file still gets its own independent
     # attempt (partial success is per-GROUP, not per-row).
+    warnings = []  # [{row, reason}] — the product WAS created despite this
     for group in groups:
+        # Downloaded BEFORE opening the transaction: a slow/dead image host
+        # must never hold a DB transaction open while we wait on it. A
+        # failure here downgrades to a warning — the product is still worth
+        # creating from its name/category/price/stock alone.
+        image_bytes = None
+        image_content_type = None
+        if group["image_url"]:
+            try:
+                image_bytes, image_content_type = _download_image(group["image_url"])
+            except ImageDownloadError as e:
+                warnings.append({
+                    "row": group["row"],
+                    "reason": f"Image non récupérée pour « {group['name']} » : {e}",
+                })
+
         try:
             with transaction.atomic():
                 product = Product.objects.create(
@@ -290,6 +368,11 @@ def import_rows(vendor, headers, rows, mapping):
                     product_type=ProductType.VARIABLE if len(group["variants"]) > 1 else ProductType.SIMPLE,
                     is_active=False,  # imported as drafts — vendor reviews/publishes, same as duplicate()
                 )
+                if image_bytes:
+                    product.image.save(
+                        _image_filename(group["image_url"], image_content_type),
+                        ContentFile(image_bytes), save=True,
+                    )
                 for v in group["variants"]:
                     ProductVariant.objects.create(
                         product=product,
@@ -314,4 +397,6 @@ def import_rows(vendor, headers, rows, mapping):
         "created_variants": created_variants,
         "errors": errors,
         "error_count": len(errors),
+        "warnings": warnings,
+        "warning_count": len(warnings),
     }

@@ -16,12 +16,12 @@ const REQUIRED_FIELD_LABELS: Record<string, string> = {
 };
 
 function downloadExampleTemplate() {
-  const headers = ['Nom', 'Description', 'Catégorie', 'Taille', 'Couleur', 'Prix', 'Prix promo', 'Stock'];
+  const headers = ['Nom', 'Description', 'Catégorie', 'Taille', 'Couleur', 'Prix', 'Prix promo', 'Stock', 'Image'];
   const rows = [
-    ['T-shirt Essentiel', 'T-shirt en coton', 'Vêtements', 'S', 'Bleu', '5000', '', '10'],
-    ['T-shirt Essentiel', 'T-shirt en coton', 'Vêtements', 'M', 'Bleu', '5000', '', '15'],
-    ['T-shirt Essentiel', 'T-shirt en coton', 'Vêtements', 'L', 'Bleu', '5500', '', '8'],
-    ['Sac à Main Cuir', 'Sac en cuir véritable', 'Accessoires', '', '', '25000', '19900', '3'],
+    ['T-shirt Essentiel', 'T-shirt en coton', 'Vêtements', 'S', 'Bleu', '5000', '', '10', 'https://exemple.com/photos/tshirt-bleu.jpg'],
+    ['T-shirt Essentiel', 'T-shirt en coton', 'Vêtements', 'M', 'Bleu', '5000', '', '15', 'https://exemple.com/photos/tshirt-bleu.jpg'],
+    ['T-shirt Essentiel', 'T-shirt en coton', 'Vêtements', 'L', 'Bleu', '5500', '', '8', 'https://exemple.com/photos/tshirt-bleu.jpg'],
+    ['Sac à Main Cuir', 'Sac en cuir véritable', 'Accessoires', '', '', '25000', '19900', '3', ''],
   ];
   const csv = [headers, ...rows]
     .map((row) => row.map((v) => `"${v.replace(/"/g, '""')}"`).join(','))
@@ -104,6 +104,16 @@ export default function ImportProductsModal({
                 <strong>{summary.created_products}</strong> produit{summary.created_products > 1 ? 's' : ''} importé{summary.created_products > 1 ? 's' : ''}
                 {' '}({summary.created_variants} variante{summary.created_variants > 1 ? 's' : ''}) — en brouillon, à activer depuis votre liste de produits.
               </p>
+              {summary.warning_count > 0 && (
+                <div className="rounded-lg bg-cockpit-warning-container px-3 py-2.5 space-y-1 max-h-48 overflow-y-auto">
+                  <p className="text-sm font-semibold text-cockpit-warning">
+                    {summary.warning_count} produit{summary.warning_count > 1 ? 's' : ''} créé{summary.warning_count > 1 ? 's' : ''} sans photo :
+                  </p>
+                  {summary.warnings.map((w, i) => (
+                    <p key={i} className="text-xs text-cockpit-warning">Ligne {w.row} : {w.reason}</p>
+                  ))}
+                </div>
+              )}
               {summary.error_count > 0 && (
                 <div className="rounded-lg bg-cockpit-error-container px-3 py-2.5 space-y-1 max-h-48 overflow-y-auto">
                   <p className="text-sm font-semibold text-cockpit-error">

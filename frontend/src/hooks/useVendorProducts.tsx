@@ -125,6 +125,11 @@ export interface ProductImportSummary {
   created_variants: number;
   errors: ProductImportError[];
   error_count: number;
+  // A warning means the product WAS created but something non-fatal
+  // happened (currently: its "Image (URL)" column failed to download) —
+  // distinct from errors, which mean the row wasn't created at all.
+  warnings: ProductImportError[];
+  warning_count: number;
 }
 
 export async function importProducts(
