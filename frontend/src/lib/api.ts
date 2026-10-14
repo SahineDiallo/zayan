@@ -463,6 +463,34 @@ export async function getVendorCategories(slug: string): Promise<VendorCategoryT
   return response.json();
 }
 
+// Same nested shape as useCategoryData's Category (pkId, name, slug,
+// children, ...) — redeclared here rather than imported to avoid a
+// circular import (useCategoryData itself imports from this module).
+export interface VendorCategoryTreeNode {
+  pkId: string;
+  name: string;
+  slug: string;
+  description: string;
+  image: string | null;
+  product_count: number;
+  children: VendorCategoryTreeNode[];
+}
+
+// Powers the shop page's "Tous les produits" sidebar filter — pruned to
+// only the branches where this vendor actually has an active product, so
+// a perfume-only shop's sidebar never lists an unrelated category like
+// "Cheveux".
+export async function getVendorCategoriesTree(slug: string): Promise<{ children: VendorCategoryTreeNode[] }> {
+  const url = `${API_URL}/vendors/${slug}/categories-tree/`;
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch vendor category tree: ${response.status}`);
+  }
+
+  return response.json();
+}
+
 export interface CartItem {
   pkId: string;
   product: {

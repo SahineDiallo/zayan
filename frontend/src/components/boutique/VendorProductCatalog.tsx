@@ -5,7 +5,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import ShopFilterPanel from '@/src/components/shop/ShopFilterPanel';
 import MobileFilterDrawer from '@/src/components/shop/MobileFilterDrawer';
 import ProductGrid from '@/src/components/shop/ProductGrid';
-import { useCategories } from '@/src/hooks/useCategoryData';
+import { useVendorCategoriesTree } from '@/src/hooks/useVendorCategoriesTree';
 import { useProducts, type Filters } from '@/src/hooks/useFilteredProducts';
 
 interface VendorProductCatalogProps {
@@ -30,7 +30,7 @@ const DEFAULT_FILTERS: Filters = {
 const VendorProductCatalog = ({ vendorSlug }: VendorProductCatalogProps) => {
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const { availableCategories, isLoading: isLoadingCategories } = useCategories(null);
+  const { availableCategories, isLoading: isLoadingCategories } = useVendorCategoriesTree(vendorSlug);
 
   const { products, isLoading, totalPages } = useProducts('', { ...filters, vendor: vendorSlug });
 

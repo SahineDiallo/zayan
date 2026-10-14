@@ -287,6 +287,67 @@ class VendorViewSet(viewsets.ModelViewSet):
             })
         return Response(data)
 
+    @action(detail=True, methods=["get"], url_path="categories-tree")
+    def categories_tree(self, request, slug=None):
+        """The real category TREE for this vendor's own products — unlike
+        categories() above (a flat, top-8-by-count showcase for a homepage
+        carousel), this keeps parent/child structure so a shop's sidebar
+        filter can still drill in (e.g. Parfums -> Parfums Homme), but only
+        for branches where this vendor actually has at least one active
+        product somewhere underneath. A perfume-only shop never sees an
+        unrelated root like "Cheveux" here, even though the global category
+        tree has it."""
+        from catalog.models import Category
+
+        vendor = self.get_object()
+
+        # Every category with >=1 of this vendor's own active products,
+        # anywhere in the tree (leaf or branch) — then walk up via tree_path
+        # to also pull in every ancestor, so a leaf match still renders its
+        # full path instead of being orphaned under a pruned-away parent.
+        matched_ids = set(
+            Category.objects.filter(
+                products__vendor=vendor, products__is_active=True, is_active=True,
+            ).values_list("id", flat=True).distinct()
+        )
+        if not matched_ids:
+            return Response({"children": []})
+
+        ancestor_ids = set()
+        for tree_path in Category.objects.filter(id__in=matched_ids).values_list("tree_path", flat=True):
+            if tree_path:
+                ancestor_ids.update(p for p in tree_path.split("/") if p)
+
+        relevant = (
+            Category.objects.filter(id__in=matched_ids | ancestor_ids, is_active=True)
+            .annotate(product_count=Count(
+                "products", filter=Q(products__vendor=vendor, products__is_active=True), distinct=True,
+            ))
+            .order_by("level", "name")
+        )
+
+        by_id = {str(c.id): c for c in relevant}
+        children_map = {}
+        roots = []
+        for c in relevant:
+            node = {
+                "pkId": str(c.id),
+                "name": c.name,
+                "slug": c.slug,
+                "description": c.description,
+                "image": request.build_absolute_uri(c.image.url) if c.image else None,
+                "product_count": c.product_count,
+                "children": [],
+            }
+            children_map[str(c.id)] = node
+            parent_id = str(c.parent_id) if c.parent_id else None
+            if parent_id and parent_id in by_id:
+                children_map[parent_id]["children"].append(node)
+            else:
+                roots.append(node)
+
+        return Response({"children": roots})
+
 
 class VendorDeliveryZoneViewSet(viewsets.ModelViewSet):
     """A vendor's own delivery zones — the vendor picks the zone and its fee."""
