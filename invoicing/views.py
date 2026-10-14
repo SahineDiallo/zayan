@@ -10,7 +10,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from catalog.models import Order, OrderChannel, PaymentMethod, PaymentStatus
-from vendors.access import VendorPermission, require_vendor_access
+from vendors.access import VendorPermission, my_vendor_ids, require_vendor_access
 from vendors.models import Vendor
 
 from .models import Client, InvoiceDocument, DocumentStatus, DocumentType
@@ -27,7 +27,7 @@ class ClientViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        qs = Client.objects.filter(vendor__staff__user=self.request.user).distinct()
+        qs = Client.objects.filter(vendor_id__in=my_vendor_ids(self.request.user)).distinct()
         vendor_id = self.request.query_params.get("vendor")
         if vendor_id:
             qs = qs.filter(vendor_id=vendor_id)
@@ -225,7 +225,7 @@ class InvoiceDocumentViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = InvoiceDocument.objects.select_related("vendor").prefetch_related("items").filter(
-            vendor__staff__user=self.request.user
+            vendor_id__in=my_vendor_ids(self.request.user)
         ).distinct()
         vendor_id = self.request.query_params.get("vendor")
         if vendor_id:

@@ -10,6 +10,7 @@ import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorOrders } from '@/src/hooks/useVendorOrders';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { navGroups, isNavItemVisible, type NavItem } from '@/src/lib/vendorNav';
+import SubscriptionLockModal from '@/src/components/vendeur/SubscriptionLockModal';
 
 const NAV_GROUPS_STORAGE_KEY = 'zayan-vendeur-nav-groups-open';
 
@@ -186,6 +187,14 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
         </div>
       </div>
     );
+  }
+
+  // PAST_DUE: the backend already locks every dashboard read/write for
+  // this vendor (vendors.access.is_dashboard_locked) except /vendors/mine/
+  // and the subscription endpoints themselves — this is the frontend's
+  // reflection of that same rule: nothing else renders, no dismiss.
+  if (vendor.subscription_status === 'PAST_DUE') {
+    return <SubscriptionLockModal vendor={vendor} />;
   }
 
   const isItemVisible = (item: NavItem) => isNavItemVisible(item, vendor);

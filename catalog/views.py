@@ -47,7 +47,7 @@ from .permissions import (
     IsOrderItemVendorStaffOrAdmin,
 )
 from rest_framework import mixins
-from vendors.access import VendorPermission, permitted_vendor_ids, require_vendor_access
+from vendors.access import VendorPermission, my_vendor_ids, permitted_vendor_ids, require_vendor_access
 from vendors.models import Vendor, VendorStaff
 from django.db.models import Q, Count, Min, Max, Sum, F
 from django.db.models.deletion import ProtectedError
@@ -133,7 +133,7 @@ class LocationViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return Location.objects.filter(
-            vendor__staff__user=self.request.user
+            vendor_id__in=my_vendor_ids(self.request.user)
         ).select_related('parent').distinct()
 
     def _vendor_from_request(self, data):
@@ -204,7 +204,7 @@ class ExpenseViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = Expense.objects.select_related('staff_member__user').filter(
-            vendor__staff__user=self.request.user
+            vendor_id__in=my_vendor_ids(self.request.user)
         ).distinct()
         vendor_id = self.request.query_params.get('vendor')
         if vendor_id:
@@ -571,9 +571,14 @@ class ProductViewSet(viewsets.ModelViewSet):
         #    trying to open their own unpublished product.
         # ============================================
         user = self.request.user
+        # "My own, including drafts" bypass below is scoped to vendors NOT
+        # currently locked for a lapsed subscription (see
+        # vendors.access.my_vendor_ids) — a PAST_DUE vendor's own staff now
+        # lose dashboard visibility into their products too, not just buyers.
+        own_vendor_ids = my_vendor_ids(user) if user.is_authenticated else Vendor.objects.none()
         if user.is_authenticated:
             if not user.is_staff:
-                queryset = queryset.filter(Q(is_active=True) | Q(vendor__staff__user=user)).distinct()
+                queryset = queryset.filter(Q(is_active=True) | Q(vendor_id__in=own_vendor_ids)).distinct()
         else:
             queryset = queryset.filter(is_active=True)
 
@@ -583,15 +588,16 @@ class ProductViewSet(viewsets.ModelViewSet):
         if not (user.is_authenticated and user.is_staff):
             hide_archived = Q(is_archived=True)
             if user.is_authenticated:
-                hide_archived &= ~Q(vendor__staff__user=user)
+                hide_archived &= ~Q(vendor_id__in=own_vendor_ids)
             queryset = queryset.exclude(hide_archived).distinct()
 
-        # A lapsed subscription hides the shop from buyers (the vendor keeps
-        # dashboard access). Their own staff and admins still see everything.
+        # A lapsed subscription hides the shop from buyers AND from the
+        # vendor's own dashboard now (own_vendor_ids already excludes a
+        # locked vendor, so this exclusion applies to everyone but admins).
         if not (user.is_authenticated and user.is_staff):
             hide = Q(vendor__subscription_status__in=["PAST_DUE", "CANCELED"])
             if user.is_authenticated:
-                hide &= ~Q(vendor__staff__user=user)
+                hide &= ~Q(vendor_id__in=own_vendor_ids)
             queryset = queryset.exclude(hide).distinct()
 
         # A vendor who's switched their own shop off (Vendor.is_active=False,
@@ -601,7 +607,7 @@ class ProductViewSet(viewsets.ModelViewSet):
         if not (user.is_authenticated and user.is_staff):
             hide_inactive_vendor = Q(vendor__is_active=False)
             if user.is_authenticated:
-                hide_inactive_vendor &= ~Q(vendor__staff__user=user)
+                hide_inactive_vendor &= ~Q(vendor_id__in=own_vendor_ids)
             queryset = queryset.exclude(hide_inactive_vendor).distinct()
 
         # ============================================
@@ -818,7 +824,7 @@ class ProductViewSet(viewsets.ModelViewSet):
     def mine(self, request):
         """All of the requesting user's own products — active AND draft — across every
         vendor shop they staff. Powers the vendor dashboard's product list."""
-        products = Product.objects.filter(vendor__staff__user=request.user).distinct().select_related(
+        products = Product.objects.filter(vendor_id__in=my_vendor_ids(request.user)).distinct().select_related(
             'category', 'fournisseur', 'vendor', 'unit'
         ).prefetch_related('variants', 'images').order_by('-created_at')
 
@@ -899,7 +905,7 @@ class ProductViewSet(viewsets.ModelViewSet):
         if not code:
             raise ValidationError({"barcode": "Ce champ est requis."})
         product = Product.objects.filter(
-            vendor__staff__user=request.user, variants__barcode__iexact=code
+            vendor_id__in=my_vendor_ids(request.user), variants__barcode__iexact=code
         ).select_related('category', 'fournisseur', 'vendor', 'unit').prefetch_related('variants', 'images').first()
         if not product:
             return Response({"detail": "Aucun produit ne correspond à ce code-barres."}, status=404)
@@ -945,7 +951,7 @@ class ProductViewSet(viewsets.ModelViewSet):
         show up — never an empty tab. Same shared-read scoping as mine()
         (any vendor the user staffs, not gated to a specific permission)."""
         is_active_param = request.query_params.get('is_active')
-        category_filter = {'products__vendor__staff__user': request.user}
+        category_filter = {'products__vendor_id__in': my_vendor_ids(request.user)}
         if is_active_param in ('true', 'True', '1'):
             category_filter['products__is_active'] = True
         elif is_active_param in ('false', 'False', '0'):
@@ -1261,7 +1267,7 @@ class ProductVariantViewSet(viewsets.ModelViewSet):
         if user.is_authenticated:
             if user.is_staff:
                 return queryset
-            return queryset.filter(Q(is_active=True) | Q(product__vendor__staff__user=user)).distinct()
+            return queryset.filter(Q(is_active=True) | Q(product__vendor_id__in=my_vendor_ids(user))).distinct()
         return queryset.filter(is_active=True)
 
     def _check_vendor_ownership(self, vendor):
@@ -1453,7 +1459,7 @@ class GammeViewSet(viewsets.ModelViewSet):
             return qs
         if user.is_authenticated and user.is_staff:
             return qs
-        return qs.filter(vendor__staff__user=user).distinct()
+        return qs.filter(vendor_id__in=my_vendor_ids(user)).distinct()
 
     def get_serializer_class(self):
         if self.action == 'public':
@@ -1466,7 +1472,7 @@ class GammeViewSet(viewsets.ModelViewSet):
         return ctx
 
     def _resolve_vendor(self, silent=False):
-        v = Vendor.objects.filter(staff__user=self.request.user).distinct().first()
+        v = Vendor.objects.filter(id__in=my_vendor_ids(self.request.user)).distinct().first()
         if not v and not silent:
             raise ValidationError("Aucune boutique.")
         return v
@@ -1696,7 +1702,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         else:
             vendor_ids = set(
                 Vendor.objects.filter(
-                    staff__user=user, products__order_items__order=order
+                    id__in=my_vendor_ids(user), products__order_items__order=order
                 ).values_list('id', flat=True)
             )
             if not vendor_ids:
@@ -1719,9 +1725,7 @@ class OrderViewSet(viewsets.ModelViewSet):
     def mine(self, request):
         """Orders containing at least one of the requesting user's vendor(s)'
         products, with items pre-filtered to just those vendors' own lines."""
-        vendor_ids = set(
-            Vendor.objects.filter(staff__user=request.user).values_list('id', flat=True)
-        )
+        vendor_ids = set(my_vendor_ids(request.user))
         # status filters on the same joined item as the vendor scope (a single
         # .filter() call), so a match can't come from a different item than the
         # one that satisfies vendor scoping in a multi-vendor order.
@@ -1783,9 +1787,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         so the summary never disagrees with what the table below it shows.
         Unlike stats() (the dashboard KPI endpoint), nothing is excluded by
         default: Ventes is a full history, not a "current health" snapshot."""
-        vendor_ids = set(
-            Vendor.objects.filter(staff__user=request.user).values_list('id', flat=True)
-        )
+        vendor_ids = set(my_vendor_ids(request.user))
         items = OrderItem.objects.filter(product__vendor_id__in=vendor_ids)
         # A line only counts as a sale once the money is actually committed —
         # same rule as mine(): paid Wave, any CASH order, or a POS sale. An
@@ -1896,9 +1898,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         vendor's own committed sales only. Sorted by total spent, most
         active first — vendors use this to pick who to reward/follow up
         with, not as a general CRM."""
-        vendor_ids = set(
-            Vendor.objects.filter(staff__user=request.user).values_list('id', flat=True)
-        )
+        vendor_ids = set(my_vendor_ids(request.user))
         items = OrderItem.objects.filter(product__vendor_id__in=vendor_ids)
         items = items.filter(
             Q(order__payment_status=PaymentStatus.PAID)
@@ -2093,9 +2093,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         multiple vendors (no vendor field on Order itself), so everything here
         is computed from OrderItem — filtered to this vendor's own products
         and own per-item statuses, never Order.status/Order.total directly."""
-        vendor_ids = set(
-            Vendor.objects.filter(staff__user=request.user).values_list('id', flat=True)
-        )
+        vendor_ids = set(my_vendor_ids(request.user))
         today = timezone.localdate()
         range_param = request.query_params.get('range')
         all_time = range_param == 'all'

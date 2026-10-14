@@ -22,7 +22,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
-from vendors.access import VendorPermission, permitted_vendor_ids
+from vendors.access import VendorPermission, my_vendor_ids, permitted_vendor_ids
 from vendors.models import Vendor
 
 from .models import (
@@ -47,7 +47,7 @@ def _user_vendor_ids_on_order(user, order):
         return set()
     return set(
         Vendor.objects.filter(
-            staff__user=user, products__order_items__order=order
+            id__in=my_vendor_ids(user), products__order_items__order=order
         ).values_list("id", flat=True)
     )
 

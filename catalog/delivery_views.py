@@ -25,6 +25,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from vendors.access import VendorPermission, has_vendor_access, permitted_vendor_ids
+from vendors.plans import SubscriptionStatus
 from vendors.models import Vendor, VendorStaffRole
 
 from .models import Delivery, DeliveryStatus, Driver, VendorQuartierDefault
@@ -48,7 +49,12 @@ def _write_vendor_ids(user):
     q = Q(staff__user=user, staff__role=VendorStaffRole.OWNER) | Q(
         staff__user=user, staff__can_manage_orders=True
     )
-    return list(Vendor.objects.filter(q).values_list("id", flat=True).distinct())
+    return list(
+        Vendor.objects.filter(q)
+        .exclude(subscription_status=SubscriptionStatus.PAST_DUE)
+        .values_list("id", flat=True)
+        .distinct()
+    )
 
 
 class DriverViewSet(viewsets.ModelViewSet):

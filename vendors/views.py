@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from accounts.models import Role
 from accounts.serializers import RegisterSerializer
 
-from .access import VendorPermission, require_vendor_access, require_vendor_owner
+from .access import VendorPermission, my_vendor_ids, require_vendor_access, require_vendor_owner
 from .models import Vendor, VendorBanner, VendorDeliveryZone, VendorStaff, VendorStaffRole, VendorStatus, VendorTestimonial
 from .plans import public_plans
 from .permissions import IsVendorStaffOrReadOnly
@@ -45,8 +45,10 @@ class VendorViewSet(viewsets.ModelViewSet):
             if user.is_staff:
                 return base
             # A vendor can always see their own shop, even pending / rejected /
-            # suspended / lapsed subscription / deactivated.
-            return base.filter(Q(status="APPROVED") | Q(staff__user=user)).distinct()
+            # suspended / deactivated — EXCEPT once locked for a lapsed
+            # subscription (my_vendor_ids excludes PAST_DUE), at which point
+            # even their own dashboard view of the shop is gated shut.
+            return base.filter(Q(status="APPROVED") | Q(id__in=my_vendor_ids(user))).distinct()
         # Public: approved, active (vendor's own switch), AND subscription not lapsed.
         return base.filter(status="APPROVED", is_active=True).exclude(
             subscription_status__in=["PAST_DUE", "CANCELED"]
@@ -108,6 +110,12 @@ class VendorViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
     def mine(self, request):
+        """Deliberately NOT filtered by my_vendor_ids (unlike get_queryset
+        above) — this is the one dashboard read a locked-out (PAST_DUE)
+        vendor must still reach, since the frontend dashboard shell reads
+        subscription_status from here to decide whether to show the
+        reactivation paywall at all. Locking this too would hide the very
+        state the paywall needs to render."""
         vendors = Vendor.objects.filter(staff__user=request.user).distinct()
         serializer = VendorSelfSerializer(vendors, many=True, context={"request": request})
         return Response(serializer.data)
@@ -290,7 +298,7 @@ class VendorDeliveryZoneViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff:
             return VendorDeliveryZone.objects.all()
-        return VendorDeliveryZone.objects.filter(vendor__staff__user=user)
+        return VendorDeliveryZone.objects.filter(vendor_id__in=my_vendor_ids(user))
 
     def _check_vendor_ownership(self, vendor):
         require_vendor_access(
@@ -323,7 +331,7 @@ class VendorBannerViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff:
             return VendorBanner.objects.all()
-        return VendorBanner.objects.filter(vendor__staff__user=user)
+        return VendorBanner.objects.filter(vendor_id__in=my_vendor_ids(user))
 
     def _check_vendor_ownership(self, vendor):
         require_vendor_access(
@@ -363,7 +371,7 @@ class VendorTestimonialViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_staff:
             return VendorTestimonial.objects.all()
-        return VendorTestimonial.objects.filter(vendor__staff__user=user)
+        return VendorTestimonial.objects.filter(vendor_id__in=my_vendor_ids(user))
 
     def _check_vendor_ownership(self, vendor):
         require_vendor_access(
@@ -407,7 +415,7 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
         qs = VendorStaff.objects.select_related("user", "vendor")
         if user.is_staff:
             return qs
-        return qs.filter(vendor__staff__user=user)
+        return qs.filter(vendor_id__in=my_vendor_ids(user))
 
     def get_serializer_class(self):
         if self.action in ("update", "partial_update"):

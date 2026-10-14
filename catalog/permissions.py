@@ -1,6 +1,6 @@
 from rest_framework import permissions
 
-from vendors.access import VendorPermission, has_vendor_access
+from vendors.access import VendorPermission, has_vendor_access, is_dashboard_locked
 from vendors.models import VendorStaff
 
 
@@ -10,6 +10,9 @@ class IsProductVendorStaffOrReadOnly(permissions.BasePermission):
     Mirrors vendors.permissions.IsVendorStaffOrReadOnly, but the object being
     checked is a Product/ProductVariant/ProductImage, not a Vendor itself, so
     ownership is resolved through .vendor / .product.vendor instead of obj.
+    A read by the vendor's OWN staff is also blocked while that vendor is
+    locked for a lapsed subscription — a stranger's anonymous storefront
+    read of the same product is untouched.
     """
 
     def has_permission(self, request, view):
@@ -18,12 +21,20 @@ class IsProductVendorStaffOrReadOnly(permissions.BasePermission):
         return bool(request.user and request.user.is_authenticated)
 
     def has_object_permission(self, request, view, obj):
-        if request.method in permissions.SAFE_METHODS:
-            return True
         vendor = getattr(obj, "vendor", None)
         if vendor is None:
             product = getattr(obj, "product", None)
             vendor = getattr(product, "vendor", None)
+        is_own_staff = bool(
+            request.user
+            and request.user.is_authenticated
+            and not request.user.is_staff
+            and VendorStaff.objects.filter(vendor=vendor, user=request.user).exists()
+        )
+        if is_own_staff and is_dashboard_locked(vendor):
+            return False
+        if request.method in permissions.SAFE_METHODS:
+            return True
         return has_vendor_access(request.user, vendor, VendorPermission.PRODUCTS)
 
 
