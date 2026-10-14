@@ -182,7 +182,18 @@ def apply_subscription_result(payment, session, *, source):
 def sweep_subscription_revenue(payment):
     """Move a completed subscription payment out of the shared Wave wallet to
     Zayan's number (settings.ZAYAN_SUBSCRIPTION_PAYOUT_MSISDN). Idempotent via
-    the payment's stored payout_idempotency_key."""
+    the payment's stored payout_idempotency_key.
+
+    This IS a Wave payout (Zayan's own wallet -> Zayan's own number), not a
+    checkout — same fee mechanics as a vendor settlement payout: Wave debits
+    the wallet for receive_amount PLUS its own transfer fee on top. Sending
+    the full subscription price as receive_amount would silently drain
+    Zayan's wallet by more than the price every single sweep. Instead,
+    receive_amount is reduced by WAVE_PAYOUT_FEE_RATE (same setting as the
+    vendor settlement fix) so the wallet is debited ~exactly the subscription
+    price — Zayan's own number lands slightly under the sticker price (the
+    fee), rather than the wallet silently losing extra on every subscription
+    payment."""
     from django.conf import settings
 
     if payment.status != SubscriptionPaymentStatus.COMPLETED:
@@ -201,9 +212,10 @@ def sweep_subscription_revenue(payment):
     payment.payout_msisdn = settings.ZAYAN_SUBSCRIPTION_PAYOUT_MSISDN
     payment.save(update_fields=["payout_status", "payout_msisdn", "updated_at"])
 
+    receive_amount = int(payment.amount) - round(int(payment.amount) * settings.WAVE_PAYOUT_FEE_RATE)
     try:
         result = wave.create_payout(
-            receive_amount=payment.amount,
+            receive_amount=receive_amount,
             mobile=mobile,
             name="Zayan abonnements",
             client_reference=f"subpay-{payment.id}",

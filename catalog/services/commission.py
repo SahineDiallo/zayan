@@ -167,7 +167,13 @@ def apply_commission_payment(payment, session):
 
 
 def _sweep(payment):
-    """Move a completed commission payment out of the shared wallet to Zayan."""
+    """Move a completed commission payment out of the shared wallet to Zayan.
+
+    Same payout fee mechanics as vendors.services.subscription.
+    sweep_subscription_revenue: this is a wallet-to-Zayan's-own-number
+    payout, so receive_amount is reduced by WAVE_PAYOUT_FEE_RATE to keep
+    Wave's own transfer fee from draining the wallet beyond the commission
+    amount itself."""
     from django.conf import settings
 
     from catalog.models import CommissionPaymentStatus
@@ -181,9 +187,10 @@ def _sweep(payment):
         payment.payout_error = "ZAYAN_SUBSCRIPTION_PAYOUT_MSISDN invalide"
         payment.save(update_fields=["payout_status", "payout_error", "updated_at"])
         return
+    receive_amount = int(payment.amount) - round(int(payment.amount) * settings.WAVE_PAYOUT_FEE_RATE)
     try:
         result = wave.create_payout(
-            receive_amount=payment.amount, mobile=mobile, name="Zayan commission",
+            receive_amount=receive_amount, mobile=mobile, name="Zayan commission",
             client_reference=f"comm-sweep-{payment.id}",
             idempotency_key=str(payment.payout_idempotency_key),
             payment_reason=f"Commission {payment.vendor_id}",
