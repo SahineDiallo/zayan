@@ -191,7 +191,14 @@ const ModifierProduitPage = () => {
 
   return (
     <div className="max-w-2xl font-cockpit-body">
-      <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
+      {/* Sticky on mobile only: this row scrolls away like any normal page
+          header once the form is long (photos/variants sections below), and
+          Publier/Retour would otherwise only be reachable by scrolling all
+          the way back to the top. top-16 clears the vendeur layout's own
+          sticky top nav (h-16) so the two stack cleanly instead of
+          overlapping. Desktop doesn't need this — the page title isn't the
+          only way back on a wide screen with the sidebar nav always visible. */}
+      <div className="sticky top-16 z-20 -mx-4 md:static md:mx-0 flex items-center justify-between gap-4 mb-6 flex-wrap bg-cockpit-surface px-4 py-3 md:p-0 md:bg-transparent border-b border-cockpit-outline-variant/30 md:border-0">
         <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">{product.name}</h1>
         <div className="flex items-center gap-3">
           <button
