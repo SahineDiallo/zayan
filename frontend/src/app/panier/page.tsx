@@ -192,7 +192,7 @@ function OrderSummary() {
 
       <Link
         href="/commander"
-        className="flex items-center justify-center gap-2 w-full h-12 bg-primary hover:bg-primary-dark transition-colors text-white text-base font-semibold rounded-[5px]"
+        className="flex items-center justify-center gap-2 w-full h-14 bg-primary hover:bg-primary-dark transition-colors text-white text-base font-semibold rounded-[5px]"
       >
         Passer la commande
         <ChevronRight className="w-4 h-4" />

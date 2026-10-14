@@ -940,7 +940,11 @@ const CaissePage = () => {
       </div>
 
       {ticket.length > 0 && (
-        <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-cockpit-surface-lowest border-t border-cockpit-outline-variant/40 p-3 shadow-[0_-2px_8px_rgba(0,0,0,0.08)]">
+        // bottom-16: sits just above the vendeur layout's own mobile bottom
+        // tab bar (h-16, fixed bottom-0, z-40) — without this offset the two
+        // fixed bars stack on the same spot and the tab bar (higher z-index)
+        // hides this one entirely, making the ticket unreachable on mobile.
+        <div className="md:hidden fixed bottom-16 left-0 right-0 z-40 bg-cockpit-surface-lowest border-t border-cockpit-outline-variant/40 p-3 shadow-[0_-2px_8px_rgba(0,0,0,0.08)]">
           <button
             type="button"
             onClick={() => setShowTicketModal(true)}
@@ -956,7 +960,7 @@ const CaissePage = () => {
 
       {showTicketModal && (
         <div
-          className="md:hidden fixed inset-0 z-40 bg-black/40 flex items-end justify-center"
+          className="md:hidden fixed inset-0 z-50 bg-black/40 flex items-end justify-center"
           onClick={() => setShowTicketModal(false)}
         >
           <div
