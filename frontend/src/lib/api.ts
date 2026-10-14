@@ -150,6 +150,8 @@ export interface OrderItem {
   status_display: string;
 }
 
+export type OrderPaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+
 export interface VendorOrder {
   pkId: string;
   order_number: string;
@@ -160,6 +162,13 @@ export interface VendorOrder {
   shipping_region: string;
   shipping_quartier: string;
   payment_method: string;
+  payment_method_display: string;
+  // Independent of `status` (delivery/fulfillment) — see OrderStatusBadge
+  // vs PaymentStatusBadge. Cash-on-delivery is the one case the two are
+  // ever linked: payment_status auto-flips to PAID the moment the order
+  // reaches DELIVERED (Order.sync_status_from_items on the backend).
+  payment_status: OrderPaymentStatus;
+  payment_status_display: string;
   status: OrderStatus;
   status_display: string;
   channel: OrderChannel;

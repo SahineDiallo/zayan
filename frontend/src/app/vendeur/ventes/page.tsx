@@ -17,6 +17,7 @@ import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } fro
 import { CockpitStat } from '@/src/components/cockpit/Card';
 import { Skeleton, SkeletonTableRows } from '@/src/components/ui/skeleton';
 import OrderStatusBadge from '@/src/components/vendeur/OrderStatusBadge';
+import PaymentStatusBadge from '@/src/components/vendeur/PaymentStatusBadge';
 import ChannelBadge from '@/src/components/vendeur/ChannelBadge';
 import OrderDetailSheet from '@/src/components/vendeur/OrderDetailSheet';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
@@ -607,6 +608,7 @@ const VentesPage = () => {
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                  <PaymentStatusBadge status={order.payment_status} label={order.payment_status_display} />
                   {distinctItemStatuses(order).map(({ status: s, label }) => (
                     <OrderStatusBadge key={s} status={s} label={label} />
                   ))}
@@ -636,7 +638,7 @@ const VentesPage = () => {
                   <th className="px-3 py-3">Canal</th>
                   <th className="px-3 py-3">Paiement</th>
                   <th className="px-3 py-3">Panier</th>
-                  <th className="px-3 py-3">Statut</th>
+                  <th className="px-3 py-3">Livraison / Statut</th>
                   <th className="px-3 py-3 text-right">Total</th>
                   <th className="px-3 py-3 text-right">Actions</th>
                 </tr>
@@ -666,8 +668,9 @@ const VentesPage = () => {
                     <td className="px-3 py-3">
                       <ChannelBadge channel={order.channel} showOnline />
                     </td>
-                    <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
-                      {paymentMethodLabel(order.payment_method)}
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <PaymentStatusBadge status={order.payment_status} label={order.payment_status_display} />
+                      <p className="text-xs text-cockpit-on-surface-variant mt-1">{paymentMethodLabel(order.payment_method)}</p>
                     </td>
                     <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
                       {order.items.length} article{order.items.length > 1 ? 's' : ''}

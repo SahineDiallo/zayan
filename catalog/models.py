@@ -779,6 +779,15 @@ class Order(TimeStampedModel):
         if new_status == OrderStatus.DELIVERED and not self.delivered_at:
             self.delivered_at = timezone.now()
             update_fields.append('delivered_at')
+            # Cash-on-delivery: the courier collects payment at hand-off, so
+            # "delivered" IS "paid" for this payment method — there is no
+            # separate online payment step to wait on, unlike Wave/Orange
+            # Money (paid independently, possibly before delivery even
+            # starts). Online methods are never auto-flipped here.
+            if self.payment_method == PaymentMethod.CASH and self.payment_status != PaymentStatus.PAID:
+                self.payment_status = PaymentStatus.PAID
+                self.paid_at = timezone.now()
+                update_fields += ['payment_status', 'paid_at']
         if new_status == OrderStatus.SHIPPED and not self.shipped_at:
             self.shipped_at = timezone.now()
             update_fields.append('shipped_at')

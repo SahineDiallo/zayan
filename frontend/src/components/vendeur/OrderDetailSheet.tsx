@@ -6,6 +6,7 @@ import Select from '@/src/components/ui/select';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { vendorRejectOrder } from '@/src/hooks/useClaims';
+import PaymentStatusBadge from '@/src/components/vendeur/PaymentStatusBadge';
 import type { VendorOrder, OrderStatus } from '@/src/lib/api';
 
 const EARLY_STATUSES = new Set(['PENDING', 'CONFIRMED', 'PROCESSING']);
@@ -96,8 +97,21 @@ const OrderDetailSheet = ({ order, open, onOpenChange, onChange }: OrderDetailSh
             </p>
           </div>
 
+          {/* Deliberately its own section, separate from the items' delivery
+              status below — payment and delivery are two independent
+              tracks on this order (e.g. a Wave order can be PAID well
+              before DELIVERED; a cash-on-delivery order only becomes PAID
+              the moment it's marked DELIVERED). */}
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wide text-cockpit-on-surface-variant mb-3">Vos articles</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-cockpit-on-surface-variant mb-2">Paiement</h3>
+            <div className="flex items-center gap-2">
+              <PaymentStatusBadge status={order.payment_status} label={order.payment_status_display} />
+              <span className="text-sm text-cockpit-on-surface-variant">{order.payment_method_display}</span>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-cockpit-on-surface-variant mb-3">Vos articles — statut de livraison</h3>
             <div className="space-y-4">
               {order.items.map((item) => (
                 <div key={item.pkId} className="border border-cockpit-outline-variant/40 rounded-lg p-3">

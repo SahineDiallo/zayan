@@ -540,21 +540,33 @@ class VendorOrderItemSerializer(serializers.ModelSerializer):
 class VendorOrderSerializer(serializers.ModelSerializer):
     """Order view scoped to a vendor: only their own items and the portion
     of the total they're owed — deliberately excludes customer_email, the
-    order's full pricing breakdown, notes, tracking_number and
-    payment_status, since those describe the whole order's commercial
-    picture, not just this vendor's slice of it."""
+    order's full pricing breakdown, notes, and tracking_number, since those
+    describe the whole order's commercial picture, not just this vendor's
+    slice of it.
+
+    payment_status IS included (unlike those) — a shop owner needs to tell
+    "has this actually been paid" apart from "has it been delivered": these
+    are two independent tracks (e.g. a Wave order can be PAID well before
+    DELIVERED; a cash-on-delivery order only becomes PAID the moment it's
+    marked DELIVERED — see Order.sync_status_from_items). For a multi-vendor
+    order this is the one real payment transaction for the whole order, not
+    split per vendor, so exposing it as-is here is correct even though this
+    serializer otherwise scopes everything else to one vendor's slice."""
     pkId = serializers.UUIDField(source='id', read_only=True)
     items = serializers.SerializerMethodField()
     vendor_total = serializers.SerializerMethodField()
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     channel_display = serializers.CharField(source='get_channel_display', read_only=True)
+    payment_status_display = serializers.CharField(source='get_payment_status_display', read_only=True)
+    payment_method_display = serializers.CharField(source='get_payment_method_display', read_only=True)
 
     class Meta:
         model = Order
         fields = [
             'pkId', 'order_number', 'customer_name', 'customer_phone',
             'shipping_address', 'shipping_city', 'shipping_region', 'shipping_quartier',
-            'payment_method', 'status', 'status_display', 'channel', 'channel_display', 'created_at',
+            'payment_method', 'payment_method_display', 'payment_status', 'payment_status_display',
+            'status', 'status_display', 'channel', 'channel_display', 'created_at',
             'items', 'vendor_total',
         ]
         read_only_fields = fields

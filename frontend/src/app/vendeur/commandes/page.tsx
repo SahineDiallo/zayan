@@ -14,6 +14,7 @@ import DateField from '@/src/components/ui/dateField';
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from '@/src/components/ui/pagination';
 import { Skeleton, SkeletonTableRows } from '@/src/components/ui/skeleton';
 import OrderStatusBadge from '@/src/components/vendeur/OrderStatusBadge';
+import PaymentStatusBadge from '@/src/components/vendeur/PaymentStatusBadge';
 import ChannelBadge from '@/src/components/vendeur/ChannelBadge';
 import OrderDetailSheet from '@/src/components/vendeur/OrderDetailSheet';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
@@ -309,13 +310,14 @@ const CommandesPage = () => {
                   <th className="px-3 py-3">Date</th>
                   <th className="px-3 py-3">Livraison</th>
                   <th className="px-3 py-3">Articles</th>
-                  <th className="px-3 py-3">Statut</th>
+                  <th className="px-3 py-3">Paiement</th>
+                  <th className="px-3 py-3">Livraison / Statut</th>
                   <th className="px-3 py-3 text-right">Total</th>
                   <th className="px-3 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-cockpit-outline-variant/20">
-                <SkeletonTableRows rows={6} columns={9} hasThumbnail={false} />
+                <SkeletonTableRows rows={6} columns={10} hasThumbnail={false} />
               </tbody>
             </table>
           </div>
@@ -371,6 +373,7 @@ const CommandesPage = () => {
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                      <PaymentStatusBadge status={order.payment_status} label={order.payment_status_display} />
                       {distinctItemStatuses(order).map(({ status: s, label }) => (
                         <OrderStatusBadge key={s} status={s} label={label} />
                       ))}
@@ -401,7 +404,8 @@ const CommandesPage = () => {
                   <th className="px-3 py-3">Date</th>
                   <th className="px-3 py-3">Livraison</th>
                   <th className="px-3 py-3">Articles</th>
-                  <th className="px-3 py-3">Statut</th>
+                  <th className="px-3 py-3">Paiement</th>
+                  <th className="px-3 py-3">Livraison / Statut</th>
                   <th className="px-3 py-3 text-right">Total</th>
                   <th className="px-3 py-3 text-right">Actions</th>
                 </tr>
@@ -435,6 +439,10 @@ const CommandesPage = () => {
                     </td>
                     <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
                       {order.items.length} article{order.items.length > 1 ? 's' : ''}
+                    </td>
+                    <td className="px-3 py-3">
+                      <PaymentStatusBadge status={order.payment_status} label={order.payment_status_display} />
+                      <p className="text-xs text-cockpit-on-surface-variant mt-1 whitespace-nowrap">{order.payment_method_display}</p>
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-1.5 flex-wrap">
