@@ -18,7 +18,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from catalog.models import Order, OrderStatus, PaymentStatus, WaveWebhookEvent
-from catalog.services import delivery, inventory, wave
+from catalog.services import delivery, inventory, settlement, wave
 from catalog.services.whatsapp import whatsapp_service
 from vendors.models import Vendor
 
@@ -79,9 +79,19 @@ def create_wave_checkout(request):
 
     # Online payment covers the products only. Delivery is paid in cash to the
     # courier on hand-off, so it's shown at checkout but never charged here.
+    #
+    # The customer pays subtotal + WAVE_PAYOUT_FEE_RATE on top (default 1%) —
+    # Wave deducts its own transfer fee when Zayan pays the vendor out
+    # (catalog.services.settlement.execute_settlement -> wave.create_payout),
+    # and that fee must land on the customer, not silently erode what the
+    # vendor is owed or Zayan's own wallet. The vendor's payout itself stays
+    # the FULL subtotal (settlement.py's net_amount is untouched) — this
+    # buffer only changes what the customer is charged at checkout.
+    fee_buffer = round(order.subtotal * settings.WAVE_PAYOUT_FEE_RATE)
+    charge_amount = round(order.subtotal) + fee_buffer
     try:
         session = wave.create_checkout_session(
-            amount=round(order.subtotal),
+            amount=charge_amount,
             client_reference=order.order_number,
             success_url=success_url,
             error_url=error_url,
@@ -153,9 +163,18 @@ def _apply_checkout_result(order, session, *, source):
             except Exception:  # noqa: BLE001
                 logger.exception("ops alert failed for stock shortfall on %s", order.order_number)
         _fire_async(_notify_paid, order.id)
-        # The vendor payout is released on delivery (see catalog.services.
-        # delivery), not on payment. Just open the delivery record here.
+        # Still open the delivery record — the vendor fulfils/ships
+        # regardless of when they were paid.
         _fire_async(delivery.ensure_delivery_by_number, order.order_number)
+        # Vendor payout fires the moment payment clears, not on delivery —
+        # an online order can't be paid-and-delivered in the same instant
+        # the way a POS sale is, so gating purely on delivery status left
+        # legitimate paid orders waiting indefinitely on a vendor who hadn't
+        # yet worked through their delivery console. If an order is later
+        # cancelled/refunded after this fires, the vendor has already been
+        # paid — that's handled as a manual clawback via
+        # catalog.services.settlement.reverse_settlement, not reversed here.
+        _fire_async(settlement.settle_on_payment, order.id)
         return "paid"
 
     if payment_status in ("cancelled", "failed", "processing"):

@@ -85,3 +85,68 @@ class SettleOnDeliveryTests(TestCase):
         order.save(update_fields=["status"])
         settlement.auto_settle_order(order.order_number)
         mock_payout.assert_called_once()
+
+
+class SettleOnPaymentTests(TestCase):
+    """Payout fires the moment payment clears — not gated on delivery, since
+    an online order can't be paid-and-delivered in the same instant the way
+    a POS sale is (see catalog.wave_views._apply_checkout_result)."""
+
+    def setUp(self):
+        self.vendor = make_vendor(wave_number="771112233")
+        self.product = make_product(self.vendor, price="5000")
+
+    @patch("catalog.services.wave.create_payout")
+    def test_paid_wave_order_pays_out_without_being_delivered(self, mock_payout):
+        mock_payout.return_value = {"id": "pt-1", "status": "succeeded", "fee": "50"}
+        order = make_order(
+            vendors_products=[(self.product, 1)],
+            payment_status=PaymentStatus.PAID, payment_method=PaymentMethod.WAVE,
+            status=OrderStatus.CONFIRMED,  # NOT delivered
+        )
+        rows = settlement.settle_on_payment(order.id)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].status, SettlementStatus.PAID)
+        mock_payout.assert_called_once()
+
+    @patch("catalog.services.wave.create_payout")
+    def test_unpaid_order_is_not_settled(self, mock_payout):
+        order = make_order(
+            vendors_products=[(self.product, 1)],
+            payment_status=PaymentStatus.PENDING, payment_method=PaymentMethod.WAVE,
+            status=OrderStatus.PENDING,
+        )
+        rows = settlement.settle_on_payment(order.id)
+        self.assertEqual(rows, [])
+        mock_payout.assert_not_called()
+
+    @patch("catalog.services.wave.create_payout")
+    def test_cash_order_is_not_settled(self, mock_payout):
+        order = make_order(
+            vendors_products=[(self.product, 1)],
+            payment_status=PaymentStatus.PAID, payment_method=PaymentMethod.CASH,
+            status=OrderStatus.CONFIRMED,
+        )
+        rows = settlement.settle_on_payment(order.id)
+        self.assertEqual(rows, [])
+        mock_payout.assert_not_called()
+
+    @patch("catalog.services.wave.create_payout")
+    def test_already_paid_settlement_is_not_paid_out_twice(self, mock_payout):
+        mock_payout.return_value = {"id": "pt-1", "status": "succeeded", "fee": "50"}
+        order = make_order(
+            vendors_products=[(self.product, 1)],
+            payment_status=PaymentStatus.PAID, payment_method=PaymentMethod.WAVE,
+            status=OrderStatus.CONFIRMED,
+        )
+        settlement.settle_on_payment(order.id)
+        mock_payout.assert_called_once()
+        settlement.settle_on_payment(order.id)
+        mock_payout.assert_called_once()  # still just once — no duplicate payout
+
+    @patch("catalog.services.wave.create_payout")
+    def test_unknown_order_id_returns_empty(self, mock_payout):
+        import uuid
+        rows = settlement.settle_on_payment(uuid.uuid4())
+        self.assertEqual(rows, [])
+        mock_payout.assert_not_called()

@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+from decimal import Decimal
 from dotenv import load_dotenv
 from django.urls import reverse_lazy
 from datetime import timedelta
@@ -389,6 +390,13 @@ ZAYAN_OPS_MSISDN = os.getenv("ZAYAN_OPS_MSISDN")
 
 # Days a lapsed subscription keeps its storefront visible before it's hidden.
 SUBSCRIPTION_GRACE_DAYS = int(os.getenv("SUBSCRIPTION_GRACE_DAYS", "3"))
+
+# Wave deducts its own transfer fee when Zayan pays a vendor out
+# (catalog.services.settlement -> wave.create_payout). Added on top of the
+# customer's checkout total (catalog.wave_views.create_wave_checkout) so the
+# vendor still receives their full product subtotal — Zayan's wallet (and the
+# vendor's payout) never absorbs this fee.
+WAVE_PAYOUT_FEE_RATE = Decimal(os.getenv("WAVE_PAYOUT_FEE_RATE", "0.01"))
 
 # Sentry — optional. Only initialised when SENTRY_DSN is set.
 SENTRY_DSN = os.getenv("SENTRY_DSN")

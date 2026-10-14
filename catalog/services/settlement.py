@@ -1,5 +1,12 @@
-"""Vendor settlement — after an order is delivered (for the test: on demand),
-pay each vendor their share of the order via a Wave payout to their Wave number.
+"""Vendor settlement — pay each vendor their share of an order via a Wave
+payout to their Wave number.
+
+For an ONLINE Wave order, this now fires as soon as payment clears
+(settle_on_payment, called from catalog.wave_views._apply_checkout_result) —
+not gated on delivery. settle_vendor_on_delivery/auto_settle_order remain as
+a safety net for anything that slips past that (the payment-time call failed,
+or an order was paid before this change shipped) and as the CASH path, which
+never gets paid via Wave at all.
 
 Zayan keeps the delivery fee (Order.shipping_cost) and, later, a commission
 (0 for now). One VendorSettlement row per (order, vendor); its stored
@@ -30,8 +37,10 @@ def build_settlements(order, *, require_delivered=True):
     """Create the PENDING VendorSettlement rows for a paid order (idempotent —
     won't duplicate an existing row).
 
-    Vendors are only paid once Zayan has completed the delivery
-    (status DELIVERED). `require_delivered=False` is for testing only.
+    `require_delivered=True` (the default) is for the delivery-triggered
+    safety-net paths (settle_vendor_on_delivery, auto_settle_order) — the
+    normal online-Wave path (settle_on_payment) calls this with
+    require_delivered=False since payout no longer waits on delivery status.
     """
     if order.payment_status != PaymentStatus.PAID:
         raise SettlementError(f"Order {order.order_number} is not paid ({order.payment_status}).")
@@ -187,6 +196,28 @@ def settle_order(order_number, *, require_delivered=True):
     return [execute_settlement(r) for r in rows]
 
 
+def settle_on_payment(order_id):
+    """Pay every vendor on a just-paid ONLINE Wave order immediately, instead
+    of waiting for delivery — see the call site in catalog.wave_views.
+    _apply_checkout_result for why. POS Wave "orders" never reach here (no
+    checkout session, no call site); this is online-only by construction.
+
+    If the order is later cancelled/refunded, the vendor has already been
+    paid — recovering that is a manual clawback via reverse_settlement, not
+    something this function (or anything downstream of it) attempts
+    automatically.
+    """
+    try:
+        order = Order.objects.get(id=order_id)
+    except Order.DoesNotExist:
+        return []
+    if order.payment_status != PaymentStatus.PAID or order.payment_method != PaymentMethod.WAVE:
+        return []
+    if order.settlements.filter(status=SettlementStatus.PAID).exists():
+        return list(order.settlements.all())
+    return settle_order(order.order_number, require_delivered=False)
+
+
 def settle_on_delivery(order):
     """Every vendor's slice of `order` is delivered — settle them all. Used by
     the staff "force settle" action and the cron safety net; the normal path is
@@ -250,9 +281,11 @@ def settle_vendor_on_delivery(order_number, vendor_id):
 
 def auto_settle_order(order_number):
     """Safety-net settle for a Wave-paid, DELIVERED order whose payout didn't
-    complete (a webhook thread that died, or a payout stuck on insufficient
-    funds that can now go through). The vendor payout is gated on delivery —
-    this never pays out an order that hasn't been delivered.
+    complete (settle_on_payment's background thread died, or a payout stuck
+    on insufficient funds that can now go through). Requires DELIVERED here
+    specifically as an extra, conservative bar for the cron sweep — the
+    normal path (settle_on_payment) already pays out on payment alone and
+    doesn't wait for this.
 
     Idempotent: safe to call repeatedly from cron.
     """
