@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 from itertools import product as cartesian_product
 
@@ -48,6 +49,7 @@ from .permissions import (
 )
 from rest_framework import mixins
 from vendors.access import VendorPermission, my_vendor_ids, permitted_vendor_ids, require_vendor_access
+from .services import import_products
 from vendors.models import Vendor, VendorStaff
 from django.db.models import Q, Count, Min, Max, Sum, F
 from django.db.models.deletion import ProtectedError
@@ -1049,6 +1051,74 @@ class ProductViewSet(viewsets.ModelViewSet):
 
         serializer = self.get_serializer(clone)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated])
+    def import_preview(self, request):
+        """Step 1 of the Odoo-style product import: parse the uploaded file
+        and return its headers, a guessed field mapping, and the first few
+        rows so the vendor can review/adjust the mapping before committing
+        to anything. Same two-phase shape as ClientViewSet.import_preview
+        (invoicing/views.py)."""
+        vendor_id = request.data.get("vendor")
+        vendor = get_object_or_404(Vendor, pk=vendor_id) if vendor_id else None
+        if not vendor:
+            raise ValidationError({"vendor": "Ce champ est requis."})
+        self._check_vendor_ownership(vendor)
+
+        uploaded_file = request.FILES.get("file")
+        if not uploaded_file:
+            raise ValidationError({"file": "Ce champ est requis."})
+        try:
+            headers, rows = import_products.parse_uploaded_file(uploaded_file)
+        except import_products.ImportParseError as e:
+            raise ValidationError({"file": str(e)})
+
+        return Response({
+            "vendor": str(vendor.id),
+            "headers": headers,
+            "mapping": import_products.guess_mapping(headers),
+            "field_choices": [{"key": k, "label": l} for k, l in import_products.FIELD_CHOICES],
+            "preview_rows": rows[:10],
+            "total_rows": len(rows),
+        })
+
+    @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated])
+    def import_file(self, request):
+        """Step 2: re-parses the same re-uploaded file (stateless between
+        steps, same reasoning as the client import) with the vendor's
+        confirmed/adjusted mapping and actually creates the Product/
+        ProductVariant rows. Partial success: invalid rows are skipped and
+        itemized in the response rather than aborting the whole file."""
+        vendor_id = request.data.get("vendor")
+        vendor = get_object_or_404(Vendor, pk=vendor_id) if vendor_id else None
+        if not vendor:
+            raise ValidationError({"vendor": "Ce champ est requis."})
+        self._check_vendor_ownership(vendor)
+
+        uploaded_file = request.FILES.get("file")
+        if not uploaded_file:
+            raise ValidationError({"file": "Ce champ est requis."})
+        mapping_raw = request.data.get("mapping")
+        if not mapping_raw:
+            raise ValidationError({"mapping": "Ce champ est requis."})
+        try:
+            mapping = json.loads(mapping_raw) if isinstance(mapping_raw, str) else mapping_raw
+        except (TypeError, ValueError):
+            raise ValidationError({"mapping": "Format invalide."})
+        mapped_fields = set(mapping.values())
+        missing_required = import_products.REQUIRED_FIELDS - mapped_fields
+        if missing_required:
+            required_labels = dict(import_products.FIELD_CHOICES)
+            labels = ", ".join(f"« {required_labels[f]} »" for f in missing_required)
+            raise ValidationError({"mapping": f"Associez au moins une colonne aux champs requis : {labels}."})
+
+        try:
+            headers, rows = import_products.parse_uploaded_file(uploaded_file)
+        except import_products.ImportParseError as e:
+            raise ValidationError({"file": str(e)})
+
+        summary = import_products.import_rows(vendor, headers, rows, mapping)
+        return Response(summary)
 
     @staticmethod
     def _has_real_image(image_field):

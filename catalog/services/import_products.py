@@ -1,0 +1,317 @@
+"""Odoo-style product import, same shape as invoicing/services/import_clients.py:
+upload a spreadsheet, map its columns to Product/ProductVariant fields
+(auto-guessed from header text, adjustable by the vendor), preview, then
+actually create the rows.
+
+Unlike the client import, a product spans potentially MANY rows: each row
+is one ProductVariant, and consecutive rows sharing the same (normalized)
+product name are grouped into a single Product — a vendor listing "T-shirt
+Bleu" in S/M/L writes one row per size, same product name repeated. A
+single-variant product is just a group of one.
+
+Category is required and must match an existing Category by name exactly
+(normalized) — never auto-created, since Category is a curated, shared,
+hierarchical taxonomy (tree_path/level) that a typo or free-text import
+would silently corrupt. Fournisseur and Unit are optional lookups: a
+non-matching name just leaves that field blank rather than rejecting the
+row, since both are optional FKs on Product.
+
+Deliberately never sets sku/barcode on a created ProductVariant — both are
+left blank so ProductVariant.save()'s own auto-generation and collision-
+retry logic runs exactly as it does for a product created by hand in the
+dashboard. This also means rows can't go through Product.objects.bulk_create
+the way the client import does (bulk_create bypasses save() entirely) —
+each Product/ProductVariant is saved individually instead.
+"""
+import csv
+import io
+import unicodedata
+from decimal import Decimal, InvalidOperation
+
+from django.db import transaction
+
+import openpyxl
+
+# (field key, French label) — "name", "category", and "price" are the only
+# fields a row must have to be importable; everything else is optional.
+FIELD_CHOICES = [
+    ("name", "Nom du produit"),
+    ("description", "Description"),
+    ("category", "Catégorie"),
+    ("fournisseur", "Fournisseur"),
+    ("unit", "Unité"),
+    ("sku", "Référence (SKU)"),
+    ("size", "Taille"),
+    ("color", "Couleur"),
+    ("price", "Prix"),
+    ("promo_price", "Prix promo"),
+    ("stock", "Stock"),
+]
+FIELD_KEYS = {key for key, _ in FIELD_CHOICES}
+REQUIRED_FIELDS = {"name", "category", "price"}
+
+_HEADER_HINTS = {
+    "name": ["nom", "name", "produit", "nom du produit", "article", "designation", "désignation"],
+    "description": ["description", "desc"],
+    "category": ["categorie", "category", "rayon"],
+    "fournisseur": ["fournisseur", "marque", "supplier", "brand"],
+    "unit": ["unite", "unit", "mesure"],
+    "sku": ["sku", "reference", "référence", "ref"],
+    "size": ["taille", "size", "pointure"],
+    "color": ["couleur", "color", "coloris"],
+    "price": ["prix", "price", "tarif", "prix de vente"],
+    "promo_price": ["promo", "prix promo", "prix promotionnel", "solde"],
+    "stock": ["stock", "quantite", "quantité", "qty"],
+}
+
+MAX_ROWS = 2000
+
+
+def _normalize(text):
+    return unicodedata.normalize("NFKD", str(text or "")).encode("ascii", "ignore").decode().lower().strip()
+
+
+def guess_mapping(headers):
+    """headers: list of raw column header strings (in file order). Returns
+    {header: field_key_or_None} — None means "Ignorer"."""
+    mapping = {}
+    used_fields = set()
+    for header in headers:
+        normalized = _normalize(header)
+        matched = None
+        for field_key, hints in _HEADER_HINTS.items():
+            if field_key in used_fields:
+                continue
+            if normalized in hints or any(hint in normalized for hint in hints):
+                matched = field_key
+                break
+        mapping[header] = matched
+        if matched:
+            used_fields.add(matched)
+    return mapping
+
+
+class ImportParseError(Exception):
+    pass
+
+
+def parse_uploaded_file(uploaded_file):
+    """Returns (headers: list[str], rows: list[list[str]]) from an .xlsx or
+    .csv upload. Capped at MAX_ROWS data rows (a product catalog import is
+    larger in practice than the client address-book import, hence the
+    higher cap than import_clients.py's 500 — but still bounded)."""
+    name = (uploaded_file.name or "").lower()
+
+    if name.endswith(".csv"):
+        raw = uploaded_file.read()
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = raw.decode("latin-1")
+        reader = csv.reader(io.StringIO(text))
+        all_rows = list(reader)
+        if not all_rows:
+            raise ImportParseError("Le fichier est vide.")
+        headers = [h.strip() for h in all_rows[0]]
+        rows = all_rows[1:1 + MAX_ROWS]
+        return headers, rows
+
+    if name.endswith(".xlsx") or name.endswith(".xlsm"):
+        try:
+            wb = openpyxl.load_workbook(uploaded_file, read_only=True, data_only=True)
+        except Exception as e:  # noqa: BLE001
+            raise ImportParseError(f"Impossible de lire ce fichier Excel : {e}")
+        sheet = wb.active
+        all_rows = list(sheet.iter_rows(values_only=True))
+        if not all_rows:
+            raise ImportParseError("Le fichier est vide.")
+        headers = [str(h).strip() if h is not None else "" for h in all_rows[0]]
+        rows = [
+            ["" if cell is None else str(cell).strip() for cell in row]
+            for row in all_rows[1:1 + MAX_ROWS]
+        ]
+        return headers, rows
+
+    raise ImportParseError("Format non supporté — utilisez un fichier .xlsx ou .csv.")
+
+
+def _row_values(headers, row, header_to_field):
+    values = {}
+    for col_index, header in enumerate(headers):
+        field = header_to_field.get(header)
+        if not field or col_index >= len(row):
+            continue
+        cell = row[col_index]
+        values[field] = cell.strip() if isinstance(cell, str) else ("" if cell is None else str(cell).strip())
+    return values
+
+
+def _parse_decimal(raw):
+    """Accepts "1500", "1500.00", "1 500", "1500,00" (French decimal comma)
+    — returns None if blank, raises ValueError if unparseable."""
+    raw = (raw or "").strip().replace(" ", "").replace(" ", "")
+    if not raw:
+        return None
+    raw = raw.replace(",", ".")
+    try:
+        return Decimal(raw)
+    except InvalidOperation:
+        raise ValueError(raw)
+
+
+def _parse_int(raw):
+    raw = (raw or "").strip().replace(" ", "").replace(" ", "")
+    if not raw:
+        return 0
+    try:
+        return int(Decimal(raw.replace(",", ".")))
+    except InvalidOperation:
+        raise ValueError(raw)
+
+
+def import_rows(vendor, headers, rows, mapping):
+    """mapping: {header: field_key_or_None}. Groups consecutive rows sharing
+    the same (normalized) product name into one Product, each row within a
+    group becoming one ProductVariant. Returns a summary dict with itemized
+    per-row errors — a bad row is skipped, not fatal to the whole import."""
+    from ..models import Category, Fournisseur, Product, ProductType, ProductVariant, Unit
+
+    header_to_field = {h: f for h, f in mapping.items() if f in FIELD_KEYS}
+
+    # Category is required and must already exist — pre-load by normalized
+    # name so a typo surfaces as a clear per-row error instead of a
+    # malformed tree node. Fournisseur/Unit are optional: no match just
+    # means that field stays blank, never a rejection.
+    categories_by_name = {_normalize(c.name): c for c in Category.objects.all()}
+    fournisseurs_by_name = {_normalize(f.name): f for f in Fournisseur.objects.all()}
+    units_by_name = {_normalize(u.name): u for u in Unit.objects.all()}
+
+    created_products = 0
+    created_variants = 0
+    errors = []  # [{row, reason}]
+
+    # First pass: parse + validate every row, grouping by normalized product
+    # name (consecutive only — matches the "one row per variant, same name
+    # repeated" file shape rather than requiring a sort that could reorder
+    # a vendor's intentional listing order).
+    groups = []  # [{name, description, category, fournisseur, unit, variants: [...]}]
+    current_key = None
+    current_group = None
+
+    for row_index, row in enumerate(rows, start=2):  # row 1 is the header
+        values = _row_values(headers, row, header_to_field)
+
+        name = (values.get("name") or "").strip()
+        if not name:
+            errors.append({"row": row_index, "reason": "Nom du produit manquant."})
+            continue
+
+        category_name = (values.get("category") or "").strip()
+        category = categories_by_name.get(_normalize(category_name)) if category_name else None
+        price_raw = values.get("price")
+        try:
+            price = _parse_decimal(price_raw)
+        except ValueError:
+            errors.append({"row": row_index, "reason": f"Prix invalide : « {price_raw} »."})
+            continue
+        if price is None:
+            errors.append({"row": row_index, "reason": "Prix manquant."})
+            continue
+
+        key = _normalize(name)
+        is_new_product_row = current_key != key
+        if is_new_product_row:
+            if not category_name:
+                errors.append({"row": row_index, "reason": "Catégorie manquante."})
+                continue
+            if category is None:
+                errors.append({"row": row_index, "reason": f"Catégorie introuvable : « {category_name} »."})
+                continue
+
+        try:
+            promo_price = _parse_decimal(values.get("promo_price"))
+        except ValueError:
+            errors.append({"row": row_index, "reason": f"Prix promo invalide : « {values.get('promo_price')} »."})
+            continue
+        try:
+            stock = _parse_int(values.get("stock"))
+        except ValueError:
+            errors.append({"row": row_index, "reason": f"Stock invalide : « {values.get('stock')} »."})
+            continue
+        if stock < 0:
+            errors.append({"row": row_index, "reason": "Le stock ne peut pas être négatif."})
+            continue
+
+        variant_data = {
+            "row": row_index,
+            "sku": (values.get("sku") or "").strip(),
+            "size": (values.get("size") or "").strip(),
+            "color": (values.get("color") or "").strip(),
+            "price": price,
+            "promo_price": promo_price,
+            "stock": stock,
+        }
+
+        if is_new_product_row:
+            fournisseur_name = (values.get("fournisseur") or "").strip()
+            unit_name = (values.get("unit") or "").strip()
+            current_group = {
+                "name": name,
+                "description": (values.get("description") or "").strip(),
+                "category": category,
+                "fournisseur": fournisseurs_by_name.get(_normalize(fournisseur_name)) if fournisseur_name else None,
+                "unit": units_by_name.get(_normalize(unit_name)) if unit_name else None,
+                "variants": [variant_data],
+            }
+            groups.append(current_group)
+            current_key = key
+        else:
+            current_group["variants"].append(variant_data)
+
+    # Second pass: actually create. Each Product/ProductVariant is saved
+    # individually (not bulk_create) so their own save() methods run —
+    # slug/new_until on Product, sku/barcode auto-generation on
+    # ProductVariant. Each group is wrapped in its own atomic transaction: a
+    # failure partway through (e.g. a duplicate explicit SKU on the second
+    # variant) must not leave an orphaned Product with zero variants
+    # committed — the whole group rolls back and is reported as one error,
+    # while every OTHER group in the file still gets its own independent
+    # attempt (partial success is per-GROUP, not per-row).
+    for group in groups:
+        try:
+            with transaction.atomic():
+                product = Product.objects.create(
+                    vendor=vendor,
+                    name=group["name"],
+                    description=group["description"],
+                    category=group["category"],
+                    fournisseur=group["fournisseur"],
+                    unit=group["unit"],
+                    product_type=ProductType.VARIABLE if len(group["variants"]) > 1 else ProductType.SIMPLE,
+                    is_active=False,  # imported as drafts — vendor reviews/publishes, same as duplicate()
+                )
+                for v in group["variants"]:
+                    ProductVariant.objects.create(
+                        product=product,
+                        sku=v["sku"] or None,  # blank -> None so save() still treats it as unset, not a literal '' collision
+                        price=v["price"],
+                        promo_price=v["promo_price"],
+                        stock=v["stock"],
+                        size=v["size"],
+                        color=v["color"],
+                    )
+            created_products += 1
+            created_variants += len(group["variants"])
+        except Exception as e:  # noqa: BLE001
+            rows_in_group = [v["row"] for v in group["variants"]]
+            errors.append({
+                "row": rows_in_group[0],
+                "reason": f"Échec de création du produit « {group['name']} » : {e}",
+            })
+
+    return {
+        "created_products": created_products,
+        "created_variants": created_variants,
+        "errors": errors,
+        "error_count": len(errors),
+    }

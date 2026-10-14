@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import debounce from 'lodash/debounce';
 import {
-  AlertTriangle, ChevronLeft, ChevronRight, Copy, Download, Package, Plus, Search, Trash2, TrendingUp,
+  AlertTriangle, ChevronLeft, ChevronRight, Copy, Download, Package, Plus, Search, Trash2, TrendingUp, Upload,
 } from 'lucide-react';
+import ImportProductsModal from '@/src/components/vendeur/ImportProductsModal';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorProducts, useVendorProductCategories } from '@/src/hooks/useVendorProducts';
 import { useVendorInventory } from '@/src/hooks/useVendorInventory';
@@ -82,6 +83,7 @@ const ProduitsPage = () => {
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [deletingSlug, setDeletingSlug] = useState<string | null>(null);
   const [archivingSlug, setArchivingSlug] = useState<string | null>(null);
   const [duplicatingSlug, setDuplicatingSlug] = useState<string | null>(null);
@@ -317,6 +319,14 @@ const ProduitsPage = () => {
           >
             <Download className="w-4 h-4 text-cockpit-primary-container" />
             {exporting ? 'Export...' : 'Exporter CSV'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowImportModal(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cockpit-surface-lowest border border-cockpit-outline-variant/40 text-cockpit-on-surface shadow-sm hover:bg-cockpit-surface-container transition-all text-sm font-semibold"
+          >
+            <Upload className="w-4 h-4 text-cockpit-primary-container" />
+            Importer
           </button>
           <Link
             href="/vendeur/produits/nouveau"
@@ -878,6 +888,14 @@ const ProduitsPage = () => {
             </Pagination>
           )}
         </div>
+      )}
+
+      {showImportModal && vendor && (
+        <ImportProductsModal
+          vendorId={vendor.id}
+          onClose={() => setShowImportModal(false)}
+          onImported={refresh}
+        />
       )}
     </div>
   );

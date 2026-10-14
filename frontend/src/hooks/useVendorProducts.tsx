@@ -88,3 +88,51 @@ export function useVendorProductCategories(isActive?: boolean) {
 
   return { categories: data ?? [], isLoading: isAuthenticated ? isLoading : false };
 }
+
+/* ---------- Product spreadsheet import (Odoo-style field mapping) ---------- */
+/* Same shape as useInvoicing.ts's client import — one row = one
+   ProductVariant, consecutive rows sharing a product name are grouped into
+   one Product server-side. */
+
+export interface ImportFieldChoice {
+  key: string;
+  label: string;
+}
+
+export interface ProductImportPreview {
+  vendor: string;
+  headers: string[];
+  mapping: Record<string, string | null>;
+  field_choices: ImportFieldChoice[];
+  preview_rows: string[][];
+  total_rows: number;
+}
+
+export async function previewProductImport(vendorId: string, file: File): Promise<ProductImportPreview> {
+  const formData = new FormData();
+  formData.append('vendor', vendorId);
+  formData.append('file', file);
+  return apiClient.post<ProductImportPreview>('/products/import_preview/', formData);
+}
+
+export interface ProductImportError {
+  row: number;
+  reason: string;
+}
+
+export interface ProductImportSummary {
+  created_products: number;
+  created_variants: number;
+  errors: ProductImportError[];
+  error_count: number;
+}
+
+export async function importProducts(
+  vendorId: string, file: File, mapping: Record<string, string | null>
+): Promise<ProductImportSummary> {
+  const formData = new FormData();
+  formData.append('vendor', vendorId);
+  formData.append('file', file);
+  formData.append('mapping', JSON.stringify(mapping));
+  return apiClient.post<ProductImportSummary>('/products/import_file/', formData);
+}
