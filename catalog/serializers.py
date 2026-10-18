@@ -531,7 +531,7 @@ class VendorOrderItemSerializer(serializers.ModelSerializer):
         model = OrderItem
         fields = [
             'pkId', 'product', 'variant', 'product_name', 'product_sku',
-            'variant_details', 'unit_price', 'quantity', 'line_total',
+            'variant_details', 'unit_price', 'quantity', 'discount_amount', 'line_total',
             'status', 'status_display',
         ]
         read_only_fields = fields

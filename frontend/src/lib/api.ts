@@ -145,6 +145,9 @@ export interface OrderItem {
   variant_details: string;
   unit_price: number;
   quantity: number;
+  // Flat FCFA off this one line — independent of the whole-order discount.
+  // line_total already nets this out (unit_price * quantity - discount_amount).
+  discount_amount: number;
   line_total: number;
   status: OrderStatus;
   status_display: string;

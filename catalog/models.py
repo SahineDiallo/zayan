@@ -829,6 +829,14 @@ class OrderItem(TimeStampedModel):
     # Pricing
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
     quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    # A flat FCFA amount off this LINE's total (not per-unit) — e.g. a POS
+    # cashier knocking 500F off one damaged item. Independent of any
+    # whole-order discount (Order.discount): both can apply to the same
+    # sale, the line discount lands here, the order-level one reduces the
+    # already-discounted subtotal further. Never negative, never more than
+    # unit_price * quantity — enforced in save(), same clamp style as the
+    # order-level discount in ProductViewSet.pos_sale.
+    discount_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     line_total = models.DecimalField(max_digits=10, decimal_places=2, editable=False)
 
     # Per-item fulfillment status: an Order can mix items from several
@@ -848,9 +856,17 @@ class OrderItem(TimeStampedModel):
         verbose_name_plural = "Articles de commande"
 
     def save(self, *args, **kwargs):
-        # Calculate line total
-        self.line_total = self.unit_price * self.quantity
-        
+        # Calculate line total, net of this line's own discount (never
+        # negative, never more than the line's gross — same clamp the
+        # order-level discount already applies in ProductViewSet.pos_sale).
+        # Coerced to Decimal defensively: an older order-creation path still
+        # passes unit_price as a plain float, which can't be mixed with a
+        # Decimal discount_amount in arithmetic.
+        gross = Decimal(str(self.unit_price)) * self.quantity
+        discount = Decimal(str(self.discount_amount or 0))
+        self.discount_amount = max(Decimal('0'), min(discount, gross))
+        self.line_total = gross - self.discount_amount
+
         # Store product details
         if not self.product_name:
             self.product_name = self.product.name

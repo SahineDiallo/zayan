@@ -17,6 +17,8 @@ import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/I
 import { Skeleton } from '@/src/components/ui/skeleton';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import BarcodeScannerModal from '@/src/components/vendeur/BarcodeScannerModal';
+import ClientPicker from '@/src/components/vendeur/ClientPicker';
+import type { InvoiceClient } from '@/src/hooks/useInvoicing';
 import type { Product, ProductVariant, VendorOrder, PosPaymentMethod } from '@/src/lib/api';
 
 interface TicketLine {
@@ -29,6 +31,9 @@ interface TicketLine {
   unitPrice: number;
   quantity: number;
   stock: number;
+  // Flat FCFA off this line only — independent of the order-level Remise
+  // field below (both can apply to the same sale).
+  discount: number;
 }
 
 type Step = 'building' | 'payment' | 'success';
@@ -52,54 +57,94 @@ interface TicketLinesProps {
   ticket: TicketLine[];
   onUpdateQuantity: (key: string, delta: number) => void;
   onRemove: (key: string) => void;
+  onUpdateDiscount?: (key: string, discount: number) => void;
 }
 
-const TicketLines = ({ ticket, onUpdateQuantity, onRemove }: TicketLinesProps) => (
-  <div className="divide-y divide-cockpit-outline-variant/20">
-    {ticket.map((l) => (
-      <div key={l.key} className="py-2.5">
-        <div className="flex items-start justify-between gap-2 mb-1.5">
-          <div className="min-w-0">
-            <p className="text-sm text-cockpit-on-surface truncate">
-              {l.productName}
-              {l.variantLabel && <span className="text-cockpit-on-surface-variant"> ({l.variantLabel})</span>}
-            </p>
-            <p className="text-xs text-cockpit-on-surface-variant">{formatFCFA(l.unitPrice)} × {l.quantity}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onRemove(l.key)}
-            aria-label="Retirer"
-            className="shrink-0 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
+const TicketLines = ({ ticket, onUpdateQuantity, onRemove, onUpdateDiscount }: TicketLinesProps) => {
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+
+  return (
+    <div className="divide-y divide-cockpit-outline-variant/20">
+      {ticket.map((l) => {
+        const gross = l.unitPrice * l.quantity;
+        const net = gross - l.discount;
+        return (
+        <div key={l.key} className="py-2.5">
+          <div className="flex items-start justify-between gap-2 mb-1.5">
+            <div className="min-w-0">
+              <p className="text-sm text-cockpit-on-surface truncate">
+                {l.productName}
+                {l.variantLabel && <span className="text-cockpit-on-surface-variant"> ({l.variantLabel})</span>}
+              </p>
+              <p className="text-xs text-cockpit-on-surface-variant">{formatFCFA(l.unitPrice)} × {l.quantity}</p>
+            </div>
             <button
               type="button"
-              onClick={() => onUpdateQuantity(l.key, -1)}
-              className="w-6 h-6 flex items-center justify-center rounded-md bg-cockpit-surface-container hover:bg-cockpit-surface-high transition-colors"
+              onClick={() => onRemove(l.key)}
+              aria-label="Retirer"
+              className="shrink-0 text-cockpit-on-surface-variant hover:text-cockpit-error transition-colors"
             >
-              <Minus className="w-3 h-3" />
-            </button>
-            <span className="text-sm font-semibold w-5 text-center">{l.quantity}</span>
-            <button
-              type="button"
-              onClick={() => onUpdateQuantity(l.key, 1)}
-              disabled={l.quantity >= l.stock}
-              className="w-6 h-6 flex items-center justify-center rounded-md bg-cockpit-surface-container hover:bg-cockpit-surface-high transition-colors disabled:opacity-40"
-            >
-              <Plus className="w-3 h-3" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
-          <span className="text-sm font-semibold text-cockpit-on-surface">{formatFCFA(l.unitPrice * l.quantity)}</span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onUpdateQuantity(l.key, -1)}
+                className="w-6 h-6 flex items-center justify-center rounded-md bg-cockpit-surface-container hover:bg-cockpit-surface-high transition-colors"
+              >
+                <Minus className="w-3 h-3" />
+              </button>
+              <span className="text-sm font-semibold w-5 text-center">{l.quantity}</span>
+              <button
+                type="button"
+                onClick={() => onUpdateQuantity(l.key, 1)}
+                disabled={l.quantity >= l.stock}
+                className="w-6 h-6 flex items-center justify-center rounded-md bg-cockpit-surface-container hover:bg-cockpit-surface-high transition-colors disabled:opacity-40"
+              >
+                <Plus className="w-3 h-3" />
+              </button>
+            </div>
+            <div className="text-right">
+              {l.discount > 0 && (
+                <p className="text-xs text-cockpit-success font-medium">-{formatFCFA(l.discount)}</p>
+              )}
+              <span className="text-sm font-semibold text-cockpit-on-surface">{formatFCFA(net)}</span>
+            </div>
+          </div>
+          {onUpdateDiscount && (
+            <div className="mt-1.5">
+              {editingKey === l.key ? (
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  max={gross}
+                  autoFocus
+                  value={l.discount || ''}
+                  onChange={(e) => onUpdateDiscount(l.key, Number(e.target.value) || 0)}
+                  onBlur={() => setEditingKey(null)}
+                  placeholder="Remise sur cet article (FCFA)"
+                  className={`${cockpitInputClass} h-8 text-xs`}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEditingKey(l.key)}
+                  className="text-xs font-semibold text-cockpit-primary-container hover:underline"
+                >
+                  {l.discount > 0 ? 'Modifier la remise' : '+ Remise sur cet article'}
+                </button>
+              )}
+            </div>
+          )}
         </div>
-      </div>
-    ))}
-  </div>
-);
+        );
+      })}
+    </div>
+  );
+};
 
 const CaissePage = () => {
   const { vendor } = useVendor();
@@ -117,9 +162,7 @@ const CaissePage = () => {
   const [showTicketModal, setShowTicketModal] = useState(false);
   const [showHeldModal, setShowHeldModal] = useState(false);
   const [step, setStep] = useState<Step>('building');
-  const [showCustomerFields, setShowCustomerFields] = useState(false);
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
+  const [selectedClient, setSelectedClient] = useState<InvoiceClient | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PosPaymentMethod>('CASH');
   const [cashReceived, setCashReceived] = useState('');
   const [discountInput, setDiscountInput] = useState('');
@@ -142,7 +185,11 @@ const CaissePage = () => {
     [debouncedSetSearch]
   );
 
-  const subtotal = ticket.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+  // Gross is shown in the line list; subtotal is what the order-level
+  // Remise applies against — i.e. AFTER each line's own discount, matching
+  // the backend (order.subtotal = sum of each item's already-net line_total).
+  const lineDiscountsTotal = ticket.reduce((sum, l) => sum + l.discount, 0);
+  const subtotal = ticket.reduce((sum, l) => sum + (l.unitPrice * l.quantity - l.discount), 0);
   const discountNum = Math.max(0, Math.min(Number(discountInput) || 0, subtotal));
   const total = subtotal - discountNum;
   const cashReceivedNum = Number(cashReceived) || 0;
@@ -170,10 +217,19 @@ const CaissePage = () => {
           unitPrice: price,
           quantity: 1,
           stock: variant.stock,
+          discount: 0,
         },
       ];
     });
     setVariantPickerProduct(null);
+  };
+
+  const updateLineDiscount = (key: string, discount: number) => {
+    setTicket((prev) => prev.map((l) => {
+      if (l.key !== key) return l;
+      const max = l.unitPrice * l.quantity;
+      return { ...l, discount: Math.max(0, Math.min(discount, max)) };
+    }));
   };
 
   const handleTapProduct = (product: Product) => {
@@ -250,9 +306,7 @@ const CaissePage = () => {
   const resetTicket = () => {
     setTicket([]);
     setStep('building');
-    setShowCustomerFields(false);
-    setCustomerName('');
-    setCustomerPhone('');
+    setSelectedClient(null);
     setPaymentMethod('CASH');
     setCashReceived('');
     setDiscountInput('');
@@ -297,8 +351,8 @@ const CaissePage = () => {
     try {
       const order = await apiClient.post<VendorOrder & { warnings?: string[] }>('/orders/pos_sale/', {
         vendor: vendor.id,
-        customer_name: customerName || undefined,
-        customer_phone: customerPhone || undefined,
+        customer_name: selectedClient?.name || undefined,
+        customer_phone: selectedClient?.phone || undefined,
         payment_method: paymentMethod,
         discount: discountNum || undefined,
         items: ticket.map((l) => ({
@@ -306,6 +360,7 @@ const CaissePage = () => {
           variant_id: l.variantId,
           quantity: l.quantity,
           price: l.unitPrice,
+          discount: l.discount || undefined,
         })),
       });
       setLastOrder(order);
@@ -428,20 +483,27 @@ const CaissePage = () => {
               <span className="text-cockpit-on-surface truncate">
                 {l.quantity} × {l.productName}
                 {l.variantLabel && <span className="text-cockpit-on-surface-variant"> ({l.variantLabel})</span>}
+                {l.discount > 0 && <span className="text-cockpit-success text-xs"> (-{formatFCFA(l.discount)})</span>}
               </span>
-              <span className="shrink-0 font-medium text-cockpit-on-surface">{formatFCFA(l.unitPrice * l.quantity)}</span>
+              <span className="shrink-0 font-medium text-cockpit-on-surface">{formatFCFA(l.unitPrice * l.quantity - l.discount)}</span>
             </div>
           ))}
         </div>
 
         <div className="px-1 mb-6 space-y-1.5">
+          {lineDiscountsTotal > 0 && (
+            <div className="flex items-center justify-between text-sm text-cockpit-on-surface-variant">
+              <span>Remises par article</span>
+              <span className="text-cockpit-success font-medium">-{formatFCFA(lineDiscountsTotal)}</span>
+            </div>
+          )}
           <div className="flex items-center justify-between text-sm text-cockpit-on-surface-variant">
             <span>Sous-total ({ticket.length} article{ticket.length > 1 ? 's' : ''})</span>
             <span>{formatFCFA(subtotal)}</span>
           </div>
           <div className="flex items-center justify-between text-sm text-cockpit-on-surface-variant">
             <span className="flex items-center gap-1.5">
-              Remise
+              Remise globale
               <button
                 type="button"
                 onClick={() => setEditingDiscount((v) => !v)}
@@ -540,32 +602,12 @@ const CaissePage = () => {
           </>
         )}
 
-        {!showCustomerFields ? (
-          <button
-            type="button"
-            onClick={() => setShowCustomerFields(true)}
-            className="text-sm font-semibold text-cockpit-primary-container hover:underline mb-6"
-          >
-            + Ajouter les infos client (optionnel)
-          </button>
-        ) : (
-          <div className="flex flex-col sm:flex-row gap-2 mb-6">
-            <input
-              type="text"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Nom du client"
-              className={`${cockpitInputClass} sm:flex-1`}
-            />
-            <input
-              type="tel"
-              value={customerPhone}
-              onChange={(e) => setCustomerPhone(e.target.value)}
-              placeholder="Téléphone"
-              className={`${cockpitInputClass} sm:flex-1`}
-            />
-          </div>
-        )}
+        <div className="mb-6">
+          <label className={cockpitLabelClass}>Client (optionnel)</label>
+          {vendor && (
+            <ClientPicker vendorId={vendor.id} selected={selectedClient} onSelect={setSelectedClient} />
+          )}
+        </div>
 
         <button
           type="button"
@@ -919,7 +961,7 @@ const CaissePage = () => {
             </div>
           ) : (
             <div className="mb-4">
-              <TicketLines ticket={ticket} onUpdateQuantity={updateQuantity} onRemove={removeLine} />
+              <TicketLines ticket={ticket} onUpdateQuantity={updateQuantity} onRemove={removeLine} onUpdateDiscount={updateLineDiscount} />
             </div>
           )}
 
@@ -985,7 +1027,7 @@ const CaissePage = () => {
               </div>
             </div>
             <div className="overflow-y-auto px-4 flex-1">
-              <TicketLines ticket={ticket} onUpdateQuantity={updateQuantity} onRemove={removeLine} />
+              <TicketLines ticket={ticket} onUpdateQuantity={updateQuantity} onRemove={removeLine} onUpdateDiscount={updateLineDiscount} />
             </div>
             <div className="p-4 border-t border-cockpit-outline-variant/40">
               <div className="flex items-center justify-between mb-3">
@@ -1028,7 +1070,7 @@ const CaissePage = () => {
             ) : (
               <div className="space-y-2">
                 {heldTickets.map((h) => {
-                  const heldTotal = h.ticket.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+                  const heldTotal = h.ticket.reduce((sum, l) => sum + (l.unitPrice * l.quantity - l.discount), 0);
                   const itemCount = h.ticket.reduce((sum, l) => sum + l.quantity, 0);
                   return (
                     <div key={h.id} className="flex items-center justify-between gap-3 border border-cockpit-outline-variant/40 rounded-xl px-3 py-2.5">

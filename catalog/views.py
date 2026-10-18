@@ -2514,6 +2514,10 @@ class OrderViewSet(viewsets.ModelViewSet):
             variant_id = item_data.get('variant_id')
             quantity = int(item_data.get('quantity', 1))
             price = Decimal(str(item_data.get('price', 0)))
+            # Per-line remise (flat FCFA off this line) — independent of the
+            # whole-order `discount` below; OrderItem.save() clamps it to
+            # [0, unit_price*quantity] so a typo can't push a line negative.
+            line_discount = Decimal(str(item_data.get('discount', 0) or 0))
 
             try:
                 product = Product.objects.select_for_update().get(id=product_id, is_active=True)
@@ -2540,7 +2544,8 @@ class OrderViewSet(viewsets.ModelViewSet):
 
                 order_item = OrderItem.objects.create(
                     order=order, product=product, variant=variant,
-                    unit_price=price, quantity=quantity, status=OrderStatus.DELIVERED,
+                    unit_price=price, quantity=quantity, discount_amount=line_discount,
+                    status=OrderStatus.DELIVERED,
                     stock_deducted=True,  # cash already in hand, product already left with the customer
                 )
                 processed_items.append(order_item)

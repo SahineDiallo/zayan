@@ -20,14 +20,17 @@ class PosSaleDiscountTests(APITestCase):
         self.product = make_product(self.vendor, price="10000", stock=20)
         self.variant = self.product.variants.first()
 
-    def _sell(self, discount=None, quantity=2):
+    def _sell(self, discount=None, quantity=2, item_discount=None):
+        item = {
+            "product_id": str(self.product.id), "variant_id": str(self.variant.id),
+            "quantity": quantity, "price": "10000",
+        }
+        if item_discount is not None:
+            item["discount"] = item_discount
         payload = {
             "vendor": str(self.vendor.id),
             "payment_method": "CASH",
-            "items": [
-                {"product_id": str(self.product.id), "variant_id": str(self.variant.id),
-                 "quantity": quantity, "price": "10000"},
-            ],
+            "items": [item],
         }
         if discount is not None:
             payload["discount"] = discount
@@ -72,6 +75,59 @@ class PosSaleDiscountTests(APITestCase):
         self.assertEqual(r.status_code, 201, r.content)
         order = Order.objects.get(order_number=r.data["order_number"])
         self.assertEqual(order.channel, OrderChannel.POS)
+
+    def test_per_line_discount_reduces_line_total_and_order_subtotal(self):
+        """2 units @ 10000 = 20000 gross, minus a 1500F line remise -> 18500
+        line_total, which becomes the order's subtotal (no order-level
+        discount in this case)."""
+        r = self._sell(item_discount="1500")
+        self.assertEqual(r.status_code, 201, r.content)
+        order = Order.objects.get(order_number=r.data["order_number"])
+        item = order.items.get()
+        self.assertEqual(item.discount_amount, Decimal("1500"))
+        self.assertEqual(item.line_total, Decimal("18500"))
+        self.assertEqual(order.subtotal, Decimal("18500"))
+        self.assertEqual(order.total, Decimal("18500"))
+
+    def test_per_line_and_order_level_discounts_both_apply_independently(self):
+        """1500F off the line AND 1000F off the whole order both land —
+        18500 (post-line-discount subtotal) - 1000 (order discount) = 17500."""
+        r = self._sell(item_discount="1500", discount="1000")
+        self.assertEqual(r.status_code, 201, r.content)
+        order = Order.objects.get(order_number=r.data["order_number"])
+        item = order.items.get()
+        self.assertEqual(item.discount_amount, Decimal("1500"))
+        self.assertEqual(item.line_total, Decimal("18500"))
+        self.assertEqual(order.subtotal, Decimal("18500"))
+        self.assertEqual(order.discount, Decimal("1000"))
+        self.assertEqual(order.total, Decimal("17500"))
+
+    def test_per_line_discount_cannot_exceed_that_lines_own_gross(self):
+        """A per-line discount larger than that line's own gross (20000) is
+        clamped to the line's gross, not the whole order's subtotal —
+        OrderItem.save()'s own clamp, independent of pos_sale's order-level
+        clamp."""
+        r = self._sell(item_discount="999999")
+        self.assertEqual(r.status_code, 201, r.content)
+        order = Order.objects.get(order_number=r.data["order_number"])
+        item = order.items.get()
+        self.assertEqual(item.discount_amount, Decimal("20000"))
+        self.assertEqual(item.line_total, Decimal("0"))
+        self.assertEqual(order.subtotal, Decimal("0"))
+
+    def test_negative_per_line_discount_is_clamped_to_zero(self):
+        r = self._sell(item_discount="-500")
+        self.assertEqual(r.status_code, 201, r.content)
+        order = Order.objects.get(order_number=r.data["order_number"])
+        item = order.items.get()
+        self.assertEqual(item.discount_amount, Decimal("0"))
+        self.assertEqual(item.line_total, Decimal("20000"))
+
+    def test_no_item_discount_defaults_to_zero(self):
+        r = self._sell()
+        order = Order.objects.get(order_number=r.data["order_number"])
+        item = order.items.get()
+        self.assertEqual(item.discount_amount, Decimal("0"))
 
     def test_online_order_vendor_total_still_sums_items_ignoring_discount(self):
         """Sanity check that the vendor_total change only affects POS orders
