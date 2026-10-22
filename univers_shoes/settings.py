@@ -437,7 +437,7 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 # Subscription revenue lands in the API-key wallet (shared), then is swept to
 # this Wave number. Set to a dedicated Zayan number until Zayan has its own
 # Wave Business account / aggregated-merchant id.
-ZAYAN_SUBSCRIPTION_PAYOUT_MSISDN = os.getenv("ZAYAN_SUBSCRIPTION_PAYOUT_MSISDN", "761786151")
+ZAYAN_SUBSCRIPTION_PAYOUT_MSISDN = os.getenv("ZAYAN_SUBSCRIPTION_PAYOUT_MSISDN", "781695704")
 
 # Wave — orders escrow flow. WAVE_API_KEY is a *_prod_* key: it moves real money.
 WAVE_API_BASE = os.getenv("WAVE_API_BASE", "https://api.wave.com")
