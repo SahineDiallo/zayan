@@ -57,6 +57,14 @@ const nextConfig: NextConfig = {
         port: '',
         pathname: '/static/**',
       },
+      // Object storage (Contabo) — product/vendor images now live here, not
+      // under /media/ on zayan-sn.com, since the infra migration moved media
+      // off local disk.
+      {
+        protocol: 'https',
+        hostname: 'usc1.contabostorage.com',
+        pathname: '/**',
+      },
     ],
   },
   // Configuration de l'URL de base pour les assets

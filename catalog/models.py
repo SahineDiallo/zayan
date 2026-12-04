@@ -289,6 +289,11 @@ class Product(TimeStampedModel):
         verbose_name = "Produit"
         verbose_name_plural = "Produits"
         ordering = ['-created_at']
+        indexes = [
+            # Matches ProductViewSet.mine()'s vendor_id + is_active/is_archived
+            # filter combination, always sorted by the default -created_at.
+            models.Index(fields=['vendor', 'is_active', 'is_archived', '-created_at']),
+        ]
 
     def save(self, *args, **kwargs):
         if not self.slug:
@@ -727,6 +732,14 @@ class Order(TimeStampedModel):
         verbose_name = "Commande"
         verbose_name_plural = "Commandes"
         ordering = ['-created_at']
+        indexes = [
+            # Matches OrderViewSet.mine()'s actual filter/sort shape: these
+            # fields are always combined with the default -created_at order.
+            models.Index(fields=['payment_status', '-created_at']),
+            models.Index(fields=['channel', '-created_at']),
+            models.Index(fields=['payment_method', '-created_at']),
+            models.Index(fields=['status', '-created_at']),
+        ]
 
     def save(self, *args, **kwargs):
         if not self.order_number:
@@ -854,6 +867,11 @@ class OrderItem(TimeStampedModel):
     class Meta:
         verbose_name = "Article de commande"
         verbose_name_plural = "Articles de commande"
+        indexes = [
+            # Matches OrderViewSet.mine()'s combined vendor-scope + status
+            # filter (items__product__vendor_id__in=..., items__status=...).
+            models.Index(fields=['product', 'status']),
+        ]
 
     def save(self, *args, **kwargs):
         # Calculate line total, net of this line's own discount (never

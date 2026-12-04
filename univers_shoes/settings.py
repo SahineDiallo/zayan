@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'rest_framework',
     'django_filters',
+    'storages',
 
     'accounts',
     'vendors',
@@ -257,14 +258,42 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-STORAGES = {
-    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
-}
+USE_OBJECT_STORAGE = os.getenv("USE_OBJECT_STORAGE", "False") == "True"
 
+if USE_OBJECT_STORAGE:
+    AWS_ACCESS_KEY_ID = os.getenv("CONTABO_ACCESS_KEY")
+    AWS_SECRET_ACCESS_KEY = os.getenv("CONTABO_SECRET_KEY")
+    AWS_STORAGE_BUCKET_NAME = os.getenv("CONTABO_BUCKET_NAME", "zayan-bucket")
+    AWS_S3_ENDPOINT_URL = os.getenv("CONTABO_ENDPOINT_URL", "https://usc1.contabostorage.com")
+    AWS_S3_REGION_NAME = os.getenv("CONTABO_REGION", "us-central")
+    AWS_DEFAULT_ACL = "public-read"
+    AWS_QUERYSTRING_AUTH = False
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_S3_ADDRESSING_STYLE = "path"
+    # Contabo's PUBLIC object URLs are routed as "<tenant-id>:<bucket>" (an HTTP
+    # routing convention of theirs, not a real S3 bucket name — boto3 rejects the
+    # colon as invalid, so the real API calls above use the plain bucket name;
+    # only the public URL needs this tenant-id prefix).
+    CONTABO_TENANT_ID = os.getenv("CONTABO_TENANT_ID")
+    AWS_S3_CUSTOM_DOMAIN = (
+        f"{AWS_S3_ENDPOINT_URL.removeprefix('https://').removeprefix('http://')}"
+        f"/{CONTABO_TENANT_ID}:{AWS_STORAGE_BUCKET_NAME}"
+    )
 
-MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+    STORAGES = {
+        "default": {"BACKEND": "storages.backends.s3.S3Storage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    }
+
+    MEDIA_URL = f"https://{AWS_S3_CUSTOM_DOMAIN}/"
+else:
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    }
+
+    MEDIA_URL = "/media/"
+    MEDIA_ROOT = BASE_DIR / "media"
 
 LOGIN_URL = "/admin/login/"
 LOGIN_REDIRECT_URL = "/zayan-administrateur/"
