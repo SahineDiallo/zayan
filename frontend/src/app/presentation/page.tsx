@@ -4,9 +4,13 @@
 // d'ici là, pas d'indexation (ni dans le plan du site).
 
 import type { Metadata } from 'next';
+import AssistantSection from '@/src/components/presentation/AssistantSection';
 import Hero from '@/src/components/presentation/Hero';
+import Pillars from '@/src/components/presentation/Pillars';
 import PresentationFooter from '@/src/components/presentation/PresentationFooter';
 import PresentationNav from '@/src/components/presentation/PresentationNav';
+import ShopSiteSection from '@/src/components/presentation/ShopSiteSection';
+import Steps from '@/src/components/presentation/Steps';
 
 const DESCRIPTION =
   'Site, caisse, stock et commandes au même endroit. Et un assistant WhatsApp qui répond en français comme en wolof.';
@@ -26,6 +30,10 @@ export default function PresentationPage() {
       <PresentationNav />
       <main>
         <Hero />
+        <Pillars />
+        <AssistantSection />
+        <ShopSiteSection />
+        <Steps />
       </main>
       <PresentationFooter />
     </div>
