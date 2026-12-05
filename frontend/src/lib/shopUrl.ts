@@ -239,29 +239,6 @@ export function pageUrl(path: string): string {
   return isAppPath(path) ? appUrl(path) : mainSiteUrl(path);
 }
 
-const PATH_CHECK_ORIGIN = 'http://zayan.invalid';
-
-/**
- * Le paramètre « next » de /connexion (page où aller une fois connecté) s'il
- * désigne une page de ce site (/vendeur/caisse?x=1), sinon null. Sans ce
- * contrôle, un lien piégé (/connexion?next=https://autre.site, ou
- * //autre.site, /\autre.site, que le navigateur lit comme une autre adresse)
- * enverrait la personne, une fois connectée, sur un site qui imite Zayan.
- * Le chemin est relu comme le ferait le navigateur, puis rendu sous sa forme
- * normalisée, qui ne doit pas non plus commencer par « // » (/.//autre.site
- * devient //autre.site).
- */
-export function safeNextPath(next: string | null): string | null {
-  if (!next?.startsWith('/')) return null;
-  try {
-    const url = new URL(next, PATH_CHECK_ORIGIN);
-    if (url.origin !== PATH_CHECK_ORIGIN || url.pathname.startsWith('//')) return null;
-    return `${url.pathname}${url.search}${url.hash}`;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Lien entre deux pages de l'espace (menu, boutons) : /caisse sur
  * app.zayan-sn.com, /vendeur/caisse sinon. L'espace n'est jamais affiché
