@@ -15,19 +15,22 @@ import ShopSiteSection from '@/src/components/presentation/ShopSiteSection';
 import Steps from '@/src/components/presentation/Steps';
 import type { Plan } from '@/src/hooks/usePlans';
 import { loadPlans } from '@/src/lib/presentation';
-import { MAIN_SITE_URL } from '@/src/lib/shopUrl';
+import { HOME_URL, MARKETPLACE_SUBDOMAIN_ENABLED } from '@/src/lib/shopUrl';
 
 const DESCRIPTION =
   'Site, caisse, stock et commandes au même endroit. Et un assistant WhatsApp qui comprend le français comme le wolof.';
 
-/** Adresse du site, pour les liens absolus des métadonnées (image d'aperçu). */
-const SITE_URL = MAIN_SITE_URL ?? process.env.NEXT_PUBLIC_URL;
+/** Adresse de la racine, pour les liens absolus des métadonnées (image d'aperçu, adresse de référence). */
+const SITE_URL = HOME_URL ?? process.env.NEXT_PUBLIC_URL;
 
 export const metadata: Metadata = {
   metadataBase: SITE_URL ? new URL(SITE_URL) : undefined,
   title: { absolute: 'Zayan — le logiciel des boutiques de beauté au Sénégal' },
   description: DESCRIPTION,
-  robots: { index: false, follow: true },
+  // Indexée seulement quand elle est servie à la racine (marketplace sur son
+  // sous-domaine, voir proxy.ts) ; sinon /presentation reste une page interne.
+  robots: { index: MARKETPLACE_SUBDOMAIN_ENABLED, follow: true },
+  alternates: MARKETPLACE_SUBDOMAIN_ENABLED ? { canonical: '/' } : undefined,
   openGraph: { type: 'website', siteName: 'Zayan', locale: 'fr_SN', title: 'Zayan, le logiciel des boutiques de beauté', description: DESCRIPTION },
 };
 

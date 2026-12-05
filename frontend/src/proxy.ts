@@ -32,9 +32,27 @@
 // /robots.txt et /sitemap.xml ne passent pas par ici : ils reconnaissent
 // eux-mêmes l'hôte (app/robots.ts, app/sitemap.ts).
 
+// Et, si NEXT_PUBLIC_MARKETPLACE_SUBDOMAIN_ENABLED vaut « true », la
+// marketplace sur son sous-domaine et la présentation à la racine :
+//
+//   zayan-sn.com/                    → la page de présentation (app/presentation,
+//                                      adresse inchangée ; aussi www.)
+//   zayan-sn.com/presentation        → zayan-sn.com/ (308)
+//   zayan-sn.com/produits/x?y=1      → marketplace.zayan-sn.com/produits/x?y=1
+//                                      (308, permanente : le référencement suit ;
+//                                      toute page hors présentation et espace)
+//   marketplace.zayan-sn.com/…       → ce que servait zayan-sn.com/… avant
+//   marketplace.zayan-sn.com/presentation → zayan-sn.com/ (308)
+//
+// Interrupteur coupé, marketplace.zayan-sn.com/x renvoie vers zayan-sn.com/x
+// (307) : les redirections permanentes gardées par les navigateurs mènent
+// toujours à la bonne page après un retour en arrière.
+
 import { NextResponse, type NextRequest } from 'next/server';
 import {
   APP_SUBDOMAIN_ENABLED,
+  HOME_URL,
+  MARKETPLACE_SUBDOMAIN_ENABLED,
   SHOP_HOST_HEADER,
   SHOP_REDIRECT_HEADER,
   SHOP_SUBDOMAINS_ENABLED,
@@ -44,6 +62,7 @@ import {
   isAppPath,
   isValidShopSubdomain,
   isVendorPath,
+  mainSiteUrl,
   shopUrl,
 } from './lib/shopUrl';
 
@@ -52,6 +71,9 @@ const SHOP_PATH = /^\/boutiques\/([^/]+)(\/.*)?$/;
 
 /** Gestionnaire qui renvoie vers le site principal (voir son fichier pour la raison). */
 const TO_MAIN_SITE_ROUTE = '/vers-site-principal';
+
+/** Route de la page de présentation, servie à la racine quand la marketplace est sur son sous-domaine. */
+const PRESENTATION_ROUTE = '/presentation';
 
 /**
  * Renvoie vers une page du site principal (sous-domaine qui ne peut pas être
@@ -75,15 +97,16 @@ function toMainSite(request: NextRequest, headers: Headers, path: string) {
 }
 
 /**
- * Redirection temporaire vers un autre hôte (app.zayan-sn.com). Comme pour
+ * Redirection vers un autre hôte : temporaire vers app.zayan-sn.com,
+ * permanente vers la marketplace (status). Comme pour
  * toMainSite, les requêtes en arrière-plan de Next reçoivent une réponse
  * vide : Next recharge alors l'adresse en entier, et c'est ce chargement qui
  * est redirigé.
  */
-function redirectToHost(request: NextRequest, url: string) {
+function redirectToHost(request: NextRequest, url: string, status: 307 | 308 = 307) {
   const mode = request.headers.get('sec-fetch-mode');
   if (mode && mode !== 'navigate') return new NextResponse(null, { status: 204 });
-  return NextResponse.redirect(url, 307);
+  return NextResponse.redirect(url, status);
 }
 
 /** L'espace des établissements n'est pas à indexer. */
@@ -104,7 +127,33 @@ export function proxy(request: NextRequest) {
   headers.delete(SHOP_HOST_HEADER);
   headers.delete(SHOP_REDIRECT_HEADER);
 
+  if (target.kind === 'home') {
+    if (pathname === '/') {
+      const url = request.nextUrl.clone();
+      url.pathname = PRESENTATION_ROUTE;
+      return NextResponse.rewrite(url, { request: { headers } });
+    }
+    if (pathname === PRESENTATION_ROUTE) return NextResponse.redirect(`${HOME_URL}/${search}`, 308);
+    // Image d'aperçu (/presentation/opengraph-image) et tout envoi (POST…) : servis ici.
+    if (pathname.startsWith(`${PRESENTATION_ROUTE}/`) || !isReadRequest(request)) {
+      return NextResponse.next({ request: { headers } });
+    }
+    if (isAppPath(pathname)) {
+      return APP_SUBDOMAIN_ENABLED
+        ? redirectToHost(request, `${appUrl(pathname)}${search}`)
+        : redirectToHost(request, `${mainSiteUrl(pathname)}${search}`, 308);
+    }
+    const shop = SHOP_PATH.exec(pathname);
+    if (shop && isValidShopSubdomain(shop[1])) {
+      return NextResponse.redirect(`${shopUrl(shop[1])}${shop[2] || '/'}${search}`, 308);
+    }
+    return redirectToHost(request, `${mainSiteUrl(pathname)}${search}`, 308);
+  }
+
   if (target.kind === 'main') {
+    if (MARKETPLACE_SUBDOMAIN_ENABLED && pathname === PRESENTATION_ROUTE && isReadRequest(request)) {
+      return redirectToHost(request, `${HOME_URL}/${search}`, 308);
+    }
     // L'espace des établissements et ses pages d'entrée sont sur
     // app.zayan-sn.com : même page, mêmes paramètres.
     if (APP_SUBDOMAIN_ENABLED && isAppPath(pathname) && isReadRequest(request)) {
@@ -120,7 +169,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.next({ request: { headers } });
   }
 
-  if (target.kind === 'unknown') return toMainSite(request, headers, '/');
+  if (target.kind === 'unknown') return toMainSite(request, headers, target.samePath ? `${pathname}${search}` : '/');
 
   if (target.kind === 'app') {
     // Adresse avec /vendeur (lien ancien ou oublié) : la même sans le préfixe.

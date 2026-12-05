@@ -11,7 +11,7 @@ import { appUrl, mainSiteUrl } from '@/src/lib/shopUrl';
 
 export const SIGNUP_URL = appUrl('/devenir-vendeur');
 export const LOGIN_URL = appUrl('/connexion');
-/** La marketplace ; le sous-projet B la fera pointer vers marketplace.zayan-sn.com. */
+/** La marketplace : marketplace.zayan-sn.com quand elle est sur son sous-domaine, sinon la racine (voir MAIN_SITE_URL). */
 export const MARKETPLACE_URL = mainSiteUrl('/');
 export const LEGAL_URL = mainSiteUrl('/mentions-legales');
 
