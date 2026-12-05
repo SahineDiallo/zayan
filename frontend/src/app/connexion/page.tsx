@@ -14,7 +14,8 @@ import {
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { CockpitButton } from '@/src/components/cockpit/Button';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { APP_SUBDOMAIN_ENABLED, appUrl, mainSiteUrl, pageUrl, safeNextPath } from '@/src/lib/shopUrl';
+import { APP_SUBDOMAIN_ENABLED, appUrl, mainSiteUrl, pageUrl } from '@/src/lib/shopUrl';
+import { safeNextPath } from '@/src/lib/safeNextPath';
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
