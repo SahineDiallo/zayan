@@ -328,6 +328,12 @@ Interrupteur : **`NEXT_PUBLIC_MARKETPLACE_SUBDOMAIN_ENABLED=true`**, sans effet 
 Le DNS générique, le certificat `*.zayan-sn.com` et le bloc nginx des sous-domaines (étapes 3 à 6 plus haut) :
 `marketplace.zayan-sn.com` les utilise comme `app.`. Django accepte déjà `https://*.zayan-sn.com` (CORS, CSRF).
 
+**Connexion Google** : si l'espace des établissements n'est pas encore sur `app.zayan-sn.com`
+(`NEXT_PUBLIC_APP_SUBDOMAIN_ENABLED` vide), la page `/connexion` passe sur `marketplace.zayan-sn.com`. Déclarer
+d'abord `https://marketplace.zayan-sn.com` dans les origines JavaScript autorisées du client Google (même démarche que
+l'étape 1 de la section `app.zayan-sn.com`) ; sinon le bouton Google ne marche plus et les propriétaires ne peuvent plus
+se connecter. Avec l'espace déjà sur `app.`, rien à faire.
+
 ### 1. Activer
 
 Dans `.env.production` du frontend :
@@ -357,7 +363,8 @@ curl -s  https://marketplace.zayan-sn.com/robots.txt                    # → Si
 ```
 
 Puis dans un navigateur : la présentation s'affiche à `zayan-sn.com` sans l'en-tête de la marketplace ; « Marketplace »
-y mène à `marketplace.zayan-sn.com` ; une commande payée avec Wave revient sur la marketplace.
+y mène à `marketplace.zayan-sn.com` ; une commande payée avec Wave revient sur la marketplace ; la connexion Google
+marche (sur `app.zayan-sn.com/connexion`, ou sur `marketplace.zayan-sn.com/connexion` si l'espace n'est pas sur `app.`).
 
 ### 4. Google Search Console
 
