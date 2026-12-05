@@ -13,7 +13,7 @@ from accounts.validators import senegal_phone_validator
 from catalog.models import Product
 
 from .models import Vendor, VendorDeliveryZone, VendorBanner, VendorStaff, VendorStaffRole, VendorTestimonial
-from .plans import SubscriptionStatus, VendorPlan, plan_config
+from .plans import TRIAL_DAYS, SubscriptionStatus, VendorPlan, plan_config
 
 
 class VendorDeliveryZoneSerializer(serializers.ModelSerializer):
@@ -293,5 +293,5 @@ class VendorApplicationSerializer(serializers.ModelSerializer):
             validated_data["trial_ends_at"] = None
         else:
             validated_data["subscription_status"] = SubscriptionStatus.TRIALING
-            validated_data["trial_ends_at"] = now + timedelta(days=cfg["trial_days"])
+            validated_data["trial_ends_at"] = now + timedelta(days=TRIAL_DAYS)
         return super().create(validated_data)

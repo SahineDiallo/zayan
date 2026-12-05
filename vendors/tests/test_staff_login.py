@@ -13,7 +13,7 @@ from vendors.models import VendorPlan, VendorStaff, VendorStaffRole
 class StaffInviteLoginTests(APITestCase):
     def setUp(self):
         self.vendor = make_vendor()
-        self.vendor.plan = VendorPlan.DIANKH_BI  # staff_seats: 2 — LINGUERE (default) is 0
+        self.vendor.plan = VendorPlan.DALINCOR  # staff_seats: 3 (Jànq-bi 0, Lingeer 1)
         self.vendor.save(update_fields=["plan"])
         self.owner = make_vendor_owner(self.vendor)
         self.client.force_authenticate(self.owner)

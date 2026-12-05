@@ -133,40 +133,9 @@ class CommissionCheckoutTests(TestCase):
 
 
 class DiankhSignupTests(TestCase):
-    def test_application_sets_commission_and_past_due(self):
-        from vendors.serializers import VendorApplicationSerializer
-
-        ser = VendorApplicationSerializer(data={
-            "name": "New Diankh", "plan": VendorPlan.DIANKH_BI,
-            "wave_number": "770001122", "whatsapp_number": "770001122",
-            "phone": "770001122",
-        })
-        ser.is_valid(raise_exception=True)
-        vendor = ser.save()
-        self.assertEqual(vendor.commission_rate, 6)
-        self.assertEqual(vendor.subscription_status, SubscriptionStatus.PAST_DUE)
-        self.assertIsNone(vendor.trial_ends_at)
-        self.assertIsNone(vendor.inscription_paid_at)
-
-    def test_one_time_inscription_payment_activates(self):
-        from vendors.models import SubscriptionPayment
-        from vendors.services import subscription as sub_svc
-
-        vendor = make_vendor("Diankh Activate")
-        vendor.plan = VendorPlan.DIANKH_BI
-        vendor.subscription_status = SubscriptionStatus.PAST_DUE
-        vendor.save()
-        payment = SubscriptionPayment.objects.create(
-            vendor=vendor, plan=vendor.plan, billing_period="ONCE", amount=9900,
-        )
-        sub_svc.apply_subscription_result(
-            payment, {"payment_status": "succeeded", "transaction_id": "T9"}, source="test",
-        )
-        vendor.refresh_from_db()
-        self.assertIsNotNone(vendor.inscription_paid_at)
-        self.assertEqual(vendor.subscription_status, SubscriptionStatus.ACTIVE)
-        self.assertEqual(vendor.commission_rate, 6)
-        self.assertIsNone(vendor.paid_until)
+    # L'inscription payée une fois (9 900 FCFA, PAST_DUE jusqu'au paiement)
+    # n'existe plus : Jànq-bi est gratuite et toute boutique commence par
+    # l'essai Dalincor (vendors/tests/test_offer_grid.py).
 
     def test_check_subscriptions_skips_diankh_bi(self):
         from django.core.management import call_command
