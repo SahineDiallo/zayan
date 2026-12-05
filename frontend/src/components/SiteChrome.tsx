@@ -15,7 +15,7 @@ import { isShopSiteRoute } from '@/src/lib/shopUrl';
 // a focused sign-in/onboarding flow reads as more professional and less
 // distracting without the marketplace's search bar, category nav and
 // footer around it. Every other route keeps the normal storefront chrome.
-const STANDALONE_PREFIXES = ['/gestion', '/connexion', '/connexion-employe', '/devenir-vendeur'];
+const STANDALONE_PREFIXES = ['/gestion', '/connexion', '/connexion-employe', '/devenir-vendeur', '/presentation'];
 // Only the vendor space (app/vendeur) has the new Merchant Cockpit design
 // system — /gestion (Zayan staff admin) hasn't been redesigned yet, so it
 // stays on the storefront's look even though it also skips the public

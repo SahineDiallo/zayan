@@ -74,6 +74,12 @@
 }
 
 @theme inline {
+  /* Couleur principale de Zayan et ses nuances (page de présentation). */
+  --color-zayan: #9B0762;
+  --color-zayan-dark: #5B0A3E;
+  --color-zayan-night: #24061A;
+  --color-zayan-soft: #F6F6F7;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);

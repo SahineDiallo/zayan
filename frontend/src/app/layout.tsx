@@ -5,7 +5,7 @@ import "./globals.css";
 import { Providers } from "../components/Providers";
 import SiteChrome from "../components/SiteChrome";
 
-const albertSans = Albert_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
+const albertSans = Albert_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
 
 export const metadata: Metadata = {
   title: "Zayan - La cosmétique du Sénégal, réunie",
