@@ -13,7 +13,8 @@ import { CockpitButton } from '@/src/components/cockpit/Button';
 import PageLoading from '@/src/components/PageLoading';
 import { staffLandingPath } from '@/src/lib/vendorNav';
 import type { Vendor } from '@/src/hooks/useVendor';
-import { appUrl, isVendorPath, safeNextPath } from '@/src/lib/shopUrl';
+import { appUrl, isVendorPath } from '@/src/lib/shopUrl';
+import { safeNextPath } from '@/src/lib/safeNextPath';
 
 // Separate from /connexion (Google-only, for shop owners) — an invited team
 // member (cashier, inventory clerk...) doesn't necessarily have a Google
