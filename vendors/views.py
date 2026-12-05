@@ -651,8 +651,10 @@ def public_marketing_stats(request):
 @permission_classes([AllowAny])
 def public_vendor_sitemap(request):
     """Boutiques publiques pour le plan du site (sitemap.xml du frontend) :
-    seulement le slug et la date de dernière modification, sans pagination.
-    Le frontend en déduit l'adresse de chaque boutique (son sous-domaine, ou
-    /boutiques/{slug} si son slug n'est pas un nom DNS valide)."""
-    vendors = public_vendors().order_by("name").values("slug", "updated_at")
-    return Response(list(vendors))
+    seulement leur slug, sans pagination. Le frontend en déduit l'adresse de
+    chaque boutique (son sous-domaine, ou /boutiques/{slug} si son slug n'est
+    pas un nom DNS valide). Pas de date de modification : celle de la
+    boutique ne bouge pas quand ses produits changent, elle tromperait les
+    moteurs de recherche."""
+    slugs = public_vendors().order_by("name").values_list("slug", flat=True)
+    return Response([{"slug": slug} for slug in slugs])

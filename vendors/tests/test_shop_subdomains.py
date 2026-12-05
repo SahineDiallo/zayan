@@ -114,8 +114,7 @@ class PublicVendorSitemapTests(APITestCase):
 
         r = self.client.get(self.URL)
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual([v["slug"] for v in r.data], [visible.slug])
-        self.assertIn("updated_at", r.data[0])
+        self.assertEqual(r.data, [{"slug": visible.slug}])
 
     def test_not_paginated(self):
         for i in range(25):
