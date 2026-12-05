@@ -70,7 +70,6 @@ PLANS = {
         },
         "support": "WhatsApp",
         "highlights": [
-            "Gratuit, 5 % des ventes en ligne",
             "30 produits",
             "Site de boutique et marketplace",
             "Paiement Wave",

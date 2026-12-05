@@ -1,46 +1,63 @@
 // Questions fréquentes, en <details> (sans JavaScript). Chaque réponse suit
-// le fonctionnement réel : vendors/plans.py (essai, commission),
-// check_subscriptions.py et vendors/access.py (renouvellement),
-// test_subscription_upgrade.py (changement d'abonnement),
-// catalog/whatsapp_views.py (numéro reconnu par l'assistant).
+// le fonctionnement réel : vendors/plans.py (essai, Jànq-bi, commission),
+// check_subscriptions.py (fin d'essai, non-renouvellement → Jànq-bi),
+// subscription_views.py (changement d'offre), catalog/whatsapp_views.py
+// (numéro reconnu par l'assistant). Taux et seuil viennent de l'API.
 
 import { Plus } from 'lucide-react';
+import type { Plan } from '@/src/hooks/usePlans';
+import { breakEvenFcfa } from '@/src/lib/offers';
 import { SECTION_IDS } from '@/src/lib/presentation';
+import { formatFcfa } from '@/src/lib/shopSite';
 
-const QUESTIONS = [
-  {
-    q: "Comment marche l'essai de 7 jours ?",
-    a: "Les abonnements mensuels commencent par 7 jours d'essai : vous découvrez Zayan avec votre propre boutique avant de payer.",
-  },
-  {
-    q: 'Comment je paie mon abonnement ?',
-    a: "Avec Wave. Il n'y a pas de prélèvement automatique : vous renouvelez depuis votre espace, et un rappel vous prévient avant l'échéance.",
-  },
-  {
-    q: 'Que se passe-t-il si je ne renouvelle pas ?',
-    a: "Après un délai de grâce, votre boutique est masquée aux clientes et votre espace est mis en pause. Vos produits et vos données sont gardés : tout revient dès le paiement.",
-  },
-  {
-    q: 'Que veut dire la commission de 6 % de Jànq-bi ?',
-    a: "Jànq-bi se paie une seule fois. En échange, Zayan prélève 6 % de chaque vente enregistrée. Les abonnements mensuels n'ont pas de commission.",
-  },
-  {
-    q: "Puis-je changer d'abonnement ?",
-    a: "Oui, vers un abonnement supérieur (de Lingeer à Dalincor, de Dalincor à Wurus). Vous le demandez depuis votre espace ; il s'applique à votre prochain renouvellement.",
-  },
-  {
-    q: "Comment marche l'assistant WhatsApp ?",
-    a: "Écrivez-lui ou envoyez un vocal, en français ou en wolof, depuis le numéro WhatsApp enregistré pour votre boutique. Il vous répond en français, et vous demande toujours confirmation avant d'enregistrer quoi que ce soit.",
-  },
-];
+function freePlanAnswer(plans: Plan[] | null): string {
+  const free = plans?.find((p) => p.billing === 'FREE');
+  const entry = plans?.find((p) => p.code === 'LINGUERE');
+  const breakEven = plans ? breakEvenFcfa(plans) : null;
+  const rate = free ? `une commission de ${free.commission_rate} %` : 'une commission';
+  const threshold = breakEven != null && entry
+    ? ` Au-delà de ${formatFcfa(breakEven)} de ventes en ligne par mois, ${entry.name} vous coûte moins cher.`
+    : '';
+  return `Oui. Jànq-bi ne coûte rien chaque mois : Zayan prend ${rate} sur vos ventes en ligne, retenue au moment du reversement Wave.${threshold}`;
+}
 
-export default function Faq() {
+function questions(plans: Plan[] | null) {
+  return [
+    {
+      q: "Comment marche l'essai de 30 jours ?",
+      a: "Toute nouvelle boutique profite de 30 jours de Dalincor, notre offre recommandée, sans rien payer à l'inscription : caisse, équipe, dépenses et bénéfice. Vous découvrez Zayan avec votre propre boutique avant de choisir.",
+    },
+    {
+      q: "Que se passe-t-il à la fin de l'essai ?",
+      a: "Avant la fin de l'essai, vous choisissez votre offre et la payez avec Wave : la période payée commence à la fin de l'essai, vous ne perdez aucun jour. Sans choix, votre boutique passe sur Jànq-bi, gratuite, et reste en ligne.",
+    },
+    { q: 'Jànq-bi est-elle vraiment gratuite ?', a: freePlanAnswer(plans) },
+    {
+      q: 'Comment je paie mon abonnement ?',
+      a: "Avec Wave. Il n'y a pas de prélèvement automatique : vous renouvelez depuis votre espace, et un rappel vous prévient avant l'échéance.",
+    },
+    {
+      q: 'Que se passe-t-il si je ne renouvelle pas ?',
+      a: 'Après un délai de grâce, votre boutique passe sur Jànq-bi : elle reste en ligne et garde ses produits et ses données. Vous reprenez un abonnement quand vous voulez.',
+    },
+    {
+      q: "Puis-je changer d'offre ?",
+      a: "Oui. Pendant l'essai ou sur Jànq-bi, vous choisissez n'importe quel abonnement depuis votre espace. Avec un abonnement, vous pouvez passer à une offre supérieure : elle s'applique à votre prochain renouvellement.",
+    },
+    {
+      q: "Comment marche l'assistant WhatsApp ?",
+      a: "Écrivez-lui ou envoyez un vocal, en français ou en wolof, depuis le numéro WhatsApp enregistré pour votre boutique. Il vous répond en français, et vous demande toujours confirmation avant d'enregistrer quoi que ce soit.",
+    },
+  ];
+}
+
+export default function Faq({ plans }: { plans: Plan[] | null }) {
   return (
     <section id={SECTION_IDS.faq} className="scroll-mt-16 px-5 py-20 md:py-28">
       <div className="mx-auto max-w-3xl">
         <h2 className="text-balance text-center text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Questions fréquentes</h2>
         <div className="mt-12 divide-y divide-neutral-200 border-y border-neutral-200">
-          {QUESTIONS.map(({ q, a }) => (
+          {questions(plans).map(({ q, a }) => (
             <details key={q} className="group py-1">
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-md py-3 text-left text-[17px] font-semibold text-neutral-950 focus-visible:outline-2 focus-visible:outline-zayan [&::-webkit-details-marker]:hidden">
                 {q}

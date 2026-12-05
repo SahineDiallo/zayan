@@ -67,7 +67,7 @@ export default async function PresentationPage() {
         <ShopSiteSection />
         <Steps />
         <Pricing plans={plans} />
-        <Faq />
+        <Faq plans={plans} />
       </main>
       <PresentationFooter />
       {plans && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: softwareJsonLd(plans) }} />}

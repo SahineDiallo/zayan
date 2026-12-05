@@ -1,10 +1,13 @@
 // Tarifs de la page de présentation, lus depuis l'API (loadPlans) : prix,
-// avantages et mise en avant viennent des données, jamais du code.
+// essai, seuil Jànq-bi/Lingeer, avantages et comparatif viennent des données,
+// jamais du code.
 
 import { Check } from 'lucide-react';
 import type { Plan } from '@/src/hooks/usePlans';
 import BillingToggle from '@/src/components/presentation/BillingToggle';
 import { SignupLink } from '@/src/components/presentation/CtaLinks';
+import PlanComparison from '@/src/components/presentation/PlanComparison';
+import { breakEvenFcfa } from '@/src/lib/offers';
 import { monthsOffered, SECTION_IDS } from '@/src/lib/presentation';
 import { formatFcfa } from '@/src/lib/shopSite';
 
@@ -56,15 +59,11 @@ function PlanCard({ plan }: { plan: Plan }) {
         <span className="absolute -top-3 left-7 rounded-full bg-zayan px-3 py-1 text-xs font-bold text-white">Recommandé</span>
       )}
       <h3 className="text-xl font-bold text-neutral-950">{plan.name}</h3>
-      <p className="mt-1 text-[15px] text-neutral-600">{plan.tagline}</p>
+      <p className="mt-1 text-[15px] text-neutral-600">{plan.audience}</p>
       <div className="mt-6 min-h-[5.5rem]">
         <PlanPrice plan={plan} />
       </div>
-      <ul className="mt-2 space-y-1 text-sm text-neutral-700">
-        {plan.commission_rate > 0 && <li className="font-medium">{plan.commission_rate} % sur chaque vente enregistrée</li>}
-        {plan.trial_days > 0 && <li className="font-medium">{plan.trial_days} jours d&apos;essai</li>}
-      </ul>
-      <ul className="mb-8 mt-5 space-y-2.5 border-t border-neutral-200 pt-5">
+      <ul className="mb-8 mt-3 space-y-2.5 border-t border-neutral-200 pt-5">
         {plan.highlights.map((highlight) => (
           <li key={highlight} className="flex items-start gap-2.5 text-[15px] text-neutral-700">
             <Check className="mt-0.5 h-4 w-4 shrink-0 text-zayan" aria-hidden />
@@ -72,18 +71,26 @@ function PlanCard({ plan }: { plan: Plan }) {
           </li>
         ))}
       </ul>
-      <SignupLink tone={plan.recommended ? 'light' : 'outline'} label={`Choisir ${plan.name}`} className="mt-auto w-full" />
+      <SignupLink tone={plan.recommended ? 'light' : 'outline'} label="Commencer" className="mt-auto w-full" />
     </li>
   );
 }
 
 export default function Pricing({ plans }: { plans: Plan[] | null }) {
+  const trialPlan = plans?.find((p) => p.code === p.trial_plan);
+  const freePlan = plans?.find((p) => p.billing === 'FREE');
+  const entryPlan = plans?.find((p) => p.code === 'LINGUERE');
+  const breakEven = plans ? breakEvenFcfa(plans) : null;
   return (
     <section id={SECTION_IDS.pricing} className="scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28">
       <div className="mx-auto max-w-6xl">
         <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Un abonnement à la taille de votre boutique.</h2>
-          <p className="mt-4 text-lg text-neutral-600">Payez avec Wave. Passez à l&apos;abonnement supérieur quand votre boutique grandit.</p>
+          <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Une offre pour chaque étape de votre boutique.</h2>
+          <p className="mt-4 text-pretty text-lg text-neutral-600">
+            {trialPlan && freePlan
+              ? `${trialPlan.trial_days} jours de ${trialPlan.name} offerts à l'inscription. Ensuite, vous choisissez votre offre, ou vous restez sur ${freePlan.name}, gratuite.`
+              : 'Payez avec Wave. Passez à l\'offre supérieure quand votre boutique grandit.'}
+          </p>
         </div>
 
         {plans && plans.length > 0 ? (
@@ -93,6 +100,13 @@ export default function Pricing({ plans }: { plans: Plan[] | null }) {
                 {plans.map((plan) => <PlanCard key={plan.code} plan={plan} />)}
               </ul>
             </BillingToggle>
+            {breakEven != null && freePlan && entryPlan && (
+              <p className="mx-auto mt-10 max-w-2xl text-pretty text-center text-[17px] text-neutral-700">
+                Au-delà de <strong className="whitespace-nowrap font-semibold text-neutral-950">{formatFcfa(breakEven)}</strong> de
+                ventes en ligne par mois, {entryPlan.name} vous coûte moins cher que la commission de {freePlan.name}.
+              </p>
+            )}
+            <PlanComparison plans={plans} />
           </div>
         ) : (
           <div className="mt-10 text-center">
