@@ -211,8 +211,9 @@ CSRF_TRUSTED_ORIGINS = [
     f"https://{PRODUCTION_DOMAIN}",
     "https://www.zayan-sn.com",
     "https://marchands.zayan-sn.com",
-    # Sites des boutiques : un client connecté à zayan-sn.com y passe commande
-    # avec sa session, et Django vérifie alors l'origine de la requête.
+    # Sous-domaines : un client connecté passe commande dans le site d'une
+    # boutique, les marchands travaillent sur app.zayan-sn.com. Ces requêtes
+    # portent la session de zayan-sn.com, et Django vérifie alors leur origine.
     f"https://*.{PRODUCTION_DOMAIN}",
 ]
 if DEBUG:
