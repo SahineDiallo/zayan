@@ -317,3 +317,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .zayan-bubble { animation: none; }
 }
+
+/* Page de présentation : tarifs mensuels ou annuels (components/presentation/BillingToggle). */
+[data-billing='month'] [data-price='year'],
+[data-billing='year'] [data-price='month'] {
+  display: none;
+}

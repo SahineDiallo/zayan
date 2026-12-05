@@ -4,8 +4,10 @@
 // L'inscription et la connexion se font dans l'espace des établissements
 // (app.zayan-sn.com quand il est activé, voir lib/shopUrl.ts).
 
-import { appUrl, mainSiteUrl } from '@/src/lib/shopUrl';
+import type { Plan } from '@/src/hooks/usePlans';
+import { API_URL } from '@/src/lib/api';
 import { whatsappUrl } from '@/src/lib/phone';
+import { appUrl, mainSiteUrl } from '@/src/lib/shopUrl';
 
 export const SIGNUP_URL = appUrl('/devenir-vendeur');
 export const LOGIN_URL = appUrl('/connexion');
@@ -34,3 +36,24 @@ export const SECTION_IDS = {
   pricing: 'tarifs',
   faq: 'faq',
 } as const;
+
+/**
+ * Les abonnements, tels que l'API les décrit (vendors/plans.py) : la page
+ * montre toujours les vrais prix. null si l'API ne répond pas (8 s).
+ */
+export async function loadPlans(): Promise<Plan[] | null> {
+  try {
+    const response = await fetch(`${API_URL}/plans/`, { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return null;
+    const data: Plan[] | { results: Plan[] } = await response.json();
+    return Array.isArray(data) ? data : data.results;
+  } catch {
+    return null;
+  }
+}
+
+/** Mois offerts par le paiement annuel (12 moins les mois facturés), null sans prix annuel. */
+export function monthsOffered(plan: Plan): number | null {
+  if (!plan.price_year || !plan.annual_months_billed) return null;
+  return 12 - plan.annual_months_billed;
+}

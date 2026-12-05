@@ -1,19 +1,21 @@
 // Les deux actions de la page de présentation : s'inscrire, écrire sur WhatsApp.
-// `tone` : « light » sur fond clair, « dark » sur les sections sombres.
+// `tone` : « light » sur fond clair, « dark » sur les sections sombres,
+// « outline » pour un bouton secondaire (cartes des tarifs).
 
 import { ArrowRight, MessageCircle } from 'lucide-react';
 import { SIGNUP_URL, WHATSAPP_URL } from '@/src/lib/presentation';
 
-type Tone = 'light' | 'dark';
+type Tone = 'light' | 'dark' | 'outline';
 
 const BASE =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2';
 
 export function SignupLink({ tone = 'light', label = 'Créer ma boutique', className = '' }: { tone?: Tone; label?: string; className?: string }) {
-  const colors =
-    tone === 'light'
-      ? 'bg-zayan text-white hover:bg-zayan-dark focus-visible:outline-zayan'
-      : 'bg-white text-zayan-night hover:bg-zayan-soft focus-visible:outline-white';
+  const colors = {
+    light: 'bg-zayan text-white hover:bg-zayan-dark focus-visible:outline-zayan',
+    dark: 'bg-white text-zayan-night hover:bg-zayan-soft focus-visible:outline-white',
+    outline: 'border border-neutral-300 text-neutral-950 hover:border-zayan hover:text-zayan focus-visible:outline-zayan',
+  }[tone];
   return (
     <a href={SIGNUP_URL} className={`${BASE} ${colors} ${className}`}>
       {label}
