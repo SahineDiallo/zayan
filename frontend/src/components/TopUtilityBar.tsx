@@ -6,7 +6,6 @@ const TopUtilityBar = () => {
       <div className="site-container px-4 h-9 flex items-center justify-between gap-4">
         <ul className="hidden md:flex items-center gap-5">
           <li><Link href="/a-propos" className="hover:underline">À propos</Link></li>
-          <li><Link href="/blog" className="hover:underline">Blog</Link></li>
           <li><Link href="/contact" className="hover:underline">Contact</Link></li>
           <li><Link href="/faq" className="hover:underline">FAQ</Link></li>
         </ul>

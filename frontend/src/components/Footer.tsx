@@ -25,7 +25,6 @@ const footerLinks = {
     { name: 'À propos', href: '/a-propos' },
     { name: 'Conditions & confidentialité', href: '/mentions-legales' },
     { name: 'Carrières', href: '/carrieres' },
-    { name: 'Actualités & blog', href: '/blog' },
     { name: 'Contact', href: '/contact' },
   ],
   information: [
