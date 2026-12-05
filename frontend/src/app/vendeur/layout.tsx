@@ -11,6 +11,7 @@ import { useVendorOrders } from '@/src/hooks/useVendorOrders';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { navGroups, isNavItemVisible, type NavItem } from '@/src/lib/vendorNav';
 import SubscriptionLockModal from '@/src/components/vendeur/SubscriptionLockModal';
+import { shopUrl } from '@/src/lib/shopUrl';
 
 const NAV_GROUPS_STORAGE_KEY = 'zayan-vendeur-nav-groups-open';
 
@@ -329,7 +330,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
           </div>
           <div className="ml-auto flex items-center gap-3">
             <Link
-              href={`/boutiques/${vendor.slug}`}
+              href={shopUrl(vendor.slug)}
               target="_blank"
               className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-cockpit-outline-variant/40 px-3 py-2 text-xs font-semibold font-cockpit-body text-cockpit-on-surface hover:bg-cockpit-surface-container transition-colors"
             >

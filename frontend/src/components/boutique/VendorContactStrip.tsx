@@ -1,5 +1,6 @@
 import { Phone, MessageCircle, Truck } from 'lucide-react';
 import type { Vendor } from '@/src/hooks/useVendor';
+import { displayPhone, whatsappUrl } from '@/src/lib/phone';
 
 interface VendorContactStripProps {
   vendor: Vendor;
@@ -7,7 +8,8 @@ interface VendorContactStripProps {
 }
 
 const VendorContactStrip = ({ vendor, className = '' }: VendorContactStripProps) => {
-  const hasContact = vendor.phone || vendor.whatsapp_number || vendor.delivery_zones.length > 0;
+  const whatsapp = whatsappUrl(vendor.whatsapp_number);
+  const hasContact = vendor.phone || whatsapp || vendor.delivery_zones.length > 0;
   if (!hasContact) return null;
 
   return (
@@ -15,12 +17,13 @@ const VendorContactStrip = ({ vendor, className = '' }: VendorContactStripProps)
       {vendor.phone && (
         <span className="flex items-center gap-1.5">
           <Phone className="w-4 h-4" />
-          {vendor.phone}
+          {displayPhone(vendor.phone)}
         </span>
       )}
-      {vendor.whatsapp_number && (
+      {/* wa.me exige l'indicatif du pays (221), absent des numéros enregistrés. */}
+      {whatsapp && (
         <a
-          href={`https://wa.me/${vendor.whatsapp_number.replace(/\D/g, '')}`}
+          href={whatsapp}
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-1.5 hover:text-primary transition-colors"

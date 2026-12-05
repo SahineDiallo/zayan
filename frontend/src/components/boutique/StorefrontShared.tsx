@@ -5,6 +5,7 @@ import { Navigation } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/navigation';
 
+import Link from 'next/link';
 import ShopProductCard from '@/src/components/shop/ShopProductCard';
 import type { Product } from '@/src/lib/api';
 
@@ -18,9 +19,9 @@ export const SectionHeading = ({ eyebrow, title, href }: { eyebrow?: string; tit
       <h2 className="text-2xl font-bold text-foreground md:text-3xl">{title}</h2>
     </div>
     {href && (
-      <a href={href} className="whitespace-nowrap text-sm font-semibold text-foreground underline underline-offset-4">
+      <Link href={href} className="whitespace-nowrap text-sm font-semibold text-foreground underline underline-offset-4">
         Voir tout
-      </a>
+      </Link>
     )}
   </div>
 );

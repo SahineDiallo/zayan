@@ -8,7 +8,9 @@ import { Heart } from 'lucide-react';
 import { useCart } from '@/src/hooks/useCart';
 import { hasRealImage } from '@/src/lib/utils';
 import { realPromo } from '@/src/lib/pricing';
+import { shopUrl } from '@/src/lib/shopUrl';
 import type { Product } from '@/src/lib/api';
+import { useShopSite, useSiteHref } from '@/src/components/boutique/ShopSiteContext';
 
 interface ShopProductCardProps {
   product: Product;
@@ -19,6 +21,11 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
   const router = useRouter();
   const [wishlisted, setWishlisted] = useState(false);
   const [adding, setAdding] = useState(false);
+  // Site d'une boutique : la carte mène à sa fiche produit, dans son site
+  // (voir ShopSiteContext) ; pas de nom de boutique, tous les produits sont
+  // les siens.
+  const inShopSite = useShopSite() !== null;
+  const siteHref = useSiteHref();
 
   const primaryImage = product.images?.[0]?.image ?? product.image;
   const hoverImage = product.images?.[1]?.image ?? null;
@@ -63,7 +70,7 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
   };
 
   return (
-    <Link href={`/produits/${product.slug}`} className="group block overflow-hidden border border-[#e0e0e0] rounded-[5px]">
+    <Link href={siteHref(`/produits/${product.slug}`)} className="group block overflow-hidden border border-[#e0e0e0] rounded-[5px]">
       <div className="relative aspect-square bg-[#f8f8f8] overflow-hidden">
         {discountPct > 0 && (
           <span className="absolute top-2 left-2 z-10 bg-discount text-white text-xs font-semibold px-2 py-1 rounded">
@@ -99,13 +106,13 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
         )}
       </div>
       <div className="relative p-3 pb-14 overflow-hidden">
-        {product.vendor && (
+        {product.vendor && !inShopSite && (
           <button
             type="button"
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              router.push(`/boutiques/${product.vendor!.slug}`);
+              router.push(shopUrl(product.vendor!.slug));
             }}
             className="block text-xs text-body uppercase tracking-wide mb-1 hover:text-primary transition-colors relative z-10"
           >

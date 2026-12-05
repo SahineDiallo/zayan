@@ -11,6 +11,7 @@ import QuantityStepper from '@/src/components/ui/QuantityStepper';
 import PaymentTrustBadges from '@/src/components/PaymentTrustBadges';
 import CartCrossSell from '@/src/components/panier/CartCrossSell';
 import { useCart } from '@/src/hooks/useCart';
+import { useSiteHref } from '@/src/components/boutique/ShopSiteContext';
 import { useShippingEstimate } from '@/src/hooks/useShippingEstimate';
 import type { CartItem } from '@/src/store/slices/cartSlice';
 import Image from 'next/image';
@@ -33,6 +34,7 @@ const fmt = (v: string | number) =>
 
 function CartItemRow({ item }: { item: CartItem }) {
   const { updateQuantity, removeFromCart } = useCart();
+  const siteHref = useSiteHref();
   const [isRemoving, setIsRemoving] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
 
@@ -76,7 +78,7 @@ function CartItemRow({ item }: { item: CartItem }) {
       </button>
 
       {/* Thumbnail */}
-      <Link href={`/produits/${item.slug}`} className="shrink-0">
+      <Link href={siteHref(`/produits/${item.slug}`)} className="shrink-0">
         <div className="relative w-20 h-20 md:w-24 md:h-24 rounded-lg overflow-hidden bg-[#f8f8f8] border border-[#e0e0e0]">
           {image ? (
             <Image src={image} alt={item.name} fill sizes="96px" unoptimized className="object-cover" />
@@ -93,7 +95,7 @@ function CartItemRow({ item }: { item: CartItem }) {
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="min-w-0">
             <Link
-              href={`/produits/${item.slug}`}
+              href={siteHref(`/produits/${item.slug}`)}
               className="font-medium text-sm md:text-base text-foreground hover:text-primary transition-colors line-clamp-2 leading-snug"
             >
               {item.name}
@@ -126,6 +128,7 @@ function CartItemRow({ item }: { item: CartItem }) {
 
 function OrderSummary() {
   const { items, subtotal, itemCount } = useCart();
+  const siteHref = useSiteHref();
   // No quartier yet at this step (chosen on /commander) — this is a
   // preliminary estimate; the vendor's own config still resolves it
   // whenever it doesn't depend on the zone (a shop-wide default, or "à
@@ -135,36 +138,10 @@ function OrderSummary() {
     '',
   );
   const total = subtotal + (toBeDiscussed ? 0 : shipping);
-  const THRESHOLD = 50_000;
-  const remaining = Math.max(0, THRESHOLD - subtotal);
-  const progress = Math.min((subtotal / THRESHOLD) * 100, 100);
 
   return (
     <div className="border border-[#e0e0e0] rounded-[5px] p-5 md:p-6 space-y-5 lg:sticky lg:top-6">
       <h2 className="text-lg font-bold text-foreground">Totaux du panier</h2>
-
-      {/* Free-shipping progress */}
-      <div className="bg-[#f8f8f8] rounded-[5px] p-3.5 space-y-2">
-        {remaining > 0 ? (
-          <p className="text-xs text-body">
-            Plus que{' '}
-            <span className="font-semibold text-foreground">{fmt(remaining)} FCFA</span>{' '}
-            pour la livraison gratuite 🚚
-          </p>
-        ) : (
-          <p className="text-xs font-semibold text-[#2a7a25]">
-            ✓ Livraison gratuite débloquée !
-          </p>
-        )}
-        <div className="h-1.5 bg-[#e0e0e0] rounded-full overflow-hidden">
-          <motion.div
-            className="h-full bg-primary rounded-full"
-            initial={{ width: 0 }}
-            animate={{ width: `${progress}%` }}
-            transition={{ duration: 0.5, ease: 'easeOut' }}
-          />
-        </div>
-      </div>
 
       {/* Lines */}
       <div className="space-y-3">
@@ -191,7 +168,7 @@ function OrderSummary() {
       </div>
 
       <Link
-        href="/commander"
+        href={siteHref('/commander')}
         className="flex items-center justify-center gap-2 w-full h-14 bg-primary hover:bg-primary-dark transition-colors text-white text-base font-semibold rounded-[5px]"
       >
         Passer la commande
@@ -207,6 +184,7 @@ function OrderSummary() {
 
 export default function CartPage() {
   const { items, itemCount, error, clearCart, isValidatingStock } = useCart();
+  const siteHref = useSiteHref();
 
   const [confirmClear, setConfirmClear] = useState(false);
 
@@ -237,7 +215,7 @@ export default function CartPage() {
               </p>
             </div>
             <Link
-              href="/boutique"
+              href={siteHref('/boutique')}
               className="inline-flex items-center gap-2 bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-3 rounded-[5px]"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -256,7 +234,7 @@ export default function CartPage() {
       <div className="bg-[#f8f8f8] border-b border-[#eee]">
         <div className="site-container px-4 py-6">
           <nav className="text-sm text-body flex items-center gap-2 mb-2">
-            <Link href="/" className="hover:text-primary transition-colors">Accueil</Link>
+            <Link href={siteHref('/')} className="hover:text-primary transition-colors">Accueil</Link>
             <ChevronRight className="w-3.5 h-3.5" />
             <span className="text-foreground">Panier</span>
           </nav>
@@ -273,7 +251,7 @@ export default function CartPage() {
 
           <div className="flex items-center gap-4">
             <Link
-              href="/boutique"
+              href={siteHref('/boutique')}
               className="text-sm text-body hover:text-primary transition-colors flex items-center gap-1.5"
             >
               <ArrowLeft className="w-4 h-4" />

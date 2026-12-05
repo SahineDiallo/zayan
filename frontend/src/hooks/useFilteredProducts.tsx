@@ -18,7 +18,7 @@ export interface Filters {
   is_gamme?: boolean;
 }
 
-interface ProductsResponse {
+export interface ProductsResponse {
   results: Product[];
   count: number;
   total_pages: number;
@@ -46,7 +46,11 @@ const getOrderingParam = (sortBy: Filters['sortBy']): string => {
 
 export function useProducts(
   category?: string | null,  // ✅ Optional category
-  filters?: Filters
+  filters?: Filters,
+  // Données déjà chargées par le serveur (vitrine d'une boutique), affichées
+  // dès le premier rendu, donc présentes dans la page envoyée aux moteurs.
+  // Ne les passer que pour les filtres avec lesquels elles ont été chargées.
+  fallbackData?: ProductsResponse
 ): UseProductsReturn {
   
   // Default filters if none provided
@@ -128,6 +132,7 @@ export function useProducts(
       keepPreviousData: true,
       revalidateOnFocus: false,
       dedupingInterval: 2000,
+      fallbackData,
     }
   );
 

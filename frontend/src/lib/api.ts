@@ -443,14 +443,60 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail> {
   return data;
 }
 
-export async function getVendorStorefront(slug: string): Promise<Vendor> {
-  const url = `${API_URL}/vendors/${slug}/`;
-  const response = await fetch(url);
+// Fiche d'un produit, lue par le serveur (site d'une boutique :
+// app/boutiques/[slug]/produits/[produit]). null : produit inconnu ou non
+// publié, la page répond 404. Toute autre erreur remonte (page d'erreur).
+export async function getProductDetail(slug: string): Promise<ProductDetail | null> {
+  const response = await fetch(`${API_URL}/products/${encodeURIComponent(slug)}/`, { cache: 'no-store' });
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(`Failed to fetch product: ${response.status}`);
+  }
+  return response.json();
+}
 
+// Vitrine publique d'une boutique, lue par le serveur (app/boutiques/[slug]).
+// null : boutique inconnue ou non publique (en attente, éteinte, abonnement
+// impayé), la page répond 404. Toute autre erreur remonte (page d'erreur).
+export async function getVendorStorefront(slug: string): Promise<Vendor | null> {
+  const url = `${API_URL}/vendors/${encodeURIComponent(slug)}/`;
+  const response = await fetch(url, { cache: 'no-store' });
+
+  if (response.status === 404) return null;
   if (!response.ok) {
     throw new Error(`Failed to fetch vendor: ${response.status}`);
   }
 
+  return response.json();
+}
+
+// Boutiques publiques, pour le plan du site (app/sitemap.ts). Mis en cache
+// une heure : une nouvelle boutique y apparaît au plus tard une heure après.
+export async function getPublicVendorSlugs(): Promise<string[]> {
+  const response = await fetch(`${API_URL}/public/vendor-sitemap/`, { next: { revalidate: 3600 } });
+  if (!response.ok) {
+    throw new Error(`Failed to fetch vendor sitemap: ${response.status}`);
+  }
+  const vendors: { slug: string }[] = await response.json();
+  return vendors.map((v) => v.slug);
+}
+
+export interface SitemapProduct {
+  slug: string;
+  /** Slug de sa boutique. */
+  vendor: string;
+  /** Dernière modification du produit ou de ses variantes (ISO 8601). */
+  updated_at: string;
+}
+
+// Fiches produit publiques pour le plan du site (app/sitemap.ts) : toutes, ou
+// celles d'une boutique. Mis en cache une heure, comme la liste des boutiques.
+export async function getPublicProductSitemap(shopSlug?: string): Promise<SitemapProduct[]> {
+  const query = shopSlug ? `?boutique=${encodeURIComponent(shopSlug)}` : '';
+  const response = await fetch(`${API_URL}/public/product-sitemap/${query}`, { next: { revalidate: 3600 } });
+  if (!response.ok) {
+    throw new Error(`Failed to fetch product sitemap: ${response.status}`);
+  }
   return response.json();
 }
 

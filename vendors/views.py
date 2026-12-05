@@ -3,7 +3,7 @@ import secrets
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Count, Q
+from django.db.models import Count, Max, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import viewsets
@@ -34,6 +34,16 @@ from .serializers import (
 User = get_user_model()
 
 
+def public_vendors(queryset=None):
+    """Boutiques visibles du public : approuvées, allumées par le marchand et
+    abonnement à jour. Partagé par la liste des boutiques et le plan du site
+    (public_vendor_sitemap), pour qu'ils ne divergent jamais."""
+    queryset = Vendor.objects.all() if queryset is None else queryset
+    return queryset.filter(status="APPROVED", is_active=True).exclude(
+        subscription_status__in=["PAST_DUE", "CANCELED"]
+    )
+
+
 class VendorViewSet(viewsets.ModelViewSet):
     lookup_field = "slug"
     permission_classes = [IsVendorStaffOrReadOnly]
@@ -50,9 +60,7 @@ class VendorViewSet(viewsets.ModelViewSet):
             # even their own dashboard view of the shop is gated shut.
             return base.filter(Q(status="APPROVED") | Q(id__in=my_vendor_ids(user))).distinct()
         # Public: approved, active (vendor's own switch), AND subscription not lapsed.
-        return base.filter(status="APPROVED", is_active=True).exclude(
-            subscription_status__in=["PAST_DUE", "CANCELED"]
-        )
+        return public_vendors(base)
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -637,3 +645,50 @@ def public_marketing_stats(request):
         "active_product_count": active_product_count,
         "delivery_success_rate": delivery_success_rate,
     })
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def public_vendor_sitemap(request):
+    """Boutiques publiques pour le plan du site (sitemap.xml du frontend) :
+    seulement leur slug, sans pagination. Le frontend en déduit l'adresse de
+    chaque boutique (son sous-domaine, ou /boutiques/{slug} si son slug n'est
+    pas un nom DNS valide). Pas de date de modification : celle de la
+    boutique ne bouge pas quand ses produits changent, elle tromperait les
+    moteurs de recherche."""
+    slugs = public_vendors().order_by("name").values_list("slug", flat=True)
+    return Response([{"slug": slug} for slug in slugs])
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def public_product_sitemap(request):
+    """Fiches produit publiques pour le plan du site (sitemap.xml du
+    frontend) : slug du produit, slug de sa boutique et date de dernière
+    modification, sans pagination. Avec ?boutique=<slug> : les produits de
+    cette boutique seulement (plan du site de son sous-domaine).
+
+    Mêmes règles que les pages elles-mêmes : produit publié et non archivé,
+    boutique publique (public_vendors). Un produit sans boutique n'a pas de
+    site de boutique où être indexé : il n'y est pas.
+
+    Date de modification : la plus récente entre le produit et ses variantes
+    (prix, promotion). Les ventes ne la changent pas : le stock est mis à
+    jour sans toucher updated_at (voir catalog/services/inventory.py)."""
+    from catalog.models import Product
+
+    products = Product.objects.filter(
+        is_active=True, is_archived=False, vendor__in=public_vendors(), slug__isnull=False,
+    ).exclude(slug="")
+    shop = request.query_params.get("boutique")
+    if shop:
+        products = products.filter(vendor__slug=shop)
+    rows = (
+        products.annotate(variants_updated_at=Max("variants__updated_at"))
+        .order_by("vendor__slug", "name")
+        .values_list("slug", "vendor__slug", "updated_at", "variants_updated_at")
+    )
+    return Response([
+        {"slug": slug, "vendor": vendor, "updated_at": max(d for d in (product_at, variants_at) if d)}
+        for slug, vendor, product_at, variants_at in rows
+    ])

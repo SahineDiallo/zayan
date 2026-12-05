@@ -2,6 +2,7 @@
 
 import ShopProductCard from '@/src/components/shop/ShopProductCard';
 import { useProducts } from '@/src/hooks/useFilteredProducts';
+import { useShopSite } from '@/src/components/boutique/ShopSiteContext';
 import type { Product } from '@/src/lib/api';
 
 interface SimilarProductsProps {
@@ -12,6 +13,8 @@ interface SimilarProductsProps {
 const SKELETON_COUNT = 5;
 
 const SimilarProducts = ({ categorySlug, excludePkId }: SimilarProductsProps) => {
+  // Dans le site d'une boutique, seulement ses produits.
+  const shopSlug = useShopSite()?.slug;
   const { products, isLoading } = useProducts(categorySlug, {
     search: '',
     page: 1,
@@ -20,6 +23,7 @@ const SimilarProducts = ({ categorySlug, excludePkId }: SimilarProductsProps) =>
     minPrice: 0,
     maxPrice: 0,
     sortBy: 'featured',
+    vendor: shopSlug,
   });
 
   const similar = products.filter((p: Product) => p.pkId !== excludePkId).slice(0, 10);

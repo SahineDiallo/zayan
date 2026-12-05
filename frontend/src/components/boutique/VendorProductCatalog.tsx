@@ -6,10 +6,15 @@ import ShopFilterPanel from '@/src/components/shop/ShopFilterPanel';
 import MobileFilterDrawer from '@/src/components/shop/MobileFilterDrawer';
 import ProductGrid from '@/src/components/shop/ProductGrid';
 import { useVendorCategoriesTree } from '@/src/hooks/useVendorCategoriesTree';
-import { useProducts, type Filters } from '@/src/hooks/useFilteredProducts';
+import { useProducts, type Filters, type ProductsResponse } from '@/src/hooks/useFilteredProducts';
 
 interface VendorProductCatalogProps {
   vendorSlug: string;
+  // Catégories choisies dans l'adresse de la page (?categories=…).
+  initialCategories?: string[];
+  // Première page du catalogue, chargée par le serveur avec les filtres de
+  // départ (voir app/boutiques/[slug]/boutique/page.tsx).
+  initialProducts?: ProductsResponse | null;
 }
 
 const DEFAULT_FILTERS: Filters = {
@@ -22,26 +27,37 @@ const DEFAULT_FILTERS: Filters = {
   sortBy: 'featured',
 };
 
-// Reuses /boutique's exact filter/pagination stack (ShopFilterPanel,
-// MobileFilterDrawer, ProductGrid), just scoped to one vendor's real
-// catalog instead of the whole marketplace. Filter state stays local to
-// this component rather than URL-synced — this is a secondary section on
-// a page whose identity is already the vendor, unlike /boutique itself.
-const VendorProductCatalog = ({ vendorSlug }: VendorProductCatalogProps) => {
-  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+// Page Boutique du site d'une boutique : reprend les filtres et la
+// pagination du catalogue de la marketplace (ShopFilterPanel,
+// MobileFilterDrawer, ProductGrid), limités aux produits de la boutique. Les
+// filtres partent de l'adresse (catégories) puis restent propres à la page,
+// sans modifier l'adresse.
+const VendorProductCatalog = ({ vendorSlug, initialCategories = [], initialProducts }: VendorProductCatalogProps) => {
+  const [initialFilters] = useState<Filters>(() =>
+    initialCategories.length ? { ...DEFAULT_FILTERS, categories: initialCategories } : DEFAULT_FILTERS,
+  );
+  const [filters, setFilters] = useState<Filters>(initialFilters);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const { availableCategories, isLoading: isLoadingCategories } = useVendorCategoriesTree(vendorSlug);
 
-  const { products, isLoading, totalPages } = useProducts('', { ...filters, vendor: vendorSlug });
+  // Tant que le visiteur n'a touché à aucun filtre, `filters` est encore
+  // l'objet de départ lui-même : les produits chargés par le serveur valent
+  // pour ces filtres-là seulement.
+  const serverProducts = filters === initialFilters ? initialProducts ?? undefined : undefined;
+  const { products, isLoading, totalPages } = useProducts('', { ...filters, vendor: vendorSlug }, serverProducts);
+  // SWR garde isLoading vrai tant que sa propre requête n'a pas abouti, même
+  // avec des données de départ : sans cela, la grille afficherait son
+  // squelette au lieu des produits déjà reçus du serveur.
+  const showSkeleton = isLoading && !serverProducts;
 
   const updateFilters = (partial: Partial<Filters>) => {
     setFilters((prev) => ({ ...prev, ...partial, page: partial.page ?? 1 }));
   };
 
   return (
-    <section id="produits" className="site-container px-4 py-10 md:py-14 border-t border-[#eee]">
+    <section id="produits" className="site-container px-4 py-10 md:py-14">
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl md:text-2xl font-bold text-foreground">Tous les produits</h2>
+        <h1 className="text-2xl md:text-3xl font-bold text-foreground">Tous les produits</h1>
         <button
           type="button"
           onClick={() => setMobileFiltersOpen(true)}
@@ -64,7 +80,7 @@ const VendorProductCatalog = ({ vendorSlug }: VendorProductCatalogProps) => {
 
         <ProductGrid
           products={products}
-          isLoading={isLoading}
+          isLoading={showSkeleton}
           currentPage={filters.page}
           totalPages={totalPages}
           onPageChange={(page) => updateFilters({ page })}

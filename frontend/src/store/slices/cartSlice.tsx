@@ -75,20 +75,19 @@ export const validateCartStock = createAsyncThunk(
 );
 
 // ─── Totals calculation ──────────────────────────────────────────────────────
+// Sans la livraison : ses frais sont ceux de la boutique, calculés par le
+// backend (useShippingEstimate, catalog/services/shipping.py).
 export const calculateTotals = (items: CartItem[]) => {
   const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-  const shipping = subtotal >= 50000 ? 0 : 2500;
-  const total = subtotal + shipping;
+  const total = subtotal;
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
   
   return {
     subtotal,
-    shipping,
     total,
     itemCount,
     formatted: {
       subtotal: `${subtotal.toLocaleString('fr-FR')} FCFA`,
-      shipping: `${shipping.toLocaleString('fr-FR')} FCFA`,
       total: `${total.toLocaleString('fr-FR')} FCFA`,
     }
   };

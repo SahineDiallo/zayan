@@ -1,84 +1,71 @@
-'use client';
+// app/boutiques/[slug]/page.tsx
+//
+// Accueil du site d'une boutique : le modèle de page choisi par le marchand
+// (bannières, produits en vedette…), puis un aperçu de ses produits et le
+// lien vers la page Boutique. Rendu par le serveur pour être indexé, avec la
+// fiche « Store » (JSON-LD) de la boutique.
 
-import { useParams } from 'next/navigation';
-import Link from 'next/link';
-import { useVendorStorefront } from '@/src/hooks/useVendorStorefront';
-import StorefrontTemplateMinimal from '@/src/components/boutique/StorefrontTemplateMinimal';
-import StorefrontTemplateSplit from '@/src/components/boutique/StorefrontTemplateSplit';
-import StorefrontTemplateEditorial from '@/src/components/boutique/StorefrontTemplateEditorial';
-import StorefrontTemplateCosmika from '@/src/components/boutique/StorefrontTemplateCosmika';
-import StorefrontTemplatePanorama from '@/src/components/boutique/StorefrontTemplatePanorama';
-import StorefrontTemplateVitrine from '@/src/components/boutique/StorefrontTemplateVitrine';
-import VendorProductCatalog from '@/src/components/boutique/VendorProductCatalog';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import StorefrontView from '@/src/components/boutique/StorefrontView';
+import { ShopLink } from '@/src/components/boutique/ShopSiteContext';
+import ShopProductCard from '@/src/components/shop/ShopProductCard';
+import type { ProductsResponse } from '@/src/hooks/useFilteredProducts';
+import { getProducts } from '@/src/lib/api';
+import { loadShop, shopDescription, shopPageMetadata, storeJsonLd } from '@/src/lib/shopSite';
 
-const VendorStorefrontPage = () => {
-  const params = useParams();
-  const slug = params.slug as string;
-  const { vendor, isLoading, error } = useVendorStorefront(slug);
+type PageProps = { params: Promise<{ slug: string }> };
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-white">
-        <div className="site-container px-4 py-16">
-          <div className="w-20 h-20 mx-auto mb-6 bg-[#f8f8f8] rounded-full animate-pulse" />
-          <div className="h-10 bg-[#f8f8f8] rounded w-1/2 mx-auto animate-pulse" />
-          <div className="h-4 bg-[#f8f8f8] rounded w-1/3 mx-auto mt-4 animate-pulse" />
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-6 mt-14">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="animate-pulse">
-                <div className="aspect-square bg-[#f8f8f8] rounded-[5px]" />
-                <div className="mt-3 space-y-2">
-                  <div className="h-3 bg-[#f8f8f8] rounded w-3/4" />
-                  <div className="h-3 bg-[#f8f8f8] rounded w-1/2" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
+/** Produits montrés sur l'accueil ; tous sont sur la page Boutique. */
+const PREVIEW_SIZE = 8;
 
-  if (error || !vendor) {
-    return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <div className="text-center max-w-md mx-auto px-4">
-          <div className="w-16 h-16 bg-discount/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <span className="text-3xl">❌</span>
-          </div>
-          <h1 className="text-2xl font-bold text-foreground mb-2">Boutique introuvable</h1>
-          <p className="text-sm text-body mb-6">
-            Cette boutique n&apos;existe pas ou n&apos;est pas disponible pour le moment.
-          </p>
-          <Link
-            href="/boutique"
-            className="inline-block bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-[5px]"
-          >
-            Retour à la boutique
-          </Link>
-        </div>
-      </div>
-    );
-  }
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  return shopPageMetadata(slug, { path: '/', description: shopDescription });
+}
+
+export default async function ShopHomePage({ params }: PageProps) {
+  const { slug } = await params;
+  const vendor = await loadShop(slug);
+  if (!vendor) notFound();
+
+  // Sans produits (API momentanément en erreur), l'accueil s'affiche quand
+  // même, sans cette section.
+  const products = (await getProducts(undefined, { page: 1, page_size: PREVIEW_SIZE, vendor: vendor.slug }).catch(
+    () => null,
+  )) as ProductsResponse | null;
+  const preview = products?.results ?? [];
 
   return (
-    <div>
-      {vendor.storefront_template === 'SPLIT' ? (
-        <StorefrontTemplateSplit vendor={vendor} />
-      ) : vendor.storefront_template === 'EDITORIAL' ? (
-        <StorefrontTemplateEditorial vendor={vendor} />
-      ) : vendor.storefront_template === 'COSMIKA' ? (
-        <StorefrontTemplateCosmika vendor={vendor} />
-      ) : vendor.storefront_template === 'PANORAMA' ? (
-        <StorefrontTemplatePanorama vendor={vendor} />
-      ) : vendor.storefront_template === 'VITRINE' ? (
-        <StorefrontTemplateVitrine vendor={vendor} />
-      ) : (
-        <StorefrontTemplateMinimal vendor={vendor} />
-      )}
-      <VendorProductCatalog vendorSlug={vendor.slug} />
-    </div>
-  );
-};
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: storeJsonLd(vendor) }} />
+      <StorefrontView vendor={vendor} />
 
-export default VendorStorefrontPage;
+      {preview.length > 0 && (
+        <section aria-labelledby="nos-produits" className="site-container border-t border-[#eee] px-4 py-10 md:py-14">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <h2 id="nos-produits" className="text-2xl font-bold text-foreground md:text-3xl">
+              Nos produits
+            </h2>
+            <ShopLink href="/boutique" className="whitespace-nowrap text-sm font-semibold text-foreground underline underline-offset-4">
+              Voir tout{products && products.count > preview.length ? ` (${products.count})` : ''}
+            </ShopLink>
+          </div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
+            {preview.map((product) => (
+              <ShopProductCard key={product.pkId} product={product} />
+            ))}
+          </div>
+          <div className="mt-10 text-center">
+            <ShopLink
+              href="/boutique"
+              className="inline-block rounded-md bg-primary px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-dark"
+            >
+              Voir tous les produits
+            </ShopLink>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

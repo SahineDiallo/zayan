@@ -12,6 +12,7 @@ import { useProducts } from '@/src/hooks/useFilteredProducts';
 import { hasRealImage } from '@/src/lib/utils';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import type { Product } from '@/src/lib/api';
+import { shopUrl } from '@/src/lib/shopUrl';
 
 const priceInfo = (product: Product) => {
   const promoVariant = product.variants?.find((v) => v.promo_price != null);
@@ -88,7 +89,7 @@ const ShopByDiscounts = () => {
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
-                          router.push(`/boutiques/${product.vendor!.slug}`);
+                          router.push(shopUrl(product.vendor!.slug));
                         }}
                         className="block text-xs text-body uppercase tracking-wide hover:text-primary transition-colors relative z-10"
                       >

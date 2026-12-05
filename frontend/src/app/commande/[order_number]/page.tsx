@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { useSiteHref } from '@/src/components/boutique/ShopSiteContext';
 import Link from 'next/link';
 import { CheckCircle2, Loader2, Package, ShieldAlert, Truck, XCircle } from 'lucide-react';
 import { apiClient, ApiError } from '@/src/lib/apiClient';
@@ -41,6 +42,7 @@ const F = (n: number | string) => Math.round(Number(n)).toLocaleString('fr-FR');
 
 export default function OrderTrackingPage() {
   const params = useParams<{ order_number: string }>();
+  const siteHref = useSiteHref();
   const orderNumber = params.order_number;
 
   const [order, setOrder] = useState<OrderDetails | null>(null);
@@ -124,7 +126,7 @@ export default function OrderTrackingPage() {
     return (
       <div className="container mx-auto max-w-lg px-4 py-16 text-center">
         <p className="mb-4 text-body">Commande introuvable.</p>
-        <Link href="/boutique" className="font-semibold text-primary hover:underline">
+        <Link href={siteHref('/boutique')} className="font-semibold text-primary hover:underline">
           Retour à la boutique
         </Link>
       </div>
@@ -263,7 +265,7 @@ export default function OrderTrackingPage() {
       )}
 
       <div className="mt-8">
-        <Link href="/boutique" className="text-sm text-primary hover:underline">Retour à la boutique</Link>
+        <Link href={siteHref('/boutique')} className="text-sm text-primary hover:underline">Retour à la boutique</Link>
       </div>
     </div>
   );

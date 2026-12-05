@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSelectedLayoutSegments } from 'next/navigation';
 import CookieConsentBanner from './CookieConsentBanner';
 import ExitIntentPopup from './ExitIntentPopup';
 import Footer from './Footer';
 import Header from './Header';
+import { isShopSiteRoute } from '@/src/lib/shopUrl';
 
 // The vendor dashboard (Merchant Cockpit) and the Zayan staff admin console
 // are standalone apps with their own shell (sidebar + topbar, no storefront
@@ -22,9 +23,12 @@ const COCKPIT_PREFIX = '/vendeur';
 
 const SiteChrome = ({ children }: { children: React.ReactNode }) => {
   const pathname = usePathname();
-  const isStandalone = STANDALONE_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname?.startsWith(`${prefix}/`)
-  );
+  // Le site d'une boutique (app/boutiques/[slug]/…) a son propre en-tête et
+  // son propre pied de page. Reconnu par les segments de la route : sur son
+  // sous-domaine, l'adresse vue est « / » ou « /contact ».
+  const isShopSite = isShopSiteRoute(useSelectedLayoutSegments());
+  const isStandalone =
+    isShopSite || STANDALONE_PREFIXES.some((prefix) => pathname === prefix || pathname?.startsWith(`${prefix}/`));
   const isCockpit = pathname === COCKPIT_PREFIX || pathname?.startsWith(`${COCKPIT_PREFIX}/`);
 
   // Radix portals (Select popovers, Sheet/Dialog overlays) render as direct

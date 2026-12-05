@@ -817,7 +817,7 @@ class Order(TimeStampedModel):
             'product__vendor_id', flat=True
         )
         self.shipping_cost, self.shipping_cost_tbd = compute_shipping(
-            vendor_ids, self.subtotal, quartier=self.shipping_quartier
+            vendor_ids, quartier=self.shipping_quartier
         )
 
         # Calculate total
@@ -1124,9 +1124,11 @@ class Cart(TimeStampedModel):
     
     @property
     def shipping_cost(self):
-        if self.subtotal >= 50000:
-            return Decimal('0.00')
-        return Decimal('2500.00')
+        # Frais de la boutique, comme à la commande (0 s'ils sont « à
+        # discuter ») : ni forfait, ni livraison gratuite imposée par Zayan.
+        from catalog.services.shipping import compute_shipping
+        fee, _ = compute_shipping(self.items.values_list('product__vendor_id', flat=True))
+        return fee
     
     @property
     def total(self):

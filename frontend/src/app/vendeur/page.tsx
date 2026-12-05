@@ -17,6 +17,7 @@ import OrderStatusBadge from '@/src/components/vendeur/OrderStatusBadge';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { apiClient } from '@/src/lib/apiClient';
 import type { VendorStatsRange, PosPaymentMethod } from '@/src/lib/api';
+import { shopUrl } from '@/src/lib/shopUrl';
 
 const statusConfig: Record<VendorStatus, { label: string; color: string; bg: string; icon: typeof Clock; description: string }> = {
   PENDING: {
@@ -97,7 +98,7 @@ const VendeurOverviewPage = () => {
   };
 
   const shareShop = async () => {
-    const url = `${window.location.origin}/boutiques/${vendor.slug}`;
+    const url = new URL(shopUrl(vendor.slug), window.location.origin).href;
     if (navigator.share) {
       try { await navigator.share({ title: vendor.name, url }); return; } catch { /* user cancelled */ }
     }

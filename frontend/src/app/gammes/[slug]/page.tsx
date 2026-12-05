@@ -8,6 +8,7 @@ import { Check, ChevronRight, Layers, Loader2 } from 'lucide-react';
 import { usePublicGamme } from '@/src/hooks/useGammes';
 import { useCart } from '@/src/hooks/useCart';
 import { Skeleton } from '@/src/components/ui/skeleton';
+import { shopUrl } from '@/src/lib/shopUrl';
 
 const fmt = (v: number | string | null) =>
   v == null ? '—' : Math.round(Number(v)).toLocaleString('fr-FR');
@@ -96,7 +97,7 @@ const GammeDetailPage = () => {
 
         <div>
           <p className="text-sm uppercase tracking-wide text-body">
-            <Link href={`/boutiques/${g.vendor_slug}`} className="hover:text-primary">{g.vendor_name}</Link>
+            <Link href={shopUrl(g.vendor_slug)} className="hover:text-primary">{g.vendor_name}</Link>
           </p>
           <h1 className="mt-1 text-2xl font-bold text-foreground">{g.name}</h1>
 

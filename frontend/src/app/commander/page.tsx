@@ -12,6 +12,7 @@ import Select from '@/src/components/ui/select';
 import PaymentTrustBadges from '@/src/components/PaymentTrustBadges';
 import { apiClient, ApiError } from '@/src/lib/apiClient';
 import { useCart } from '@/src/hooks/useCart';
+import { useShopSite, useSiteHref } from '@/src/components/boutique/ShopSiteContext';
 import { useShippingEstimate } from '@/src/hooks/useShippingEstimate';
 import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
 import Image from 'next/image';
@@ -233,6 +234,11 @@ function OrderReview({ quartier }: { quartier: string }) {
 
 export default function CheckoutPage() {
   const router = useRouter();
+  // Dans le site d'une boutique (ShopSiteContext), la commande et son suivi
+  // y restent, et Wave y ramène le client après le paiement.
+  const shopSite = useShopSite();
+  const siteHref = useSiteHref();
+  const cartHref = siteHref('/panier');
   const { items, total, clearCart } = useCart();
 
   const [name, setName] = useState('');
@@ -254,9 +260,9 @@ export default function CheckoutPage() {
   // Redirect if cart is empty
   useEffect(() => {
     if (items.length === 0 && !orderCompletedRef.current) {
-      router.push('/panier');
+      router.push(cartHref);
     }
-  }, [items.length, router]);
+  }, [items.length, router, cartHref]);
 
   const validatePhone = (phone: string): boolean => {
     const senegalRegex = /^(77|78|76|70|75|33)[0-9]{7}$/;
@@ -321,7 +327,9 @@ export default function CheckoutPage() {
         // browser to Wave's hosted page (must be a top-level navigation).
         const { wave_launch_url } = await apiClient.post<{ wave_launch_url: string }>(
           '/checkout/wave/',
-          { order_number: data.order_number },
+          // boutique : retour de Wave vers le site de la boutique (vérifié
+          // par le serveur, voir catalog/wave_views.py).
+          { order_number: data.order_number, boutique: shopSite?.slug },
         );
         orderCompletedRef.current = true;
         clearCart();
@@ -332,7 +340,7 @@ export default function CheckoutPage() {
       // Cash on delivery — order is confirmed immediately.
       orderCompletedRef.current = true;
       clearCart();
-      router.push(`/commande/succes?order_number=${data.order_number}`);
+      router.push(siteHref(`/commande/succes?order_number=${data.order_number}`));
 
     } catch (err) {
       if (err instanceof ApiError) {
@@ -359,7 +367,7 @@ export default function CheckoutPage() {
         <div className="bg-[#f8f8f8] border-b border-[#eee]">
           <div className="site-container px-4 py-6">
             <nav className="text-sm text-body flex items-center gap-2 mb-2">
-              <Link href="/" className="hover:text-primary transition-colors">Accueil</Link>
+              <Link href={siteHref('/')} className="hover:text-primary transition-colors">Accueil</Link>
               <ChevronRight className="w-3.5 h-3.5" />
               <span className="text-foreground">Commande</span>
             </nav>
@@ -369,7 +377,7 @@ export default function CheckoutPage() {
 
         <div className="site-container px-4 py-8">
           <Link
-            href="/panier"
+            href={cartHref}
             className="inline-flex items-center gap-1.5 text-sm text-body hover:text-primary transition-colors mb-6"
           >
             <ArrowLeft className="w-4 h-4" />
