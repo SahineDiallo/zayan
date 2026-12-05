@@ -1,8 +1,9 @@
 // app/boutique/page.tsx
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { Suspense, useMemo, useState, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import PageLoading from '@/src/components/PageLoading';
 import ShopHeader from '@/src/components/shop/ShopHeader';
 import ShopToolbar from '@/src/components/shop/ShopToolbar';
 import ShopFilterPanel from '@/src/components/shop/ShopFilterPanel';
@@ -28,7 +29,7 @@ const findCategoryBySlug = (categories: Category[], slug: string): Category | un
   return undefined;
 };
 
-export default function ShopPage() {
+function ShopContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -167,5 +168,16 @@ export default function ShopPage() {
         isLoadingCategories={isLoadingCategories}
       />
     </div>
+  );
+}
+
+// useSearchParams lit l'adresse, que le serveur ne connaît pas quand il prépare
+// la page à l'avance : ce contenu s'affiche dans le navigateur, et le serveur
+// envoie l'écran de chargement à sa place (exigé par `next build`).
+export default function ShopPage() {
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <ShopContent />
+    </Suspense>
   );
 }

@@ -5,37 +5,27 @@ import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import { useSelectedLayoutSegments } from 'next/navigation';
 import { store, persistor } from '@/src/store';
-import { isShopContentRoute } from '@/src/lib/shopUrl';
-import { Loader2 } from 'lucide-react';
-
-function Loading() {
-  return (
-    <div className="min-h-screen flex items-center justify-center">
-      <Loader2 className="w-8 h-8 animate-spin text-primary" />
-    </div>
-  );
-}
-
+import { isCartRoute } from '@/src/lib/shopUrl';
+import PageLoading from './PageLoading';
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  // PersistGate attend que le panier soit relu depuis le navigateur
-  // (localStorage) avant d'afficher la page : côté serveur, seul <Loading />
-  // est rendu. Les pages du site d'une boutique (app/boutiques/[slug]/…)
-  // s'affichent sans attendre, pour que la page envoyée aux moteurs de
-  // recherche contienne la boutique et ses produits ; le badge du panier de
-  // son en-tête attend la relecture (ShopHeader). Son panier et sa commande,
-  // eux, attendent comme les autres pages. Les segments de la route (et non
-  // l'adresse) reconnaissent ces pages aussi sur le sous-domaine, de façon
-  // identique côté serveur et navigateur.
-  const segments = useSelectedLayoutSegments();
-  const isStorefront = isShopContentRoute(segments);
+  // PersistGate relit le panier depuis le navigateur (localStorage), ce que
+  // le serveur ne peut pas faire. Seuls le panier, la commande et son suivi
+  // attendent cette relecture pour s'afficher (côté serveur : <PageLoading />) ;
+  // toutes les autres pages, marketplace comme sites des boutiques, sont
+  // rendues par le serveur, pour que les moteurs de recherche en voient le
+  // contenu. Ce qu'elles affichent du panier (badge de l'en-tête, quantité
+  // déjà ajoutée) attend la relecture : useCartRestored. Les segments de la
+  // route (et non l'adresse) reconnaissent ces pages aussi sur un
+  // sous-domaine, de façon identique côté serveur et navigateur.
+  const waitsForCart = isCartRoute(useSelectedLayoutSegments());
 
   return (
     <Provider store={store}>
       {/* Enfant-fonction : même arbre quel que soit le cas, pas de remontage
-          de toute la page en passant de la vitrine au reste du site. */}
+          de toute la page en passant d'une page au panier. */}
       <PersistGate persistor={persistor}>
-        {(bootstrapped) => (bootstrapped || isStorefront ? children : <Loading />)}
+        {(bootstrapped) => (bootstrapped || !waitsForCart ? children : <PageLoading />)}
       </PersistGate>
     </Provider>
   );

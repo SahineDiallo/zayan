@@ -140,17 +140,18 @@ export function isShopSiteRoute(segments: string[]): boolean {
   return segments[0] === 'boutiques' && segments.length >= 2;
 }
 
-/** Pages du site d'une boutique qui affichent le contenu du panier. */
+/** Pages qui affichent le contenu du panier : le panier, la commande et son suivi. */
 const CART_PAGES = new Set(['panier', 'commander', 'commande']);
 
 /**
- * Vrai pour une page du site d'une boutique rendue par le serveur sans
- * attendre la relecture du panier (accueil, catalogue, fiche produit…) : tout
- * sauf le panier, la commande et son suivi, qui attendent le panier comme
- * les pages de la marketplace (voir Providers.tsx).
+ * Vrai pour le panier, la commande et son suivi, sur la marketplace
+ * (/panier, /commande/…) comme dans le site d'une boutique, d'après les
+ * segments de la route. Seules ces pages attendent la relecture du panier
+ * avant de s'afficher (voir Providers.tsx) ; les autres sont rendues par le
+ * serveur.
  */
-export function isShopContentRoute(segments: string[]): boolean {
-  return isShopSiteRoute(segments) && !CART_PAGES.has(segments[2]);
+export function isCartRoute(segments: string[]): boolean {
+  return CART_PAGES.has(isShopSiteRoute(segments) ? segments[2] : segments[0]);
 }
 
 /**

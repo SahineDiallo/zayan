@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -10,6 +10,7 @@ import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { CockpitButton } from '@/src/components/cockpit/Button';
+import PageLoading from '@/src/components/PageLoading';
 import { staffLandingPath } from '@/src/lib/vendorNav';
 import type { Vendor } from '@/src/hooks/useVendor';
 import { appUrl, isVendorPath, safeNextPath } from '@/src/lib/shopUrl';
@@ -21,7 +22,7 @@ import { appUrl, isVendorPath, safeNextPath } from '@/src/lib/shopUrl';
 // invited — see VendorTeamManager) and log in here instead. The backend
 // endpoint and auth backend for this already existed (legacy phone+password
 // login, PhoneOrUsernameBackend) — this page is what was missing.
-const ConnexionEmployePage = () => {
+const ConnexionEmployeContent = () => {
   const router = useRouter();
   // Page de l'espace demandée avant la connexion (lien « Se connecter » de
   // l'espace, transmis par /connexion) ; une autre page n'est pas suivie.
@@ -138,5 +139,14 @@ const ConnexionEmployePage = () => {
     </div>
   );
 };
+
+// useSearchParams lit l'adresse, que le serveur ne connaît pas quand il prépare
+// la page à l'avance : ce contenu s'affiche dans le navigateur, et le serveur
+// envoie l'écran de chargement à sa place (exigé par `next build`).
+const ConnexionEmployePage = () => (
+  <Suspense fallback={<PageLoading />}>
+    <ConnexionEmployeContent />
+  </Suspense>
+);
 
 export default ConnexionEmployePage;
