@@ -185,6 +185,11 @@ class SubscriptionPaymentStatus(models.TextChoices):
     CANCELLED = "CANCELLED", "Annulé"
 
 
+class SubscriptionPaymentKind(models.TextChoices):
+    PERIOD = "PERIOD", "Période"
+    UPGRADE = "UPGRADE", "Montée en cours de période"
+
+
 class SubscriptionPayment(TimeStampedModel):
     """One vendor subscription charge, collected via a Wave checkout to Zayan's
     wallet (client_reference = "sub-<id>"). On success it extends
@@ -210,6 +215,10 @@ class SubscriptionPayment(TimeStampedModel):
     period_end = models.DateTimeField(null=True, blank=True)
     paid_at = models.DateTimeField(null=True, blank=True)
     is_renewal = models.BooleanField(default=False)
+    # PERIOD achète une période entière ; UPGRADE paie la différence au
+    # prorata jusqu'à paid_until, qui ne bouge pas.
+    kind = models.CharField(max_length=10, choices=SubscriptionPaymentKind.choices,
+                            default=SubscriptionPaymentKind.PERIOD)
 
     # Sweep of this revenue out of the shared wallet to Zayan's number.
     payout_status = models.CharField(

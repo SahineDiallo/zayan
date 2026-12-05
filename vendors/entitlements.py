@@ -142,3 +142,37 @@ def usage(vendor):
     """Usage et limite de chaque élément compté, pour l'espace (plan_usage)."""
     limits = plan_config(vendor.plan)["limits"]
     return {key: {"used": used_count(vendor, key), "limit": limits.get(key)} for key in COUNTED}
+
+
+# Aperçu d'une descente : ce qui dépassera avec l'offre visée.
+PREVIEW_LABELS = {"staff_seats": "Employés", "products": "Produits", "stock_locations": "Emplacements de stock"}
+LOST_FEATURES = {
+    "pos": ("Caisse", "plus de nouvelle vente"),
+    "clients_page": ("Page Clients", "lecture seule"),
+    "invoicing": ("Factures et devis", "lecture seule"),
+    "expenses": ("Dépenses", "lecture seule"),
+}
+
+
+def downgrade_preview(vendor, target_plan):
+    """Liste ce qui dépassera si la boutique passe à `target_plan`."""
+    target = plan_config(target_plan)
+    items = []
+    for key, label in PREVIEW_LABELS.items():
+        used = used_count(vendor, key)
+        limit = target["limits"].get(key)
+        if limit is None or used <= limit:
+            continue
+        if key == "staff_seats":
+            over = used - limit
+            seats = "place" if limit <= 1 else "places"
+            who = "1 sera suspendu" if over == 1 else f"{over} seront suspendus"
+            effect = f"{used} pour {limit} {seats}, {who}"
+        else:
+            effect = f"{used} pour {limit}, vous ne pourrez plus en ajouter"
+        items.append({"key": key, "label": label, "used": used, "limit": limit, "effect": effect})
+    current = plan_config(vendor.plan)["features"]
+    for key, (label, effect) in LOST_FEATURES.items():
+        if current.get(key) and not target["features"].get(key):
+            items.append({"key": key, "label": label, "used": None, "limit": None, "effect": effect})
+    return {"plan": target_plan, "plan_name": target["name"], "items": items}

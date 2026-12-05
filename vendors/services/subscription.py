@@ -8,13 +8,19 @@ Wave for everything: no PayDunya. The webhook (catalog/wave_views.py) routes
 
 import calendar
 import logging
+import math
+from datetime import timedelta
+from fractions import Fraction
 
 from django.utils import timezone
 
 from catalog.services import wave
 from catalog.services.whatsapp import whatsapp_service
-from vendors.models import SubscriptionPayment, SubscriptionPaymentStatus
-from vendors.plans import FREE_PLAN, SubscriptionStatus, plan_commission_rate, plan_config, plan_price
+from vendors.models import SubscriptionPayment, SubscriptionPaymentKind, SubscriptionPaymentStatus
+from vendors.plans import (
+    FREE_PLAN, SubscriptionStatus, is_recurring_upgrade, plan_billing, plan_commission_rate, plan_config,
+    plan_price,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +78,13 @@ def create_subscription_checkout(vendor, billing_period, *, is_renewal=False):
         vendor=vendor, plan=charge_plan, billing_period=billing_period,
         amount=int(amount), is_renewal=is_renewal,
     )
+    return _start_wave_checkout(payment)
+
+
+def _start_wave_checkout(payment):
+    """Ouvre la session Wave d'un paiement d'abonnement déjà créé."""
+    vendor = payment.vendor
+    amount = payment.amount
     success_url, error_url = _frontend_return_urls()
     try:
         session = wave.create_checkout_session(
@@ -96,6 +109,83 @@ def create_subscription_checkout(vendor, billing_period, *, is_renewal=False):
     payment.save(update_fields=[
         "wave_checkout_session_id", "wave_launch_url", "wave_checkout_expires_at", "updated_at",
     ])
+    return payment
+
+
+def can_upgrade_now(vendor, now=None):
+    """Montée immédiate possible : offre payante en cours, échéance future."""
+    now = now or timezone.now()
+    return bool(
+        vendor.subscription_status == SubscriptionStatus.ACTIVE
+        and plan_billing(vendor.plan) == "RECURRING"
+        and vendor.paid_until and vendor.paid_until > now
+    )
+
+
+def prorated_upgrade_amount(vendor, target_plan, now=None):
+    """(prix visé − prix actuel) × temps restant ÷ durée de la période payée,
+    arrondi à la centaine de FCFA supérieure, 100 FCFA au minimum. La durée
+    est celle du dernier paiement de période réussi (une montée précédente
+    ne la change pas)."""
+    now = now or timezone.now()
+    period = "YEAR" if vendor.plan_billing_period == "YEAR" else "MONTH"
+    difference = int(plan_price(target_plan, period)) - int(plan_price(vendor.plan, period))
+    last = (vendor.subscription_payments
+            .filter(kind=SubscriptionPaymentKind.PERIOD, status=SubscriptionPaymentStatus.COMPLETED,
+                    period_start__isnull=False, period_end__isnull=False)
+            .order_by("-period_end").first())
+    if last:
+        duration = last.period_end - last.period_start
+    else:
+        # Échéance posée à la main (sans paiement) : une période ordinaire.
+        duration = add_period(vendor.paid_until, period) - vendor.paid_until
+    remaining = min(max(vendor.paid_until - now, timedelta(0)), duration)
+    micro = timedelta(microseconds=1)
+    amount = Fraction(difference) * Fraction(remaining // micro, duration // micro)
+    return max(100, math.ceil(amount / 100) * 100)
+
+
+def create_upgrade_checkout(vendor, target_plan):
+    """Paiement UPGRADE : la différence au prorata jusqu'à paid_until."""
+    now = timezone.now()
+    payment = SubscriptionPayment.objects.create(
+        vendor=vendor, plan=target_plan, kind=SubscriptionPaymentKind.UPGRADE,
+        billing_period="YEAR" if vendor.plan_billing_period == "YEAR" else "MONTH",
+        amount=prorated_upgrade_amount(vendor, target_plan, now=now),
+        period_start=now, period_end=vendor.paid_until,
+    )
+    return _start_wave_checkout(payment)
+
+
+def _apply_upgrade(payment, session, *, source):
+    """Montée payée : l'offre change tout de suite, l'échéance reste."""
+    from vendors.services.plan_limits import apply_plan_limits
+
+    vendor = payment.vendor
+    payment.status = SubscriptionPaymentStatus.COMPLETED
+    payment.wave_transaction_id = session.get("transaction_id", "") or payment.wave_transaction_id
+    payment.paid_at = timezone.now()
+    payment.save(update_fields=["status", "wave_transaction_id", "paid_at", "updated_at"])
+    previous_plan = vendor.plan
+    # Deux montées payées dans le désordre ne doivent pas faire redescendre.
+    if is_recurring_upgrade(previous_plan, payment.plan):
+        vendor.plan = payment.plan
+        vendor.pending_plan = None
+        vendor.commission_rate = plan_commission_rate(vendor.plan)
+        vendor.save(update_fields=["plan", "pending_plan", "commission_rate", "updated_at"])
+        apply_plan_limits(vendor, previous_plan=previous_plan)
+    else:
+        logger.warning("Upgrade payment %s for %s ignored: %s is not above %s",
+                       payment.id, vendor.name, payment.plan, previous_plan)
+    logger.info("Upgrade %s COMPLETED via %s — %s now on %s", payment.id, source, vendor.name, vendor.plan)
+    try:
+        whatsapp_service.notify_subscription_active(payment)
+    except Exception:  # noqa: BLE001
+        logger.exception("subscription-active WhatsApp failed for %s", payment.id)
+    try:
+        sweep_subscription_revenue(payment)
+    except Exception:  # noqa: BLE001
+        logger.exception("subscription revenue sweep failed for %s", payment.id)
     return payment
 
 
@@ -129,6 +219,8 @@ def apply_subscription_result(payment, session, *, source):
         return payment
 
     ps = session.get("payment_status")
+    if ps == "succeeded" and payment.kind == SubscriptionPaymentKind.UPGRADE:
+        return _apply_upgrade(payment, session, source=source)
     if ps == "succeeded":
         now = timezone.now()
         vendor = payment.vendor

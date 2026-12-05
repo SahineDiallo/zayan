@@ -7,7 +7,7 @@ from catalog.views import category_tree_view, category_subtree_view
 from vendors.views import plans_list, public_marketing_stats, public_product_sitemap, public_vendor_sitemap
 from vendors.subscription_views import (
     subscription_state, subscription_pay, subscription_reconcile,
-    subscription_request_upgrade, subscription_cancel_pending_upgrade,
+    subscription_request_upgrade, subscription_cancel_pending_upgrade, subscription_upgrade, subscription_preview,
     commission_pay, commission_reconcile,
 )
 from vendors import analytics_views as av
@@ -27,6 +27,8 @@ urlpatterns = [
     path("api/subscription/pay/", subscription_pay, name="subscription-pay"),
     path("api/subscription/reconcile/<str:payment_id>/", subscription_reconcile, name="subscription-reconcile"),
     path("api/subscription/request-upgrade/", subscription_request_upgrade, name="subscription-request-upgrade"),
+    path("api/subscription/upgrade/", subscription_upgrade, name="subscription-upgrade"),
+    path("api/subscription/preview/", subscription_preview, name="subscription-preview"),
     path("api/subscription/cancel-pending-upgrade/", subscription_cancel_pending_upgrade, name="subscription-cancel-pending-upgrade"),
     path("api/commission/pay/", commission_pay, name="commission-pay"),
     path("api/commission/reconcile/<str:payment_id>/", commission_reconcile, name="commission-reconcile"),
