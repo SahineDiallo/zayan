@@ -13,23 +13,20 @@ their own livreur and price, which can't be collapsed into one line-item
 figure) — checkout shows "à discuter avec le livreur" instead of a number.
 The buyer and courier settle it directly; see Delivery.cod_amount, which
 staff/vendor reconcile manually either way.
+
+Zayan n'impose pas de livraison gratuite au-delà d'un montant : c'est à la
+boutique de décider de ses frais, quel que soit le total de la commande.
 """
 from decimal import Decimal
 
-FREE_SHIPPING_THRESHOLD = Decimal('50000')
 
-
-def compute_shipping(vendor_ids, subtotal, quartier=""):
+def compute_shipping(vendor_ids, quartier=""):
     """Returns (fee: Decimal, to_be_discussed: bool).
 
     `vendor_ids` may contain duplicates/None — only the distinct real ids
     matter. `to_be_discussed=True` always pairs with fee=0: no charge is
     shown or collected at checkout, the number is simply unknown yet.
     """
-    subtotal = Decimal(str(subtotal or 0))
-    if subtotal >= FREE_SHIPPING_THRESHOLD:
-        return Decimal('0'), False
-
     distinct_vendor_ids = {v for v in vendor_ids if v}
     if len(distinct_vendor_ids) != 1:
         # No identifiable vendor, or several on the same order — each has

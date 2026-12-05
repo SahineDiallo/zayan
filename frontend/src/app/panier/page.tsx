@@ -138,36 +138,10 @@ function OrderSummary() {
     '',
   );
   const total = subtotal + (toBeDiscussed ? 0 : shipping);
-  const THRESHOLD = 50_000;
-  const remaining = Math.max(0, THRESHOLD - subtotal);
-  const progress = Math.min((subtotal / THRESHOLD) * 100, 100);
 
   return (
     <div className="border border-[#e0e0e0] rounded-[5px] p-5 md:p-6 space-y-5 lg:sticky lg:top-6">
       <h2 className="text-lg font-bold text-foreground">Totaux du panier</h2>
-
-      {/* Free-shipping progress */}
-      <div className="bg-[#f8f8f8] rounded-[5px] p-3.5 space-y-2">
-        {remaining > 0 ? (
-          <p className="text-xs text-body">
-            Plus que{' '}
-            <span className="font-semibold text-foreground">{fmt(remaining)} FCFA</span>{' '}
-            pour la livraison gratuite 🚚
-          </p>
-        ) : (
-          <p className="text-xs font-semibold text-[#2a7a25]">
-            ✓ Livraison gratuite débloquée !
-          </p>
-        )}
-        <div className="h-1.5 bg-[#e0e0e0] rounded-full overflow-hidden">
-          <motion.div
-            className="h-full bg-primary rounded-full"
-            initial={{ width: 0 }}
-            animate={{ width: `${progress}%` }}
-            transition={{ duration: 0.5, ease: 'easeOut' }}
-          />
-        </div>
-      </div>
 
       {/* Lines */}
       <div className="space-y-3">

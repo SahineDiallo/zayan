@@ -15,22 +15,15 @@ class ComputeShippingTests(APITestCase):
     def setUp(self):
         self.vendor = make_vendor()
 
-    def test_free_above_threshold_regardless_of_config(self):
-        self.vendor.default_delivery_fee = Decimal("2000")
-        self.vendor.save()
-        fee, tbd = compute_shipping([self.vendor.id], subtotal=Decimal("50000"))
-        self.assertEqual(fee, Decimal("0"))
-        self.assertFalse(tbd)
-
     def test_single_vendor_no_config_is_to_be_discussed(self):
-        fee, tbd = compute_shipping([self.vendor.id], subtotal=Decimal("1000"))
+        fee, tbd = compute_shipping([self.vendor.id])
         self.assertEqual(fee, Decimal("0"))
         self.assertTrue(tbd)
 
     def test_single_vendor_default_fee_is_used(self):
         self.vendor.default_delivery_fee = Decimal("1500")
         self.vendor.save()
-        fee, tbd = compute_shipping([self.vendor.id], subtotal=Decimal("1000"))
+        fee, tbd = compute_shipping([self.vendor.id])
         self.assertEqual(fee, Decimal("1500"))
         self.assertFalse(tbd)
 
@@ -38,7 +31,7 @@ class ComputeShippingTests(APITestCase):
         self.vendor.default_delivery_fee = Decimal("1500")
         self.vendor.save()
         VendorDeliveryZone.objects.create(vendor=self.vendor, zone_name="Plateau", fee=Decimal("800"))
-        fee, tbd = compute_shipping([self.vendor.id], subtotal=Decimal("1000"), quartier="plateau")
+        fee, tbd = compute_shipping([self.vendor.id], quartier="plateau")
         self.assertEqual(fee, Decimal("800"))
         self.assertFalse(tbd)
 
@@ -46,7 +39,7 @@ class ComputeShippingTests(APITestCase):
         self.vendor.default_delivery_fee = Decimal("1500")
         self.vendor.save()
         VendorDeliveryZone.objects.create(vendor=self.vendor, zone_name="Plateau", fee=Decimal("800"))
-        fee, tbd = compute_shipping([self.vendor.id], subtotal=Decimal("1000"), quartier="Ouakam")
+        fee, tbd = compute_shipping([self.vendor.id], quartier="Ouakam")
         self.assertEqual(fee, Decimal("1500"))
         self.assertFalse(tbd)
 
@@ -56,12 +49,12 @@ class ComputeShippingTests(APITestCase):
         self.vendor.save()
         v2.default_delivery_fee = Decimal("1000")
         v2.save()
-        fee, tbd = compute_shipping([self.vendor.id, v2.id], subtotal=Decimal("1000"))
+        fee, tbd = compute_shipping([self.vendor.id, v2.id])
         self.assertEqual(fee, Decimal("0"))
         self.assertTrue(tbd)
 
     def test_no_vendor_is_to_be_discussed(self):
-        fee, tbd = compute_shipping([], subtotal=Decimal("1000"))
+        fee, tbd = compute_shipping([])
         self.assertEqual(fee, Decimal("0"))
         self.assertTrue(tbd)
 
@@ -130,7 +123,9 @@ class OrderCreateShippingTests(APITestCase):
         self.assertEqual(Decimal(r.data["shipping_cost"]), Decimal("0"))
         self.assertTrue(r.data["shipping_cost_tbd"])
 
-    def test_free_shipping_above_threshold_overrides_config(self):
+    def test_large_order_still_pays_the_shop_fee(self):
+        # Pas de livraison gratuite imposée par Zayan au-delà d'un montant :
+        # la boutique décide de ses frais.
         vendor = make_vendor()
         vendor.default_delivery_fee = Decimal("1200")
         vendor.save()
@@ -141,8 +136,9 @@ class OrderCreateShippingTests(APITestCase):
             {"product_id": str(product.id), "variant_id": str(variant.id), "quantity": 1, "price": "60000"},
         ]), format="json")
         self.assertEqual(r.status_code, 201, r.content)
-        self.assertEqual(Decimal(r.data["shipping_cost"]), Decimal("0"))
+        self.assertEqual(Decimal(r.data["shipping_cost"]), Decimal("1200"))
         self.assertFalse(r.data["shipping_cost_tbd"])
+        self.assertEqual(Decimal(r.data["total"]), Decimal("61200"))
 
 
 class ShippingEstimateEndpointTests(APITestCase):

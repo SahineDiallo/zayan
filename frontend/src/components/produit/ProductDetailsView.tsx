@@ -9,7 +9,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Heart, ChevronLeft, ChevronRight, Check, Truck, RotateCcw, Shield,
+  Heart, ChevronLeft, ChevronRight, Check, Shield,
   Loader2, ShoppingBag, AlertCircle, RefreshCw, Share2,
 } from 'lucide-react';
 import QuantityStepper from '@/src/components/ui/QuantityStepper';
@@ -702,19 +702,13 @@ const ProductDetailsView = ({ slug }: { slug: string }) => {
                 )}
               </div>
 
-              {/* Shipping / trust badges */}
-              <div className="grid grid-cols-3 gap-3 pt-4 border-t border-[#e0e0e0]">
-                {[
-                  { icon: Truck, text: 'Livraison gratuite dès 50 000 FCFA' },
-                  { icon: RotateCcw, text: 'Retours gratuits sous 30 jours' },
-                  { icon: Shield, text: 'Paiement sécurisé' },
-                ].map(({ icon: Icon, text }) => (
-                  <div key={text} className="border border-[#e0e0e0] rounded-[5px] p-3 text-center flex flex-col items-center gap-1.5">
-                    <Icon className="w-5 h-5 text-primary shrink-0" />
-                    <span className="text-xs text-body leading-snug">{text}</span>
-                  </div>
-                ))}
-              </div>
+              {/* Aucune promesse sur la livraison, les retours ou le
+                  support : chaque boutique fixe ses règles (frais de
+                  livraison : catalog/services/shipping.py). */}
+              <p className="flex items-center gap-2 pt-4 border-t border-[#e0e0e0] text-xs text-body">
+                <Shield className="w-4 h-4 text-primary shrink-0" />
+                Paiement sécurisé : Wave ou à la livraison
+              </p>
 
               {/* ── Tabs ── */}
               <div className="pt-5 border-t border-[#e0e0e0]">

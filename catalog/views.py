@@ -2797,7 +2797,7 @@ def shipping_estimate(request):
                 pass
         subtotal += Decimal(str(price)) * quantity
 
-    fee, to_be_discussed = compute_shipping(vendor_ids, subtotal, quartier=quartier)
+    fee, to_be_discussed = compute_shipping(vendor_ids, quartier=quartier)
     return Response({
         'fee': str(fee),
         'to_be_discussed': to_be_discussed,
