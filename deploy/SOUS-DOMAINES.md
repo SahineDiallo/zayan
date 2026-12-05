@@ -299,6 +299,82 @@ Vider `NEXT_PUBLIC_APP_SUBDOMAIN_ENABLED`, puis reconstruire et redémarrer : l'
 `zayan-sn.com`. `app.zayan-sn.com` renvoie alors vers l'accueil de `zayan-sn.com`. L'origine Google peut rester
 déclarée.
 
+## Marketplace sur `marketplace.zayan-sn.com`
+
+La racine `zayan-sn.com` devient la page de présentation de Zayan (pour les boutiques), et la marketplace passe sur
+`marketplace.zayan-sn.com`. La racine ne garde que la présentation : toute autre page y redirige vers la même adresse
+sur la marketplace.
+
+```
+zayan-sn.com/                          → page de présentation (aussi www.), indexée
+zayan-sn.com/presentation              → zayan-sn.com/ (308)
+zayan-sn.com/produits/x?page=2         → marketplace.zayan-sn.com/produits/x?page=2 (308, permanente)
+zayan-sn.com/vendeur/caisse            → app.zayan-sn.com/caisse (307, comme avant)
+zayan-sn.com/boutiques/awa             → awa.zayan-sn.com/ (308, comme avant)
+marketplace.zayan-sn.com/…             → ce que servait zayan-sn.com/… avant
+marketplace.zayan-sn.com/presentation  → zayan-sn.com/ (308)
+```
+
+- **Redirections permanentes (308)** vers la marketplace : Google y reporte le référencement des pages.
+- **Plan du site et robots.txt par adresse** : celui de la racine ne liste que `/` ; celui de la marketplace reprend
+  la liste d'avant, sur ses adresses.
+- **« Vendre sur Zayan »** (en-tête et menu mobile de la marketplace) mène à la présentation.
+
+Interrupteur : **`NEXT_PUBLIC_MARKETPLACE_SUBDOMAIN_ENABLED=true`**, sans effet tant que
+`NEXT_PUBLIC_SHOP_ROOT_DOMAIN` est vide.
+
+### Prérequis
+
+Le DNS générique, le certificat `*.zayan-sn.com` et le bloc nginx des sous-domaines (étapes 3 à 6 plus haut) :
+`marketplace.zayan-sn.com` les utilise comme `app.`. Django accepte déjà `https://*.zayan-sn.com` (CORS, CSRF).
+
+### 1. Activer
+
+Dans `.env.production` du frontend :
+
+```
+NEXT_PUBLIC_MARKETPLACE_SUBDOMAIN_ENABLED=true
+```
+
+Puis `npm run build` et `pm2 restart all`.
+
+### 2. Django
+
+Dans `.env` : `FRONTEND_URL=https://marketplace.zayan-sn.com`, puis redémarrer Django. Cette adresse sert aux retours
+de paiement Wave, aux liens des messages WhatsApp et aux liens produit. Les liens vers `/vendeur/abonnement` passent
+par la redirection vers `app.`. Si cette étape attend, les anciens liens marchent quand même : ils redirigent.
+
+### 3. Vérifier
+
+```bash
+curl -sI https://zayan-sn.com/ | head -1                                # → 200
+curl -sI https://zayan-sn.com/presentation | grep -i location           # → https://zayan-sn.com/
+curl -sI https://zayan-sn.com/boutique | grep -i location               # → https://marketplace.zayan-sn.com/boutique
+curl -sI https://marketplace.zayan-sn.com/boutique | head -1            # → 200
+curl -s  https://zayan-sn.com/robots.txt                                # → Sitemap: https://zayan-sn.com/sitemap.xml
+curl -s  https://zayan-sn.com/sitemap.xml                               # → une seule adresse : https://zayan-sn.com/
+curl -s  https://marketplace.zayan-sn.com/robots.txt                    # → Sitemap: https://marketplace.zayan-sn.com/sitemap.xml
+```
+
+Puis dans un navigateur : la présentation s'affiche à `zayan-sn.com` sans l'en-tête de la marketplace ; « Marketplace »
+y mène à `marketplace.zayan-sn.com` ; une commande payée avec Wave revient sur la marketplace.
+
+### 4. Google Search Console
+
+Soumettre `https://marketplace.zayan-sn.com/sitemap.xml` et suivre la couverture les semaines suivantes. L'outil
+« changement d'adresse » ne s'applique pas : la racine garde un site.
+
+### À savoir
+
+Le panier et le choix sur les cookies sont gardés par le navigateur pour chaque adresse : les paniers en cours sur
+`zayan-sn.com` sont perdus une fois, à la bascule, et la bannière des cookies réapparaît une fois.
+
+### Revenir en arrière
+
+Vider `NEXT_PUBLIC_MARKETPLACE_SUBDOMAIN_ENABLED`, reconstruire et redémarrer ; remettre `FRONTEND_URL`. La
+marketplace revient à la racine. Les redirections permanentes gardées par les navigateurs mènent à
+`marketplace.zayan-sn.com/x`, qui renvoie alors vers `zayan-sn.com/x` : aucun lien n'est cassé.
+
 ## Essayer en local
 
 Chrome et Firefox envoient tout nom en `.localhost` vers la machine elle-même. Mais `app.localhost` et `localhost`
@@ -320,7 +396,9 @@ développement (`DEBUG`), et CORS les origines `http://….localhost:3000`.
 Relancer `npm run dev` et `runserver` : leurs variables ne sont lues qu'au démarrage. Puis :
 - site principal : http://zayan.localhost:3000 ;
 - site d'une boutique : `http://{slug}.zayan.localhost:3000` ;
-- espace des établissements : http://app.zayan.localhost:3000.
+- espace des établissements : http://app.zayan.localhost:3000 ;
+- avec `NEXT_PUBLIC_MARKETPLACE_SUBDOMAIN_ENABLED=true` : présentation sur http://zayan.localhost:3000, marketplace sur
+  http://marketplace.zayan.localhost:3000.
 
 La connexion Google n'est en général pas configurée en local. Pour se connecter, passer par l'administration Django
 (http://zayan.localhost:8000/zayan-administrateur/), ou par la connexion des employés (numéro et mot de passe).

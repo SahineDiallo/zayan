@@ -46,6 +46,12 @@ export const HOME_URL = SHOP_SUBDOMAINS_ENABLED ? `${PROTOCOL}://${ROOT}` : null
  * produite (canonique, plan du site).
  */
 export const MAIN_SITE_URL = MARKETPLACE_SUBDOMAIN_ENABLED ? `${PROTOCOL}://${MARKETPLACE_SUBDOMAIN}.${ROOT}` : HOME_URL;
+/**
+ * Lien « Vendre sur Zayan » de la marketplace, pour une personne non
+ * connectée : la page de présentation à la racine quand la marketplace est sur
+ * son sous-domaine, sinon le site des marchands.
+ */
+export const SELL_URL = MARKETPLACE_SUBDOMAIN_ENABLED ? `${HOME_URL}/` : 'https://marchands.zayan-sn.com';
 
 /**
  * En-tête interne posé par proxy.ts quand le site d'une boutique est servi
