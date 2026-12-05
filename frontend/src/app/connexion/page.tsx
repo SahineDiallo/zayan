@@ -14,6 +14,7 @@ import {
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { CockpitButton } from '@/src/components/cockpit/Button';
 import { extractErrorMessage } from '@/src/lib/errors';
+import { safeNextPath } from '@/src/lib/safeNextPath';
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -142,7 +143,8 @@ const HIGHLIGHTS = [
 const ConnexionPage = () => {
   const router = useRouter();
   const params = useSearchParams();
-  const nextPath = params.get('next');
+  // Page demandée, seulement si elle est sur ce site (voir safeNextPath).
+  const nextPath = safeNextPath(params.get('next'));
   // The only two things that land here unauthenticated: a returning user
   // logging back in, and a brand-new merchant sent here from
   // /devenir-vendeur before they even have an account — those are different
