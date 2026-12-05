@@ -26,11 +26,26 @@ const ROOT_HOSTNAME = ROOT.replace(/:\d+$/, '');
 const PROTOCOL = ROOT_HOSTNAME === 'localhost' || ROOT_HOSTNAME.endsWith('.localhost') ? 'http' : 'https';
 
 /**
- * Adresse du site principal, sans barre finale (https://zayan-sn.com). null
- * quand l'interrupteur est coupé : les liens restent alors relatifs, comme
- * avant, et aucune adresse complète n'est produite (canonique, plan du site).
+ * Marketplace sur marketplace.{domaine} quand NEXT_PUBLIC_MARKETPLACE_SUBDOMAIN_ENABLED
+ * vaut « true » (en plus de NEXT_PUBLIC_SHOP_ROOT_DOMAIN) : la racine
+ * (zayan-sn.com) ne sert alors que la page de présentation, et toute autre
+ * page y redirige vers la marketplace (voir proxy.ts). Sinon, la marketplace
+ * reste à la racine.
  */
-export const MAIN_SITE_URL = SHOP_SUBDOMAINS_ENABLED ? `${PROTOCOL}://${ROOT}` : null;
+export const MARKETPLACE_SUBDOMAIN_ENABLED =
+  SHOP_SUBDOMAINS_ENABLED && process.env.NEXT_PUBLIC_MARKETPLACE_SUBDOMAIN_ENABLED === 'true';
+/** Sous-domaine de la marketplace, réservé (RESERVED_SUBDOMAINS). */
+const MARKETPLACE_SUBDOMAIN = 'marketplace';
+/** Adresse de la racine, sans barre finale (https://zayan-sn.com). null quand l'interrupteur des boutiques est coupé. */
+export const HOME_URL = SHOP_SUBDOMAINS_ENABLED ? `${PROTOCOL}://${ROOT}` : null;
+/**
+ * Adresse du site principal, la marketplace, sans barre finale :
+ * https://marketplace.zayan-sn.com, ou https://zayan-sn.com tant qu'elle est à
+ * la racine. null quand l'interrupteur des boutiques est coupé : les liens
+ * restent alors relatifs, comme avant, et aucune adresse complète n'est
+ * produite (canonique, plan du site).
+ */
+export const MAIN_SITE_URL = MARKETPLACE_SUBDOMAIN_ENABLED ? `${PROTOCOL}://${MARKETPLACE_SUBDOMAIN}.${ROOT}` : HOME_URL;
 
 /**
  * En-tête interne posé par proxy.ts quand le site d'une boutique est servi
@@ -281,21 +296,32 @@ export function vendorRoute(pathname: string): string {
   return pathname === '/' ? '/vendeur' : `/vendeur${pathname}`;
 }
 
-export type HostKind = { kind: 'main' } | { kind: 'app' } | { kind: 'shop'; slug: string } | { kind: 'unknown' };
+export type HostKind =
+  | { kind: 'home' }
+  | { kind: 'main' }
+  | { kind: 'app' }
+  | { kind: 'shop'; slug: string }
+  | { kind: 'unknown'; samePath?: boolean };
 
 /**
- * Ce que sert un nom d'hôte : le site principal (zayan-sn.com, www., adresse
- * IP, tout autre nom), l'espace des établissements (app.zayan-sn.com, s'il y
+ * Ce que sert un nom d'hôte : la page de présentation (zayan-sn.com et www.,
+ * quand la marketplace est sur son sous-domaine), le site principal, c'est-à-dire
+ * la marketplace (marketplace.zayan-sn.com, ou zayan-sn.com et www. tant
+ * qu'elle est à la racine ; adresse IP, tout autre nom), l'espace des établissements (app.zayan-sn.com, s'il y
  * est servi), la vitrine d'une boutique (awa.zayan-sn.com) ou rien
  * (sous-domaine qui ne peut pas être une boutique : a.b.zayan-sn.com,
- * nom réservé, tiret bas). Interrupteur coupé : toujours le site principal.
+ * nom réservé, tiret bas). marketplace.zayan-sn.com, quand la marketplace est
+ * encore à la racine, renvoie vers la même page à la racine (samePath) : un
+ * retour en arrière ne casse aucun lien. Interrupteur des boutiques coupé :
+ * toujours le site principal.
  */
 export function classifyHost(rawHost: string | null | undefined): HostKind {
   if (!SHOP_SUBDOMAINS_ENABLED) return { kind: 'main' };
   const host = (rawHost ?? '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
-  if (host === ROOT_HOSTNAME || host === `www.${ROOT_HOSTNAME}`) return { kind: 'main' };
+  if (host === ROOT_HOSTNAME || host === `www.${ROOT_HOSTNAME}`) return { kind: MARKETPLACE_SUBDOMAIN_ENABLED ? 'home' : 'main' };
   if (host.endsWith(`.${ROOT_HOSTNAME}`)) {
     const label = host.slice(0, -(ROOT_HOSTNAME.length + 1));
+    if (label === MARKETPLACE_SUBDOMAIN) return MARKETPLACE_SUBDOMAIN_ENABLED ? { kind: 'main' } : { kind: 'unknown', samePath: true };
     if (APP_SUBDOMAIN_ENABLED && label === APP_SUBDOMAIN) return { kind: 'app' };
     if (!label.includes('.') && isValidShopSubdomain(label)) return { kind: 'shop', slug: label };
     return { kind: 'unknown' };
