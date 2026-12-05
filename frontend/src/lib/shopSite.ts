@@ -122,7 +122,7 @@ export function storeJsonLd(vendor: Vendor): string {
 }
 
 /** Adresse d'une photo envoyée au backend, corrigée comme sur la fiche produit. */
-function mediaUrl(url: string): string {
+export function mediaUrl(url: string): string {
   const clean = url.replace('/media/media/', '/media/');
   if (/^https?:\/\//.test(clean)) return clean;
   const backend = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000').replace('/api', '');

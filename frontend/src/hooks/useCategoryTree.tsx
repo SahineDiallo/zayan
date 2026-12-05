@@ -20,5 +20,6 @@ export function useCategoryTree() {
   const { data, error, isLoading } = useSWR<CategoryTreeNode[]>('/categories/tree/', fetchTree, {
     revalidateOnFocus: false,
   });
-  return { categories: data ?? [], error, isLoading };
+  // Arbre chargé par le serveur (SWRConfig) : rien à attendre.
+  return { categories: data ?? [], error, isLoading: isLoading && !data };
 }

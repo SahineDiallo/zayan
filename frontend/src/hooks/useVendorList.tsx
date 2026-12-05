@@ -32,6 +32,7 @@ export function useVendorList(page: number = 1) {
     count: data?.count ?? 0,
     hasNext: Boolean(data?.next),
     hasPrevious: Boolean(data?.previous),
-    isLoading,
+    // Liste chargée par le serveur (SWRConfig) : rien à attendre.
+    isLoading: isLoading && !data,
   };
 }

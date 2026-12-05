@@ -58,12 +58,13 @@ export function usePublicGammes() {
   const { data, error, isLoading } = useSWR<PublicGamme[]>('/gammes/public/', get, {
     revalidateOnFocus: false,
   });
-  return { gammes: data ?? [], error, isLoading };
+  // Données chargées par le serveur (SWRConfig) : rien à attendre.
+  return { gammes: data ?? [], error, isLoading: isLoading && !data };
 }
 
 export function usePublicGamme(slug: string | null) {
   const { data, error, isLoading } = useSWR<PublicGamme>(
     slug ? `/gammes/${slug}/public/` : null, get, { revalidateOnFocus: false },
   );
-  return { gamme: data ?? null, error, isLoading };
+  return { gamme: data ?? null, error, isLoading: isLoading && !data };
 }

@@ -11,6 +11,7 @@ import 'swiper/css';
 import 'swiper/css/navigation';
 
 import { useProducts, type Filters } from '@/src/hooks/useFilteredProducts';
+import { carouselFilters } from '@/src/lib/productQuery';
 import { hasRealImage } from '@/src/lib/utils';
 import { realPromo } from '@/src/lib/pricing';
 import { SkeletonProductCard } from '@/src/components/ui/skeleton';
@@ -34,9 +35,7 @@ const priceInfo = (product: Product) => {
 
 const ProductCarousel = ({ title, sortBy = 'featured', categoryTabs }: ProductCarouselProps) => {
   const router = useRouter();
-  const { products, isLoading } = useProducts(null, {
-    search: '', page: 1, categories: [], subcategories: [], minPrice: 0, maxPrice: 0, sortBy,
-  });
+  const { products, isLoading } = useProducts(null, carouselFilters(sortBy));
   const [wishlisted, setWishlisted] = useState<Set<string>>(new Set());
 
   const toggleWishlist = (e: React.MouseEvent, key: string) => {

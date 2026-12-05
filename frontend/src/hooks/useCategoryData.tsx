@@ -36,7 +36,8 @@ export function useCategories(categorySlug: string | null): UseCategoriesReturn 
   return {
     activeCategoryDetails: data?.parent || null,
     availableCategories: data?.children || [],
-    isLoading,
+    // Catégories chargées par le serveur (SWRConfig) : rien à attendre.
+    isLoading: isLoading && !data,
     error,
   };
 }

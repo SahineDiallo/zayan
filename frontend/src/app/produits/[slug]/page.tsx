@@ -8,8 +8,9 @@
 // partage (WhatsApp, Facebook) sont ceux du produit.
 
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import ProductDetailsView from '@/src/components/produit/ProductDetailsView';
-import { excerpt, loadProduct, loadShop, plainText, productImages } from '@/src/lib/shopSite';
+import { excerpt, loadProduct, loadShop, plainText, productDescription, productImages } from '@/src/lib/shopSite';
 import { absoluteShopUrl } from '@/src/lib/shopUrl';
 
 type PageProps = { params: Promise<{ slug: string }> };
@@ -22,7 +23,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // Pas d'adresse de référence vers une boutique qui n'est pas publique (sa page répondrait 404).
   const vendor = product.vendor ? await loadShop(product.vendor.slug).catch(() => null) : null;
   const canonical = vendor ? absoluteShopUrl(vendor.slug, `/produits/${product.slug}`) : null;
-  const description = excerpt(plainText(product.description)) || undefined;
+  // Sans description rédigée : une phrase avec le nom du produit et de sa boutique.
+  const description = vendor
+    ? productDescription(product, vendor)
+    : excerpt(plainText(product.description)) || `${product.name} sur Zayan, la marketplace de cosmétiques du Sénégal.`;
   const image = productImages(product)[0];
   return {
     title: `${product.name} | Zayan`,
@@ -42,5 +46,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ProductDetailsPage({ params }: PageProps) {
   const { slug } = await params;
-  return <ProductDetailsView slug={slug} />;
+  // La fiche lue pour les métadonnées (loadProduct la garde le temps du
+  // rendu) : le HTML envoyé contient le produit. Produit inconnu : 404. API
+  // injoignable : la page s'affiche et charge la fiche elle-même.
+  const product = await loadProduct(slug).catch(() => undefined);
+  if (product === null) notFound();
+  return <ProductDetailsView slug={slug} initialProduct={product} />;
 }
