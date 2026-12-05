@@ -43,7 +43,7 @@ function softwareJsonLd(plans: Plan[]): string {
     applicationCategory: 'BusinessApplication',
     operatingSystem: 'Web',
     description: DESCRIPTION,
-    offers: plans.map((plan) => ({ '@type': 'Offer', name: plan.name, price: plan.price_once ?? plan.price_month, priceCurrency: 'XOF' })),
+    offers: plans.map((plan) => ({ '@type': 'Offer', name: plan.name, price: plan.price_month, priceCurrency: 'XOF' })),
   };
   // « < » échappé : un nom ne peut pas fermer la balise <script>.
   return JSON.stringify(data).replace(/</g, '\\u003c');

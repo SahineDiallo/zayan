@@ -19,11 +19,11 @@ function Price({ amount, unit }: { amount: number; unit?: string }) {
 
 /** Prix d'un abonnement ; data-price dit dans quel mode (mensuel, annuel) il s'affiche. */
 function PlanPrice({ plan }: { plan: Plan }) {
-  if (plan.price_once) {
+  if (plan.billing === 'FREE') {
     return (
       <div>
-        <Price amount={plan.price_once} />
-        <p className="mt-1 text-sm text-neutral-500">paiement unique</p>
+        <p className="text-[1.75rem] font-extrabold tracking-tight text-neutral-950">Gratuit</p>
+        <p className="mt-1 text-sm text-neutral-500">{plan.commission_rate} % des ventes en ligne</p>
       </div>
     );
   }

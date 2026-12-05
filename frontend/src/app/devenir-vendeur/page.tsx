@@ -5,10 +5,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Check, ImageIcon, Loader2 } from 'lucide-react';
-import PlanSelector from '@/src/components/vendeur/PlanSelector';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
-import { usePlans, type BillingPeriod, type PlanCode } from '@/src/hooks/usePlans';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { appUrl, mainSiteUrl } from '@/src/lib/shopUrl';
@@ -17,7 +15,7 @@ const cockpitInputClass =
   'w-full h-11 px-4 text-sm bg-white border border-cockpit-outline-variant/50 rounded-lg outline-none focus:border-cockpit-primary-container focus:ring-2 focus:ring-cockpit-primary-container/15 transition-colors font-cockpit-body text-cockpit-on-surface placeholder:text-cockpit-on-surface-variant/60';
 const cockpitLabelClass = 'block text-sm font-medium text-cockpit-on-surface mb-1.5 font-cockpit-body';
 
-const STEPS = ['Identité', 'Visuels', 'Paiement'] as const;
+const STEPS = ['Identité', 'Visuels', 'Numéros'] as const;
 
 /* ---------- Standalone header ---------- */
 
@@ -140,15 +138,7 @@ function ImagePicker({
 
 /* ---------- Onboarding wizard ---------- */
 
-function OnboardingWizard({
-  firstName, plan, billing, planName, onChangePlan,
-}: {
-  firstName: string;
-  plan: PlanCode;
-  billing: BillingPeriod;
-  planName: string;
-  onChangePlan: () => void;
-}) {
+function OnboardingWizard({ firstName }: { firstName: string }) {
   const router = useRouter();
   const { refresh: refreshVendor } = useVendor();
 
@@ -183,8 +173,6 @@ function OnboardingWizard({
       if (banner) fd.append('banner', banner);
       fd.append('wave_number', cleanPhone(waveNumber));
       fd.append('whatsapp_number', cleanPhone(effectiveWhatsapp));
-      fd.append('plan', plan);
-      fd.append('plan_billing_period', billing);
       await apiClient.post('/vendors/', fd);
       await refreshVendor();
       router.replace(appUrl('/vendeur'));
@@ -205,16 +193,13 @@ function OnboardingWizard({
       <h2 className="mt-1 font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Créons votre boutique</h2>
       <p className="mt-1 text-sm text-cockpit-on-surface-variant">Trois étapes rapides. Vous pourrez tout modifier plus tard.</p>
 
-      <p className="mt-3 text-sm text-cockpit-on-surface-variant">
-        Offre&nbsp;: <span className="font-semibold text-cockpit-on-surface">{planName}</span>
-        <span className="mx-1.5">·</span>
-        {plan === 'DIANKH_BI'
-          ? 'inscription unique + 6% par vente'
-          : `${billing === 'YEAR' ? 'annuel' : 'mensuel'} · 7 j d’essai`}
-        <button type="button" onClick={onChangePlan} className="ml-2 font-semibold text-cockpit-primary-container hover:underline">
-          Modifier
-        </button>
-      </p>
+      <div className="mt-4 rounded-xl border border-cockpit-primary-container/30 bg-cockpit-primary-container/5 px-4 py-3 text-sm text-cockpit-on-surface-variant">
+        <p className="font-semibold text-cockpit-on-surface">30 jours de Dalincor offerts</p>
+        <p className="mt-1">
+          Aucun paiement à l&rsquo;inscription. À la fin de l&rsquo;essai, vous choisissez votre offre, ou vous
+          restez sur Jànq-bi, gratuite.
+        </p>
+      </div>
 
       <div className="mt-8 rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-6 md:p-8 shadow-sm">
         <StepIndicator current={step} />
@@ -357,8 +342,6 @@ const DevenirVendeurPage = () => {
   const router = useRouter();
   const { isLoading: sessionLoading, isAuthenticated, user } = useSession();
   const { vendor, isLoading: vendorLoading } = useVendor();
-  const { plans, isLoading: plansLoading } = usePlans();
-  const [choice, setChoice] = useState<{ plan: PlanCode; billing: BillingPeriod } | null>(null);
 
   // This page assumes the visitor is already signed in — /connexion is the
   // one entry point that handles Google sign-in and sends a not-yet-onboarded
@@ -379,7 +362,6 @@ const DevenirVendeurPage = () => {
   }, [sessionLoading, vendorLoading, isAuthenticated, vendor, router]);
 
   const loading = sessionLoading || !isAuthenticated || (isAuthenticated && vendorLoading);
-  const chosenPlanName = choice ? plans.find((p) => p.code === choice.plan)?.name ?? choice.plan : '';
 
   let body: React.ReactNode;
   if (loading || (isAuthenticated && vendor)) {
@@ -388,26 +370,8 @@ const DevenirVendeurPage = () => {
         <Loader2 className="h-6 w-6 animate-spin text-cockpit-on-surface-variant" />
       </div>
     );
-  } else if (!choice) {
-    body = plansLoading ? (
-      <div className="flex justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-cockpit-on-surface-variant" />
-      </div>
-    ) : (
-      <div className="mx-auto max-w-5xl">
-        <PlanSelector plans={plans} onSelect={(plan, billing) => setChoice({ plan, billing })} />
-      </div>
-    );
   } else {
-    body = (
-      <OnboardingWizard
-        firstName={user?.first_name ?? ''}
-        plan={choice.plan}
-        billing={choice.billing}
-        planName={chosenPlanName}
-        onChangePlan={() => setChoice(null)}
-      />
-    );
+    body = <OnboardingWizard firstName={user?.first_name ?? ''} />;
   }
 
   return (
