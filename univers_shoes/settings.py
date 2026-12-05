@@ -181,10 +181,10 @@ CORS_ALLOWED_ORIGINS = [
 ]
 
 # Sous-domaines des boutiques ({slug}.zayan-sn.com, servis par le frontend) :
-# leur vitrine lit l'API depuis le navigateur (catalogue, catégories, session),
-# donc depuis une autre origine que zayan-sn.com. Lecture seule : la vitrine
-# n'envoie rien, CSRF_TRUSTED_ORIGINS ne change pas. En développement, les
-# navigateurs envoient *.localhost vers la machine locale (awa.localhost:3000).
+# le site d'une boutique appelle l'API depuis le navigateur (catalogue,
+# panier, commande, paiement Wave), donc depuis une autre origine que
+# zayan-sn.com. En développement, les navigateurs envoient *.localhost vers
+# la machine locale (awa.localhost:3000). Voir aussi CSRF_TRUSTED_ORIGINS.
 CORS_ALLOWED_ORIGIN_REGEXES = [r"^https://[a-z0-9-]+\.zayan-sn\.com$"]
 if DEBUG:
     CORS_ALLOWED_ORIGIN_REGEXES.append(r"^http://[a-z0-9-]+\.localhost:3000$")
@@ -206,7 +206,12 @@ CSRF_TRUSTED_ORIGINS = [
     f"https://{PRODUCTION_DOMAIN}",
     "https://www.zayan-sn.com",
     "https://marchands.zayan-sn.com",
+    # Sites des boutiques : un client connecté à zayan-sn.com y passe commande
+    # avec sa session, et Django vérifie alors l'origine de la requête.
+    f"https://*.{PRODUCTION_DOMAIN}",
 ]
+if DEBUG:
+    CSRF_TRUSTED_ORIGINS.append("http://*.localhost:3000")
 
 
 # Password validation

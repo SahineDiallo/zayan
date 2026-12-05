@@ -1,6 +1,6 @@
 """Wave escrow endpoints — buyer pays Zayan (checkout), Wave notifies us (webhook).
 
-  POST /api/checkout/wave/            body {"order_number": "..."}  -> {"wave_launch_url": ...}
+  POST /api/checkout/wave/            body {"order_number": "...", "boutique": "<slug>"?}  -> {"wave_launch_url": ...}
   GET  /api/checkout/wave/<order_number>/   -> {"payment_status", "status", "wave_launch_url"}
   POST /api/webhooks/wave/           Wave -> us
 """
@@ -27,6 +27,24 @@ logger = logging.getLogger(__name__)
 
 def _frontend_url(path):
     return f"{settings.FRONTEND_URL.rstrip('/')}{path}"
+
+
+def _return_site(order, shop_slug):
+    """Chemin du site où Wave ramène le client après le paiement.
+
+    Commande passée dans le site d'une boutique ({slug}.zayan-sn.com) : le
+    frontend envoie le slug de la boutique, et le client revient dans ce site
+    si toute la commande est bien chez elle. Le chemin /boutiques/{slug} du
+    site principal mène au sous-domaine (redirection du frontend, voir
+    frontend/src/proxy.ts) ou y sert le site de la boutique, selon que les
+    sous-domaines sont en service : rien à configurer ici. Le slug ne sert
+    qu'à choisir parmi les boutiques de la commande, jamais à composer une
+    adresse quelconque. Sinon : la marketplace.
+    """
+    if not isinstance(shop_slug, str) or not shop_slug:
+        return ""
+    order_shops = set(order.items.values_list("product__vendor__slug", flat=True))
+    return f"/boutiques/{shop_slug}" if order_shops == {shop_slug} else ""
 
 
 def _fire_async(fn, *args):
@@ -74,8 +92,9 @@ def create_wave_checkout(request):
         except wave.WaveError:
             pass
 
-    success_url = _frontend_url(f"/commande/succes?order_number={order.order_number}&wave=ok")
-    error_url = _frontend_url(f"/commande/succes?order_number={order.order_number}&wave=err")
+    site = _return_site(order, request.data.get("boutique"))
+    success_url = _frontend_url(f"{site}/commande/succes?order_number={order.order_number}&wave=ok")
+    error_url = _frontend_url(f"{site}/commande/succes?order_number={order.order_number}&wave=err")
 
     # Online payment covers the products only. Delivery is paid in cash to the
     # courier on hand-off, so it's shown at checkout but never charged here.
