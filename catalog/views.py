@@ -51,6 +51,7 @@ from rest_framework import mixins
 from vendors.access import VendorPermission, my_vendor_ids, permitted_vendor_ids, require_vendor_access
 from .services import import_products
 from vendors.models import Vendor, VendorStaff
+from vendors.entitlements import check_limit, require_feature, used_count
 from django.db.models import Q, Count, Min, Max, Sum, F
 from django.db.models.deletion import ProtectedError
 from django.db.models.functions import Coalesce, TruncDate
@@ -148,6 +149,8 @@ class LocationViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         vendor = self._vendor_from_request(self.request.data)
+        if not serializer.validated_data.get("parent_pkId"):
+            check_limit(vendor, "stock_locations", used_count(vendor, "stock_locations"))
         serializer.save(vendor=vendor)
 
     def perform_update(self, serializer):
@@ -226,6 +229,7 @@ class ExpenseViewSet(viewsets.ModelViewSet):
         from .services.expenses import generate_due_occurrences_for
 
         vendor = self._vendor_from_request(self.request.data)
+        require_feature(vendor, "expenses")
         instance = serializer.save(vendor=vendor)
         # A brand-new recurring template whose first due date is already
         # today (or earlier) shouldn't wait for the next cron run to show
@@ -235,6 +239,7 @@ class ExpenseViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         require_vendor_access(self.request.user, serializer.instance.vendor, VendorPermission.EXPENSES)
+        require_feature(serializer.instance.vendor, "expenses")
         serializer.save()
 
     def perform_destroy(self, instance):
@@ -368,6 +373,7 @@ class ExpenseViewSet(viewsets.ModelViewSet):
         from .models import ExpenseRecurrence
 
         vendor = self._vendor_from_request(request.data)
+        require_feature(vendor, "expenses")
         staff_id = request.data.get('staff_id')
         staff = get_object_or_404(VendorStaff, pk=staff_id, vendor=vendor)
         if staff.monthly_salary is None:
@@ -798,6 +804,7 @@ class ProductViewSet(viewsets.ModelViewSet):
         vendor = get_object_or_404(Vendor, pk=vendor_id) if vendor_id else None
         if vendor:
             self._check_vendor_ownership(vendor)
+            check_limit(vendor, "products", used_count(vendor, "products"))
         elif not self.request.user.is_staff:
             raise PermissionDenied("Un produit doit être rattaché à une boutique.")
         serializer.save(vendor=vendor)
@@ -805,6 +812,10 @@ class ProductViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         if serializer.instance.vendor:
             self._check_vendor_ownership(serializer.instance.vendor)
+            # Sortir un produit des archives le fait recompter dans l'offre.
+            if serializer.instance.is_archived and serializer.validated_data.get("is_archived") is False:
+                vendor = serializer.instance.vendor
+                check_limit(vendor, "products", used_count(vendor, "products"))
         elif not self.request.user.is_staff:
             raise PermissionDenied("Vous n'êtes pas autorisé à modifier ce produit.")
         serializer.save()
@@ -992,6 +1003,14 @@ class ProductViewSet(viewsets.ModelViewSet):
                     skipped.append(product.name)
             return Response({'action': action_name, 'affected': affected, 'skipped': skipped})
 
+        if action_name == 'unarchive':
+            archived = qs.filter(is_archived=True)
+            for vendor in Vendor.objects.filter(id__in=archived.values("vendor_id")):
+                check_limit(
+                    vendor, "products", used_count(vendor, "products"),
+                    adding=archived.filter(vendor=vendor).count(),
+                )
+
         if action_name in ('archive', 'unarchive'):
             affected = qs.update(is_archived=(action_name == 'archive'), updated_at=timezone.now())
             return Response({'action': action_name, 'affected': affected})
@@ -1014,6 +1033,7 @@ class ProductViewSet(viewsets.ModelViewSet):
         vendor_ids = permitted_vendor_ids(request.user, VendorPermission.PRODUCTS)
         if original.vendor_id not in vendor_ids:
             raise PermissionDenied("Vous n'avez pas accès à ce produit.")
+        check_limit(original.vendor, "products", used_count(original.vendor, "products"))
 
         with transaction.atomic():
             clone = Product.objects.create(
@@ -2484,6 +2504,7 @@ class OrderViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Le champ vendor est requis'}, status=status.HTTP_400_BAD_REQUEST)
         vendor = get_object_or_404(Vendor, pk=vendor_id)
         require_vendor_access(request.user, vendor, VendorPermission.POS)
+        require_feature(vendor, "pos")
 
         items_data = request.data.get('items') or []
         if not items_data:

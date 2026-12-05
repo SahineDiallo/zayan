@@ -83,7 +83,9 @@ class PlanLimitReached(APIException):
         if limit == 0:
             detail = f"Votre offre {name} ne comprend {zero}."
         else:
-            detail = f"Votre offre {name} permet {limit} {plural}."
+            # « aucun produit » donne le singulier : « permet 1 produit ».
+            noun = zero.split(" ", 1)[1] if limit == 1 else plural
+            detail = f"Votre offre {name} permet {limit} {noun}."
         return cls(detail=detail, kind="limit", key=key, limit=limit, used=used,
                    plan=required_plan(key, used + adding))
 
@@ -117,17 +119,26 @@ def check_template(vendor, template):
                            key="storefront_templates", plan=plan)
 
 
-def usage(vendor):
-    """Usage et limite de chaque élément compté, pour l'espace (plan_usage)."""
+COUNTED = ("products", "staff_seats", "stock_locations")
+
+
+def used_count(vendor, key):
+    """Nombre d'éléments déjà utilisés pour une limite comptée."""
     from catalog.models import Location, Product
     from vendors.models import VendorStaffRole
 
-    limits = plan_config(vendor.plan)["limits"]
-    counts = {
-        "products": Product.objects.filter(vendor=vendor, is_archived=False).count(),
-        "staff_seats": vendor.staff.exclude(role=VendorStaffRole.OWNER).count(),
+    if key == "products":
+        return Product.objects.filter(vendor=vendor, is_archived=False).count()
+    if key == "staff_seats":
+        return vendor.staff.exclude(role=VendorStaffRole.OWNER).count()
+    if key == "stock_locations":
         # Un lieu (boutique, dépôt) = un emplacement de premier niveau ; les
         # étagères et rangées rangées dedans ne comptent pas.
-        "stock_locations": Location.objects.filter(vendor=vendor, parent__isnull=True).count(),
-    }
-    return {key: {"used": used, "limit": limits.get(key)} for key, used in counts.items()}
+        return Location.objects.filter(vendor=vendor, parent__isnull=True).count()
+    raise KeyError(key)
+
+
+def usage(vendor):
+    """Usage et limite de chaque élément compté, pour l'espace (plan_usage)."""
+    limits = plan_config(vendor.plan)["limits"]
+    return {key: {"used": used_count(vendor, key), "limit": limits.get(key)} for key in COUNTED}

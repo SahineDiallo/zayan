@@ -10,14 +10,16 @@ from catalog.models import (
     Category, Order, OrderItem, OrderStatus, PaymentMethod, PaymentStatus,
     Product, ProductVariant,
 )
-from vendors.models import Vendor
+from vendors.models import Vendor, VendorPlan
 
 User = get_user_model()
 
 
-def make_vendor(name=None, wave_number="770000001", status="APPROVED"):
+def make_vendor(name=None, wave_number="770000001", status="APPROVED", plan=VendorPlan.WURUS):
+    """Wurus par défaut : les tests qui ne portent pas sur les offres ne
+    doivent pas buter sur les limites de la grille."""
     name = name or f"Vendor {uuid.uuid4().hex[:6]}"
-    return Vendor.objects.create(name=name, wave_number=wave_number, status=status)
+    return Vendor.objects.create(name=name, wave_number=wave_number, status=status, plan=plan)
 
 
 def make_driver(vendor, name="Livreur", phone="770009999", vehicle_type="MOTO"):
