@@ -4,8 +4,12 @@ import type { Vendor } from '@/src/hooks/useVendor';
 
 // Must match the hostname the app itself is served from (localhost), not 127.0.0.1 -
 // see apiClient.ts for why (cross-site cookie behavior).
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
-const FRONTEND_URL = process.env.NEXT_PUBLIC_URL || 'http://localhost:8000';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
+/**
+ * Origine de Django (API_URL sans /api) : ses vues /categories/… sont servies
+ * hors de /api. En production, même domaine que le site (nginx les lui envoie).
+ */
+const DJANGO_URL = API_URL.replace(/\/api\/?$/, '');
 
 // ==========================================
 // 1. INTERFACES
@@ -290,17 +294,19 @@ export interface PaginatedResponse {
  * Endpoint: /api/categories/tree/
  */
 export async function getCategoryTree(): Promise<CategoryNode[]> {
-  const res = await fetch(`${FRONTEND_URL}/categories/tree/`);
+  const res = await fetch(`${DJANGO_URL}/categories/tree/`);
   if (!res.ok) throw new Error('Failed to fetch category tree');
   return res.json();
 }
 
 
+/** Adresse de l'arbre des catégories (ou du sous-arbre de l'une d'elles), servi par Django hors de /api. */
+export const subCategoriesUrl = (slug?: string): string =>
+  slug ? `${DJANGO_URL}/categories/${slug}/subtree/` : `${DJANGO_URL}/categories/tree/`;
+
 export const getSubCategories = async (slug?: string): Promise<any> => {
-  const url = slug 
-    ? `${FRONTEND_URL}/categories/${slug}/subtree/`
-    : `${FRONTEND_URL}/categories/tree/`;
-  
+  const url = subCategoriesUrl(slug);
+
   const response = await fetch(url);
   if (!response.ok) throw new Error('Failed to fetch categories');
   return response.json();
@@ -326,15 +332,11 @@ export interface ProductFilters {
 
 // frontend/src/lib/api.ts - UPDATE getProducts
 
-export const getProducts = async (
-  level1Category?: string | undefined,   // ✅ Make it optional
+/** Adresse d'une liste de produits de l'API, pour getProducts et pour le serveur (lib/marketplaceData.ts). */
+export const productsUrl = (
+  level1Category: string | undefined,
   filters: ProductFilters = {}
-): Promise<any> => {
-  console.log('📡 getProducts called with:', {
-    level1Category,
-    filters
-  });
-  
+): string => {
   // Build query string
   const queryParams = new URLSearchParams();
   
@@ -402,7 +404,19 @@ export const getProducts = async (
     queryParams.append('is_gamme', '1');
   }
 
-  const url = `${API_URL}/products/?${queryParams.toString()}`;
+  return `${API_URL}/products/?${queryParams.toString()}`;
+};
+
+export const getProducts = async (
+  level1Category?: string | undefined,   // ✅ Make it optional
+  filters: ProductFilters = {}
+): Promise<any> => {
+  console.log('📡 getProducts called with:', {
+    level1Category,
+    filters
+  });
+  
+  const url = productsUrl(level1Category, filters);
   
   const response = await fetch(url);
   

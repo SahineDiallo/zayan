@@ -1,171 +1,52 @@
-// app/boutique/page.tsx
-'use client';
+// app/boutique/page.tsx : le catalogue de la marketplace (CatalogueView),
+// préparé par le serveur avec les produits des filtres de l'adresse
+// (?categories=…, ?page=…), pour les moteurs de recherche.
 
-import { useMemo, useState, useTransition } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import ShopHeader from '@/src/components/shop/ShopHeader';
-import ShopToolbar from '@/src/components/shop/ShopToolbar';
-import ShopFilterPanel from '@/src/components/shop/ShopFilterPanel';
-import MobileFilterDrawer from '@/src/components/shop/MobileFilterDrawer';
-import ActiveFilters, { type ActiveFilterChip } from '@/src/components/shop/ActiveFilters';
-import ProductGrid from '@/src/components/shop/ProductGrid';
-import { useCategories, type Category } from '@/src/hooks/useCategoryData';
-import { useProducts, type Filters } from '@/src/hooks/useFilteredProducts';
+import type { Metadata } from 'next';
+import { SWRConfig } from 'swr';
+import { catalogCategoriesEntry, productsEntry, swrFallback } from '@/src/lib/marketplaceData';
+import { catalogFilters } from '@/src/lib/productQuery';
+import { mainSiteUrl, MAIN_SITE_URL } from '@/src/lib/shopUrl';
+import CatalogueView from './CatalogueView';
 
-const fmtFcfa = (n: number) => `${n.toLocaleString('fr-FR')} FCFA`;
+type SearchParams = Record<string, string | string[] | undefined>;
+type PageProps = { searchParams: Promise<SearchParams> };
 
-// availableCategories is a tree (each category can carry its own nested
-// children) — a plain top-level .find() misses anything selected below the
-// root, so this walks down into children too.
-const findCategoryBySlug = (categories: Category[], slug: string): Category | undefined => {
-  for (const category of categories) {
-    if (category.slug === slug) return category;
-    if (category.children) {
-      const found = findCategoryBySlug(category.children, slug);
-      if (found) return found;
-    }
+/** Paramètres de l'adresse, lus comme URLSearchParams.get dans le navigateur (première valeur). */
+function toUrlParams(record: SearchParams): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(record)) {
+    const first = Array.isArray(value) ? value[0] : value;
+    if (first !== undefined) params.set(name, first);
   }
-  return undefined;
-};
+  return params;
+}
 
-export default function ShopPage() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-
-  const { availableCategories, isLoading: isLoadingCategories } = useCategories(null);
-
-  const filters: Filters = useMemo(() => ({
-    search: searchParams.get('search') || '',
-    page: parseInt(searchParams.get('page') || '1', 10),
-    categories: (searchParams.get('categories') || '').split(',').map((s) => s.trim()).filter(Boolean),
-    subcategories: [],
-    minPrice: parseInt(searchParams.get('min_price') || '0', 10),
-    maxPrice: parseInt(searchParams.get('max_price') || '0', 10),
-    sortBy: (searchParams.get('sort') as Filters['sortBy']) || 'featured',
-    promo: searchParams.get('promo') === '1',
-  }), [searchParams]);
-
-  const updateFilters = (partial: Partial<Filters>) => {
-    const merged = { ...filters, ...partial };
-    const params = new URLSearchParams(searchParams.toString());
-
-    if (merged.search) params.set('search', merged.search); else params.delete('search');
-    if (merged.categories.length) params.set('categories', merged.categories.join(',')); else params.delete('categories');
-    if (merged.minPrice > 0) params.set('min_price', String(merged.minPrice)); else params.delete('min_price');
-    if (merged.maxPrice > 0) params.set('max_price', String(merged.maxPrice)); else params.delete('max_price');
-    if (merged.sortBy !== 'featured') params.set('sort', merged.sortBy); else params.delete('sort');
-    if (merged.promo) params.set('promo', '1'); else params.delete('promo');
-
-    // Any filter change resets pagination, except an explicit page change itself.
-    if (partial.page !== undefined) {
-      params.set('page', String(partial.page));
-    } else {
-      params.delete('page');
-    }
-
-    startTransition(() => {
-      router.push(`/boutique?${params.toString()}`, { scroll: false });
-    });
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const filters = catalogFilters(toUrlParams(await searchParams));
+  // Adresse de référence : le catalogue, ses catégories et sa page. Le tri,
+  // les prix et les promotions n'en font pas une autre page.
+  const reference = new URLSearchParams();
+  if (filters.categories.length > 0) reference.set('categories', filters.categories.join(','));
+  if (filters.page > 1) reference.set('page', String(filters.page));
+  const query = reference.toString();
+  return {
+    title: 'Boutique | Zayan',
+    description: 'Tous les produits de cosmétique des boutiques de Dakar et du Sénégal réunies sur Zayan.',
+    alternates: MAIN_SITE_URL ? { canonical: mainSiteUrl(`/boutique${query ? `?${query}` : ''}`) } : undefined,
+    // Résultats d'une recherche : une page par mot cherché, pas à indexer
+    // (leurs liens vers les produits, si).
+    robots: filters.search ? { index: false, follow: true } : undefined,
   };
+}
 
-  const { products, totalPages, totalCount, isLoading: isLoadingProducts } = useProducts('', filters);
-
-  const activeCategoryName = filters.categories.length === 1
-    ? findCategoryBySlug(availableCategories, filters.categories[0])?.name
-    : undefined;
-
-  const clearAll = () =>
-    updateFilters({ search: '', categories: [], minPrice: 0, maxPrice: 0, promo: false });
-
-  const filterChips: ActiveFilterChip[] = [];
-
-  if (filters.search) {
-    filterChips.push({
-      key: 'search',
-      label: `« ${filters.search} »`,
-      onRemove: () => updateFilters({ search: '' }),
-    });
-  }
-
-  for (const slug of filters.categories) {
-    const name = findCategoryBySlug(availableCategories, slug)?.name ?? slug;
-    filterChips.push({
-      key: `category-${slug}`,
-      label: name,
-      onRemove: () => updateFilters({ categories: filters.categories.filter((s) => s !== slug) }),
-    });
-  }
-
-  if (filters.minPrice > 0 || filters.maxPrice > 0) {
-    const label =
-      filters.minPrice > 0 && filters.maxPrice > 0
-        ? `${fmtFcfa(filters.minPrice)} – ${fmtFcfa(filters.maxPrice)}`
-        : filters.minPrice > 0
-          ? `À partir de ${fmtFcfa(filters.minPrice)}`
-          : `Jusqu'à ${fmtFcfa(filters.maxPrice)}`;
-    filterChips.push({ key: 'price', label, onRemove: () => updateFilters({ minPrice: 0, maxPrice: 0 }) });
-  }
-
-  if (filters.promo) {
-    filterChips.push({ key: 'promo', label: 'Promotions', onRemove: () => updateFilters({ promo: false }) });
-  }
-
+export default async function CataloguePage({ searchParams }: PageProps) {
+  // Mêmes filtres que ceux que CatalogueView lit dans l'adresse (catalogFilters).
+  const filters = catalogFilters(toUrlParams(await searchParams));
+  const fallback = await swrFallback(productsEntry('', filters), catalogCategoriesEntry());
   return (
-    <div className="min-h-screen bg-background">
-      <ShopHeader activeCategoryName={activeCategoryName} />
-
-      <div className="site-container px-4 py-8 md:py-10">
-        <ShopToolbar
-          resultCount={totalCount}
-          sortBy={filters.sortBy}
-          onSortChange={(sortBy) => updateFilters({ sortBy })}
-          onOpenMobileFilters={() => setMobileFiltersOpen(true)}
-        />
-
-        <ActiveFilters chips={filterChips} onClearAll={clearAll} />
-
-        <div className="lg:flex lg:gap-10 lg:items-start">
-          <aside className="hidden lg:block w-64 shrink-0 sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
-            <ShopFilterPanel
-              filters={filters}
-              onFilterChange={updateFilters}
-              categories={availableCategories}
-              isLoadingCategories={isLoadingCategories}
-            />
-          </aside>
-
-          <div className="flex-1 min-w-0">
-            <ProductGrid
-              products={products}
-              isLoading={isLoadingProducts || isPending}
-              currentPage={filters.page}
-              totalPages={totalPages}
-              onPageChange={(page) => updateFilters({ page })}
-            />
-
-            {!isLoadingProducts && products.length === 0 && (
-              <div className="text-center py-20">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-muted mb-4">
-                  <span className="text-4xl">🛍️</span>
-                </div>
-                <p className="text-lg font-medium text-foreground mb-2">Aucun produit disponible</p>
-                <p className="text-sm text-muted-foreground">Revenez bientôt pour découvrir nos nouveaux produits</p>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <MobileFilterDrawer
-        open={mobileFiltersOpen}
-        onOpenChange={setMobileFiltersOpen}
-        filters={filters}
-        onFilterChange={updateFilters}
-        categories={availableCategories}
-        isLoadingCategories={isLoadingCategories}
-      />
-    </div>
+    <SWRConfig value={{ fallback }}>
+      <CatalogueView />
+    </SWRConfig>
   );
 }

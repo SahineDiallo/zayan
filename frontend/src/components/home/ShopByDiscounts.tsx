@@ -9,6 +9,7 @@ import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/grid';
 import { useProducts } from '@/src/hooks/useFilteredProducts';
+import { HOME_PROMO_FILTERS } from '@/src/lib/productQuery';
 import { hasRealImage } from '@/src/lib/utils';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import type { Product } from '@/src/lib/api';
@@ -25,9 +26,7 @@ const priceInfo = (product: Product) => {
 
 const ShopByDiscounts = () => {
   const router = useRouter();
-  const { products, isLoading } = useProducts(null, {
-    search: '', page: 1, categories: [], subcategories: [], minPrice: 0, maxPrice: 0, sortBy: 'featured', promo: true,
-  });
+  const { products, isLoading } = useProducts(null, HOME_PROMO_FILTERS);
 
   if (!isLoading && products.length === 0) return null;
 

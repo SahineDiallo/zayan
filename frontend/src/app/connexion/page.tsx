@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -8,6 +8,7 @@ import { AnimatePresence } from 'framer-motion';
 import { AlertTriangle, ChevronRight, Loader2, Lock, MessageCircle, ShieldCheck, Sparkles, Store, Users } from 'lucide-react';
 import GoogleSignInButton from '@/src/components/auth/GoogleSignInButton';
 import AuthLoadingScreen from '@/src/components/auth/AuthLoadingScreen';
+import PageLoading from '@/src/components/PageLoading';
 import {
   useSession, requestVendorReactivation, confirmVendorReactivation, type ClosedVendorInfo,
 } from '@/src/hooks/useSession';
@@ -141,7 +142,7 @@ const HIGHLIGHTS = [
 // its own auth UI. A vendor who hasn't onboarded yet is sent on to
 // /devenir-vendeur to finish creating their shop; anyone already registered
 // goes straight to their landing spot.
-const ConnexionPage = () => {
+const ConnexionContent = () => {
   const router = useRouter();
   const params = useSearchParams();
   // Page demandée, seulement si elle est sur ce site (voir safeNextPath).
@@ -335,5 +336,14 @@ const ConnexionPage = () => {
     </>
   );
 };
+
+// useSearchParams lit l'adresse, que le serveur ne connaît pas quand il prépare
+// la page à l'avance : ce contenu s'affiche dans le navigateur, et le serveur
+// envoie l'écran de chargement à sa place (exigé par `next build`).
+const ConnexionPage = () => (
+  <Suspense fallback={<PageLoading />}>
+    <ConnexionContent />
+  </Suspense>
+);
 
 export default ConnexionPage;

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Search, ShoppingCart, Store } from 'lucide-react';
-import { useCart } from '@/src/hooks/useCart';
+import { useCart, useCartRestored } from '@/src/hooks/useCart';
 import { useSession } from '@/src/hooks/useSession';
 import Select from '@/src/components/ui/select';
 import SearchInputWithSuggestions from '@/src/components/search/SearchInputWithSuggestions';
@@ -24,7 +24,9 @@ const categories = [
 ];
 
 const Header = () => {
-  const { itemCount: totalItems } = useCart();
+  const { itemCount } = useCart();
+  // Nombre d'articles connu une fois le panier relu (la page est rendue par le serveur).
+  const totalItems = useCartRestored() ? itemCount : 0;
   const { isAuthenticated, user } = useSession();
   const isStaff = Boolean(user?.is_staff || user?.role === 'ADMIN');
   const router = useRouter();

@@ -74,7 +74,6 @@ export const navLinks: NavLink[] = [
         heading: 'Zayan',
         links: [
           { label: 'À propos', href: '/a-propos' },
-          { label: 'Blog', href: '/blog' },
           { label: 'Contact', href: '/contact' },
           { label: 'FAQ', href: '/faq' },
         ],

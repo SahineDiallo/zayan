@@ -66,17 +66,3 @@ export const testimonials: Testimonial[] = [
   { id: "3", text: "J'adore ce sérum ! Ma peau est éclatante, douce et hydratée, sans aucun effet gras.", name: "Mariama S.", rating: 5 },
   { id: "4", text: "Cette crème hydratante donne à ma peau un éclat frais et léger. Mon teint n'a jamais été aussi beau !", name: "Bineta F.", rating: 5 },
 ];
-
-export interface BlogPost {
-  id: string;
-  image: string;
-  date: string;
-  author: string;
-  title: string;
-}
-
-export const blogPosts: BlogPost[] = [
-  { id: "1", image: "/template/blog/blog-15-1024x673.jpg", date: "9 février 2026", author: "Zayan", title: "Comment Bien Choisir sa Routine de Soins Adaptée à sa Peau" },
-  { id: "2", image: "/template/blog/blog-16-1024x673.jpg", date: "7 février 2026", author: "Zayan", title: "5 Tendances Maquillage à Adopter cette Saison" },
-  { id: "3", image: "/template/blog/blog-17-1024x673.jpg", date: "5 février 2026", author: "Zayan", title: "Le Guide Ultime pour Hydrater sa Peau au Climat Sénégalais" },
-];

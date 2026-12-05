@@ -11,6 +11,7 @@ import 'swiper/css';
 import 'swiper/css/navigation';
 
 import { useProducts } from '@/src/hooks/useFilteredProducts';
+import { homeTabFilters } from '@/src/lib/productQuery';
 import { hasRealImage } from '@/src/lib/utils';
 import { realPromo } from '@/src/lib/pricing';
 import { SkeletonProductCard } from '@/src/components/ui/skeleton';
@@ -50,13 +51,7 @@ const TopSellingSection = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('featured');
   const [wishlisted, setWishlisted] = useState<Set<string>>(new Set());
 
-  const { products, isLoading } = useProducts(null, {
-    search: '', page: 1, categories: [], subcategories: [], minPrice: 0, maxPrice: 0,
-    sortBy: 'featured',
-    is_gamme: activeTab === 'featured',
-    is_new: activeTab === 'new',
-    is_best_seller: activeTab === 'bestseller',
-  });
+  const { products, isLoading } = useProducts(null, homeTabFilters(activeTab));
 
   const toggleWishlist = (e: React.MouseEvent, key: string) => {
     e.preventDefault();

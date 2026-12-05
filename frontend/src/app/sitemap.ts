@@ -23,10 +23,12 @@ import {
   absoluteShopUrl, APP_SUBDOMAIN_ENABLED, classifyHost, isAppEntryPath, mainSiteUrl, MAIN_SITE_URL, SHOP_PAGES,
 } from '@/src/lib/shopUrl';
 
+// Sans les pages « bientôt disponible » (/meilleures-ventes, /creer-ensemble,
+// /rafraichir-routine, /blog), non indexées tant qu'elles sont vides.
 const PUBLIC_PAGES = [
-  '/boutique', '/boutiques', '/meilleures-ventes', '/gammes', '/devenir-vendeur',
+  '/boutique', '/boutiques', '/gammes', '/devenir-vendeur',
   '/a-propos', '/contact', '/faq', '/livraison', '/retours', '/paiements',
-  '/guide-tailles', '/services', '/blog', '/carrieres', '/mentions-legales',
+  '/guide-tailles', '/services', '/carrieres', '/mentions-legales',
 ];
 
 /** Pages du site d'une boutique : l'accueil d'abord. */

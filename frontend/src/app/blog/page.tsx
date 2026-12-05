@@ -1,6 +1,14 @@
+import type { Metadata } from 'next';
 import PageHeader from '@/src/components/PageHeader';
 
-export const metadata = { title: 'Actualités & blog | Zayan' };
+// Blog pas encore écrit : pas d'indexation (ni dans le plan du site) ni de
+// lien dans le menu, la barre du haut ou le pied de page tant que la page
+// n'a pas d'articles. Avec les premiers : retirer robots, la remettre dans
+// app/sitemap.ts et remettre ses liens (TopUtilityBar, Footer, data/navigation.ts).
+export const metadata: Metadata = {
+  title: 'Actualités & blog | Zayan',
+  robots: { index: false, follow: true },
+};
 
 const BlogPage = () => (
   <div className="min-h-screen bg-white">
