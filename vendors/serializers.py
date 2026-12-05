@@ -13,6 +13,7 @@ from accounts.validators import senegal_phone_validator
 from catalog.models import Product
 
 from .models import Vendor, VendorDeliveryZone, VendorBanner, VendorStaff, VendorStaffRole, VendorTestimonial
+from .entitlements import check_limit, check_template, usage
 from .plans import TRIAL_DAYS, TRIAL_PLAN, SubscriptionStatus, VendorPlan, plan_config
 
 
@@ -153,6 +154,7 @@ class VendorSelfSerializer(serializers.ModelSerializer):
     plan_info = serializers.SerializerMethodField()
     plan_features = serializers.SerializerMethodField()
     plan_limits = serializers.SerializerMethodField()
+    plan_usage = serializers.SerializerMethodField()
     commission_owed = serializers.SerializerMethodField()
     trial_days_left = serializers.IntegerField(read_only=True)
 
@@ -166,7 +168,7 @@ class VendorSelfSerializer(serializers.ModelSerializer):
             "status", "rejection_reason", "commission_rate", "closed_at",
             "plan", "subscription_status", "plan_billing_period", "trial_ends_at", "trial_days_left",
             "paid_until", "inscription_paid_at",
-            "plan_info", "plan_features", "plan_limits", "commission_owed",
+            "plan_info", "plan_features", "plan_limits", "plan_usage", "commission_owed",
             "storefront_template", "storefront_headline", "storefront_subheadline",
             "featured_products", "featured_product_ids", "banners", "testimonials",
             "my_permissions", "created_at", "updated_at",
@@ -199,6 +201,15 @@ class VendorSelfSerializer(serializers.ModelSerializer):
             "price_year": cfg["price_year"],
             "support": cfg["support"],
         }
+
+    def validate_storefront_template(self, value):
+        # Le modèle en place reste permis même s'il n'est plus inclus (rien ne disparaît).
+        if self.instance and value != self.instance.storefront_template:
+            check_template(self.instance, value)
+        return value
+
+    def get_plan_usage(self, obj):
+        return usage(obj)
 
     def get_plan_features(self, obj):
         return plan_config(obj.plan)["features"]
@@ -236,15 +247,8 @@ class VendorSelfSerializer(serializers.ModelSerializer):
         }
 
     def validate_featured_product_ids(self, value):
-        cap = plan_config(self.instance.plan)["limits"]["featured_products"] if self.instance else 6
-        if cap is not None and len(value) > cap:
-            if cap == 0:
-                raise serializers.ValidationError(
-                    "Votre offre n'inclut pas la section « produits en vedette »."
-                )
-            raise serializers.ValidationError(
-                f"Vous ne pouvez mettre en avant que {cap} produits maximum sur votre offre."
-            )
+        if self.instance:
+            check_limit(self.instance, "featured_products", len(value), adding=0)
         if self.instance:
             foreign = [p for p in value if p.vendor_id != self.instance.id]
             if foreign:

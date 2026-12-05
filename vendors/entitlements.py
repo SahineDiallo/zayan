@@ -1,0 +1,133 @@
+"""Ce que l'offre d'une boutique lui donne (sous-projet C2).
+
+Une seule source de règles, lue dans vendors/plans.py : chaque point d'entrée
+qui crée ou écrit appelle require_feature, check_limit ou check_template avant
+d'agir. Un refus est une erreur 403 au format unique `plan_limit` (spec C2 §4),
+que l'espace transforme en message de montée d'offre. La lecture n'est jamais
+contrôlée : rien de ce qu'une boutique a créé ne disparaît.
+"""
+from rest_framework import status
+from rest_framework.exceptions import APIException
+
+from vendors.plans import PLANS, plan_config
+
+# Ordre de montée : Jànq-bi, Lingeer, Dalincor, Wurus (ordre de PLANS).
+PLAN_ORDER = list(PLANS.keys())
+
+FEATURE_PHRASES = {
+    "pos": "La caisse est incluse",
+    "clients_page": "La page Clients est incluse",
+    "invoicing": "La facturation est incluse",
+    "expenses": "Le suivi des dépenses est inclus",
+}
+
+# Clé de limite -> (pluriel, tournure quand la limite est 0).
+LIMIT_NOUNS = {
+    "products": ("produits", "aucun produit"),
+    "staff_seats": ("employés", "aucun employé"),
+    "stock_locations": ("emplacements de stock", "aucun emplacement de stock"),
+    "banners": ("bannières", "aucune bannière"),
+    "featured_products": ("produits mis en avant", "aucun produit mis en avant"),
+    "testimonials": ("témoignages", "aucun témoignage"),
+}
+
+
+def required_plan(key, needed=None):
+    """La plus petite offre qui contient la fonction `key`, ou dont la limite
+    `key` est illimitée ou au moins égale à `needed` (1 par défaut). None si
+    aucune offre ne convient."""
+    for code in PLAN_ORDER:
+        cfg = PLANS[code]
+        if key in cfg["features"]:
+            if cfg["features"][key]:
+                return code
+        elif key in cfg["limits"]:
+            limit = cfg["limits"][key]
+            if limit is None or limit >= (1 if needed is None else needed):
+                return code
+    return None
+
+
+class PlanLimitReached(APIException):
+    """403 `plan_limit` : l'offre de la boutique ne permet pas l'action."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+    default_code = "plan_limit"
+
+    def __init__(self, *, detail, kind, key, limit=None, used=None, plan=None):
+        super().__init__(detail=detail, code="plan_limit")
+        target = plan_config(plan) if plan else None
+        # Corps brut (et non les ErrorDetail de DRF) : les nombres restent des nombres.
+        self.detail = {
+            "code": "plan_limit",
+            "detail": detail,
+            "kind": kind,
+            "key": key,
+            "limit": limit,
+            "used": used,
+            "required_plan": plan,
+            "required_plan_name": target["name"] if target else None,
+            "required_plan_price_month": target["price_month"] if target else None,
+        }
+
+    @classmethod
+    def for_feature(cls, vendor, key):
+        plan = required_plan(key)
+        where = f" dans {plan_config(plan)['name']}" if plan else ""
+        return cls(detail=f"{FEATURE_PHRASES[key]}{where}.", kind="feature", key=key, plan=plan)
+
+    @classmethod
+    def for_limit(cls, vendor, key, limit, used, adding=1):
+        name = plan_config(vendor.plan)["name"]
+        plural, zero = LIMIT_NOUNS[key]
+        if limit == 0:
+            detail = f"Votre offre {name} ne comprend {zero}."
+        else:
+            detail = f"Votre offre {name} permet {limit} {plural}."
+        return cls(detail=detail, kind="limit", key=key, limit=limit, used=used,
+                   plan=required_plan(key, used + adding))
+
+
+def require_feature(vendor, key):
+    """Refuse si l'offre de la boutique n'a pas la fonction `key`."""
+    if not plan_config(vendor.plan)["features"].get(key):
+        raise PlanLimitReached.for_feature(vendor, key)
+
+
+def check_limit(vendor, key, used, adding=1):
+    """Refuse si ajouter `adding` éléments à `used` dépasse la limite `key`
+    (None = illimité)."""
+    limit = plan_config(vendor.plan)["limits"].get(key)
+    if limit is not None and used + adding > limit:
+        raise PlanLimitReached.for_limit(vendor, key, limit, used, adding)
+
+
+def check_template(vendor, template):
+    """Refuse un modèle de site que l'offre ne contient pas."""
+    from vendors.models import StorefrontTemplate
+
+    allowed = plan_config(vendor.plan)["limits"].get("storefront_templates")
+    if allowed is None or template in allowed:
+        return
+    plan = next((code for code in PLAN_ORDER
+                 if template in (PLANS[code]["limits"].get("storefront_templates") or [])), None)
+    label = StorefrontTemplate(template).label if template in StorefrontTemplate.values else template
+    where = f" dans {plan_config(plan)['name']}" if plan else ""
+    raise PlanLimitReached(detail=f"Le modèle {label} est inclus{where}.", kind="feature",
+                           key="storefront_templates", plan=plan)
+
+
+def usage(vendor):
+    """Usage et limite de chaque élément compté, pour l'espace (plan_usage)."""
+    from catalog.models import Location, Product
+    from vendors.models import VendorStaffRole
+
+    limits = plan_config(vendor.plan)["limits"]
+    counts = {
+        "products": Product.objects.filter(vendor=vendor, is_archived=False).count(),
+        "staff_seats": vendor.staff.exclude(role=VendorStaffRole.OWNER).count(),
+        # Un lieu (boutique, dépôt) = un emplacement de premier niveau ; les
+        # étagères et rangées rangées dedans ne comptent pas.
+        "stock_locations": Location.objects.filter(vendor=vendor, parent__isnull=True).count(),
+    }
+    return {key: {"used": used, "limit": limits.get(key)} for key, used in counts.items()}

@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from accounts.models import Role
 from accounts.serializers import RegisterSerializer
 
+from .entitlements import check_limit, usage
 from .access import VendorPermission, my_vendor_ids, require_vendor_access, require_vendor_owner
 from .models import Vendor, VendorBanner, VendorDeliveryZone, VendorStaff, VendorStaffRole, VendorStatus, VendorTestimonial
 from .plans import public_plans
@@ -411,12 +412,7 @@ class VendorBannerViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         vendor = get_object_or_404(Vendor, pk=self.request.data.get("vendor"))
         self._check_vendor_ownership(vendor)
-        cap = vendor.plan_limit("banners")
-        if cap is not None and vendor.banners.count() >= cap:
-            raise ValidationError(
-                f"Votre offre {vendor.plan_config['name']} est limitée à {cap} bannière(s). "
-                "Passez à une offre supérieure pour en ajouter davantage."
-            )
+        check_limit(vendor, "banners", vendor.banners.count())
         serializer.save(vendor=vendor)
 
     def perform_update(self, serializer):
@@ -451,12 +447,7 @@ class VendorTestimonialViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         vendor = get_object_or_404(Vendor, pk=self.request.data.get("vendor"))
         self._check_vendor_ownership(vendor)
-        cap = vendor.plan_limit("testimonials")
-        if cap is not None and vendor.testimonials.count() >= cap:
-            raise ValidationError(
-                f"Votre offre {vendor.plan_config['name']} est limitée à {cap} témoignage(s). "
-                "Passez à une offre supérieure pour en ajouter davantage."
-            )
+        check_limit(vendor, "testimonials", vendor.testimonials.count())
         serializer.save(vendor=vendor)
 
     def perform_update(self, serializer):
@@ -521,17 +512,8 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
         vendor = get_object_or_404(Vendor, pk=request.data.get("vendor"))
         require_vendor_owner(request.user, vendor, message="Seul(e) le/la propriétaire peut ajouter un membre.")
 
-        seats = vendor.plan_limit("staff_seats")  # employees beyond the owner
-        used = vendor.staff.exclude(role=VendorStaffRole.OWNER).count()
-        if seats is not None and used >= seats:
-            if seats == 0:
-                raise ValidationError(
-                    f"L'offre {vendor.plan_config['name']} n'inclut pas de membres d'équipe. "
-                    "Passez à Dalincor ou Wurus pour inviter votre équipe."
-                )
-            raise ValidationError(
-                f"Votre offre {vendor.plan_config['name']} est limitée à {seats} membre(s) d'équipe."
-            )
+        # Places = employés en plus de la propriétaire.
+        check_limit(vendor, "staff_seats", usage(vendor)["staff_seats"]["used"])
 
         invite = VendorStaffInviteSerializer(data=request.data)
         invite.is_valid(raise_exception=True)
