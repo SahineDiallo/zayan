@@ -307,3 +307,13 @@ body {
   opacity: 0;
   cursor: pointer;
 }
+
+/* Page de présentation : apparition des bulles de la conversation WhatsApp. */
+@keyframes zayan-bubble-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.zayan-bubble { animation: zayan-bubble-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .zayan-bubble { animation: none; }
+}

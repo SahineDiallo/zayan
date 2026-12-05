@@ -4,6 +4,7 @@
 // d'ici là, pas d'indexation (ni dans le plan du site).
 
 import type { Metadata } from 'next';
+import Hero from '@/src/components/presentation/Hero';
 import PresentationFooter from '@/src/components/presentation/PresentationFooter';
 import PresentationNav from '@/src/components/presentation/PresentationNav';
 
@@ -24,7 +25,7 @@ export default function PresentationPage() {
     <div id="haut" className="bg-white text-neutral-950">
       <PresentationNav />
       <main>
-        <h1 className="sr-only">Votre boutique de beauté, en ligne et en caisse.</h1>
+        <Hero />
       </main>
       <PresentationFooter />
     </div>
