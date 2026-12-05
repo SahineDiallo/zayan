@@ -24,11 +24,11 @@ import {
 } from '@/src/lib/shopUrl';
 
 // Sans les pages « bientôt disponible » (/meilleures-ventes, /creer-ensemble,
-// /rafraichir-routine), non indexées tant qu'elles sont vides.
+// /rafraichir-routine, /blog), non indexées tant qu'elles sont vides.
 const PUBLIC_PAGES = [
   '/boutique', '/boutiques', '/gammes', '/devenir-vendeur',
   '/a-propos', '/contact', '/faq', '/livraison', '/retours', '/paiements',
-  '/guide-tailles', '/services', '/blog', '/carrieres', '/mentions-legales',
+  '/guide-tailles', '/services', '/carrieres', '/mentions-legales',
 ];
 
 /** Pages du site d'une boutique : l'accueil d'abord. */

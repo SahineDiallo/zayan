@@ -1,6 +1,12 @@
+import type { Metadata } from 'next';
 import PageHeader from '@/src/components/PageHeader';
 
-export const metadata = { title: 'Actualités & blog | Zayan' };
+// Blog pas encore écrit : pas d'indexation (ni dans le plan du site) tant
+// que la page n'a pas d'articles ; retirer robots quand elle en aura.
+export const metadata: Metadata = {
+  title: 'Actualités & blog | Zayan',
+  robots: { index: false, follow: true },
+};
 
 const BlogPage = () => (
   <div className="min-h-screen bg-white">
