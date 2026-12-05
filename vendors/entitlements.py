@@ -119,7 +119,7 @@ def check_template(vendor, template):
                            key="storefront_templates", plan=plan)
 
 
-COUNTED = ("products", "staff_seats", "stock_locations")
+COUNTED = ("products", "staff_seats", "stock_locations", "assistant_messages")
 
 
 def used_count(vendor, key):
@@ -135,6 +135,10 @@ def used_count(vendor, key):
         # Un lieu (boutique, dépôt) = un emplacement de premier niveau ; les
         # étagères et rangées rangées dedans ne comptent pas.
         return Location.objects.filter(vendor=vendor, parent__isnull=True).count()
+    if key == "assistant_messages":
+        from vendors.services.assistant_quota import month_usage
+
+        return month_usage(vendor)
     raise KeyError(key)
 
 

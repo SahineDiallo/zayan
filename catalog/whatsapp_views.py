@@ -41,9 +41,13 @@ def _resolve_vendor(local_phone):
 def _process_text_message(vendor_id, phone, body):
     from vendors.models import Vendor as VendorModel
     from catalog.services.assistant import handle_message
+    from vendors.services.assistant_quota import consume
 
-    whatsapp.whatsapp_service.send_text(phone, "⏳ Un instant, je regarde ça...")
     vendor = VendorModel.objects.get(id=vendor_id)
+    # Le quota passe avant tout : au-delà, ni message d'attente ni modèle.
+    if not consume(vendor, phone):
+        return
+    whatsapp.whatsapp_service.send_text(phone, "⏳ Un instant, je regarde ça...")
     handle_message(vendor, phone, body)
 
 
@@ -55,9 +59,12 @@ def _process_voice_message(vendor_id, phone, media):
     from vendors.models import Vendor as VendorModel
     from catalog.services.assistant import handle_message
     from catalog.services.llm_provider import transcribe_audio
+    from vendors.services.assistant_quota import consume
 
-    whatsapp.whatsapp_service.send_text(phone, "⏳ Un instant, j'écoute votre message...")
     vendor = VendorModel.objects.get(id=vendor_id)
+    if not consume(vendor, phone):
+        return
+    whatsapp.whatsapp_service.send_text(phone, "⏳ Un instant, j'écoute votre message...")
     audio_bytes = whatsapp.decrypt_media(media)
     if not audio_bytes:
         whatsapp.whatsapp_service.send_text(

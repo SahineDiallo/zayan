@@ -353,3 +353,21 @@ class VendorReactivationCode(TimeStampedModel):
 
     def __str__(self):
         return f"{self.vendor.name} — code de réactivation"
+
+
+class AssistantUsage(TimeStampedModel):
+    """Messages traités par l'assistant WhatsApp pour une boutique, par mois
+    civil (fuseau de Django). Le quota de l'offre se lit dessus."""
+    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name="assistant_usage")
+    month = models.DateField(help_text="1er jour du mois")
+    messages = models.PositiveIntegerField(default=0)
+    warned_at = models.DateTimeField(null=True, blank=True)
+    capped_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Usage de l'assistant"
+        verbose_name_plural = "Usage de l'assistant"
+        unique_together = ("vendor", "month")
+
+    def __str__(self):
+        return f"{self.vendor} {self.month:%m/%Y} : {self.messages}"
