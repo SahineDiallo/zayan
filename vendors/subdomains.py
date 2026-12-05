@@ -22,7 +22,7 @@ SLUG_MAX_LENGTH = 50
 # Noms déjà utilisés ou à garder pour Zayan. « marchands » est le site
 # vitrine des marchands, déjà en ligne sur marchands.zayan-sn.com.
 RESERVED_SUBDOMAINS = frozenset({
-    "www", "api", "app", "admin", "administrateur", "zayan", "marchands", "marchand",
+    "www", "api", "app", "admin", "administrateur", "zayan", "marchands", "marchand", "marketplace",
     "boutique", "boutiques", "vendeur", "vendeurs", "gestion", "compte",
     "static", "media", "cdn", "assets", "images",
     "mail", "webmail", "smtp", "imap", "pop", "ftp", "ns1", "ns2", "autodiscover",

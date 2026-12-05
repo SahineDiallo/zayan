@@ -18,6 +18,10 @@ DEBUG = os.getenv("DEBUG", "False").lower() == "true"
 
 
 ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "").split(",") if h.strip()]
+if DEBUG:
+    # Sous-domaines locaux (zayan.localhost, app.zayan.localhost…), acceptés
+    # par Django lui-même en développement quand ALLOWED_HOSTS est vide.
+    ALLOWED_HOSTS.append(".localhost")
 SITE_URL = os.getenv("SITE_URL")
 
 # Application definition
@@ -180,14 +184,15 @@ CORS_ALLOWED_ORIGINS = [
     "https://marchands.zayan-sn.com",
 ]
 
-# Sous-domaines des boutiques ({slug}.zayan-sn.com, servis par le frontend) :
-# le site d'une boutique appelle l'API depuis le navigateur (catalogue,
-# panier, commande, paiement Wave), donc depuis une autre origine que
+# Sous-domaines servis par le frontend : le site de chaque boutique
+# ({slug}.zayan-sn.com) et l'espace des établissements (app.zayan-sn.com)
+# appellent l'API depuis le navigateur, donc depuis une autre origine que
 # zayan-sn.com. En développement, les navigateurs envoient *.localhost vers
-# la machine locale (awa.localhost:3000). Voir aussi CSRF_TRUSTED_ORIGINS.
+# la machine locale, sur un ou plusieurs niveaux (awa.localhost:3000,
+# app.zayan.localhost:3000). Voir aussi CSRF_TRUSTED_ORIGINS.
 CORS_ALLOWED_ORIGIN_REGEXES = [r"^https://[a-z0-9-]+\.zayan-sn\.com$"]
 if DEBUG:
-    CORS_ALLOWED_ORIGIN_REGEXES.append(r"^http://[a-z0-9-]+\.localhost:3000$")
+    CORS_ALLOWED_ORIGIN_REGEXES.append(r"^http://([a-z0-9-]+\.)+localhost:3000$")
 
 # Si vous utilisez CORS_ALLOW_ALL_ORIGINS pendant le développement uniquement
 # CORS_ALLOW_ALL_ORIGINS = False  # Mettre à False en production

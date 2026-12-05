@@ -38,7 +38,9 @@ class ShopSubdomainRuleTests(TestCase):
             self.assertFalse(is_valid_shop_subdomain(slug), slug)
 
     def test_reserved_names_are_invalid(self):
-        for slug in ["www", "api", "marchands", "admin"]:
+        # app : espace des établissements ; marketplace : place gardée pour
+        # la marketplace, si zayan-sn.com devient la page de présentation.
+        for slug in ["www", "api", "marchands", "admin", "app", "marketplace"]:
             self.assertFalse(is_valid_shop_subdomain(slug), slug)
 
 
