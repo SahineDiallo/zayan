@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { hasRealImage } from '@/src/lib/utils';
 import type { FeaturedProductMini } from '@/src/hooks/useVendor';
-import { useMarketplaceHref } from './ShopSiteContext';
+import { useSiteHref } from './ShopSiteContext';
 
 interface FeaturedProductCardProps {
   product: FeaturedProductMini;
@@ -16,10 +16,10 @@ interface FeaturedProductCardProps {
 // for its interactive add-to-cart/wishlist buttons. This links straight to
 // the real product page instead, where that full interactivity lives.
 const FeaturedProductCard = ({ product, className = '' }: FeaturedProductCardProps) => {
-  const marketplaceHref = useMarketplaceHref();
+  const siteHref = useSiteHref();
   return (
     <Link
-      href={marketplaceHref(`/produits/${product.slug}`)}
+      href={siteHref(`/produits/${product.slug}`)}
       className={`group block overflow-hidden border border-[#e0e0e0] rounded-[5px] ${className}`}
     >
       <div className="relative aspect-square bg-[#f8f8f8] overflow-hidden">

@@ -2,6 +2,7 @@
 
 import ShopProductCard from '@/src/components/shop/ShopProductCard';
 import { useProducts } from '@/src/hooks/useFilteredProducts';
+import { useShopSite } from '@/src/components/boutique/ShopSiteContext';
 import type { Product } from '@/src/lib/api';
 
 interface CartCrossSellProps {
@@ -16,6 +17,8 @@ const SKELETON_COUNT = 5;
 // products rather than fetching each cart item's product just to find one
 // category to filter by.
 const CartCrossSell = ({ excludePkIds }: CartCrossSellProps) => {
+  // Dans le site d'une boutique, seulement ses produits.
+  const shopSlug = useShopSite()?.slug;
   const { products, isLoading } = useProducts('', {
     search: '',
     page: 1,
@@ -24,6 +27,7 @@ const CartCrossSell = ({ excludePkIds }: CartCrossSellProps) => {
     minPrice: 0,
     maxPrice: 0,
     sortBy: 'featured',
+    vendor: shopSlug,
   });
 
   const recommended = products.filter((p: Product) => !excludePkIds.includes(p.pkId)).slice(0, 10);

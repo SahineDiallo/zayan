@@ -1,11 +1,10 @@
 // src/lib/shopUrl.ts
 //
 // Adresse publique des boutiques : chaque boutique a son site sur son
-// sous-domaine, https://{slug}.zayan-sn.com (accueil, boutique, à propos,
-// contact : voir SHOP_PAGES). Les fiches produit, le panier et la commande
-// restent pour l'instant sur zayan-sn.com (panier rangé dans le navigateur
-// pour une seule adresse ; connexion Google et retour de paiement Wave
-// déclarés pour zayan-sn.com seulement).
+// sous-domaine, https://{slug}.zayan-sn.com : ses pages (accueil, boutique,
+// à propos, contact : voir SHOP_PAGES), ses fiches produit, son panier et sa
+// commande. La connexion et le compte client restent sur zayan-sn.com
+// (connexion Google déclarée pour zayan-sn.com seulement).
 //
 // Interrupteur : NEXT_PUBLIC_SHOP_ROOT_DOMAIN (« zayan-sn.com » en production,
 // « localhost:3000 » en développement). Vide, le site de chaque boutique est
@@ -125,6 +124,19 @@ export function shopHref(base: string, path: string): string {
  */
 export function isShopSiteRoute(segments: string[]): boolean {
   return segments[0] === 'boutiques' && segments.length >= 2;
+}
+
+/** Pages du site d'une boutique qui affichent le contenu du panier. */
+const CART_PAGES = new Set(['panier', 'commander', 'commande']);
+
+/**
+ * Vrai pour une page du site d'une boutique rendue par le serveur sans
+ * attendre la relecture du panier (accueil, catalogue, fiche produit…) : tout
+ * sauf le panier, la commande et son suivi, qui attendent le panier comme
+ * les pages de la marketplace (voir Providers.tsx).
+ */
+export function isShopContentRoute(segments: string[]): boolean {
+  return isShopSiteRoute(segments) && !CART_PAGES.has(segments[2]);
 }
 
 /**

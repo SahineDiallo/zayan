@@ -39,7 +39,7 @@ export default async function ShopSiteLayout({ children, params }: LayoutProps) 
   const phone = internationalPhone(vendor.phone);
 
   return (
-    <ShopSiteProvider base={onSubdomain ? '' : `/boutiques/${vendor.slug}`} onSubdomain={onSubdomain}>
+    <ShopSiteProvider slug={vendor.slug} onSubdomain={onSubdomain}>
       <div className="flex min-h-screen flex-col bg-white">
         <a
           href="#contenu"

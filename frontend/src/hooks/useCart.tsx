@@ -1,7 +1,7 @@
 // src/hooks/useCart.ts
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { useAppDispatch, useAppSelector } from '@/src/store/hook';
 import {
   addItemOptimistic,
@@ -17,7 +17,20 @@ import {
   calculateTotals,
   CartItem,
 } from '@/src/store/slices/cartSlice';
-import { RootState } from '@/src/store';
+import { RootState, persistor } from '@/src/store';
+
+const subscribeToPersistor = (onChange: () => void) => persistor.subscribe(onChange);
+const isCartRestored = () => persistor.getState().bootstrapped;
+
+/**
+ * Vrai une fois le panier relu depuis le navigateur (localStorage). Faux
+ * pendant le rendu serveur et l'hydratation : sur une page rendue par le
+ * serveur (site d'une boutique, voir Providers.tsx), afficher le nombre
+ * d'articles seulement ensuite garde les deux rendus identiques.
+ */
+export function useCartRestored(): boolean {
+  return useSyncExternalStore(subscribeToPersistor, isCartRestored, () => false);
+}
 
 export function useCart() {
   const dispatch = useAppDispatch();

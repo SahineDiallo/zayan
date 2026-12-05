@@ -8,6 +8,7 @@ import { CheckCircle, Package, ArrowRight, Home, Clock, XCircle, Loader2 } from 
 import { Button } from '@/src/components/ui/button';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { apiClient } from '@/src/lib/apiClient';
+import { useShopSite, useSiteHref } from '@/src/components/boutique/ShopSiteContext';
 import Link from 'next/link';
 
 const OrderSuccessSkeleton = () => (
@@ -58,6 +59,10 @@ interface OrderDetails {
 function SuccessContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  // Dans le site d'une boutique, les liens et le nouveau paiement Wave y restent.
+  const shopSite = useShopSite();
+  const siteHref = useSiteHref();
+  const catalogHref = siteHref('/boutique');
   const orderNumber = searchParams.get('order_number');
   const waveParam = searchParams.get('wave'); // 'ok' | 'err' | null
 
@@ -67,7 +72,7 @@ function SuccessContent() {
 
   useEffect(() => {
     if (!orderNumber) {
-      router.push('/boutique');
+      router.push(catalogHref);
       return;
     }
 
@@ -98,7 +103,7 @@ function SuccessContent() {
       }
     })();
     return () => { cancelled = true; };
-  }, [orderNumber, router]);
+  }, [orderNumber, router, catalogHref]);
 
   const retryWavePayment = async () => {
     if (!orderNumber) return;
@@ -106,7 +111,7 @@ function SuccessContent() {
     try {
       const { wave_launch_url } = await apiClient.post<{ wave_launch_url: string }>(
         '/checkout/wave/',
-        { order_number: orderNumber },
+        { order_number: orderNumber, boutique: shopSite?.slug },
       );
       window.location.href = wave_launch_url;
     } catch (err) {
@@ -124,7 +129,7 @@ function SuccessContent() {
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="text-center">
           <p className="text-muted-foreground mb-4">Commande introuvable</p>
-          <Link href="/boutique">
+          <Link href={catalogHref}>
             <Button>Retour à la boutique</Button>
           </Link>
         </div>
@@ -168,7 +173,7 @@ function SuccessContent() {
             </Button>
           </div>
           <div className="mt-8">
-            <Link href="/boutique" className="text-sm text-primary hover:underline">Retour à la boutique</Link>
+            <Link href={catalogHref} className="text-sm text-primary hover:underline">Retour à la boutique</Link>
           </div>
         </div>
       </div>
@@ -296,14 +301,14 @@ function SuccessContent() {
           transition={{ delay: 0.5 }}
           className="flex flex-col sm:flex-row gap-3"
         >
-          <Link href="/boutique" className="flex-1">
+          <Link href={catalogHref} className="flex-1">
             <Button variant="outline" className="w-full h-12 gap-2">
               <Home className="w-4 h-4" />
               Retour à la boutique
             </Button>
           </Link>
           
-          <Link href={`/commande/${order.order_number}`} className="flex-1">
+          <Link href={siteHref(`/commande/${order.order_number}`)} className="flex-1">
             <Button className="w-full h-12 gap-2">
               Voir ma commande
               <ArrowRight className="w-4 h-4" />

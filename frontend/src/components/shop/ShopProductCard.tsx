@@ -10,7 +10,7 @@ import { hasRealImage } from '@/src/lib/utils';
 import { realPromo } from '@/src/lib/pricing';
 import { shopUrl } from '@/src/lib/shopUrl';
 import type { Product } from '@/src/lib/api';
-import { useMarketplaceHref, useShopSite } from '@/src/components/boutique/ShopSiteContext';
+import { useShopSite, useSiteHref } from '@/src/components/boutique/ShopSiteContext';
 
 interface ShopProductCardProps {
   product: Product;
@@ -21,11 +21,11 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
   const router = useRouter();
   const [wishlisted, setWishlisted] = useState(false);
   const [adding, setAdding] = useState(false);
-  // Site d'une boutique : pas d'ajout rapide au panier, la carte mène à la
-  // fiche produit du site principal ; pas de nom de boutique non plus, tous
-  // les produits sont les siens. Voir ShopSiteContext.
+  // Site d'une boutique : la carte mène à sa fiche produit, dans son site
+  // (voir ShopSiteContext) ; pas de nom de boutique, tous les produits sont
+  // les siens.
   const inShopSite = useShopSite() !== null;
-  const marketplaceHref = useMarketplaceHref();
+  const siteHref = useSiteHref();
 
   const primaryImage = product.images?.[0]?.image ?? product.image;
   const hoverImage = product.images?.[1]?.image ?? null;
@@ -70,7 +70,7 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
   };
 
   return (
-    <Link href={marketplaceHref(`/produits/${product.slug}`)} className="group block overflow-hidden border border-[#e0e0e0] rounded-[5px]">
+    <Link href={siteHref(`/produits/${product.slug}`)} className="group block overflow-hidden border border-[#e0e0e0] rounded-[5px]">
       <div className="relative aspect-square bg-[#f8f8f8] overflow-hidden">
         {discountPct > 0 && (
           <span className="absolute top-2 left-2 z-10 bg-discount text-white text-xs font-semibold px-2 py-1 rounded">
@@ -132,9 +132,9 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
             <span className="text-foreground text-base font-semibold">{price.toLocaleString('fr-FR')} FCFA</span>
           )}
         </div>
-        {isMultiVariant || inShopSite ? (
+        {isMultiVariant ? (
           <span className="absolute left-3 right-3 bottom-3 block text-center bg-primary group-hover:bg-primary-dark transition-all duration-300 ease-out text-white text-sm font-semibold py-2.5 rounded-md md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0">
-            {isMultiVariant ? 'Voir les options' : 'Voir le produit'}
+            Voir les options
           </span>
         ) : (
           <button

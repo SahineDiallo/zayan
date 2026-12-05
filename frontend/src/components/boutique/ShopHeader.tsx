@@ -1,11 +1,10 @@
 'use client';
 
 // En-tête du site d'une boutique : son logo et son nom, ses pages (accueil,
-// boutique, à propos, contact), son WhatsApp. Sur téléphone, les pages sont
-// dans un menu plein écran : fermeture par le bouton, Échap ou le choix d'une
-// page ; le focus reste dans le menu tant qu'il est ouvert, puis revient au
-// bouton. Pas de panier pour l'instant : on commande depuis la fiche produit,
-// sur zayan-sn.com (voir ShopSiteContext).
+// boutique, à propos, contact), son WhatsApp et le panier. Sur téléphone, les
+// pages sont dans un menu plein écran : fermeture par le bouton, Échap ou le
+// choix d'une page ; le focus reste dans le menu tant qu'il est ouvert, puis
+// revient au bouton.
 //
 // La page affichée est reconnue par le segment de la route sous
 // app/boutiques/[slug] (et non par l'adresse, qui diffère entre le
@@ -16,8 +15,9 @@ import Link from 'next/link';
 import { useSelectedLayoutSegment } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Menu, MessageCircle, Phone, X } from 'lucide-react';
+import { Menu, MessageCircle, Phone, ShoppingCart, X } from 'lucide-react';
 import { useShopHref } from './ShopSiteContext';
+import { useCart, useCartRestored } from '@/src/hooks/useCart';
 import { SHOP_PAGES } from '@/src/lib/shopUrl';
 
 export interface ShopHeaderProps {
@@ -34,6 +34,10 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
 const ShopHeader = ({ name, logo, phone, whatsappHref }: ShopHeaderProps) => {
   const shopHref = useShopHref();
   const segment = useSelectedLayoutSegment();
+  const { itemCount } = useCart();
+  // La page est rendue par le serveur, panier encore vide : le nombre
+  // d'articles n'apparaît qu'une fois le panier relu (voir useCartRestored).
+  const cartCount = useCartRestored() ? itemCount : 0;
   const here = segment ?? '';
   // Ouvert sur une page donnée : changer de page (lien, retour arrière) le
   // ferme sans effet à synchroniser.
@@ -130,13 +134,27 @@ const ShopHeader = ({ name, logo, phone, whatsappHref }: ShopHeaderProps) => {
           </a>
         )}
 
+        <Link
+          href={shopHref('/panier')}
+          aria-label={cartCount > 0 ? `Panier, ${cartCount} article${cartCount > 1 ? 's' : ''}` : 'Panier'}
+          aria-current={segment === 'panier' ? 'page' : undefined}
+          className="relative ml-auto grid h-11 w-11 shrink-0 place-items-center text-foreground transition-colors hover:text-primary md:ml-0"
+        >
+          <ShoppingCart className="h-6 w-6" />
+          {cartCount > 0 && (
+            <span className="absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-discount px-1 text-[10px] font-semibold text-white">
+              {cartCount > 99 ? '99+' : cartCount}
+            </span>
+          )}
+        </Link>
+
         <button
           ref={trigger}
           type="button"
           onClick={() => setOpenOn(here)}
           aria-expanded={open}
           aria-haspopup="dialog"
-          className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-[#e0e0e0] px-3 text-sm font-semibold text-foreground md:hidden"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-[#e0e0e0] px-3 text-sm font-semibold text-foreground md:hidden"
         >
           <Menu className="h-5 w-5" />
           Menu

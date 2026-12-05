@@ -1,17 +1,24 @@
 # Sous-domaines des boutiques — mise en production
 
-Chaque boutique publique a son propre site à `https://{slug}.zayan-sn.com`, avec sa barre de navigation, son pied de
-page et quatre pages : accueil (le modèle choisi par le marchand, puis ses produits), boutique (tout le catalogue, avec
-filtres), à propos et contact. Chaque page est rendue par le serveur et indexable : titre, description, image d'aperçu,
-adresse canonique, fiche `Store` (JSON-LD) sur l'accueil, `robots.txt` et `sitemap.xml` propres au sous-domaine. Les
-fiches produit, le panier, la commande et la connexion restent pour l'instant sur `zayan-sn.com`.
+Chaque boutique publique a son propre site à `https://{slug}.zayan-sn.com`, avec sa barre de navigation (et son
+panier), son pied de page et ses pages : accueil (le modèle choisi par le marchand, puis ses produits), boutique (tout
+le catalogue, avec filtres), à propos, contact, fiches de ses produits, panier, commande et suivi de commande. Les
+pages publiques sont rendues par le serveur et indexables : titre, description, image d'aperçu, adresse canonique,
+fiche `Store` (JSON-LD) sur l'accueil, `robots.txt` et `sitemap.xml` propres au sous-domaine. La connexion et le
+compte client restent sur `zayan-sn.com`.
 
 ```
 awa.zayan-sn.com/                    → accueil du site de la boutique « awa »
 awa.zayan-sn.com/boutique            → son catalogue (aussi /a-propos, /contact)
+awa.zayan-sn.com/produits/savon-noir → fiche d'un produit de la boutique (404 pour un produit d'une autre boutique)
+awa.zayan-sn.com/panier              → son panier, puis /commander et /commande/…
 awa.zayan-sn.com/autre               → page introuvable de la boutique (404)
 zayan-sn.com/boutiques/awa/contact   → awa.zayan-sn.com/contact (308, permanente)
 ```
+
+Après un paiement Wave commencé dans le site d'une boutique, Wave ramène le client à
+`zayan-sn.com/boutiques/awa/commande/succes?…`, qui le redirige vers `awa.zayan-sn.com/commande/succes?…` : le
+serveur Django n'a pas besoin de connaître l'état des sous-domaines (`catalog/wave_views.py`).
 
 Tout dépend d'une variable du frontend, **`NEXT_PUBLIC_SHOP_ROOT_DOMAIN`**. Vide (la situation par défaut), le site de
 chaque boutique est servi à `/boutiques/{slug}` (`/boutiques/awa/contact`…). On peut donc déployer le code avant que
@@ -138,7 +145,8 @@ NEXT_PUBLIC_SHOP_ROOT_DOMAIN=zayan-sn.com
 Puis reconstruire et redémarrer : `npm run build`, puis `pm2 restart all`. Les variables `NEXT_PUBLIC_` sont inscrites
 dans le code à la compilation, un simple redémarrage ne suffit pas.
 
-Rien à changer côté Django : l'autorisation CORS des sous-domaines (`CORS_ALLOWED_ORIGIN_REGEXES`) est dans le code.
+Rien à changer côté Django : l'autorisation des sous-domaines (`CORS_ALLOWED_ORIGIN_REGEXES`, et
+`CSRF_TRUSTED_ORIGINS` pour un client connecté qui commande depuis le site d'une boutique) est dans le code.
 
 ### 7. Vérifier
 
@@ -157,6 +165,11 @@ curl -s  https://zayan-sn.com/sitemap.xml | grep -c '<loc>'
 Dans un navigateur, sur le site d'une boutique, la police doit être celle du site (Albert Sans). Une police par défaut
 signale l'absence de l'en-tête CORS de l'étape 5b.
 
+Puis, toujours dans le site d'une boutique : ajouter un produit au panier, commander et payer avec Wave. Après le
+paiement, Wave doit ramener à `awa.zayan-sn.com/commande/succes`, et la commande apparaître dans l'espace du marchand.
+Recommencer connecté à un compte client (connexion sur `zayan-sn.com`) : une erreur 403 à la commande signale un
+problème d'origine (`CSRF_TRUSTED_ORIGINS`).
+
 ### 8. Google Search Console
 
 1. Ajouter une propriété de type **« Domaine »** `zayan-sn.com`. La vérification se fait par un enregistrement TXT.
@@ -174,13 +187,17 @@ reste mieux qu'une erreur.
 
 ## Limites connues
 
-- **Pas encore de fiche produit, de panier ni de commande dans le site de la boutique.** Le panier est rangé dans le
-  navigateur pour une seule adresse : un article ajouté sur `awa.zayan-sn.com` n'apparaîtrait pas dans le panier de
-  `zayan-sn.com`. Les cartes produit du site d'une boutique affichent donc « Voir le produit », qui mène à la fiche sur
-  `zayan-sn.com`, où l'on ajoute au panier et commande.
+- **Un panier par site.** Le panier est rangé dans le navigateur pour une seule adresse : celui de `awa.zayan-sn.com`
+  ne contient que les produits de la boutique, celui de `zayan-sn.com` reste à part. Un client qui ajoute des articles
+  sur les deux sites passe deux commandes.
+- **Interrupteur coupé** (ou slug invalide), le site de la boutique est servi à `zayan-sn.com/boutiques/awa/…` et
+  partage donc le panier de la marketplace, qui peut contenir des produits d'autres boutiques. Après un paiement Wave,
+  le client revient alors sur la marketplace.
+- **La connexion** se fait sur `zayan-sn.com` : un client connecté y est reconnu dans le site des boutiques, mais il n'y
+  a pas de bouton de connexion dans le site d'une boutique (la commande se fait sans compte).
 - **Les filtres de la page Boutique** ne modifient pas l'adresse : seule la catégorie de départ y figure
   (`/boutique?categories=soins-visage`, lien des catégories de l'accueil).
 - **Le bandeau des cookies** de la marketplace (une simple information, sans choix à faire) n'est pas repris dans le
   site des boutiques. À ajouter si le mentor le juge nécessaire.
-- **Les fiches produit** ne sont pas encore dans le plan du site : construites dans le navigateur avec le titre
-  générique du site, elles gagneraient d'abord à être rendues par le serveur comme les pages des boutiques.
+- **Les fiches produit** ne sont pas encore dans le plan du site : leur contenu est construit dans le navigateur. Les
+  rendre par le serveur, avec leur adresse de référence, est l'étape suivante.

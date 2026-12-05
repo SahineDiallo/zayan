@@ -443,6 +443,18 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail> {
   return data;
 }
 
+// Fiche d'un produit, lue par le serveur (site d'une boutique :
+// app/boutiques/[slug]/produits/[produit]). null : produit inconnu ou non
+// publié, la page répond 404. Toute autre erreur remonte (page d'erreur).
+export async function getProductDetail(slug: string): Promise<ProductDetail | null> {
+  const response = await fetch(`${API_URL}/products/${encodeURIComponent(slug)}/`, { cache: 'no-store' });
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(`Failed to fetch product: ${response.status}`);
+  }
+  return response.json();
+}
+
 // Vitrine publique d'une boutique, lue par le serveur (app/boutiques/[slug]).
 // null : boutique inconnue ou non publique (en attente, éteinte, abonnement
 // impayé), la page répond 404. Toute autre erreur remonte (page d'erreur).
