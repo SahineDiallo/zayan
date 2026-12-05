@@ -294,16 +294,20 @@ Choisissez votre offre pour garder la caisse, votre équipe et vos 500 produits.
 {pay_url}"""
         return self._send(to, message)
 
-    def notify_moved_to_free_plan(self, vendor, pay_url, *, reason):
+    def notify_moved_to_free_plan(self, vendor, pay_url, *, reason, suspended=0):
         """The shop moved to the free plan: trial over (reason="trial") or a
         paid plan not renewed (reason="lapsed"). It stays online."""
         to = vendor.whatsapp_number or vendor.phone
         if not to:
             return False
         what = "Votre essai Dalincor est terminé" if reason == "trial" else "Votre abonnement n'a pas été renouvelé"
+        team = ""
+        if suspended:
+            who = "1 employé est suspendu" if suspended == 1 else f"{suspended} employés sont suspendus"
+            team = f"\n{who} : ils retrouvent leur accès avec une offre qui compte assez de places."
         message = f"""ℹ️ *{what}*
 
-Votre boutique reste en ligne avec Jànq-bi, l'offre gratuite : 5 % sur les ventes en ligne, 30 produits, sans caisse ni équipe. Vos données sont gardées.
+Votre boutique reste en ligne avec Jànq-bi, l'offre gratuite : 5 % sur les ventes en ligne, 30 produits, sans caisse ni équipe. Vos données sont gardées.{team}
 Choisissez une offre quand vous voulez :
 {pay_url}"""
         return self._send(to, message)

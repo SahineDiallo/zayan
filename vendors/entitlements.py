@@ -130,7 +130,7 @@ def used_count(vendor, key):
     if key == "products":
         return Product.objects.filter(vendor=vendor, is_archived=False).count()
     if key == "staff_seats":
-        return vendor.staff.exclude(role=VendorStaffRole.OWNER).count()
+        return vendor.staff.exclude(role=VendorStaffRole.OWNER).filter(suspended_at__isnull=True).count()
     if key == "stock_locations":
         # Un lieu (boutique, dépôt) = un emplacement de premier niveau ; les
         # étagères et rangées rangées dedans ne comptent pas.

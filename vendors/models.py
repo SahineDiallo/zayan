@@ -299,6 +299,9 @@ class VendorStaff(TimeStampedModel):
         max_digits=10, decimal_places=2, null=True, blank=True,
         verbose_name="Salaire mensuel",
     )
+    # Vide = actif. Rempli quand l'offre ne compte plus assez de places : la
+    # ligne reste (rien n'est supprimé) mais ne donne plus aucun accès.
+    suspended_at = models.DateTimeField(null=True, blank=True, verbose_name="Suspendu le")
 
     class Meta:
         verbose_name = "Membre du vendeur"

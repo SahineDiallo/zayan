@@ -82,8 +82,9 @@ class VendorStaffSerializer(serializers.ModelSerializer):
         fields = [
             "id", "user_id", "first_name", "last_name", "phone", "role", "created_at",
             "can_manage_products", "can_manage_orders", "can_manage_settings", "can_manage_storefront",
-            "can_use_pos", "can_manage_expenses", "monthly_salary",
+            "can_use_pos", "can_manage_expenses", "monthly_salary", "suspended_at",
         ]
+        read_only_fields = ["suspended_at"]
 
 
 class VendorStaffPermissionsSerializer(serializers.ModelSerializer):
@@ -231,7 +232,7 @@ class VendorSelfSerializer(serializers.ModelSerializer):
         }
         if user.is_staff:
             return full_access
-        staff = VendorStaff.objects.filter(vendor=obj, user=user).first()
+        staff = VendorStaff.objects.filter(vendor=obj, user=user, suspended_at__isnull=True).first()
         if not staff:
             return None
         if staff.role == VendorStaffRole.OWNER:

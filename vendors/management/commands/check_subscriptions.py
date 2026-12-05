@@ -20,8 +20,9 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from catalog.services.whatsapp import whatsapp_service
-from vendors.models import Vendor
+from vendors.models import Vendor, VendorStaffRole
 from vendors.plans import FREE_PLAN, SubscriptionStatus
+from vendors.services.plan_limits import apply_plan_limits
 from vendors.services.subscription import move_to_free_plan
 
 TRIAL_REMINDER_DAYS = (7, 1)
@@ -54,9 +55,10 @@ class Command(BaseCommand):
             self.stdout.write(self.style.ERROR(f"  LAPSE  {vendor.name}  (masquée → offre gratuite)"))
             if not dry:
                 was_free = vendor.plan == FREE_PLAN
-                move_to_free_plan(vendor)
+                limits = move_to_free_plan(vendor)
                 if not was_free:
-                    whatsapp_service.notify_moved_to_free_plan(vendor, dash, reason="lapsed")
+                    whatsapp_service.notify_moved_to_free_plan(
+                        vendor, dash, reason="lapsed", suspended=limits["suspended"])
 
         active_like = (SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING)
         # The free plan is never paid: never reminded, never moved.
@@ -69,8 +71,9 @@ class Command(BaseCommand):
                     trials_ended += 1
                     self.stdout.write(self.style.WARNING(f"  TRIAL  {vendor.name}  (essai terminé → offre gratuite)"))
                     if not dry:
-                        move_to_free_plan(vendor)
-                        whatsapp_service.notify_moved_to_free_plan(vendor, dash, reason="trial")
+                        limits = move_to_free_plan(vendor)
+                        whatsapp_service.notify_moved_to_free_plan(
+                            vendor, dash, reason="trial", suspended=limits["suspended"])
                 else:
                     days_left = (until - now).days
                     if days_left in TRIAL_REMINDER_DAYS:
@@ -101,13 +104,27 @@ class Command(BaseCommand):
                         f"  LAPSE  {vendor.name}  (expiré depuis {past_by.days}j → offre gratuite)"
                     ))
                     if not dry:
-                        move_to_free_plan(vendor)
-                        whatsapp_service.notify_moved_to_free_plan(vendor, dash, reason="lapsed")
+                        limits = move_to_free_plan(vendor)
+                        whatsapp_service.notify_moved_to_free_plan(
+                            vendor, dash, reason="lapsed", suspended=limits["suspended"])
             elif days_left <= opts["remind_days"]:
                 reminded += 1
                 self.stdout.write(f"  remind {vendor.name}  ({days_left}j restants)")
                 if not dry:
                     whatsapp_service.notify_subscription_reminder(vendor, days_left, dash)
+
+        # Boutiques qui ont plus d'employés actifs que de places (par exemple
+        # des employés gardés d'avant la grille) : les derniers ajoutés sont
+        # suspendus. Ce passage ne réactive jamais personne.
+        over = 0
+        for vendor in Vendor.objects.filter(
+            staff__role=VendorStaffRole.STAFF, staff__suspended_at__isnull=True,
+        ).distinct():
+            if dry:
+                continue
+            over += apply_plan_limits(vendor)["suspended"]
+        if over:
+            self.stdout.write(self.style.WARNING(f"  SEATS  {over} employé(s) suspendu(s), places dépassées"))
 
         self.stdout.write(
             f"reminders: {reminded} · grâce: {grace} · lapses: {lapsed} · essais terminés: {trials_ended}"

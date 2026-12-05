@@ -103,7 +103,9 @@ def move_to_free_plan(vendor):
     """End of trial, or a paid plan not renewed after the grace period: the
     shop moves to the free plan (Jànq-bi) instead of being hidden. It stays
     online and keeps its data; Zayan takes the free plan's commission on its
-    online sales. What the free plan doesn't include is handled by C2."""
+    online sales. Returns apply_plan_limits' result (employees suspended)."""
+    from vendors.services.plan_limits import apply_plan_limits
+
     vendor.plan = FREE_PLAN
     vendor.pending_plan = None
     vendor.subscription_status = SubscriptionStatus.ACTIVE
@@ -113,6 +115,7 @@ def move_to_free_plan(vendor):
     vendor.save(update_fields=[
         "plan", "pending_plan", "subscription_status", "commission_rate", "trial_ends_at", "paid_until", "updated_at",
     ])
+    return apply_plan_limits(vendor)
 
 
 def _e164(number):
@@ -154,6 +157,7 @@ def apply_subscription_result(payment, session, *, source):
         # This payment was charged at the pending_plan's price (see
         # create_subscription_checkout) — now that it's actually paid,
         # apply the switch and clear the pending flag.
+        previous_plan = vendor.plan
         if vendor.pending_plan and payment.plan == vendor.pending_plan:
             logger.info("Vendor %s upgraded %s -> %s on payment %s",
                         vendor.name, vendor.plan, payment.plan, payment.id)
@@ -164,6 +168,8 @@ def apply_subscription_result(payment, session, *, source):
         vendor.commission_rate = plan_commission_rate(vendor.plan)
         update_fields.append("commission_rate")
         vendor.save(update_fields=update_fields)
+        from vendors.services.plan_limits import apply_plan_limits
+        apply_plan_limits(vendor, previous_plan=previous_plan if previous_plan != vendor.plan else None)
         logger.info("Subscription %s COMPLETED via %s — %s paid until %s",
                     payment.id, source, vendor.name, end.date())
         try:

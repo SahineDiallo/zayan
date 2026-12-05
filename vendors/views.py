@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from accounts.models import Role
 from accounts.serializers import RegisterSerializer
 
-from .entitlements import check_limit, usage
+from .entitlements import check_limit, usage, used_count
 from .access import VendorPermission, my_vendor_ids, require_vendor_access, require_vendor_owner
 from .models import Vendor, VendorBanner, VendorDeliveryZone, VendorStaff, VendorStaffRole, VendorStatus, VendorTestimonial
 from .plans import public_plans
@@ -72,7 +72,8 @@ class VendorViewSet(viewsets.ModelViewSet):
             vendor = self.get_object() if self.kwargs.get(self.lookup_url_kwarg or self.lookup_field) else None
             user = self.request.user
             if vendor and user.is_authenticated and (
-                user.is_staff or VendorStaff.objects.filter(vendor=vendor, user=user).exists()
+                user.is_staff
+                or VendorStaff.objects.filter(vendor=vendor, user=user, suspended_at__isnull=True).exists()
             ):
                 return VendorSelfSerializer
         return VendorPublicSerializer
@@ -125,7 +126,17 @@ class VendorViewSet(viewsets.ModelViewSet):
         subscription_status from here to decide whether to show the
         reactivation paywall at all. Locking this too would hide the very
         state the paywall needs to render."""
-        vendors = Vendor.objects.filter(staff__user=request.user).distinct()
+        vendors = Vendor.objects.filter(staff__user=request.user, staff__suspended_at__isnull=True).distinct()
+        if not vendors:
+            # Seulement des places suspendues : on dit pourquoi au lieu
+            # d'envoyer l'employé vers la création d'une boutique.
+            row = VendorStaff.objects.filter(user=request.user, suspended_at__isnull=False).select_related("vendor").first()
+            if row:
+                return Response({
+                    "code": "staff_suspended",
+                    "detail": f"Votre accès à {row.vendor.name} est suspendu : son offre ne compte plus assez "
+                              "de places. Voyez avec la propriétaire.",
+                }, status=403)
         serializer = VendorSelfSerializer(vendors, many=True, context={"request": request})
         return Response(serializer.data)
 
@@ -583,6 +594,33 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
             raise ValidationError("Impossible de retirer le dernier propriétaire de la boutique.")
 
         instance.delete()
+
+    # Échange : quand l'offre compte moins de places que d'employés, la
+    # propriétaire choisit qui garde l'accès.
+    def _owned_member(self, request):
+        member = self.get_object()
+        require_vendor_owner(request.user, member.vendor,
+                             message="Seul(e) le/la propriétaire peut suspendre ou réactiver un membre.")
+        if member.role == VendorStaffRole.OWNER:
+            raise ValidationError("La propriétaire ne peut pas être suspendue.")
+        return member
+
+    @action(detail=True, methods=["post"])
+    def suspend(self, request, pk=None):
+        member = self._owned_member(request)
+        if member.suspended_at is None:
+            member.suspended_at = timezone.now()
+            member.save(update_fields=["suspended_at", "updated_at"])
+        return Response(VendorStaffSerializer(member, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"])
+    def reactivate(self, request, pk=None):
+        member = self._owned_member(request)
+        if member.suspended_at is not None:
+            check_limit(member.vendor, "staff_seats", used_count(member.vendor, "staff_seats"))
+            member.suspended_at = None
+            member.save(update_fields=["suspended_at", "updated_at"])
+        return Response(VendorStaffSerializer(member, context={"request": request}).data)
 
 
 @api_view(["GET"])

@@ -39,7 +39,7 @@ class VendorPermission:
 def _get_staff_row(user, vendor):
     if not vendor or not user or not user.is_authenticated:
         return None
-    return VendorStaff.objects.filter(vendor=vendor, user=user).first()
+    return VendorStaff.objects.filter(vendor=vendor, user=user, suspended_at__isnull=True).first()
 
 
 def has_vendor_access(user, vendor, permission_code):
@@ -90,7 +90,7 @@ def my_vendor_ids(user):
     if user.is_staff:
         return Vendor.objects.values_list("id", flat=True)
     return (
-        Vendor.objects.filter(staff__user=user)
+        Vendor.objects.filter(staff__user=user, staff__suspended_at__isnull=True)
         .exclude(subscription_status=SubscriptionStatus.PAST_DUE)
         .values_list("id", flat=True)
         .distinct()
@@ -107,7 +107,7 @@ def permitted_vendor_ids(user, permission_code):
     if user.is_staff:
         return Vendor.objects.values_list("id", flat=True)
     q = Q(staff__user=user, staff__role=VendorStaffRole.OWNER) | Q(
-        staff__user=user, **{f"staff__{permission_code}": True}
+        staff__user=user, staff__suspended_at__isnull=True, **{f"staff__{permission_code}": True}
     )
     return (
         Vendor.objects.filter(q)
