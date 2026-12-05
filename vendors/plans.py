@@ -24,7 +24,14 @@ class SubscriptionStatus(models.TextChoices):
     CANCELED = "CANCELED", "Annulé"
 
 
-TRIAL_DAYS = 7
+# Nouvelle grille des offres (spec 2026-12-05-grille-offres-design.md, §3).
+# Une offre par étape de la vie d'une boutique ; chaque limite est un vrai
+# motif de monter d'offre (C2 les fait respecter).
+TRIAL_PLAN = VendorPlan.DALINCOR  # toute nouvelle boutique commence par cet essai
+TRIAL_DAYS = 30
+FREE_PLAN = VendorPlan.DIANKH_BI  # sans paiement : fin d'essai, abonnement non renouvelé
+
+ALL_TEMPLATES = ["MINIMAL", "SPLIT", "EDITORIAL", "COSMIKA", "PANORAMA", "VITRINE"]
 
 # Ordered entry → recommended → top. The frontend selection screen renders
 # them in this order.
@@ -32,184 +39,217 @@ PLANS = {
     VendorPlan.DIANKH_BI: {
         "code": VendorPlan.DIANKH_BI,
         "name": "Jànq-bi",
-        "tagline": "Pour commencer simplement.",
-        "billing": "ONCE",
-        "price_once": 9900,       # paid one time at signup, account never expires
-        "price_month": None,
+        "audience": "Je vends en ligne",
+        "tagline": "Pour lancer votre boutique en ligne.",
+        "billing": "FREE",          # never paid, never expires
+        "price_month": 0,
         "price_year": None,
         "annual_months_billed": None,
         "recommended": False,
         "accent": "rose",
-        "trial_days": 0,          # no trial — pay the 9 900 to go live
-        "commission_rate": 6,     # Zayan takes 6% of every registered sale
+        "commission_rate": 5,       # % of each online sale, withheld from the Wave payout
         "limits": {
-            "products": 60,
-            "staff_seats": 2,
-            "storefront_templates": ["MINIMAL"],
-            "banners": 1,
-            "testimonials": 0,
-            "featured_products": 0,
-            "stock_locations": 1,
-            "delivery_zones": None,
-        },
-        "features": {
-            "analytics": "basic",
-            "pos": False,
-            "pos_only": False,
-            "clients_page": False,  # no Clients page on this plan
-            "wave_only": True,      # buyers can only pay by Wave — no cash on delivery
-            "advanced_analytics": False,
-            "export": False,
-            "custom_domain": False,
-            "marketplace_boost": False,
-        },
-        "support": "WhatsApp",
-        "highlights": [
-            "Pour lancer votre boutique",
-            "60 produits",
-            "Boutique en ligne",
-            "Paiement Wave",
-            "Support WhatsApp",
-        ],
-    },
-    VendorPlan.LINGUERE: {
-        "code": VendorPlan.LINGUERE,
-        "name": "Lingeer",
-        "tagline": "Pour développer votre boutique.",
-        "billing": "RECURRING",
-        "price_once": None,
-        "price_month": 7500,
-        "price_year": None,  # mensuel uniquement
-        "annual_months_billed": None,
-        "recommended": False,
-        "accent": "rose",
-        "trial_days": TRIAL_DAYS,
-        "commission_rate": 0,
-        "limits": {
-            "products": 25,
+            "products": 30,
             "staff_seats": 0,
             "storefront_templates": ["MINIMAL"],
             "banners": 1,
             "testimonials": 0,
             "featured_products": 0,
             "stock_locations": 1,
-            "delivery_zones": 1,
+            "delivery_zones": None,
+            "assistant_messages": 50,
         },
         "features": {
-            "analytics": "basic",
-            "pos": True,
-            "clients_page": True,
-            "wave_only": False,
-            "advanced_analytics": False,
-            "export": False,
-            "custom_domain": False,
-            "marketplace_boost": False,
+            "pos": False,
+            "pos_only": False,
+            "clients_page": False,
+            "invoicing": False,
+            "expenses": False,
+            "wave_only": True,      # buyers can only pay by Wave — the commission is withheld from it
+            "priority_support": False,
         },
-        "support": "Communauté",
+        "support": "WhatsApp",
         "highlights": [
-            "Tout Jànq-bi",
-            "25 produits",
-            "Boutique personnalisée",
-            "Gestion des commandes",
-            "Suivi WhatsApp",
+            "30 produits",
+            "Site de boutique et marketplace",
             "Paiement Wave",
-            "Suivi des ventes",
-            "Gestion des livraisons",
-            "Support WhatsApp",
+            "Assistant WhatsApp : 50 messages par mois",
+        ],
+    },
+    VendorPlan.LINGUERE: {
+        "code": VendorPlan.LINGUERE,
+        "name": "Lingeer",
+        "audience": "J'ai une boutique",
+        "tagline": "Pour vendre en ligne et en boutique.",
+        "billing": "RECURRING",
+        "price_month": 7500,
+        "price_year": 75000,        # 10 mois
+        "annual_months_billed": 10,
+        "recommended": False,
+        "accent": "rose",
+        "commission_rate": 0,
+        "limits": {
+            "products": 150,
+            "staff_seats": 1,
+            "storefront_templates": ["MINIMAL", "SPLIT", "EDITORIAL"],
+            "banners": 2,
+            "testimonials": 0,
+            "featured_products": 3,
+            "stock_locations": 1,
+            "delivery_zones": None,
+            "assistant_messages": 300,
+        },
+        "features": {
+            "pos": True,
+            "pos_only": False,
+            "clients_page": True,
+            "invoicing": True,
+            "expenses": False,
+            "wave_only": False,
+            "priority_support": False,
+        },
+        "support": "WhatsApp",
+        "highlights": [
+            "Caisse pour votre boutique",
+            "150 produits",
+            "Clients, factures et devis",
+            "1 employé",
+            "Assistant WhatsApp : 300 messages par mois",
         ],
     },
     VendorPlan.DALINCOR: {
         "code": VendorPlan.DALINCOR,
         "name": "Dalincor",
-        "tagline": "Pour les activités en croissance.",
+        "audience": "Je grandis avec une équipe",
+        "tagline": "Pour grandir avec une équipe.",
         "billing": "RECURRING",
-        "price_once": None,
         "price_month": 12500,
-        "price_year": 125000,   # 10 mois
+        "price_year": 125000,       # 10 mois
         "annual_months_billed": 10,
         "recommended": True,
         "accent": "rose",
-        "trial_days": TRIAL_DAYS,
         "commission_rate": 0,
         "limits": {
-            "products": 150,
+            "products": 500,
             "staff_seats": 3,
-            "storefront_templates": ["MINIMAL", "SPLIT", "EDITORIAL", "COSMIKA", "PANORAMA", "VITRINE"],
+            "storefront_templates": ALL_TEMPLATES,
             "banners": 5,
             "testimonials": 3,
             "featured_products": 6,
             "stock_locations": 3,
             "delivery_zones": None,
+            "assistant_messages": 1000,
         },
         "features": {
-            "analytics": "full",
             "pos": True,
+            "pos_only": False,
             "clients_page": True,
+            "invoicing": True,
+            "expenses": True,
             "wave_only": False,
-            "advanced_analytics": False,
-            "export": False,
-            "custom_domain": False,
-            "marketplace_boost": False,
+            "priority_support": False,
         },
-        "support": "Communauté",
+        "support": "WhatsApp",
         "highlights": [
-            "Tout Lingeer",
-            "150 produits",
-            "3 membres d'équipe",
-            "Gestion des permissions",
-            "Caisse",
-            "Rapports de stock",
-            "Gestion des livraisons",
-            "Gestion RH",
+            "3 employés avec permissions",
+            "500 produits",
+            "3 emplacements de stock",
+            "Dépenses et bénéfice",
+            "6 modèles de site",
         ],
     },
     VendorPlan.WURUS: {
         "code": VendorPlan.WURUS,
         "name": "Wurus",
-        "tagline": "Pour les entreprises structurées.",
+        "audience": "J'ai plusieurs points de vente",
+        "tagline": "Pour les commerces à plusieurs points de vente.",
         "billing": "RECURRING",
-        "price_once": None,
         "price_month": 17500,
-        "price_year": 192500,   # 11 mois
-        "annual_months_billed": 11,
+        "price_year": 175000,       # 10 mois
+        "annual_months_billed": 10,
         "recommended": False,
         "accent": "gold",
-        "trial_days": TRIAL_DAYS,
         "commission_rate": 0,
         "limits": {
             "products": None,
             "staff_seats": 10,
-            "storefront_templates": ["MINIMAL", "SPLIT", "EDITORIAL", "COSMIKA", "PANORAMA", "VITRINE"],
+            "storefront_templates": ALL_TEMPLATES,
             "banners": None,
             "testimonials": None,
             "featured_products": None,
             "stock_locations": None,
             "delivery_zones": None,
+            "assistant_messages": None,
         },
         "features": {
-            "analytics": "full",
             "pos": True,
+            "pos_only": False,
             "clients_page": True,
+            "invoicing": True,
+            "expenses": True,
             "wave_only": False,
-            "advanced_analytics": True,
-            "export": True,
-            "custom_domain": True,
-            "marketplace_boost": True,
+            "priority_support": True,
         },
-        "support": "WhatsApp prioritaire + accompagnement",
+        "support": "WhatsApp prioritaire + mise en place accompagnée",
         "highlights": [
-            "Tout Dalincor",
-            "Produits illimités",
-            "10 membres d'équipe",
-            "URL personnalisée",
-            "Promotion sur l'accueil",
-            "Statistiques avancées",
-            "Export des données",
-            "Gestion des dépenses",
-            "Gestion des livraisons",
+            "10 employés",
+            "Produits et emplacements illimités",
+            "Assistant WhatsApp illimité",
+            "Assistance prioritaire",
+            "Mise en place accompagnée",
         ],
     },
 }
+
+
+def _fcfa(amount: int) -> str:
+    """7500 → « 7 500 FCFA » (espace fine insécable, comme l'interface)."""
+    return f"{amount:,}".replace(",", " ") + " FCFA"
+
+
+def _count(value, one: str, many: str, unlimited: str, none: str = "—") -> str:
+    if value is None:
+        return unlimited
+    if value == 0:
+        return none
+    return f"{value} {one if value == 1 else many}".strip()
+
+
+def _yes(flag: bool) -> str:
+    return "Oui" if flag else "—"
+
+
+def plan_comparison(cfg: dict) -> list[dict]:
+    """Lignes du tableau comparatif (mêmes libellés, même ordre pour chaque
+    offre), tirées des prix, limites et fonctions : aucune valeur en double."""
+    limits, features = cfg["limits"], cfg["features"]
+    templates = len(limits["storefront_templates"])
+    staff = limits["staff_seats"]
+    rows = [
+        ("Pour qui", cfg["audience"]),
+        ("Prix", "Gratuit" if cfg["billing"] == "FREE" else f"{_fcfa(cfg['price_month'])} / mois"),
+        ("À l'année", f"{_fcfa(cfg['price_year'])} (2 mois offerts)" if cfg["price_year"] else "—"),
+        ("Commission", f"{cfg['commission_rate']} % des ventes en ligne" if cfg["commission_rate"] else "Aucune"),
+        ("Produits", _count(limits["products"], "", "", "Illimités")),
+        ("Site de boutique", "Modèle Minimal" if templates == 1 else f"{templates} modèles"),
+        ("Marketplace Zayan", "Oui"),
+        ("Paiement des clientes", "Wave" if features["wave_only"] else "Wave ou à la livraison"),
+        ("Caisse", _yes(features["pos"])),
+        ("Clients, factures et devis", _yes(features["clients_page"] and features["invoicing"])),
+        ("Dépenses et bénéfice", _yes(features["expenses"])),
+        ("Équipe", "Vous seule" if staff == 0 else
+            f"{staff} employé{'s' if staff > 1 else ''}{' + permissions' if staff > 1 else ''}"),
+        ("Emplacements de stock", _count(limits["stock_locations"], "", "", "Illimités")),
+        ("Bannières", _count(limits["banners"], "", "", "Illimitées")),
+        ("Produits mis en avant", _count(limits["featured_products"], "", "", "Illimités")),
+        ("Témoignages", _count(limits["testimonials"], "", "", "Illimités")),
+        ("Assistant WhatsApp", "Illimité" if limits["assistant_messages"] is None else
+            f"{limits['assistant_messages']:,}".replace(",", " ") + " messages / mois"),
+        ("Alertes de stock bas", "Oui"),
+        ("Export CSV", "Oui"),
+        ("Assistance", "Prioritaire + mise en place accompagnée" if features["priority_support"] else "WhatsApp"),
+    ]
+    return [{"label": label, "value": value} for label, value in rows]
 
 
 def plan_config(plan_code: str) -> dict:
@@ -229,30 +269,28 @@ def plan_has_feature(plan_code: str, key: str) -> bool:
 
 def plan_price(plan_code: str, billing_period: str):
     """Whole-FCFA price for a plan + period. Returns None if that period isn't
-    offered (e.g. La Linguère has no annual, recurring plans have no ONCE)."""
+    offered (Jànq-bi has no annual price) and 0 for the free plan."""
     cfg = plan_config(plan_code)
-    if billing_period == "ONCE":
-        return cfg.get("price_once")
     if billing_period == "YEAR":
         return cfg["price_year"]
     return cfg["price_month"]
 
 
 def plan_billing(plan_code: str) -> str:
-    """'ONCE' for a one-time-inscription plan, 'RECURRING' otherwise."""
+    """'FREE' for Jànq-bi (never paid), 'RECURRING' otherwise."""
     return plan_config(plan_code).get("billing", "RECURRING")
 
 
 def plan_commission_rate(plan_code: str):
-    """Commission % Zayan keeps on each sale for this plan (0 for the
-    subscription plans, 6 for Diankh Bi)."""
+    """Commission % Zayan keeps on each online sale for this plan (0 for the
+    subscription plans, 5 for Jànq-bi)."""
     return plan_config(plan_code).get("commission_rate", 0)
 
 
 # Rank among the *recurring* plans only, lowest to highest — used to decide
-# whether a requested plan is a genuine upgrade. Diankh Bi is deliberately
-# excluded: it's a one-time-fee + per-sale-commission model, not a tier on
-# this ladder, so switching to/from it isn't a same-day self-serve "upgrade".
+# whether a requested plan is a genuine upgrade. Jànq-bi (the free plan) is
+# not on this ladder: from it, as during the trial, a shop picks any paid
+# plan (see subscription_request_upgrade).
 RECURRING_PLAN_RANK = {
     VendorPlan.LINGUERE: 1,
     VendorPlan.DALINCOR: 2,
@@ -276,20 +314,22 @@ def public_plans() -> list[dict]:
         {
             "code": p["code"],
             "name": p["name"],
+            "audience": p["audience"],
             "tagline": p["tagline"],
-            "billing": p.get("billing", "RECURRING"),
-            "price_once": p.get("price_once"),
+            "billing": p["billing"],
             "price_month": p["price_month"],
             "price_year": p["price_year"],
             "annual_months_billed": p["annual_months_billed"],
             "commission_rate": p["commission_rate"],
             "recommended": p["recommended"],
             "accent": p["accent"],
-            "trial_days": p["trial_days"],
+            "trial_plan": TRIAL_PLAN,
+            "trial_days": TRIAL_DAYS,
             "support": p["support"],
             "highlights": p["highlights"],
             "limits": p["limits"],
             "features": p["features"],
+            "comparison": plan_comparison(p),
         }
         for p in PLANS.values()
     ]

@@ -14,7 +14,7 @@ from django.utils import timezone
 from catalog.services import wave
 from catalog.services.whatsapp import whatsapp_service
 from vendors.models import SubscriptionPayment, SubscriptionPaymentStatus
-from vendors.plans import SubscriptionStatus, plan_config, plan_price
+from vendors.plans import FREE_PLAN, SubscriptionStatus, plan_commission_rate, plan_config, plan_price
 
 logger = logging.getLogger(__name__)
 
@@ -57,11 +57,8 @@ def create_subscription_checkout(vendor, billing_period, *, is_renewal=False):
     codebase — is charged at the NEW plan's price and tagged with that plan:
     apply_subscription_result reads payment.plan back off this row to know
     which plan to actually switch the vendor to once it's paid."""
-    from vendors.plans import plan_billing
     charge_plan = vendor.pending_plan or vendor.plan
-    if plan_billing(charge_plan) == "ONCE":
-        billing_period = "ONCE"
-    elif billing_period == "YEAR":
+    if billing_period == "YEAR":
         billing_period = "YEAR"
     else:
         billing_period = "MONTH"
@@ -102,6 +99,22 @@ def create_subscription_checkout(vendor, billing_period, *, is_renewal=False):
     return payment
 
 
+def move_to_free_plan(vendor):
+    """End of trial, or a paid plan not renewed after the grace period: the
+    shop moves to the free plan (Jànq-bi) instead of being hidden. It stays
+    online and keeps its data; Zayan takes the free plan's commission on its
+    online sales. What the free plan doesn't include is handled by C2."""
+    vendor.plan = FREE_PLAN
+    vendor.pending_plan = None
+    vendor.subscription_status = SubscriptionStatus.ACTIVE
+    vendor.commission_rate = plan_commission_rate(FREE_PLAN)
+    vendor.trial_ends_at = None
+    vendor.paid_until = None
+    vendor.save(update_fields=[
+        "plan", "pending_plan", "subscription_status", "commission_rate", "trial_ends_at", "paid_until", "updated_at",
+    ])
+
+
 def _e164(number):
     return wave.to_e164_sn(number) if number else None
 
@@ -121,45 +134,38 @@ def apply_subscription_result(payment, session, *, source):
         payment.wave_transaction_id = session.get("transaction_id", "") or payment.wave_transaction_id
         payment.paid_at = now
 
-        if payment.billing_period == "ONCE":
-            # Diankh Bi — one-time inscription, the account never expires.
-            payment.period_start = now
-            payment.save(update_fields=[
-                "status", "wave_transaction_id", "period_start", "paid_at", "updated_at",
-            ])
-            vendor.inscription_paid_at = vendor.inscription_paid_at or now
-            vendor.subscription_status = SubscriptionStatus.ACTIVE
-            from vendors.plans import plan_commission_rate
-            vendor.commission_rate = plan_commission_rate(vendor.plan)
-            vendor.save(update_fields=[
-                "inscription_paid_at", "subscription_status", "commission_rate", "updated_at",
-            ])
-            logger.info("Inscription %s COMPLETED via %s — %s activated (Diankh Bi)",
-                        payment.id, source, vendor.name)
-        else:
-            start = max(now, vendor.paid_until) if vendor.paid_until and vendor.paid_until > now else now
-            end = add_period(start, payment.billing_period)
-            payment.period_start = start
-            payment.period_end = end
-            payment.save(update_fields=[
-                "status", "wave_transaction_id", "period_start", "period_end", "paid_at", "updated_at",
-            ])
-            vendor.paid_until = end
-            vendor.subscription_status = SubscriptionStatus.ACTIVE
-            vendor.plan_billing_period = payment.billing_period
-            update_fields = ["paid_until", "subscription_status", "plan_billing_period", "updated_at"]
-            # This payment was charged at the pending_plan's price (see
-            # create_subscription_checkout) — now that it's actually paid,
-            # apply the switch and clear the pending flag.
-            if vendor.pending_plan and payment.plan == vendor.pending_plan:
-                logger.info("Vendor %s upgraded %s -> %s on payment %s",
-                            vendor.name, vendor.plan, payment.plan, payment.id)
-                vendor.plan = payment.plan
-                vendor.pending_plan = None
-                update_fields += ["plan", "pending_plan"]
-            vendor.save(update_fields=update_fields)
-            logger.info("Subscription %s COMPLETED via %s — %s paid until %s",
-                        payment.id, source, vendor.name, end.date())
+        # The paid period starts after whatever the shop already has: time
+        # left on a paid period, or the rest of its trial (paying on day 1
+        # of the trial loses no trial day).
+        starts = [now, vendor.paid_until]
+        if vendor.subscription_status == SubscriptionStatus.TRIALING:
+            starts.append(vendor.trial_ends_at)
+        start = max(d for d in starts if d)
+        end = add_period(start, payment.billing_period)
+        payment.period_start = start
+        payment.period_end = end
+        payment.save(update_fields=[
+            "status", "wave_transaction_id", "period_start", "period_end", "paid_at", "updated_at",
+        ])
+        vendor.paid_until = end
+        vendor.subscription_status = SubscriptionStatus.ACTIVE
+        vendor.plan_billing_period = payment.billing_period
+        update_fields = ["paid_until", "subscription_status", "plan_billing_period", "updated_at"]
+        # This payment was charged at the pending_plan's price (see
+        # create_subscription_checkout) — now that it's actually paid,
+        # apply the switch and clear the pending flag.
+        if vendor.pending_plan and payment.plan == vendor.pending_plan:
+            logger.info("Vendor %s upgraded %s -> %s on payment %s",
+                        vendor.name, vendor.plan, payment.plan, payment.id)
+            vendor.plan = payment.plan
+            vendor.pending_plan = None
+            update_fields += ["plan", "pending_plan"]
+        # A paid plan has no commission (leaving the free plan drops its 5 %).
+        vendor.commission_rate = plan_commission_rate(vendor.plan)
+        update_fields.append("commission_rate")
+        vendor.save(update_fields=update_fields)
+        logger.info("Subscription %s COMPLETED via %s — %s paid until %s",
+                    payment.id, source, vendor.name, end.date())
         try:
             whatsapp_service.notify_subscription_active(payment)
         except Exception:  # noqa: BLE001

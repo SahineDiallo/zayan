@@ -13,7 +13,7 @@ from accounts.validators import senegal_phone_validator
 from catalog.models import Product
 
 from .models import Vendor, VendorDeliveryZone, VendorBanner, VendorStaff, VendorStaffRole, VendorTestimonial
-from .plans import SubscriptionStatus, VendorPlan, plan_config
+from .plans import TRIAL_DAYS, TRIAL_PLAN, SubscriptionStatus, VendorPlan, plan_config
 
 
 class VendorDeliveryZoneSerializer(serializers.ModelSerializer):
@@ -254,44 +254,30 @@ class VendorSelfSerializer(serializers.ModelSerializer):
 
 class VendorApplicationSerializer(serializers.ModelSerializer):
     """Self-service vendor onboarding — no admin review: the shop goes live
-    (APPROVED) the moment it's created, on a 7-day trial of the chosen plan."""
+    (APPROVED) the moment it's created, on the TRIAL_PLAN trial (30 days of
+    Dalincor). No plan is chosen and nothing is paid at signup: the shop picks
+    a plan from /vendeur/abonnement, or moves to the free plan when the trial
+    ends (check_subscriptions)."""
 
     # The onboarding flow makes these mandatory even though the model allows blank.
     wave_number = serializers.CharField(required=True, validators=[senegal_phone_validator])
     whatsapp_number = serializers.CharField(required=True, validators=[senegal_phone_validator])
-    plan = serializers.ChoiceField(choices=VendorPlan.choices, required=True)
-    plan_billing_period = serializers.ChoiceField(choices=["MONTH", "YEAR"], default="MONTH")
 
     class Meta:
         model = Vendor
         fields = [
             "id", "name", "slug", "description", "logo", "banner",
             "phone", "email", "wave_number", "whatsapp_number",
-            "plan", "plan_billing_period",
         ]
         read_only_fields = ["slug"]
 
-    def validate(self, attrs):
-        # La Linguère is monthly-only.
-        if attrs.get("plan") == VendorPlan.LINGUERE and attrs.get("plan_billing_period") == "YEAR":
-            attrs["plan_billing_period"] = "MONTH"
-        return attrs
-
     def create(self, validated_data):
         now = timezone.now()
-        plan = validated_data["plan"]
-        cfg = plan_config(plan)
         validated_data["status"] = "APPROVED"
         validated_data["approved_at"] = now
+        validated_data["plan"] = TRIAL_PLAN
         validated_data["plan_selected_at"] = now
-        validated_data["commission_rate"] = cfg["commission_rate"]
-
-        if cfg.get("billing") == "ONCE":
-            # Diankh Bi — no trial. Shop stays hidden until the 9 900 F
-            # inscription is paid (then apply_subscription_result flips ACTIVE).
-            validated_data["subscription_status"] = SubscriptionStatus.PAST_DUE
-            validated_data["trial_ends_at"] = None
-        else:
-            validated_data["subscription_status"] = SubscriptionStatus.TRIALING
-            validated_data["trial_ends_at"] = now + timedelta(days=cfg["trial_days"])
+        validated_data["subscription_status"] = SubscriptionStatus.TRIALING
+        validated_data["trial_ends_at"] = now + timedelta(days=TRIAL_DAYS)
+        validated_data["commission_rate"] = plan_config(TRIAL_PLAN)["commission_rate"]
         return super().create(validated_data)

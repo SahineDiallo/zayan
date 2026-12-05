@@ -57,15 +57,13 @@ export interface VendorPlanInfo {
 }
 
 export interface VendorPlanFeatures {
-  analytics: 'basic' | 'full';
   pos: boolean;
   pos_only?: boolean;
   clients_page?: boolean;
+  invoicing?: boolean;
+  expenses?: boolean;
   wave_only?: boolean;
-  advanced_analytics: boolean;
-  export: boolean;
-  custom_domain: boolean;
-  marketplace_boost: boolean;
+  priority_support?: boolean;
 }
 
 export interface VendorPlanLimits {

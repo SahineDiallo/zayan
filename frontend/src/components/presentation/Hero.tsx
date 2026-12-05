@@ -36,7 +36,7 @@ export default function Hero() {
         </div>
         <p className="mt-5 text-sm text-neutral-500">
           <CheckCircle2 className="mr-1.5 inline h-4 w-4 align-[-3px] text-zayan" aria-hidden />
-          7 jours d&apos;essai sur les abonnements mensuels · Paiement avec Wave
+          30 jours offerts · Sans engagement · Paiement avec Wave
         </p>
       </div>
 

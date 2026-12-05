@@ -282,6 +282,32 @@ Votre accès expire {when}. Renouvelez pour garder votre boutique visible :
 {pay_url}"""
         return self._send(to, message)
 
+    def notify_trial_reminder(self, vendor, days_left, pay_url):
+        """Trial (30 days of Dalincor) ends in `days_left` days."""
+        to = vendor.whatsapp_number or vendor.phone
+        if not to:
+            return False
+        when = "demain" if days_left <= 1 else f"dans {days_left} jours"
+        message = f"""⏳ *Votre essai Dalincor se termine {when}*
+
+Choisissez votre offre pour garder la caisse, votre équipe et vos 500 produits. Sans choix, votre boutique reste en ligne avec Jànq-bi, gratuite (5 % des ventes en ligne, 30 produits).
+{pay_url}"""
+        return self._send(to, message)
+
+    def notify_moved_to_free_plan(self, vendor, pay_url, *, reason):
+        """The shop moved to the free plan: trial over (reason="trial") or a
+        paid plan not renewed (reason="lapsed"). It stays online."""
+        to = vendor.whatsapp_number or vendor.phone
+        if not to:
+            return False
+        what = "Votre essai Dalincor est terminé" if reason == "trial" else "Votre abonnement n'a pas été renouvelé"
+        message = f"""ℹ️ *{what}*
+
+Votre boutique reste en ligne avec Jànq-bi, l'offre gratuite : 5 % sur les ventes en ligne, 30 produits, sans caisse ni équipe. Vos données sont gardées.
+Choisissez une offre quand vous voulez :
+{pay_url}"""
+        return self._send(to, message)
+
     def notify_subscription_lapsed(self, vendor, pay_url):
         to = vendor.whatsapp_number or vendor.phone
         if not to:

@@ -13,7 +13,7 @@ from rest_framework.response import Response
 
 from .access import require_vendor_owner
 from .models import SubscriptionPayment, Vendor
-from .plans import PLANS, VendorPlan, is_recurring_upgrade, plan_billing, plan_config, plan_price
+from .plans import FREE_PLAN, PLANS, SubscriptionStatus, VendorPlan, is_recurring_upgrade, plan_billing, plan_config, plan_price
 from .services import subscription
 
 logger = logging.getLogger(__name__)
@@ -21,6 +21,17 @@ logger = logging.getLogger(__name__)
 
 def _my_vendor(user):
     return Vendor.objects.filter(staff__user=user).distinct().first()
+
+
+def _month_commission(vendor):
+    """Commission (retenue ou due) sur les ventes du mois en cours, en FCFA :
+    la page Abonnement la compare au prix de Lingeer."""
+    from django.db.models import Sum
+    from django.utils import timezone
+
+    start = timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    total = vendor.commission_entries.filter(created_at__gte=start).aggregate(t=Sum("amount"))["t"]
+    return int(total or 0)
 
 
 def _state(vendor):
@@ -34,7 +45,7 @@ def _state(vendor):
     billing = plan_billing(vendor.plan)
 
     commission = None
-    if billing == "ONCE" or (vendor.commission_rate or 0) > 0:
+    if (vendor.commission_rate or 0) > 0:
         from catalog.services import commission as commission_svc
 
         owed = commission_svc.owed_total(vendor)
@@ -42,9 +53,7 @@ def _state(vendor):
         commission = {
             "rate": float(vendor.commission_rate or 0),
             "owed": int(owed),
-            "inscription_paid": bool(vendor.inscription_paid_at),
-            "inscription_paid_at": vendor.inscription_paid_at,
-            "inscription_price": cfg.get("price_once"),
+            "month_total": _month_commission(vendor),
             "last_payment": None if not last_comm else {
                 "id": str(last_comm.id),
                 "status": last_comm.status,
@@ -98,7 +107,6 @@ def _state(vendor):
         "grace_ends_at": grace_ends_at,
         "price_month": cfg["price_month"],
         "price_year": cfg["price_year"],
-        "price_once": cfg.get("price_once"),
         "commission": commission,
         "last_payment": None if not last else {
             "id": str(last.id),
@@ -130,30 +138,17 @@ def subscription_pay(request):
     require_vendor_owner(request.user, vendor,
                          message="Seul(e) le/la propriétaire peut gérer l'abonnement.")
 
-    if plan_billing(vendor.plan) == "ONCE":
-        # Diankh Bi — the one-time 9 900 F inscription.
-        if vendor.inscription_paid_at:
-            return Response({"detail": "Inscription déjà réglée."}, status=400)
-        open_pay = vendor.subscription_payments.filter(status="PENDING").order_by("-created_at").first()
-        if open_pay and open_pay.wave_checkout_session_id:
-            from catalog.services import wave
-            try:
-                s = wave.get_checkout_session(open_pay.wave_checkout_session_id)
-                if s.get("checkout_status") == "open":
-                    return Response({"wave_launch_url": s["wave_launch_url"], "payment_id": str(open_pay.id)})
-            except wave.WaveError:
-                pass
-        try:
-            payment = subscription.create_subscription_checkout(vendor, "ONCE")
-        except subscription.SubscriptionError as e:
-            return Response({"detail": str(e)}, status=502)
-        return Response({"wave_launch_url": payment.wave_launch_url, "payment_id": str(payment.id)})
-
+    charge_plan = vendor.pending_plan or vendor.plan
+    if plan_billing(charge_plan) == "FREE":
+        return Response(
+            {"detail": "Choisissez d'abord une offre payante : Jànq-bi est gratuite."},
+            status=400,
+        )
     billing_period = (request.data or {}).get("billing_period", vendor.plan_billing_period)
     billing_period = "YEAR" if billing_period == "YEAR" else "MONTH"
-    if plan_price(vendor.plan, billing_period) is None:
+    if plan_price(charge_plan, billing_period) is None:
         return Response(
-            {"detail": f"L'offre {plan_config(vendor.plan)['name']} n'a pas de tarif annuel."},
+            {"detail": f"L'offre {plan_config(charge_plan)['name']} n'a pas de tarif annuel."},
             status=400,
         )
 
@@ -197,11 +192,10 @@ def subscription_reconcile(request, payment_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def subscription_request_upgrade(request):
-    """Queue an upgrade to a higher recurring tier — takes effect at the next
-    successful renewal (apply_subscription_result), never immediately: no
-    proration is computed, so applying it mid-cycle would either shortchange
-    the vendor for days already paid at the old rate or overcharge them
-    early. Downgrades and any move to/from Diankh Bi aren't offered here."""
+    """Choose the plan the next payment buys (apply_subscription_result
+    switches to it once paid). During the trial or on the free plan, any paid
+    plan can be chosen. On a paid plan, only a higher tier, applied at the
+    next renewal: no proration yet (C2 adds an immediate, prorated upgrade)."""
     vendor = _my_vendor(request.user)
     if not vendor:
         return Response({"detail": "Aucune boutique."}, status=404)
@@ -211,7 +205,10 @@ def subscription_request_upgrade(request):
     target_plan = (request.data or {}).get("plan")
     if target_plan not in VendorPlan.values:
         return Response({"detail": "Formule invalide."}, status=400)
-    if not is_recurring_upgrade(vendor.plan, target_plan):
+    choosing = vendor.subscription_status == SubscriptionStatus.TRIALING or vendor.plan == FREE_PLAN
+    if choosing and plan_billing(target_plan) != "RECURRING":
+        return Response({"detail": "Choisissez une offre payante."}, status=400)
+    if not choosing and not is_recurring_upgrade(vendor.plan, target_plan):
         return Response(
             {"detail": "Seul un passage vers une formule supérieure est disponible ici. "
                        "Contactez le support pour toute autre demande."},

@@ -43,7 +43,7 @@ function softwareJsonLd(plans: Plan[]): string {
     applicationCategory: 'BusinessApplication',
     operatingSystem: 'Web',
     description: DESCRIPTION,
-    offers: plans.map((plan) => ({ '@type': 'Offer', name: plan.name, price: plan.price_once ?? plan.price_month, priceCurrency: 'XOF' })),
+    offers: plans.map((plan) => ({ '@type': 'Offer', name: plan.name, price: plan.price_month, priceCurrency: 'XOF' })),
   };
   // « < » échappé : un nom ne peut pas fermer la balise <script>.
   return JSON.stringify(data).replace(/</g, '\\u003c');
@@ -67,7 +67,7 @@ export default async function PresentationPage() {
         <ShopSiteSection />
         <Steps />
         <Pricing plans={plans} />
-        <Faq />
+        <Faq plans={plans} />
       </main>
       <PresentationFooter />
       {plans && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: softwareJsonLd(plans) }} />}
