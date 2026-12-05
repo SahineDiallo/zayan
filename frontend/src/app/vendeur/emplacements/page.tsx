@@ -9,10 +9,13 @@ import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass } from '@/src/components/cockpit/Input';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
+import PlanLockedBanner from '@/src/components/vendeur/PlanLockedBanner';
+import { usePlanGate } from '@/src/hooks/usePlanGate';
 import type { Location } from '@/src/lib/api';
 
 const EmplacementsPage = () => {
   const { vendor } = useVendor();
+  const gate = usePlanGate();
   const [path, setPath] = useState<Location[]>([]);
   const currentParentId = path.length ? path[path.length - 1].pkId : null;
   const { children, isLoading, refresh } = useLocationTree(vendor?.id, currentParentId);
@@ -75,11 +78,16 @@ const EmplacementsPage = () => {
 
   return (
     <div className="max-w-2xl font-cockpit-body">
+      <PlanLockedBanner limitKey="stock_locations" />
       <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
         <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Entrepôt</h1>
         <button
           type="button"
-          onClick={() => setShowCreate((v) => !v)}
+          onClick={() => {
+            // Un nouveau lieu compte dans l'offre ; une étagère rangée dedans, non.
+            if (showCreate || path.length) setShowCreate((v) => !v);
+            else void gate.withRoom('stock_locations', () => setShowCreate(true));
+          }}
           className="inline-flex items-center gap-1.5 bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold px-4 py-2 rounded-xl"
         >
           <Plus className="w-4 h-4" />

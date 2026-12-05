@@ -6,7 +6,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronRight, Loader2, Lock, Phone, Store } from 'lucide-react';
 import { useSession } from '@/src/hooks/useSession';
-import { apiClient } from '@/src/lib/apiClient';
+import { ApiError, apiClient } from '@/src/lib/apiClient';
+import { isStaffSuspendedBody } from '@/src/lib/planLimits';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { CockpitButton } from '@/src/components/cockpit/Button';
@@ -52,7 +53,13 @@ const ConnexionEmployeContent = () => {
         const vendors = await apiClient.get<Vendor[]>('/vendors/mine/');
         const vendor = vendors[0];
         router.replace(appUrl(vendor ? staffLandingPath(vendor, wanted) : '/vendeur'));
-      } catch {
+      } catch (mineError) {
+        // Place suspendue : l'employé lit pourquoi ici, sans entrer dans l'espace.
+        if (mineError instanceof ApiError && isStaffSuspendedBody(mineError.body)) {
+          setSubmitting(false);
+          setError(mineError.body.detail);
+          return;
+        }
         router.replace(appUrl('/vendeur'));
       }
     } catch (err) {

@@ -18,6 +18,8 @@ export interface VendorStaffMember {
   can_use_pos: boolean;
   can_manage_expenses: boolean;
   monthly_salary: string | null;
+  /** Rempli quand l'offre ne compte plus assez de places : la ligne reste, sans accès. */
+  suspended_at: string | null;
 }
 
 interface PaginatedStaff {

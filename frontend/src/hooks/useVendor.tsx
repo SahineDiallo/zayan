@@ -75,7 +75,16 @@ export interface VendorPlanLimits {
   featured_products: number | null;
   stock_locations: number | null;
   delivery_zones: number | null;
+  assistant_messages?: number | null;
 }
+
+/** Usage compté et limite de l'offre (null = illimité), lu par le menu et les bandeaux. */
+export interface PlanUsageEntry {
+  used: number;
+  limit: number | null;
+}
+
+export type VendorPlanUsage = Record<'products' | 'staff_seats' | 'stock_locations' | 'assistant_messages', PlanUsageEntry>;
 
 export interface Vendor {
   id: string;
@@ -109,6 +118,7 @@ export interface Vendor {
   plan_info: VendorPlanInfo;
   plan_features: VendorPlanFeatures;
   plan_limits: VendorPlanLimits;
+  plan_usage: VendorPlanUsage;
   storefront_template: StorefrontTemplateId;
   storefront_headline: string;
   storefront_subheadline: string;

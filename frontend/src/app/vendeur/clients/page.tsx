@@ -20,6 +20,8 @@ import {
 import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { CockpitButton } from '@/src/components/cockpit/Button';
+import PlanLockedBanner from '@/src/components/vendeur/PlanLockedBanner';
+import { usePlanGate } from '@/src/hooks/usePlanGate';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import type { Product } from '@/src/lib/api';
 
@@ -699,6 +701,7 @@ function ImportClientsModal({
 
 const VendeurClientsPage = () => {
   const { vendor } = useVendor();
+  const gate = usePlanGate();
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [showSendModal, setShowSendModal] = useState(false);
@@ -751,6 +754,7 @@ const VendeurClientsPage = () => {
 
   return (
     <div className="font-cockpit-body">
+      <PlanLockedBanner feature="clients_page" />
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Clients</h1>
         <div className="flex items-center gap-2">
@@ -760,11 +764,11 @@ const VendeurClientsPage = () => {
               Message ({selected.size})
             </CockpitButton>
           )}
-          <CockpitButton type="button" variant="secondary" onClick={() => setShowImportModal(true)}>
+          <CockpitButton type="button" variant="secondary" onClick={gate.withFeature('clients_page', () => setShowImportModal(true))}>
             <FileSpreadsheet className="w-4 h-4" />
             Importer
           </CockpitButton>
-          <CockpitButton type="button" onClick={() => { setEditingClient(null); setShowFormModal(true); }}>
+          <CockpitButton type="button" onClick={gate.withFeature('clients_page', () => { setEditingClient(null); setShowFormModal(true); })}>
             <Plus className="w-4 h-4" />
             Nouveau client
           </CockpitButton>

@@ -4,13 +4,16 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, ChevronDown, Grid2x2, LogOut, Mail, Phone, Search, Settings, Store, Users, X } from 'lucide-react';
+import { Bell, ChevronDown, Grid2x2, Lock, LogOut, Mail, Phone, Search, Settings, Store, Users, X } from 'lucide-react';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
 import { useVendorOrders } from '@/src/hooks/useVendorOrders';
 import { Skeleton } from '@/src/components/ui/skeleton';
-import { navGroups, isNavItemVisible, type NavItem } from '@/src/lib/vendorNav';
+import { navGroups, isNavItemLocked, isNavItemVisible, type NavItem } from '@/src/lib/vendorNav';
 import SubscriptionLockModal from '@/src/components/vendeur/SubscriptionLockModal';
+import PlanUpgradePrompt from '@/src/components/vendeur/PlanUpgradePrompt';
+import { ApiError } from '@/src/lib/apiClient';
+import { isStaffSuspendedBody } from '@/src/lib/planLimits';
 import { mainSiteUrl, shopLink, vendorHref, vendorRoute } from '@/src/lib/shopUrl';
 
 const NAV_GROUPS_STORAGE_KEY = 'zayan-vendeur-nav-groups-open';
@@ -34,7 +37,7 @@ function playNotificationBeep() {
 
 const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
   const { user, isLoading: sessionLoading, isAuthenticated, logout } = useSession();
-  const { vendor, isLoading: vendorLoading } = useVendor();
+  const { vendor, isLoading: vendorLoading, error: vendorError } = useVendor();
   const { orders, isLoading: ordersLoading } = useVendorOrders();
   // Route de la page (/vendeur/caisse), aussi sur app.zayan-sn.com où l'adresse est /caisse.
   const pathname = vendorRoute(usePathname());
@@ -166,6 +169,28 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
     );
   }
 
+  // Employé dont la place est suspendue (offre de la boutique sans assez
+  // de places) : /vendors/mine/ dit pourquoi, au lieu d'« aucune boutique ».
+  const suspension = vendorError instanceof ApiError && isStaffSuspendedBody(vendorError.body) ? vendorError.body.detail : null;
+  if (!vendor && suspension) {
+    return (
+      <div className="cockpit min-h-screen flex items-center justify-center px-4">
+        <div className="max-w-lg text-center font-cockpit-body">
+          <Lock className="mx-auto mb-4 h-6 w-6 text-cockpit-primary-container" aria-hidden />
+          <p className="text-cockpit-on-surface mb-6">{suspension}</p>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-2 text-sm font-medium text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            Déconnexion
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!vendor) {
     return (
       <div className="cockpit min-h-screen flex items-center justify-center px-4">
@@ -203,13 +228,17 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
   }
 
   const isItemVisible = (item: NavItem) => isNavItemVisible(item, vendor);
+  const isItemLocked = (item: NavItem) => isNavItemLocked(item, vendor);
+  const lockIcon = (
+    <Lock className="w-3.5 h-3.5 shrink-0 ml-auto opacity-70" aria-label="Non inclus dans votre offre" />
+  );
   const allVisibleItems = navGroups.flatMap((g) => g.items.filter(isItemVisible));
   // Bottom tab bar: a fixed, sensible quick-access set (mirrors the mockup's
   // Accueil/Caisse/Ventes/Dépenses/Plus), each shown only if the vendor
   // actually has access to it — "Plus" always opens the full nav sheet.
   const quickAccessHrefs = ['/vendeur', '/vendeur/caisse', '/vendeur/ventes', '/vendeur/depenses'];
   const quickAccessItems = quickAccessHrefs
-    .map((href) => allVisibleItems.find((item) => item.href === href))
+    .map((href) => allVisibleItems.find((item) => item.href === href && !isItemLocked(item)))
     .filter((item): item is NavItem => Boolean(item));
 
   return (
@@ -242,10 +271,12 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
               const active = item.exact ? pathname === item.href : pathname?.startsWith(item.href);
               const Icon = item.icon;
               const showBadge = item.href === '/vendeur/commandes' && newOrderCount > 0;
+              const locked = isItemLocked(item);
               return (
                 <Link
                   key={item.href}
                   href={vendorHref(item.href)}
+                  data-locked={locked || undefined}
                   className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors font-cockpit-body ${
                     active
                       ? 'bg-cockpit-primary-container text-cockpit-on-primary'
@@ -254,6 +285,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   {item.label}
+                  {locked && lockIcon}
                   {showBadge && (
                     <span className="bg-cockpit-error text-white text-[10px] font-semibold rounded-full px-1.5 py-0.5 min-w-4.5 text-center ml-auto">
                       {newOrderCount}
@@ -426,6 +458,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
         </header>
 
         <main className="flex-1 p-4 pb-20 md:p-8 md:pb-8">{children}</main>
+        <PlanUpgradePrompt />
       </div>
 
       {/* Mobile bottom tab bar */}
@@ -480,7 +513,8 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
                   <Link
                     key={item.href}
                     href={vendorHref(item.href)}
-                    className={`flex flex-col items-center justify-center gap-1.5 rounded-lg py-3.5 px-2 text-center font-cockpit-body transition-colors ${
+                    data-locked={isItemLocked(item) || undefined}
+                    className={`relative flex flex-col items-center justify-center gap-1.5 rounded-lg py-3.5 px-2 text-center font-cockpit-body transition-colors ${
                       active
                         ? 'bg-cockpit-primary-container text-cockpit-on-primary'
                         : 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
@@ -488,6 +522,9 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
                   >
                     <Icon className="w-5 h-5" />
                     <span className="text-xs font-medium leading-tight">{item.label}</span>
+                    {isItemLocked(item) && (
+                      <Lock className="absolute right-2 top-2 w-3 h-3 opacity-70" aria-label="Non inclus dans votre offre" />
+                    )}
                   </Link>
                 );
               })}

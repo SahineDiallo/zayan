@@ -20,7 +20,8 @@ const VendeurEquipePage = () => {
       </div>
 
       <p className="text-sm text-cockpit-on-surface-variant mb-6">
-        Ajoutez des personnes pour gérer votre boutique avec vous — jusqu&apos;à 3 membres au total.
+        Ajoutez des personnes pour gérer votre boutique avec vous. Un employé suspendu garde son compte mais n&apos;a
+        plus accès à la boutique ; il ne prend pas de place.
       </p>
 
       <div className="border border-cockpit-outline-variant/40 rounded-xl p-5">

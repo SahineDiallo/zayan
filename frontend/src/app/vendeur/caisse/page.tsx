@@ -16,6 +16,7 @@ import { hasRealImage } from '@/src/lib/utils';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
+import PlanLockedBanner from '@/src/components/vendeur/PlanLockedBanner';
 import BarcodeScannerModal from '@/src/components/vendeur/BarcodeScannerModal';
 import ClientPicker from '@/src/components/vendeur/ClientPicker';
 import type { InvoiceClient } from '@/src/hooks/useInvoicing';
@@ -457,6 +458,7 @@ const CaissePage = () => {
   };
 
   if (!vendor?.my_permissions?.pos) return <NoSectionAccess />;
+  if (!vendor.plan_features.pos) return <PlanLockedBanner feature="pos" />;
 
   if (step === 'payment') {
     return (

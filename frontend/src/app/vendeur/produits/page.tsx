@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import debounce from 'lodash/debounce';
 import {
@@ -22,6 +23,8 @@ import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } fro
 import { CockpitStat } from '@/src/components/cockpit/Card';
 import { Skeleton, SkeletonTableRows } from '@/src/components/ui/skeleton';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
+import PlanLockedBanner from '@/src/components/vendeur/PlanLockedBanner';
+import { usePlanGate } from '@/src/hooks/usePlanGate';
 import type { Product } from '@/src/lib/api';
 import { vendorHref } from '@/src/lib/shopUrl';
 
@@ -73,6 +76,8 @@ const rowTint = (stock: number) =>
 
 const ProduitsPage = () => {
   const { vendor } = useVendor();
+  const gate = usePlanGate();
+  const router = useRouter();
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
@@ -302,8 +307,11 @@ const ProduitsPage = () => {
 
   if (!vendor?.my_permissions?.products) return <NoSectionAccess />;
 
+  const newProductHref = vendorHref('/vendeur/produits/nouveau');
+
   return (
     <div className="font-cockpit-body">
+      <PlanLockedBanner limitKey="products" />
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
         <div>
           <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Gestion des Produits & Inventaire</h1>
@@ -323,14 +331,20 @@ const ProduitsPage = () => {
           </button>
           <button
             type="button"
-            onClick={() => setShowImportModal(true)}
+            onClick={() => void gate.withRoom('products', () => setShowImportModal(true))}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cockpit-surface-lowest border border-cockpit-outline-variant/40 text-cockpit-on-surface shadow-sm hover:bg-cockpit-surface-container transition-all text-sm font-semibold"
           >
             <Upload className="w-4 h-4 text-cockpit-primary-container" />
             Importer
           </button>
           <Link
-            href={vendorHref('/vendeur/produits/nouveau')}
+            href={newProductHref}
+            onClick={(event) => {
+              // Offre pleine : le message de montée au lieu d'un formulaire refusé.
+              if (!gate.isFull('products')) return;
+              event.preventDefault();
+              void gate.withRoom('products', () => router.push(newProductHref));
+            }}
             className="inline-flex items-center gap-2 bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold px-4 py-2.5 rounded-xl"
           >
             <Plus className="w-4 h-4" />

@@ -5,6 +5,8 @@
 // calls in lib/api.ts — this exists specifically for POST/PUT/PATCH/DELETE
 // requests that need the CSRF cookie primed and forwarded.
 
+import { isPlanLimitBody, openPlanPrompt } from '@/src/lib/planLimits';
+
 // Must match the hostname the app itself is served from (localhost), not 127.0.0.1 -
 // the browser treats them as different sites, which silently breaks session cookies
 // (SameSite=Lax cookies set by a cross-site fetch response never get stored).
@@ -73,6 +75,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const payload = contentType.includes('application/json') ? await res.json() : await res.text();
 
   if (!res.ok) {
+    // Refus de l'offre : le message de montée de l'espace s'ouvre, puis
+    // l'appelant reçoit l'erreur comme avant.
+    if (res.status === 403 && isPlanLimitBody(payload)) openPlanPrompt(payload);
     throw new ApiError(res.status, payload);
   }
 
