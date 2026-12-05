@@ -18,7 +18,7 @@ import { loadPlans } from '@/src/lib/presentation';
 import { MAIN_SITE_URL } from '@/src/lib/shopUrl';
 
 const DESCRIPTION =
-  'Site, caisse, stock et commandes au même endroit. Et un assistant WhatsApp qui répond en français comme en wolof.';
+  'Site, caisse, stock et commandes au même endroit. Et un assistant WhatsApp qui comprend le français comme le wolof.';
 
 /** Adresse du site, pour les liens absolus des métadonnées (image d'aperçu). */
 const SITE_URL = MAIN_SITE_URL ?? process.env.NEXT_PUBLIC_URL;

@@ -1,9 +1,10 @@
 // Navigation de la page de présentation, collante. Sur téléphone, le menu est
-// un <details> : il s'ouvre sans JavaScript.
+// un <details> (MobileMenu) : il s'ouvre sans JavaScript.
 
 import Image from 'next/image';
 import { Menu } from 'lucide-react';
 import { SignupLink } from '@/src/components/presentation/CtaLinks';
+import MobileMenu from '@/src/components/presentation/MobileMenu';
 import { LOGIN_URL, MARKETPLACE_URL, SECTION_IDS } from '@/src/lib/presentation';
 
 const LINKS = [
@@ -36,7 +37,7 @@ export default function PresentationNav() {
           <SignupLink className="min-h-10 px-5 text-sm" />
         </div>
 
-        <details className="group relative md:hidden">
+        <MobileMenu className="group relative md:hidden">
           <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-neutral-900 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-zayan [&::-webkit-details-marker]:hidden">
             <Menu className="h-6 w-6" aria-hidden />
             <span className="sr-only">Ouvrir le menu</span>
@@ -51,7 +52,7 @@ export default function PresentationNav() {
             </ul>
             <SignupLink className="mt-2 w-full" />
           </div>
-        </details>
+        </MobileMenu>
       </nav>
     </header>
   );

@@ -30,7 +30,7 @@ const QUESTIONS = [
   },
   {
     q: "Comment marche l'assistant WhatsApp ?",
-    a: "Écrivez-lui ou envoyez un vocal, en français ou en wolof, depuis le numéro WhatsApp enregistré pour votre boutique. Il répond, et vous demande toujours confirmation avant d'enregistrer quoi que ce soit.",
+    a: "Écrivez-lui ou envoyez un vocal, en français ou en wolof, depuis le numéro WhatsApp enregistré pour votre boutique. Il vous répond en français, et vous demande toujours confirmation avant d'enregistrer quoi que ce soit.",
   },
 ];
 

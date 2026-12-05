@@ -28,7 +28,7 @@ export default function Hero() {
           Votre boutique de beauté, <span className="text-zayan">en ligne et en caisse</span>.
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-neutral-600 md:text-xl">
-          Site, caisse, stock et commandes au même endroit. Et un assistant WhatsApp qui répond en français comme en wolof.
+          Site, caisse, stock et commandes au même endroit. Et un assistant WhatsApp qui comprend le français comme le wolof.
         </p>
         <div className="mt-9 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
           <SignupLink />
