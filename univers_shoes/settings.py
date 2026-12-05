@@ -180,6 +180,15 @@ CORS_ALLOWED_ORIGINS = [
     "https://marchands.zayan-sn.com",
 ]
 
+# Sous-domaines des boutiques ({slug}.zayan-sn.com, servis par le frontend) :
+# leur vitrine lit l'API depuis le navigateur (catalogue, catégories, session),
+# donc depuis une autre origine que zayan-sn.com. Lecture seule : la vitrine
+# n'envoie rien, CSRF_TRUSTED_ORIGINS ne change pas. En développement, les
+# navigateurs envoient *.localhost vers la machine locale (awa.localhost:3000).
+CORS_ALLOWED_ORIGIN_REGEXES = [r"^https://[a-z0-9-]+\.zayan-sn\.com$"]
+if DEBUG:
+    CORS_ALLOWED_ORIGIN_REGEXES.append(r"^http://[a-z0-9-]+\.localhost:3000$")
+
 # Si vous utilisez CORS_ALLOW_ALL_ORIGINS pendant le développement uniquement
 # CORS_ALLOW_ALL_ORIGINS = False  # Mettre à False en production
 

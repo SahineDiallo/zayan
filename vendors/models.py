@@ -2,12 +2,12 @@ import uuid
 
 from django.conf import settings
 from django.db import models
-from django.utils.text import slugify
 
 from accounts.validators import senegal_phone_validator
 from catalog.models import TimeStampedModel
 
 from .plans import SubscriptionStatus, VendorPlan
+from .subdomains import unique_shop_slug
 
 
 class VendorStatus(models.TextChoices):
@@ -135,7 +135,9 @@ class Vendor(TimeStampedModel):
 
     def save(self, *args, **kwargs):
         if not self.slug:
-            self.slug = slugify(self.name)
+            # Le slug sert aussi de sous-domaine ({slug}.zayan-sn.com) : il est
+            # rendu valide en DNS et unique (voir vendors/subdomains.py).
+            self.slug = unique_shop_slug(self.name, exclude_pk=self.pk)
         super().save(*args, **kwargs)
 
     # --- Plan helpers -------------------------------------------------------

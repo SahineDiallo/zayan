@@ -34,6 +34,16 @@ from .serializers import (
 User = get_user_model()
 
 
+def public_vendors(queryset=None):
+    """Boutiques visibles du public : approuvées, allumées par le marchand et
+    abonnement à jour. Partagé par la liste des boutiques et le plan du site
+    (public_vendor_sitemap), pour qu'ils ne divergent jamais."""
+    queryset = Vendor.objects.all() if queryset is None else queryset
+    return queryset.filter(status="APPROVED", is_active=True).exclude(
+        subscription_status__in=["PAST_DUE", "CANCELED"]
+    )
+
+
 class VendorViewSet(viewsets.ModelViewSet):
     lookup_field = "slug"
     permission_classes = [IsVendorStaffOrReadOnly]
@@ -50,9 +60,7 @@ class VendorViewSet(viewsets.ModelViewSet):
             # even their own dashboard view of the shop is gated shut.
             return base.filter(Q(status="APPROVED") | Q(id__in=my_vendor_ids(user))).distinct()
         # Public: approved, active (vendor's own switch), AND subscription not lapsed.
-        return base.filter(status="APPROVED", is_active=True).exclude(
-            subscription_status__in=["PAST_DUE", "CANCELED"]
-        )
+        return public_vendors(base)
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -637,3 +645,14 @@ def public_marketing_stats(request):
         "active_product_count": active_product_count,
         "delivery_success_rate": delivery_success_rate,
     })
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def public_vendor_sitemap(request):
+    """Boutiques publiques pour le plan du site (sitemap.xml du frontend) :
+    seulement le slug et la date de dernière modification, sans pagination.
+    Le frontend en déduit l'adresse de chaque boutique (son sous-domaine, ou
+    /boutiques/{slug} si son slug n'est pas un nom DNS valide)."""
+    vendors = public_vendors().order_by("name").values("slug", "updated_at")
+    return Response(list(vendors))
