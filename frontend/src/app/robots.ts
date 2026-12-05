@@ -2,8 +2,9 @@
 //
 // - zayan-sn.com : tout est indexable sauf les espaces privés (marchand,
 //   administration, compte, panier, commande, connexion) ; annonce le plan
-//   du site, qui liste les vitrines des boutiques.
-// - awa.zayan-sn.com : la vitrine est indexable ; annonce son propre plan.
+//   du site, qui liste aussi les pages des boutiques.
+// - awa.zayan-sn.com : le site de la boutique est indexable ; annonce son
+//   propre plan.
 // - sous-domaine qui ne peut pas être une boutique : rien n'est indexable.
 //
 // Interrupteur des sous-domaines coupé : pas de plan du site annoncé (ses

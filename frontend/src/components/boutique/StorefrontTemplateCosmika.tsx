@@ -8,7 +8,7 @@ import VendorBannerCarousel from './VendorBannerCarousel';
 import VendorContactStrip from './VendorContactStrip';
 import FeaturedProductCard from './FeaturedProductCard';
 import { SectionHeading, ProductRow } from './StorefrontShared';
-import { useMarketplaceHref } from './ShopSubdomainContext';
+import { useShopHref } from './ShopSiteContext';
 import { useProducts } from '@/src/hooks/useFilteredProducts';
 import { useVendorCategories } from '@/src/hooks/useVendorCategories';
 import { hasRealImage } from '@/src/lib/utils';
@@ -29,7 +29,7 @@ const TRUST_BADGES = [
 // brand-new shop with just a logo still renders cleanly.
 const StorefrontTemplateCosmika = ({ vendor }: { vendor: Vendor }) => {
   const { categories } = useVendorCategories(vendor.slug);
-  const marketplaceHref = useMarketplaceHref();
+  const shopLink = useShopHref();
 
   const { products: promoProducts, isLoading: loadingPromo } = useProducts('', {
     search: '', page: 1, categories: [], subcategories: [], minPrice: 0, maxPrice: 0,
@@ -65,12 +65,12 @@ const StorefrontTemplateCosmika = ({ vendor }: { vendor: Vendor }) => {
           {vendor.storefront_subheadline && (
             <p className="mt-3 max-w-lg text-sm text-white/85 md:text-base">{vendor.storefront_subheadline}</p>
           )}
-          <a
-            href="#produits"
+          <Link
+            href={shopLink('/boutique')}
             className="mt-6 inline-block rounded-full bg-white px-7 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-white/90"
           >
             Découvrir
-          </a>
+          </Link>
         </div>
       </section>
 
@@ -82,7 +82,7 @@ const StorefrontTemplateCosmika = ({ vendor }: { vendor: Vendor }) => {
             {categories.map((cat) => (
               <Link
                 key={cat.pkId}
-                href={marketplaceHref(`/boutique?categories=${cat.slug}&vendor=${vendor.slug}`)}
+                href={shopLink(`/boutique?categories=${cat.slug}`)}
                 className="group flex flex-col items-center gap-2.5 text-center"
               >
                 <span className="relative h-16 w-16 overflow-hidden rounded-full border border-[#eee] bg-[#f8f8f8] transition-colors group-hover:border-primary md:h-20 md:w-20">
@@ -100,7 +100,7 @@ const StorefrontTemplateCosmika = ({ vendor }: { vendor: Vendor }) => {
       {/* Promotions carousel */}
       {!loadingPromo && promoProducts.length > 0 && (
         <section className="site-container border-t border-[#eee] px-4 py-10 md:py-14">
-          <SectionHeading eyebrow="Offres du moment" title="En promotion" href="#produits" />
+          <SectionHeading eyebrow="Offres du moment" title="En promotion" href={shopLink('/boutique')} />
           <ProductRow products={promoProducts.slice(0, 10)} />
         </section>
       )}
@@ -118,9 +118,9 @@ const StorefrontTemplateCosmika = ({ vendor }: { vendor: Vendor }) => {
                   className="object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 z-10 flex items-end bg-black/25 p-6">
-                  <a href="#produits" className="text-sm font-semibold text-white underline underline-offset-4">
+                  <Link href={shopLink('/boutique')} className="text-sm font-semibold text-white underline underline-offset-4">
                     Découvrir
-                  </a>
+                  </Link>
                 </div>
               </div>
             ))}
@@ -131,7 +131,7 @@ const StorefrontTemplateCosmika = ({ vendor }: { vendor: Vendor }) => {
       {/* New arrivals carousel */}
       {!loadingNew && newProducts.length > 0 && (
         <section className="site-container border-t border-[#eee] px-4 py-10 md:py-14">
-          <SectionHeading eyebrow="Nouvelle collection" title="Nouveautés" href="#produits" />
+          <SectionHeading eyebrow="Nouvelle collection" title="Nouveautés" href={shopLink('/boutique')} />
           <ProductRow products={newProducts.slice(0, 10)} />
         </section>
       )}
@@ -142,12 +142,12 @@ const StorefrontTemplateCosmika = ({ vendor }: { vendor: Vendor }) => {
           <Image src={vendor.banner} alt="" fill className="object-cover" />
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/35 px-4 text-center">
             <h2 className="max-w-xl text-2xl font-bold text-white md:text-4xl">{vendor.name}</h2>
-            <a
-              href="#produits"
+            <Link
+              href={shopLink('/boutique')}
               className="mt-4 inline-block rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-foreground"
             >
               Voir la collection
-            </a>
+            </Link>
           </div>
         </section>
       )}

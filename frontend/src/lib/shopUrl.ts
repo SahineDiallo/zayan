@@ -1,14 +1,15 @@
 // src/lib/shopUrl.ts
 //
-// Adresse publique des boutiques : chaque boutique a sa vitrine sur son
-// sous-domaine, https://{slug}.zayan-sn.com. Les fiches produit, le panier et
-// la commande restent sur zayan-sn.com (un seul panier, rangé dans le
-// navigateur pour une seule adresse ; connexion Google et retour de paiement
-// Wave déclarés pour zayan-sn.com seulement).
+// Adresse publique des boutiques : chaque boutique a son site sur son
+// sous-domaine, https://{slug}.zayan-sn.com (accueil, boutique, à propos,
+// contact : voir SHOP_PAGES). Les fiches produit, le panier et la commande
+// restent pour l'instant sur zayan-sn.com (panier rangé dans le navigateur
+// pour une seule adresse ; connexion Google et retour de paiement Wave
+// déclarés pour zayan-sn.com seulement).
 //
 // Interrupteur : NEXT_PUBLIC_SHOP_ROOT_DOMAIN (« zayan-sn.com » en production,
-// « localhost:3000 » en développement). Vide, rien ne change : les vitrines
-// restent à /boutiques/{slug}. La variable est lue à la compilation (préfixe
+// « localhost:3000 » en développement). Vide, le site de chaque boutique est
+// servi à /boutiques/{slug}. La variable est lue à la compilation (préfixe
 // NEXT_PUBLIC_) : la changer demande de reconstruire le frontend.
 
 const ROOT = (process.env.NEXT_PUBLIC_SHOP_ROOT_DOMAIN || '').trim().toLowerCase().replace(/\/+$/, '');
@@ -29,15 +30,15 @@ const PROTOCOL = ROOT_HOSTNAME === 'localhost' ? 'http' : 'https';
 export const MAIN_SITE_URL = SHOP_SUBDOMAINS_ENABLED ? `${PROTOCOL}://${ROOT}` : null;
 
 /**
- * En-tête interne posé par proxy.ts quand la vitrine est servie sur le
- * sous-domaine de la boutique (valeur : son slug). Toujours retiré de la
- * requête du visiteur avant d'être posé.
+ * En-tête interne posé par proxy.ts quand le site d'une boutique est servi
+ * sur son sous-domaine (valeur : son slug). Toujours retiré de la requête du
+ * visiteur avant d'être posé.
  */
 export const SHOP_HOST_HEADER = 'x-zayan-boutique';
 
 /**
  * En-tête interne posé par proxy.ts pour app/vers-site-principal : la page
- * du site principal où renvoyer le visiteur (« /panier?x=1 »).
+ * du site principal où renvoyer le visiteur.
  */
 export const SHOP_REDIRECT_HEADER = 'x-zayan-vers';
 
@@ -57,7 +58,9 @@ const SUBDOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 /**
  * Vrai si ce slug peut servir de sous-domaine : nom DNS valide (pas de tiret
  * bas), pas de « -- » en 3e et 4e position (noms internationalisés « xn-- »),
- * pas un nom réservé. Sinon la boutique garde /boutiques/{slug}.
+ * pas un nom réservé. Les slugs sont corrigés par
+ * `manage.py verifier_sous_domaines --corriger` ; une boutique oubliée garde
+ * son site à /boutiques/{slug}, sur le site principal.
  */
 export function isValidShopSubdomain(slug: string): boolean {
   return SUBDOMAIN_RE.test(slug) && slug.slice(2, 4) !== '--' && !RESERVED_SUBDOMAINS.has(slug);
@@ -66,21 +69,62 @@ export function isValidShopSubdomain(slug: string): boolean {
 const hasSubdomain = (slug: string) => SHOP_SUBDOMAINS_ENABLED && isValidShopSubdomain(slug);
 
 /**
- * Lien vers la vitrine d'une boutique : son sous-domaine
- * (https://awa.zayan-sn.com) quand il est en service, sinon /boutiques/{slug}.
+ * Pages du site d'une boutique, dans l'ordre du menu. `segment` : nom du
+ * dossier sous app/boutiques/[slug] (null pour l'accueil), qui sert à
+ * reconnaître la page affichée.
  */
-export function shopUrl(slug: string): string {
-  return hasSubdomain(slug) ? `${PROTOCOL}://${slug}.${ROOT}` : `/boutiques/${slug}`;
+export const SHOP_PAGES = [
+  { path: '/', label: 'Accueil', segment: null },
+  { path: '/boutique', label: 'Boutique', segment: 'boutique' },
+  { path: '/a-propos', label: 'À propos', segment: 'a-propos' },
+  { path: '/contact', label: 'Contact', segment: 'contact' },
+] as const;
+
+/**
+ * Lien vers le site d'une boutique, ou vers l'une de ses pages (path :
+ * « /contact », « /boutique?categories=… ») : sur son sous-domaine
+ * (https://awa.zayan-sn.com/contact) quand il est en service, sinon
+ * /boutiques/awa/contact. Sans path, pas de barre finale.
+ */
+export function shopUrl(slug: string, path = ''): string {
+  return shopHref(hasSubdomain(slug) ? `${PROTOCOL}://${slug}.${ROOT}` : `/boutiques/${slug}`, path);
 }
 
 /**
- * Adresse complète de la vitrine, pour l'adresse canonique et le plan du site :
- * https://awa.zayan-sn.com/, ou https://zayan-sn.com/boutiques/awa_x si le
- * slug ne peut pas être un sous-domaine. null si l'interrupteur est coupé.
+ * Adresse complète d'une page du site d'une boutique, pour l'adresse
+ * canonique et le plan du site : https://awa.zayan-sn.com/ (accueil),
+ * https://awa.zayan-sn.com/contact, ou https://zayan-sn.com/boutiques/awa_x/…
+ * si le slug ne peut pas être un sous-domaine. null si l'interrupteur est
+ * coupé.
  */
-export function absoluteShopUrl(slug: string): string | null {
+export function absoluteShopUrl(slug: string, path = '/'): string | null {
   if (!MAIN_SITE_URL) return null;
-  return hasSubdomain(slug) ? `${shopUrl(slug)}/` : `${MAIN_SITE_URL}/boutiques/${slug}`;
+  if (hasSubdomain(slug)) return `${shopUrl(slug)}${path}`;
+  return `${MAIN_SITE_URL}${shopHref(`/boutiques/${slug}`, path)}`;
+}
+
+/**
+ * Lien vers une page du site d'une boutique à partir de l'adresse de ce site
+ * (`base`) : « » sur son sous-domaine, « /boutiques/awa » sur le site
+ * principal. shopHref('', '/contact') → /contact ;
+ * shopHref('/boutiques/awa', '/') → /boutiques/awa ;
+ * shopHref('/boutiques/awa', '/boutique?x=1') → /boutiques/awa/boutique?x=1.
+ */
+export function shopHref(base: string, path: string): string {
+  if (!base) return path;
+  if (path === '/' || path === '') return base;
+  if (path.startsWith('/?') || path.startsWith('/#')) return `${base}${path.slice(1)}`;
+  return `${base}${path}`;
+}
+
+/**
+ * Vrai pour une page du site d'une boutique (app/boutiques/[slug]/…), d'après
+ * les segments de la route (useSelectedLayoutSegments() à la racine) : ils
+ * sont les mêmes côté serveur et navigateur, sur le sous-domaine (adresse vue
+ * « /contact ») comme sur le site principal.
+ */
+export function isShopSiteRoute(segments: string[]): boolean {
+  return segments[0] === 'boutiques' && segments.length >= 2;
 }
 
 /**

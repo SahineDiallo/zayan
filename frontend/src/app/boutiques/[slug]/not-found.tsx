@@ -1,28 +1,28 @@
-// Boutique inconnue ou non publique : même message qu'avant le rendu par le
-// serveur, mais avec un vrai code 404 (une page « introuvable » répondue en
-// 200 serait indexée comme une page vide). Le lien vise le site principal,
-// la page pouvant être affichée sur un sous-domaine.
+// Page inconnue du site d'une boutique existante : affichée dans son site
+// (en-tête, pied de page), avec des liens vers ses pages. Une boutique
+// inconnue : ../not-found.tsx.
 
-import Link from 'next/link';
-import { mainSiteUrl } from '@/src/lib/shopUrl';
+import { ShopLink } from '@/src/components/boutique/ShopSiteContext';
 
-export default function VendorStorefrontNotFound() {
+export default function ShopPageNotFound() {
   return (
-    <div className="min-h-screen bg-white flex items-center justify-center">
-      <div className="text-center max-w-md mx-auto px-4">
-        <div className="w-16 h-16 bg-discount/10 rounded-full flex items-center justify-center mx-auto mb-4">
-          <span className="text-3xl">❌</span>
-        </div>
-        <h1 className="text-2xl font-bold text-foreground mb-2">Boutique introuvable</h1>
-        <p className="text-sm text-body mb-6">
-          Cette boutique n&apos;existe pas ou n&apos;est pas disponible pour le moment.
-        </p>
-        <Link
-          href={mainSiteUrl('/boutique')}
-          className="inline-block bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-[5px]"
+    <div className="site-container flex min-h-[50vh] flex-col items-center justify-center px-4 py-16 text-center">
+      <p className="text-xs font-bold uppercase tracking-widest text-primary">Erreur 404</p>
+      <h1 className="mt-3 text-2xl font-bold text-foreground md:text-3xl">Page introuvable</h1>
+      <p className="mt-3 max-w-md text-sm text-body">Cette page n&apos;existe pas, ou plus, dans cette boutique.</p>
+      <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <ShopLink
+          href="/"
+          className="rounded-md bg-primary px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-dark"
         >
-          Retour à la boutique
-        </Link>
+          Accueil de la boutique
+        </ShopLink>
+        <ShopLink
+          href="/boutique"
+          className="rounded-md border border-[#e0e0e0] px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-foreground"
+        >
+          Voir les produits
+        </ShopLink>
       </div>
     </div>
   );

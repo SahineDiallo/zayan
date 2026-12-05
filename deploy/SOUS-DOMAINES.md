@@ -1,18 +1,21 @@
 # Sous-domaines des boutiques — mise en production
 
-Chaque boutique publique a sa vitrine à `https://{slug}.zayan-sn.com`, rendue par le serveur et indexable : titre,
-description, image d'aperçu, adresse canonique, fiche `Store` (JSON-LD), `robots.txt` et `sitemap.xml` propres au
-sous-domaine. Les fiches produit, le panier, la commande et la connexion restent sur `zayan-sn.com`.
+Chaque boutique publique a son propre site à `https://{slug}.zayan-sn.com`, avec sa barre de navigation, son pied de
+page et quatre pages : accueil (le modèle choisi par le marchand, puis ses produits), boutique (tout le catalogue, avec
+filtres), à propos et contact. Chaque page est rendue par le serveur et indexable : titre, description, image d'aperçu,
+adresse canonique, fiche `Store` (JSON-LD) sur l'accueil, `robots.txt` et `sitemap.xml` propres au sous-domaine. Les
+fiches produit, le panier, la commande et la connexion restent pour l'instant sur `zayan-sn.com`.
 
 ```
-awa.zayan-sn.com/            → vitrine de la boutique « awa »
-awa.zayan-sn.com/panier      → zayan-sn.com/panier (307)
-zayan-sn.com/boutiques/awa   → awa.zayan-sn.com/ (308, permanente)
+awa.zayan-sn.com/                    → accueil du site de la boutique « awa »
+awa.zayan-sn.com/boutique            → son catalogue (aussi /a-propos, /contact)
+awa.zayan-sn.com/autre               → page introuvable de la boutique (404)
+zayan-sn.com/boutiques/awa/contact   → awa.zayan-sn.com/contact (308, permanente)
 ```
 
-Tout dépend d'une variable du frontend, **`NEXT_PUBLIC_SHOP_ROOT_DOMAIN`**. Vide (la situation par défaut), les
-vitrines restent à `/boutiques/{slug}` comme aujourd'hui. On peut donc déployer le code avant que l'infrastructure soit
-prête.
+Tout dépend d'une variable du frontend, **`NEXT_PUBLIC_SHOP_ROOT_DOMAIN`**. Vide (la situation par défaut), le site de
+chaque boutique est servi à `/boutiques/{slug}` (`/boutiques/awa/contact`…). On peut donc déployer le code avant que
+l'infrastructure soit prête.
 
 ## Ordre des étapes
 
@@ -22,24 +25,31 @@ redirige vers une adresse qui ne répond pas.
 ### 1. Déployer le code, variable vide
 
 Le code apporte déjà, sans sous-domaine :
-- vitrines rendues par le serveur, avec leurs métadonnées ;
+- le site de chaque boutique à `/boutiques/{slug}`, rendu par le serveur, avec ses métadonnées ;
 - `robots.txt`, qui exclut les espaces privés (`/vendeur`, `/gestion`, `/compte`, `/panier`, `/commande`,
   `/connexion`).
 
 Pas de migration.
 
-### 2. Vérifier les slugs existants
+### 2. Corriger les slugs existants
+
+Chaque boutique doit avoir son sous-domaine. Le slug sert de nom d'hôte : pas de tiret bas, pas de nom réservé
+(`marchands`, `www`…). Les nouvelles boutiques reçoivent toujours un slug valide ; celles créées avant peuvent avoir un
+slug invalide.
 
 ```bash
-python manage.py verifier_sous_domaines
+python manage.py verifier_sous_domaines             # liste, sans rien modifier
+python manage.py verifier_sous_domaines --corriger  # donne à chacune un slug valide et libre
 ```
 
-La commande liste, sans rien modifier, les boutiques dont le slug ne peut pas servir de sous-domaine (tiret bas, nom
-réservé comme `marchands` ou `www`…) et propose un slug valide. Une boutique dans ce cas garde son adresse
-`/boutiques/{slug}`, rien ne casse. Pour lui donner un sous-domaine, changer son slug dans l'administration. Attention :
-cela change son adresse, et les liens déjà partagés vers l'ancien slug ne mènent plus nulle part.
+La première commande liste les boutiques concernées et le slug proposé. La seconde l'applique et affiche, pour chaque
+boutique, l'ancien et le nouveau slug.
 
-Les nouvelles boutiques reçoivent toujours un slug valide.
+**Changer un slug change l'adresse de la boutique** : les liens déjà partagés vers l'ancienne adresse
+(`zayan-sn.com/boutiques/awa_cosmetiques`) ne mènent plus à la boutique. Garder la liste affichée pour prévenir chaque
+marchand de sa nouvelle adresse.
+
+Une boutique oubliée ne casse rien : son site reste servi à `/boutiques/{slug}` sur `zayan-sn.com`.
 
 ### 3. DNS : enregistrement générique
 
@@ -71,7 +81,7 @@ recommencer à la main tous les 90 jours : mieux vaut alors confier le DNS de la
 
 ### 5. nginx
 
-**a. Nouveau bloc pour les sous-domaines.** Seul le frontend est nécessaire : la vitrine appelle l'API à
+**a. Nouveau bloc pour les sous-domaines.** Seul le frontend est nécessaire : le site de la boutique appelle l'API à
 `zayan-sn.com/api`.
 
 ```nginx
@@ -103,8 +113,8 @@ server {
 
 **b. Bloc existant de `zayan-sn.com` : fichiers statiques de Next.** En production, `next.config.ts` charge les
 fichiers du frontend depuis `https://zayan-sn.com` (`assetPrefix`), y compris pour les pages des sous-domaines. Le
-navigateur refuse une police venue d'une autre origine sans en-tête CORS : sans ce bloc, les vitrines s'affichent avec
-une police de secours.
+navigateur refuse une police venue d'une autre origine sans en-tête CORS : sans ce bloc, les sites des boutiques
+s'affichent avec une police de secours.
 
 ```nginx
 location /_next/static/ {
@@ -135,37 +145,42 @@ Rien à changer côté Django : l'autorisation CORS des sous-domaines (`CORS_ALL
 Remplacer `awa` par le slug d'une vraie boutique :
 
 ```bash
-curl -sI https://zayan-sn.com/boutiques/awa | grep -i location   # → https://awa.zayan-sn.com/
-curl -s  https://awa.zayan-sn.com/ | grep -o '<title>[^<]*'       # → nom de la boutique
-curl -sI https://awa.zayan-sn.com/panier | grep -i location       # → https://zayan-sn.com/panier
+curl -sI https://zayan-sn.com/boutiques/awa/contact | grep -i location   # → https://awa.zayan-sn.com/contact
+curl -s  https://awa.zayan-sn.com/ | grep -o '<title>[^<]*'               # → nom de la boutique
+curl -s  https://awa.zayan-sn.com/contact | grep -o '<link rel="canonical"[^>]*>'
+curl -s  -o /dev/null -w '%{http_code}\n' https://awa.zayan-sn.com/nimporte-quoi   # → 404
 curl -s  https://awa.zayan-sn.com/robots.txt
+curl -s  https://awa.zayan-sn.com/sitemap.xml | grep -c '<loc>'          # → 4 (ses pages)
 curl -s  https://zayan-sn.com/sitemap.xml | grep -c '<loc>'
 ```
 
-Dans un navigateur, sur la vitrine, la police doit être celle du site (Albert Sans). Une police par défaut signale
-l'absence de l'en-tête CORS de l'étape 5b.
+Dans un navigateur, sur le site d'une boutique, la police doit être celle du site (Albert Sans). Une police par défaut
+signale l'absence de l'en-tête CORS de l'étape 5b.
 
 ### 8. Google Search Console
 
 1. Ajouter une propriété de type **« Domaine »** `zayan-sn.com`. La vérification se fait par un enregistrement TXT.
    Cette propriété couvre tous les sous-domaines.
-2. Soumettre `https://zayan-sn.com/sitemap.xml`, qui liste les vitrines à leur sous-domaine. Google n'accepte ces
-   adresses d'un autre hôte que parce que la propriété couvre le domaine entier.
+2. Soumettre `https://zayan-sn.com/sitemap.xml`, qui liste les pages des boutiques à leur sous-domaine. Google
+   n'accepte ces adresses d'un autre hôte que parce que la propriété couvre le domaine entier.
 
 ## Revenir en arrière
 
 Vider `NEXT_PUBLIC_SHOP_ROOT_DOMAIN`, puis reconstruire et redémarrer : les liens reviennent à `/boutiques/{slug}`.
 
 **Garder le DNS et le bloc nginx en place** : la redirection `/boutiques/awa → awa.zayan-sn.com` est permanente (308),
-les navigateurs et Google la gardent en mémoire. Interrupteur coupé, un sous-domaine affiche l'accueil du site, ce
-qui reste mieux qu'une erreur.
+les navigateurs et Google la gardent en mémoire. Interrupteur coupé, un sous-domaine affiche le site principal, ce qui
+reste mieux qu'une erreur.
 
 ## Limites connues
 
-- **Le panier est rangé dans le navigateur pour une seule adresse.** Sur la vitrine, « Ajouter au panier » devient
-  donc « Voir le produit », qui mène à la fiche sur `zayan-sn.com`, où l'on ajoute au panier. Le badge du panier de
-  l'en-tête reste vide sur un sous-domaine.
-- **Le bandeau des cookies réapparaît** sur chaque sous-domaine : l'accord est rangé lui aussi par adresse.
-- **Les liens de l'en-tête et du pied de page** passent par une redirection (307) vers `zayan-sn.com`.
+- **Pas encore de fiche produit, de panier ni de commande dans le site de la boutique.** Le panier est rangé dans le
+  navigateur pour une seule adresse : un article ajouté sur `awa.zayan-sn.com` n'apparaîtrait pas dans le panier de
+  `zayan-sn.com`. Les cartes produit du site d'une boutique affichent donc « Voir le produit », qui mène à la fiche sur
+  `zayan-sn.com`, où l'on ajoute au panier et commande.
+- **Les filtres de la page Boutique** ne modifient pas l'adresse : seule la catégorie de départ y figure
+  (`/boutique?categories=soins-visage`, lien des catégories de l'accueil).
+- **Le bandeau des cookies** de la marketplace (une simple information, sans choix à faire) n'est pas repris dans le
+  site des boutiques. À ajouter si le mentor le juge nécessaire.
 - **Les fiches produit** ne sont pas encore dans le plan du site : construites dans le navigateur avec le titre
-  générique du site, elles gagneraient d'abord à être rendues par le serveur comme les vitrines.
+  générique du site, elles gagneraient d'abord à être rendues par le serveur comme les pages des boutiques.

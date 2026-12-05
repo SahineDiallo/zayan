@@ -1,12 +1,12 @@
-// Redirection d'un sous-domaine de boutique vers le site principal :
-// awa.zayan-sn.com/panier → zayan-sn.com/panier (307). Appelé seulement par
-// réécriture depuis src/proxy.ts, qui transmet la page demandée dans
+// Redirection vers le site principal (307) d'un sous-domaine qui ne peut pas
+// être une boutique (x.y.zayan-sn.com, nom réservé…). Appelé seulement par
+// réécriture depuis src/proxy.ts, qui transmet la page de destination dans
 // l'en-tête SHOP_REDIRECT_HEADER.
 //
 // Pourquoi pas directement dans proxy.ts : Next rend relative toute
 // redirection du proxy vers sa propre adresse interne. En développement, le
 // site principal est justement cette adresse (localhost:3000) : la
-// redirection deviendrait « /panier » et le navigateur resterait sur le
+// redirection deviendrait « / » et le navigateur resterait sur le
 // sous-domaine, en boucle. Les réponses d'un gestionnaire de route ne
 // passent pas par cette normalisation : même comportement partout.
 

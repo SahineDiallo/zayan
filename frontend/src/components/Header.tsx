@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -22,14 +22,8 @@ const categories = [
   'Corps & bain',
 ];
 
-// Vrai une fois la page reprise en main par le navigateur (faux pendant le
-// rendu serveur et l'hydratation). Voir le badge du panier ci-dessous.
-const subscribeNothing = () => () => {};
-const useHydrated = () => useSyncExternalStore(subscribeNothing, () => true, () => false);
-
 const Header = () => {
   const { itemCount: totalItems } = useCart();
-  const hydrated = useHydrated();
   const { isAuthenticated, user } = useSession();
   const isStaff = Boolean(user?.is_staff || user?.role === 'ADMIN');
   const router = useRouter();
@@ -112,10 +106,7 @@ const Header = () => {
 
             <Link href="/panier" aria-label="Panier" className="relative text-foreground">
               <ShoppingCart className="w-5 h-5 md:w-6 md:h-6" />
-              {/* Le panier est relu depuis le navigateur : sur une page rendue
-                  par le serveur (vitrine, voir Providers.tsx), le badge
-                  attend l'hydratation pour que les deux rendus concordent. */}
-              {hydrated && totalItems > 0 && (
+              {totalItems > 0 && (
                 <span className="absolute -top-2 -right-2 min-w-4.5 h-4.5 px-1 bg-discount text-white text-[10px] font-semibold rounded-full flex items-center justify-center">
                   {totalItems > 99 ? '99+' : totalItems}
                 </span>

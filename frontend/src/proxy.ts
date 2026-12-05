@@ -4,16 +4,15 @@
 // seulement si NEXT_PUBLIC_SHOP_ROOT_DOMAIN est renseignée (voir
 // lib/shopUrl.ts) :
 //
-//   awa.zayan-sn.com/              → vitrine de la boutique « awa »
-//                                    (réécrite vers /boutiques/awa, adresse inchangée)
-//   awa.zayan-sn.com/autre-page    → zayan-sn.com/autre-page (307)
-//   zayan-sn.com/boutiques/awa     → awa.zayan-sn.com/ (308, permanente)
-//   x.y.zayan-sn.com, api_x.…      → zayan-sn.com/ (307)
+//   awa.zayan-sn.com/                → accueil du site de la boutique « awa »
+//   awa.zayan-sn.com/contact         → sa page Contact (toute page : réécrite
+//                                      vers /boutiques/awa/contact, adresse
+//                                      inchangée ; page inconnue : 404 de la boutique)
+//   zayan-sn.com/boutiques/awa/…     → awa.zayan-sn.com/… (308, permanente)
+//   x.y.zayan-sn.com, api_x.…        → zayan-sn.com/ (307)
 //
-// Seule la vitrine vit sur le sous-domaine : l'en-tête et le pied de page
-// gardent leurs liens relatifs (/panier, /produits/…), qui ramènent ici au
-// site principal. /robots.txt et /sitemap.xml ne passent pas par ici : ils
-// reconnaissent eux-mêmes l'hôte (app/robots.ts, app/sitemap.ts).
+// /robots.txt et /sitemap.xml ne passent pas par ici : ils reconnaissent
+// eux-mêmes l'hôte (app/robots.ts, app/sitemap.ts).
 
 import { NextResponse, type NextRequest } from 'next/server';
 import {
@@ -25,15 +24,16 @@ import {
   shopUrl,
 } from './lib/shopUrl';
 
-/** Ancienne adresse d'une vitrine : /boutiques/{slug}. */
-const SHOP_PATH = /^\/boutiques\/([^/]+)\/?$/;
+/** Site d'une boutique sur le site principal : /boutiques/{slug}, /boutiques/{slug}/contact… */
+const SHOP_PATH = /^\/boutiques\/([^/]+)(\/.*)?$/;
 
 /** Gestionnaire qui renvoie vers le site principal (voir son fichier pour la raison). */
 const TO_MAIN_SITE_ROUTE = '/vers-site-principal';
 
 /**
- * Renvoie vers une page du site principal. Le navigateur suit la redirection
- * lors d'un chargement de page. Les requêtes en arrière-plan de Next
+ * Renvoie vers une page du site principal (sous-domaine qui ne peut pas être
+ * une boutique). Le navigateur suit la redirection lors d'un chargement de
+ * page. Les requêtes en arrière-plan de Next
  * (navigation interne, préchargement d'un lien) échoueraient sur une
  * redirection vers une autre origine (blocage CORS, erreur en console) : elles
  * reçoivent une réponse vide, qui n'est pas du contenu Next, et Next recharge
@@ -62,27 +62,24 @@ export function proxy(request: NextRequest) {
   headers.delete(SHOP_REDIRECT_HEADER);
 
   if (target.kind === 'main') {
-    // Une seule adresse par vitrine : l'ancienne (liens déjà partagés, pages
-    // déjà indexées) mène au sous-domaine, mêmes paramètres. Les boutiques
-    // dont le slug ne peut pas être un sous-domaine restent ici.
+    // Une seule adresse par page : l'ancienne (liens déjà partagés, pages
+    // déjà indexées) mène au sous-domaine, même page, mêmes paramètres. Les
+    // boutiques dont le slug ne peut pas être un sous-domaine restent ici.
     const shop = SHOP_PATH.exec(pathname);
     if (shop && isValidShopSubdomain(shop[1]) && (request.method === 'GET' || request.method === 'HEAD')) {
-      return NextResponse.redirect(`${shopUrl(shop[1])}/${search}`, 308);
+      return NextResponse.redirect(`${shopUrl(shop[1])}${shop[2] || '/'}${search}`, 308);
     }
     return NextResponse.next({ request: { headers } });
   }
 
   if (target.kind === 'unknown') return toMainSite(request, headers, '/');
 
-  if (pathname === '/') {
-    const url = request.nextUrl.clone();
-    url.pathname = `/boutiques/${target.slug}`;
-    headers.set(SHOP_HOST_HEADER, target.slug);
-    return NextResponse.rewrite(url, { request: { headers } });
-  }
-
-  // Autre page demandée sur le sous-domaine : elle est sur le site principal.
-  return toMainSite(request, headers, `${pathname}${search}`);
+  // Sous-domaine d'une boutique : toutes les pages sont celles de son site
+  // (app/boutiques/[slug]/…), paramètres conservés.
+  const url = request.nextUrl.clone();
+  url.pathname = `/boutiques/${target.slug}${pathname === '/' ? '' : pathname}`;
+  headers.set(SHOP_HOST_HEADER, target.slug);
+  return NextResponse.rewrite(url, { request: { headers } });
 }
 
 export const config = {

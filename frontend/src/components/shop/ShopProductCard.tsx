@@ -10,7 +10,7 @@ import { hasRealImage } from '@/src/lib/utils';
 import { realPromo } from '@/src/lib/pricing';
 import { shopUrl } from '@/src/lib/shopUrl';
 import type { Product } from '@/src/lib/api';
-import { useMarketplaceHref, useOnShopSubdomain } from '@/src/components/boutique/ShopSubdomainContext';
+import { useMarketplaceHref, useShopSite } from '@/src/components/boutique/ShopSiteContext';
 
 interface ShopProductCardProps {
   product: Product;
@@ -21,10 +21,10 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
   const router = useRouter();
   const [wishlisted, setWishlisted] = useState(false);
   const [adding, setAdding] = useState(false);
-  // Vitrine servie sur son sous-domaine : pas d'ajout rapide (le panier de ce
-  // sous-domaine serait distinct de celui de zayan-sn.com), la carte mène à
-  // la fiche produit du site principal. Voir ShopSubdomainContext.
-  const onShopSubdomain = useOnShopSubdomain();
+  // Site d'une boutique : pas d'ajout rapide au panier, la carte mène à la
+  // fiche produit du site principal ; pas de nom de boutique non plus, tous
+  // les produits sont les siens. Voir ShopSiteContext.
+  const inShopSite = useShopSite() !== null;
   const marketplaceHref = useMarketplaceHref();
 
   const primaryImage = product.images?.[0]?.image ?? product.image;
@@ -106,7 +106,7 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
         )}
       </div>
       <div className="relative p-3 pb-14 overflow-hidden">
-        {product.vendor && (
+        {product.vendor && !inShopSite && (
           <button
             type="button"
             onClick={(e) => {
@@ -132,7 +132,7 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
             <span className="text-foreground text-base font-semibold">{price.toLocaleString('fr-FR')} FCFA</span>
           )}
         </div>
-        {isMultiVariant || onShopSubdomain ? (
+        {isMultiVariant || inShopSite ? (
           <span className="absolute left-3 right-3 bottom-3 block text-center bg-primary group-hover:bg-primary-dark transition-all duration-300 ease-out text-white text-sm font-semibold py-2.5 rounded-md md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0">
             {isMultiVariant ? 'Voir les options' : 'Voir le produit'}
           </span>

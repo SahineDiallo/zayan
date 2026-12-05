@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { hasRealImage } from '@/src/lib/utils';
 import type { FeaturedProductMini } from '@/src/hooks/useVendor';
-import { useMarketplaceHref } from './ShopSubdomainContext';
+import { useMarketplaceHref } from './ShopSiteContext';
 
 interface FeaturedProductCardProps {
   product: FeaturedProductMini;

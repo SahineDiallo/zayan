@@ -2,12 +2,14 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { CreditCard, MessageCircle, ShieldCheck, Star, Truck } from 'lucide-react';
 
 import VendorBannerCarousel from './VendorBannerCarousel';
 import VendorContactStrip from './VendorContactStrip';
 import FeaturedProductCard from './FeaturedProductCard';
 import { SectionHeading, ProductRow } from './StorefrontShared';
+import { useShopHref } from './ShopSiteContext';
 import { useProducts } from '@/src/hooks/useFilteredProducts';
 import { useVendorCategories } from '@/src/hooks/useVendorCategories';
 import { hasRealImage } from '@/src/lib/utils';
@@ -28,6 +30,7 @@ const TRUST_BADGES = [
 // where Cosmika has a 2-banner split and Panorama a banner-backed carousel.
 const StorefrontTemplateVitrine = ({ vendor }: { vendor: Vendor }) => {
   const { categories } = useVendorCategories(vendor.slug);
+  const shopLink = useShopHref();
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
   const { products: filteredProducts, isLoading: loadingFiltered } = useProducts('', {
@@ -121,9 +124,9 @@ const StorefrontTemplateVitrine = ({ vendor }: { vendor: Vendor }) => {
             }`}
           >
             {shopByBanners.map((banner) => (
-              <a
+              <Link
                 key={banner.id}
-                href="#produits"
+                href={shopLink('/boutique')}
                 className="group relative block h-[240px] overflow-hidden rounded-[5px]"
               >
                 <Image
@@ -135,7 +138,7 @@ const StorefrontTemplateVitrine = ({ vendor }: { vendor: Vendor }) => {
                 <div className="absolute inset-0 z-10 flex items-end bg-black/25 p-5">
                   <span className="text-sm font-semibold text-white underline underline-offset-4">Découvrir</span>
                 </div>
-              </a>
+              </Link>
             ))}
           </div>
         </section>
@@ -144,7 +147,7 @@ const StorefrontTemplateVitrine = ({ vendor }: { vendor: Vendor }) => {
       {/* Promotions carousel */}
       {!loadingPromo && promoProducts.length > 0 && (
         <section className="site-container border-t border-[#eee] px-4 py-10 md:py-14">
-          <SectionHeading eyebrow="À saisir" title="En promotion" href="#produits" />
+          <SectionHeading eyebrow="À saisir" title="En promotion" href={shopLink('/boutique')} />
           <ProductRow products={promoProducts.slice(0, 10)} />
         </section>
       )}

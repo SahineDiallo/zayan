@@ -8,7 +8,7 @@ import VendorBannerCarousel from './VendorBannerCarousel';
 import VendorContactStrip from './VendorContactStrip';
 import FeaturedProductCard from './FeaturedProductCard';
 import { SectionHeading, ProductRow } from './StorefrontShared';
-import { useMarketplaceHref } from './ShopSubdomainContext';
+import { useShopHref } from './ShopSiteContext';
 import { useProducts } from '@/src/hooks/useFilteredProducts';
 import { useVendorCategories } from '@/src/hooks/useVendorCategories';
 import { hasRealImage } from '@/src/lib/utils';
@@ -29,7 +29,7 @@ const TRUST_BADGES = [
 // every section still hides itself when the vendor hasn't filled that in.
 const StorefrontTemplatePanorama = ({ vendor }: { vendor: Vendor }) => {
   const { categories } = useVendorCategories(vendor.slug);
-  const marketplaceHref = useMarketplaceHref();
+  const shopLink = useShopHref();
 
   const { products: promoProducts, isLoading: loadingPromo } = useProducts('', {
     search: '', page: 1, categories: [], subcategories: [], minPrice: 0, maxPrice: 0,
@@ -65,12 +65,12 @@ const StorefrontTemplatePanorama = ({ vendor }: { vendor: Vendor }) => {
           {vendor.storefront_subheadline && (
             <p className="max-w-md text-sm text-body md:text-base">{vendor.storefront_subheadline}</p>
           )}
-          <a
-            href="#produits"
+          <Link
+            href={shopLink('/boutique')}
             className="mt-2 inline-block rounded-md bg-primary px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-dark"
           >
             Découvrir la boutique
-          </a>
+          </Link>
         </div>
       </section>
 
@@ -82,7 +82,7 @@ const StorefrontTemplatePanorama = ({ vendor }: { vendor: Vendor }) => {
             {categories.map((cat) => (
               <Link
                 key={cat.pkId}
-                href={marketplaceHref(`/boutique?categories=${cat.slug}&vendor=${vendor.slug}`)}
+                href={shopLink(`/boutique?categories=${cat.slug}`)}
                 className="group relative h-40 w-32 shrink-0 snap-start overflow-hidden rounded-[8px] bg-[#f8f8f8] md:h-48 md:w-40"
               >
                 {cat.image && (
@@ -107,7 +107,7 @@ const StorefrontTemplatePanorama = ({ vendor }: { vendor: Vendor }) => {
       {/* Promotions carousel */}
       {!loadingPromo && promoProducts.length > 0 && (
         <section className="site-container border-t border-[#eee] px-4 py-10 md:py-14">
-          <SectionHeading eyebrow="À saisir" title="En promotion" href="#produits" />
+          <SectionHeading eyebrow="À saisir" title="En promotion" href={shopLink('/boutique')} />
           <ProductRow products={promoProducts.slice(0, 10)} />
         </section>
       )}
@@ -118,14 +118,14 @@ const StorefrontTemplatePanorama = ({ vendor }: { vendor: Vendor }) => {
           <Image src={vendor.banner} alt="" fill className="object-cover" />
           <div className="absolute inset-0 z-10 bg-white/90" />
           <div className="site-container relative z-10 px-4">
-            <SectionHeading eyebrow="Nouvelle collection" title="Nouveautés" href="#produits" />
+            <SectionHeading eyebrow="Nouvelle collection" title="Nouveautés" href={shopLink('/boutique')} />
             <ProductRow products={newProducts.slice(0, 10)} />
           </div>
         </section>
       )}
       {!loadingNew && newProducts.length > 0 && !hasRealImage(vendor.banner) && (
         <section className="site-container border-t border-[#eee] px-4 py-10 md:py-14">
-          <SectionHeading eyebrow="Nouvelle collection" title="Nouveautés" href="#produits" />
+          <SectionHeading eyebrow="Nouvelle collection" title="Nouveautés" href={shopLink('/boutique')} />
           <ProductRow products={newProducts.slice(0, 10)} />
         </section>
       )}

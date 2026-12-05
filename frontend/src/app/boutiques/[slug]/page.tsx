@@ -1,120 +1,71 @@
 // app/boutiques/[slug]/page.tsx
 //
-// Vitrine publique d'une boutique, rendue par le serveur pour être indexée :
-// la page envoyée contient déjà la boutique, la première page de ses produits,
-// son titre, sa description, son image d'aperçu (WhatsApp, Facebook…), son
-// adresse de référence (canonique) et une fiche « Store » lisible par Google.
-//
-// Servie à awa.zayan-sn.com (réécriture de proxy.ts) quand les sous-domaines
-// sont en service, sinon à /boutiques/awa. L'adresse canonique est toujours
-// celle de lib/shopUrl.ts, quel que soit le chemin d'arrivée.
+// Accueil du site d'une boutique : le modèle de page choisi par le marchand
+// (bannières, produits en vedette…), puis un aperçu de ses produits et le
+// lien vers la page Boutique. Rendu par le serveur pour être indexé, avec la
+// fiche « Store » (JSON-LD) de la boutique.
 
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
-import { cache } from 'react';
 import StorefrontView from '@/src/components/boutique/StorefrontView';
-import type { Vendor } from '@/src/hooks/useVendor';
+import { ShopLink } from '@/src/components/boutique/ShopSiteContext';
+import ShopProductCard from '@/src/components/shop/ShopProductCard';
 import type { ProductsResponse } from '@/src/hooks/useFilteredProducts';
-import { getProducts, getVendorStorefront } from '@/src/lib/api';
-import { SHOP_HOST_HEADER, absoluteShopUrl } from '@/src/lib/shopUrl';
-import { hasRealImage } from '@/src/lib/utils';
+import { getProducts } from '@/src/lib/api';
+import { loadShop, shopDescription, shopPageMetadata, storeJsonLd } from '@/src/lib/shopSite';
 
 type PageProps = { params: Promise<{ slug: string }> };
 
-// Un seul appel à l'API par visite, partagé par generateMetadata et la page.
-const loadShop = cache(getVendorStorefront);
-
-// Même requête que le premier affichage du catalogue dans le navigateur
-// (VendorProductCatalog, filtres par défaut) : 24 produits, page 1.
-const FIRST_PAGE = { page: 1, page_size: 24 };
-
-/** Texte d'une ligne, coupé à `max` caractères sur une fin de mot. */
-function excerpt(text: string, max = 160): string {
-  const clean = text.replace(/\s+/g, ' ').trim();
-  if (clean.length <= max) return clean;
-  const cut = clean.slice(0, max - 1);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max / 2)).trim()}…`;
-}
-
-function shopDescription(vendor: Vendor): string {
-  const own = [vendor.storefront_subheadline, vendor.description, vendor.storefront_headline].find((t) => t?.trim());
-  return excerpt(own || `Découvrez les produits de ${vendor.name} sur Zayan, la marketplace de cosmétiques du Sénégal.`);
-}
-
-/** Image d'aperçu : la bannière, à défaut la première bannière tournante, à défaut le logo. */
-function shopImage(vendor: Vendor): string | undefined {
-  return [vendor.banner, vendor.banners?.[0]?.image, vendor.logo].find(hasRealImage);
-}
+/** Produits montrés sur l'accueil ; tous sont sur la page Boutique. */
+const PREVIEW_SIZE = 8;
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const vendor = await loadShop(slug);
-  if (!vendor) return { title: 'Boutique introuvable | Zayan', robots: { index: false } };
-
-  const title = `${vendor.name} | Boutique sur Zayan`;
-  const description = shopDescription(vendor);
-  const url = absoluteShopUrl(vendor.slug);
-  const image = shopImage(vendor);
-
-  return {
-    title,
-    description,
-    alternates: url ? { canonical: url } : undefined,
-    openGraph: {
-      type: 'website',
-      url: url ?? undefined,
-      siteName: 'Zayan',
-      locale: 'fr_SN',
-      title: vendor.name,
-      description,
-      images: image ? [{ url: image, alt: vendor.name }] : undefined,
-    },
-    twitter: {
-      card: image ? 'summary_large_image' : 'summary',
-      title: vendor.name,
-      description,
-      images: image ? [image] : undefined,
-    },
-  };
+  return shopPageMetadata(slug, { path: '/', description: shopDescription });
 }
 
-/** Fiche schema.org « Store » de la boutique, en JSON-LD. */
-function storeJsonLd(vendor: Vendor): string {
-  const logo = hasRealImage(vendor.logo) ? vendor.logo : undefined;
-  const data = {
-    '@context': 'https://schema.org',
-    '@type': 'Store',
-    name: vendor.name,
-    url: absoluteShopUrl(vendor.slug) ?? undefined,
-    description: shopDescription(vendor),
-    image: shopImage(vendor),
-    logo,
-    // Numéros au format sénégalais (771234567), déjà affichés sur la vitrine.
-    telephone: vendor.phone ? `+221${vendor.phone}` : undefined,
-    areaServed: vendor.delivery_zones.length ? vendor.delivery_zones.map((z) => z.zone_name) : undefined,
-  };
-  // « < » échappé : un nom ou une description ne peut pas fermer la balise <script>.
-  return JSON.stringify(data).replace(/</g, '\\u003c');
-}
-
-export default async function VendorStorefrontPage({ params }: PageProps) {
+export default async function ShopHomePage({ params }: PageProps) {
   const { slug } = await params;
   const vendor = await loadShop(slug);
   if (!vendor) notFound();
 
-  const [initialProducts, requestHeaders] = await Promise.all([
-    // Sans produits (API momentanément en erreur), la vitrine s'affiche quand
-    // même : le catalogue les chargera dans le navigateur, comme avant.
-    getProducts(undefined, { ...FIRST_PAGE, vendor: vendor.slug }).catch(() => null) as Promise<ProductsResponse | null>,
-    headers(),
-  ]);
-  const onSubdomain = requestHeaders.get(SHOP_HOST_HEADER) === vendor.slug;
+  // Sans produits (API momentanément en erreur), l'accueil s'affiche quand
+  // même, sans cette section.
+  const products = (await getProducts(undefined, { page: 1, page_size: PREVIEW_SIZE, vendor: vendor.slug }).catch(
+    () => null,
+  )) as ProductsResponse | null;
+  const preview = products?.results ?? [];
 
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: storeJsonLd(vendor) }} />
-      <StorefrontView vendor={vendor} initialProducts={initialProducts} onSubdomain={onSubdomain} />
+      <StorefrontView vendor={vendor} />
+
+      {preview.length > 0 && (
+        <section aria-labelledby="nos-produits" className="site-container border-t border-[#eee] px-4 py-10 md:py-14">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <h2 id="nos-produits" className="text-2xl font-bold text-foreground md:text-3xl">
+              Nos produits
+            </h2>
+            <ShopLink href="/boutique" className="whitespace-nowrap text-sm font-semibold text-foreground underline underline-offset-4">
+              Voir tout{products && products.count > preview.length ? ` (${products.count})` : ''}
+            </ShopLink>
+          </div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
+            {preview.map((product) => (
+              <ShopProductCard key={product.pkId} product={product} />
+            ))}
+          </div>
+          <div className="mt-10 text-center">
+            <ShopLink
+              href="/boutique"
+              className="inline-block rounded-md bg-primary px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-dark"
+            >
+              Voir tous les produits
+            </ShopLink>
+          </div>
+        </section>
+      )}
     </>
   );
 }
