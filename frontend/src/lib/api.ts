@@ -481,6 +481,25 @@ export async function getPublicVendorSlugs(): Promise<string[]> {
   return vendors.map((v) => v.slug);
 }
 
+export interface SitemapProduct {
+  slug: string;
+  /** Slug de sa boutique. */
+  vendor: string;
+  /** Dernière modification du produit ou de ses variantes (ISO 8601). */
+  updated_at: string;
+}
+
+// Fiches produit publiques pour le plan du site (app/sitemap.ts) : toutes, ou
+// celles d'une boutique. Mis en cache une heure, comme la liste des boutiques.
+export async function getPublicProductSitemap(shopSlug?: string): Promise<SitemapProduct[]> {
+  const query = shopSlug ? `?boutique=${encodeURIComponent(shopSlug)}` : '';
+  const response = await fetch(`${API_URL}/public/product-sitemap/${query}`, { next: { revalidate: 3600 } });
+  if (!response.ok) {
+    throw new Error(`Failed to fetch product sitemap: ${response.status}`);
+  }
+  return response.json();
+}
+
 export interface VendorCategoryTile {
   pkId: string;
   name: string;

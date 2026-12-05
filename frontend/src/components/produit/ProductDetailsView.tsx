@@ -4,6 +4,12 @@
 // site des boutiques (app/boutiques/[slug]/produits/[produit]). Ses liens
 // (panier, commande, catalogue) passent par useSiteHref() : dans le site
 // d'une boutique, ils restent dans ce site.
+//
+// Dans le site d'une boutique, la fiche arrive déjà lue par le serveur
+// (initialProduct) : le HTML envoyé contient le nom, le prix, les photos et
+// la description, pour les moteurs de recherche. Ce qui dépend du panier du
+// visiteur n'apparaît qu'une fois le panier relu dans le navigateur (voir
+// useCartRestored).
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -21,8 +27,8 @@ import { useProductDetails } from '@/src/hooks/useProductDetails';
 import { realPromo } from '@/src/lib/pricing';
 import RichText from '@/src/components/RichText';
 import { isBlankRichText } from '@/src/lib/sanitizeHtml';
-import { useCart } from '@/src/hooks/useCart';
-import type { ProductVariant } from '@/src/lib/api';
+import { useCart, useCartRestored } from '@/src/hooks/useCart';
+import type { ProductDetail, ProductVariant } from '@/src/lib/api';
 import Image from 'next/image';
 import Link from 'next/link';
 import { hasRealImage } from '@/src/lib/utils';
@@ -53,6 +59,10 @@ const getSelectedAttrs = (variant: ProductVariant | null, fallbackIndex?: number
   }
   return { [FALLBACK_ATTRIBUTE_NAME]: fallbackLabel(variant, fallbackIndex ?? 0) };
 };
+
+/** Variante affichée tant que le client n'en a pas choisi : la première en stock, sinon la première. */
+const defaultVariant = (product: ProductDetail | null): ProductVariant | null =>
+  product?.variants?.find((v) => v.stock > 0) ?? product?.variants?.[0] ?? null;
 
 // ─── Toasts ───────────────────────────────────────────────────────────────────
 
@@ -142,7 +152,7 @@ const StockWarningToast = ({
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-const ProductDetailsView = ({ slug }: { slug: string }) => {
+const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialProduct?: ProductDetail }) => {
   const router = useRouter();
   const siteHref = useSiteHref();
   const isMobile = useIsMobile();
@@ -156,12 +166,16 @@ const ProductDetailsView = ({ slug }: { slug: string }) => {
     error: cartError,
     lastAddedItem,
   } = useCart();
+  const cartRestored = useCartRestored();
 
-  const { product, isLoading, error } = useProductDetails(slug);
+  const { product, isLoading, error } = useProductDetails(slug, initialProduct);
 
   // Local state
   const [selectedImage, setSelectedImage] = useState(0);
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
+  // Calculée au rendu (et non dans un effet) : le serveur affiche déjà le
+  // prix et le stock de la variante par défaut.
+  const [chosenVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
+  const selectedVariant = chosenVariant ?? defaultVariant(product);
   const [quantity, setQuantity] = useState(1);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [activeTab, setActiveTab] = useState<'details' | 'ingredients'>('details');
@@ -172,14 +186,6 @@ const ProductDetailsView = ({ slug }: { slug: string }) => {
   const [stockWarningMessage, setStockWarningMessage] = useState('');
   const [showShareToast, setShowShareToast] = useState(false);
 
-  // Set default variant when product loads
-  useEffect(() => {
-    if (product?.variants && product.variants.length > 0 && !selectedVariant) {
-      const defaultVariant = product.variants.find((v) => v.stock > 0) || product.variants[0];
-      setSelectedVariant(defaultVariant);
-    }
-  }, [product, selectedVariant]);
-
   // Show toast when item is added
   useEffect(() => {
     if (lastAddedItem) {
@@ -189,7 +195,7 @@ const ProductDetailsView = ({ slug }: { slug: string }) => {
     }
   }, [lastAddedItem]);
 
-  const currentQuantityInCart = selectedVariant
+  const currentQuantityInCart = selectedVariant && cartRestored
     ? getItemQuantity(product?.pkId || '', selectedVariant.pkId)
     : 0;
 
@@ -373,7 +379,7 @@ const ProductDetailsView = ({ slug }: { slug: string }) => {
     ? Math.round(((selectedVariant.price - effPromo) / selectedVariant.price) * 100)
     : 0;
 
-  const itemInCart = selectedVariant ? isInCart(product.pkId, selectedVariant.pkId) : false;
+  const itemInCart = selectedVariant && cartRestored ? isInCart(product.pkId, selectedVariant.pkId) : false;
 
   return (
     <>
@@ -436,7 +442,10 @@ const ProductDetailsView = ({ slug }: { slug: string }) => {
                       </div>
                     )}
 
-                    <AnimatePresence mode="wait">
+                    {/* initial={false} : pas de fondu au premier affichage, sinon
+                        le HTML du serveur montre la photo transparente
+                        (opacity: 0) jusqu'au chargement du JavaScript. */}
+                    <AnimatePresence mode="wait" initial={false}>
                       <motion.div
                         key={selectedImage}
                         initial={{ opacity: 0 }}
@@ -601,7 +610,7 @@ const ProductDetailsView = ({ slug }: { slug: string }) => {
                           const candidate = findVariantByAttrs({ ...selectedAttrs, [attributeName]: value });
                           const isSelected = selectedAttrs[attributeName] === value;
                           const hasStock = candidate ? candidate.stock > 0 : false;
-                          const inCart = candidate ? isInCart(product.pkId, candidate.pkId) : false;
+                          const inCart = candidate && cartRestored ? isInCart(product.pkId, candidate.pkId) : false;
                           const cartQty = candidate ? getItemQuantity(product.pkId, candidate.pkId) : 0;
 
                           return (
@@ -729,7 +738,7 @@ const ProductDetailsView = ({ slug }: { slug: string }) => {
                   ))}
                 </div>
 
-                <AnimatePresence mode="wait">
+                <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={activeTab}
                     initial={{ opacity: 0, y: 8 }}

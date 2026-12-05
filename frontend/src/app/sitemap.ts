@@ -1,22 +1,24 @@
 // app/sitemap.ts : /sitemap.xml, propre à chaque hôte.
 //
-// - zayan-sn.com : les pages publiques du site et les pages du site de
-//   chaque boutique publique, à son sous-domaine. Google les accepte dans ce
-//   plan quand le domaine entier est vérifié dans la Search Console
-//   (propriété « domaine » zayan-sn.com, voir deploy/SOUS-DOMAINES.md).
+// - zayan-sn.com : les pages publiques du site, puis les pages et les fiches
+//   produit du site de chaque boutique publique, à son sous-domaine. Google
+//   les accepte dans ce plan quand le domaine entier est vérifié dans la
+//   Search Console (propriété « domaine » zayan-sn.com, voir
+//   deploy/SOUS-DOMAINES.md).
 // - awa.zayan-sn.com : les pages de son site (accueil, boutique, à propos,
-//   contact).
+//   contact) et ses fiches produit.
 //
-// Les fiches produit n'y sont pas encore : elles sont construites dans le
-// navigateur, avec le titre générique du site, et gagneraient d'abord à être
-// rendues par le serveur comme les pages des boutiques.
+// Une fiche produit y figure à l'adresse du site de sa boutique, son adresse
+// de référence ; zayan-sn.com/produits/… n'y est pas (elle renvoie à
+// celle-là, voir app/produits/[slug]/page.tsx). Un plan est limité à 50 000
+// adresses : au-delà, le découper avec generateSitemaps.
 //
 // Interrupteur des sous-domaines coupé : plan vide (adresses complètes
 // inconnues, voir lib/shopUrl.ts), et robots.txt ne l'annonce pas.
 
 import type { MetadataRoute } from 'next';
 import { headers } from 'next/headers';
-import { getPublicVendorSlugs } from '@/src/lib/api';
+import { getPublicProductSitemap, getPublicVendorSlugs, type SitemapProduct } from '@/src/lib/api';
 import { absoluteShopUrl, classifyHost, mainSiteUrl, MAIN_SITE_URL, SHOP_PAGES } from '@/src/lib/shopUrl';
 
 const PUBLIC_PAGES = [
@@ -35,6 +37,14 @@ function shopPages(slug: string, homePriority: number): MetadataRoute.Sitemap {
   });
 }
 
+/** Fiches produit, à l'adresse du site de leur boutique. */
+function productPages(products: SitemapProduct[], priority: number): MetadataRoute.Sitemap {
+  return products.flatMap((product) => {
+    const url = absoluteShopUrl(product.vendor, `/produits/${product.slug}`);
+    return url ? [{ url, lastModified: product.updated_at, changeFrequency: 'weekly' as const, priority }] : [];
+  });
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!MAIN_SITE_URL) return [];
 
@@ -42,13 +52,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const target = classifyHost(requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host'));
 
   if (target.kind === 'unknown') return [];
-  if (target.kind === 'shop') return shopPages(target.slug, 1);
+  // Liste injoignable (API en panne) : le plan garde au moins les pages fixes.
+  if (target.kind === 'shop') {
+    const products = await getPublicProductSitemap(target.slug).catch(() => []);
+    return [...shopPages(target.slug, 1), ...productPages(products, 0.8)];
+  }
 
-  // Liste des boutiques injoignable : le plan garde au moins les pages du site.
-  const slugs = await getPublicVendorSlugs().catch(() => []);
+  const [slugs, products] = await Promise.all([
+    getPublicVendorSlugs().catch(() => []),
+    getPublicProductSitemap().catch(() => []),
+  ]);
   return [
     { url: mainSiteUrl('/'), changeFrequency: 'daily', priority: 1 },
     ...PUBLIC_PAGES.map((path) => ({ url: mainSiteUrl(path), changeFrequency: 'weekly' as const, priority: 0.5 })),
     ...slugs.flatMap((slug) => shopPages(slug, 0.8)),
+    ...productPages(products, 0.6),
   ];
 }

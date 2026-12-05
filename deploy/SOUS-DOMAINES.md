@@ -4,8 +4,9 @@ Chaque boutique publique a son propre site à `https://{slug}.zayan-sn.com`, ave
 panier), son pied de page et ses pages : accueil (le modèle choisi par le marchand, puis ses produits), boutique (tout
 le catalogue, avec filtres), à propos, contact, fiches de ses produits, panier, commande et suivi de commande. Les
 pages publiques sont rendues par le serveur et indexables : titre, description, image d'aperçu, adresse canonique,
-fiche `Store` (JSON-LD) sur l'accueil, `robots.txt` et `sitemap.xml` propres au sous-domaine. La connexion et le
-compte client restent sur `zayan-sn.com`.
+fiche `Store` (JSON-LD) sur l'accueil, fiche `Product` (prix, stock, photos) sur chaque fiche produit, `robots.txt` et
+`sitemap.xml` (pages et fiches produit) propres au sous-domaine. La connexion et le compte client restent sur
+`zayan-sn.com`.
 
 ```
 awa.zayan-sn.com/                    → accueil du site de la boutique « awa »
@@ -15,6 +16,11 @@ awa.zayan-sn.com/panier              → son panier, puis /commander et /command
 awa.zayan-sn.com/autre               → page introuvable de la boutique (404)
 zayan-sn.com/boutiques/awa/contact   → awa.zayan-sn.com/contact (308, permanente)
 ```
+
+**Adresse de référence d'un produit** : sa fiche dans le site de sa boutique (`awa.zayan-sn.com/produits/savon-noir`).
+La même fiche reste accessible sur la marketplace (`zayan-sn.com/produits/savon-noir`), mais elle déclare celle de la
+boutique comme adresse canonique : Google n'indexe que celle-là, et le plan du site ne liste qu'elle. Pour revenir à
+la marketplace comme référence : `frontend/src/app/produits/[slug]/page.tsx`, `lib/shopSite.ts` et `app/sitemap.ts`.
 
 Après un paiement Wave commencé dans le site d'une boutique, Wave ramène le client à
 `zayan-sn.com/boutiques/awa/commande/succes?…`, qui le redirige vers `awa.zayan-sn.com/commande/succes?…` : le
@@ -158,9 +164,15 @@ curl -s  https://awa.zayan-sn.com/ | grep -o '<title>[^<]*'               # → 
 curl -s  https://awa.zayan-sn.com/contact | grep -o '<link rel="canonical"[^>]*>'
 curl -s  -o /dev/null -w '%{http_code}\n' https://awa.zayan-sn.com/nimporte-quoi   # → 404
 curl -s  https://awa.zayan-sn.com/robots.txt
-curl -s  https://awa.zayan-sn.com/sitemap.xml | grep -c '<loc>'          # → 4 (ses pages)
+curl -s  https://awa.zayan-sn.com/sitemap.xml | grep -c '<loc>'          # → 4 (ses pages) + ses produits publiés
 curl -s  https://zayan-sn.com/sitemap.xml | grep -c '<loc>'
+# Une fiche produit (remplacer savon-noir) : contenu dans le HTML, adresse de référence sur les deux sites.
+curl -s  https://awa.zayan-sn.com/produits/savon-noir | grep -o '<h1[^>]*>[^<]*'
+curl -s  https://zayan-sn.com/produits/savon-noir | grep -o '<link rel="canonical"[^>]*>'   # → https://awa.zayan-sn.com/produits/savon-noir
 ```
+
+La fiche `Product` d'une fiche produit se contrôle avec le test des résultats enrichis de Google
+(https://search.google.com/test/rich-results) : il doit trouver le produit, son prix en XOF et sa disponibilité.
 
 Dans un navigateur, sur le site d'une boutique, la police doit être celle du site (Albert Sans). Une police par défaut
 signale l'absence de l'en-tête CORS de l'étape 5b.
@@ -174,7 +186,8 @@ problème d'origine (`CSRF_TRUSTED_ORIGINS`).
 
 1. Ajouter une propriété de type **« Domaine »** `zayan-sn.com`. La vérification se fait par un enregistrement TXT.
    Cette propriété couvre tous les sous-domaines.
-2. Soumettre `https://zayan-sn.com/sitemap.xml`, qui liste les pages des boutiques à leur sous-domaine. Google
+2. Soumettre `https://zayan-sn.com/sitemap.xml`, qui liste les pages et les fiches produit des boutiques à leur
+   sous-domaine. Google
    n'accepte ces adresses d'un autre hôte que parce que la propriété couvre le domaine entier.
 
 ## Revenir en arrière
@@ -199,5 +212,8 @@ reste mieux qu'une erreur.
   (`/boutique?categories=soins-visage`, lien des catégories de l'accueil).
 - **Le bandeau des cookies** de la marketplace (une simple information, sans choix à faire) n'est pas repris dans le
   site des boutiques. À ajouter si le mentor le juge nécessaire.
-- **Les fiches produit** ne sont pas encore dans le plan du site : leur contenu est construit dans le navigateur. Les
-  rendre par le serveur, avec leur adresse de référence, est l'étape suivante.
+- **La marketplace elle-même** n'est pas rendue par le serveur : ses pages attendent la relecture du panier
+  (`PersistGate`, voir `components/Providers.tsx`) et le serveur n'envoie qu'un écran de chargement. Seules ses
+  métadonnées (titre, adresse canonique) sont dans le HTML. Le site des boutiques n'a pas ce problème.
+- **Le plan du site** est mis en cache une heure : un nouveau produit y apparaît au plus tard une heure après sa
+  publication. Il est limité à 50 000 adresses ; au-delà, le découper (`generateSitemaps` de Next).
