@@ -646,7 +646,7 @@ const ProductDetailsView = ({ slug }: { slug: string }) => {
                   type="button"
                   onClick={handleAddToCart}
                   disabled={!inStock || isAddingItem || isValidatingStock}
-                  className="flex-1 h-12 rounded-md font-medium text-sm flex items-center justify-center gap-2 transition-all relative bg-primary hover:bg-primary-dark text-white disabled:opacity-60"
+                  className="h-12 sm:flex-1 rounded-md font-medium text-sm flex items-center justify-center gap-2 transition-all relative bg-primary hover:bg-primary-dark text-white disabled:opacity-60"
                 >
                   {isAddingItem ? (
                     <>
