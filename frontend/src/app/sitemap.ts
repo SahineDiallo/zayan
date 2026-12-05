@@ -51,7 +51,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const requestHeaders = await headers();
   const target = classifyHost(requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host'));
 
-  if (target.kind === 'unknown') return [];
+  // Espace des établissements, sous-domaine inconnu : rien à indexer.
+  if (target.kind === 'unknown' || target.kind === 'app') return [];
   // Liste injoignable (API en panne) : le plan garde au moins les pages fixes.
   if (target.kind === 'shop') {
     const products = await getPublicProductSitemap(target.slug).catch(() => []);

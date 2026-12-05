@@ -13,6 +13,7 @@ import { CockpitButton } from '@/src/components/cockpit/Button';
 import { firstPermittedPath } from '@/src/lib/vendorNav';
 import type { Vendor } from '@/src/hooks/useVendor';
 
+import { appUrl } from '@/src/lib/shopUrl';
 // Separate from /connexion (Google-only, for shop owners) — an invited team
 // member (cashier, inventory clerk...) doesn't necessarily have a Google
 // account the owner wants tied to the business. They get a phone number +
@@ -30,7 +31,7 @@ const ConnexionEmployePage = () => {
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      router.replace('/vendeur');
+      router.replace(appUrl('/vendeur'));
     }
   }, [isLoading, isAuthenticated, router]);
 
@@ -46,9 +47,9 @@ const ConnexionEmployePage = () => {
       try {
         const vendors = await apiClient.get<Vendor[]>('/vendors/mine/');
         const vendor = vendors[0];
-        router.replace(vendor ? firstPermittedPath(vendor) : '/vendeur');
+        router.replace(appUrl(vendor ? firstPermittedPath(vendor) : '/vendeur'));
       } catch {
-        router.replace('/vendeur');
+        router.replace(appUrl('/vendeur'));
       }
     } catch (err) {
       setSubmitting(false);

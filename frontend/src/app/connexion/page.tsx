@@ -15,6 +15,7 @@ import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/I
 import { CockpitButton } from '@/src/components/cockpit/Button';
 import { extractErrorMessage } from '@/src/lib/errors';
 
+import { appUrl } from '@/src/lib/shopUrl';
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -156,7 +157,7 @@ const ConnexionPage = () => {
 
   useEffect(() => {
     if (!isLoading && isAuthenticated && !closedVendor) {
-      router.replace(nextPath || '/');
+      router.replace(appUrl(nextPath || '/'));
     }
   }, [isLoading, isAuthenticated, closedVendor, nextPath, router]);
 
@@ -170,7 +171,7 @@ const ConnexionPage = () => {
         setAuthenticating(false);
         return;
       }
-      router.replace(needsOnboarding ? '/devenir-vendeur' : nextPath || '/');
+      router.replace(needsOnboarding ? '/devenir-vendeur' : appUrl(nextPath || '/'));
     } catch (err) {
       setAuthenticating(false);
       setError(extractErrorMessage(err, 'La connexion Google a échoué. Réessayez.'));
@@ -184,7 +185,7 @@ const ConnexionPage = () => {
     // stale until now. Sync it before navigating, or the vendeur layout's
     // own auth check would bounce straight back to /connexion.
     await refresh();
-    router.replace('/vendeur');
+    router.replace(appUrl('/vendeur'));
   };
 
   // Plain login is its own simple centered card — no marketing panel, this

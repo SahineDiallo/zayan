@@ -23,6 +23,7 @@ import OrderDetailSheet from '@/src/components/vendeur/OrderDetailSheet';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import type { VendorOrder, OrderStatus, OrderChannel, PosPaymentMethod } from '@/src/lib/api';
 
+import { vendorHref } from '@/src/lib/shopUrl';
 const AVATAR_TINTS = [
   'bg-cockpit-primary-fixed text-cockpit-primary-container',
   'bg-cockpit-secondary-container text-cockpit-secondary',
@@ -318,7 +319,7 @@ const VentesPage = () => {
             {exporting ? 'Export...' : 'Exporter CSV / Excel'}
           </button>
           <a
-            href="/vendeur/caisse"
+            href={vendorHref('/vendeur/caisse')}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cockpit-primary-container text-white shadow-sm hover:bg-cockpit-primary transition-all text-sm font-semibold"
           >
             <Plus className="w-4 h-4" />

@@ -13,7 +13,7 @@ import VendorBannerGallery from '@/src/components/vendeur/VendorBannerGallery';
 import VendorTestimonialManager from '@/src/components/vendeur/VendorTestimonialManager';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import ShareToast from '@/src/components/ui/ShareToast';
-import { shopUrl } from '@/src/lib/shopUrl';
+import { shopLink } from '@/src/lib/shopUrl';
 
 const TEMPLATES: { id: StorefrontTemplateId; name: string; description: string; preview: string }[] = [
   { id: 'MINIMAL', name: 'Minimal', description: 'Centré, typographique, épuré.', preview: '/storefront-previews/minimal.jpg' },
@@ -48,7 +48,7 @@ const VendeurBoutiquePage = () => {
   if (!vendor.my_permissions?.storefront) return <NoSectionAccess />;
 
   const handleShare = async () => {
-    const url = new URL(shopUrl(vendor.slug), window.location.origin).href;
+    const url = new URL(shopLink(vendor.slug), window.location.origin).href;
     if (navigator.share) {
       try {
         await navigator.share({ title: vendor.name, url });
@@ -95,7 +95,7 @@ const VendeurBoutiquePage = () => {
         {vendor.status === 'APPROVED' && (
           <div className="flex items-center gap-4">
             <Link
-              href={shopUrl(vendor.slug)}
+              href={shopLink(vendor.slug)}
               className="text-sm font-semibold text-cockpit-primary-container hover:underline"
             >
               Voir la boutique

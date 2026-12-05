@@ -12,6 +12,7 @@ import { usePlans, type BillingPeriod, type PlanCode } from '@/src/hooks/usePlan
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 
+import { appUrl } from '@/src/lib/shopUrl';
 const cockpitInputClass =
   'w-full h-11 px-4 text-sm bg-white border border-cockpit-outline-variant/50 rounded-lg outline-none focus:border-cockpit-primary-container focus:ring-2 focus:ring-cockpit-primary-container/15 transition-colors font-cockpit-body text-cockpit-on-surface placeholder:text-cockpit-on-surface-variant/60';
 const cockpitLabelClass = 'block text-sm font-medium text-cockpit-on-surface mb-1.5 font-cockpit-body';
@@ -186,7 +187,7 @@ function OnboardingWizard({
       fd.append('plan_billing_period', billing);
       await apiClient.post('/vendors/', fd);
       await refreshVendor();
-      router.replace('/vendeur');
+      router.replace(appUrl('/vendeur'));
     } catch (err) {
       setError(extractErrorMessage(err, 'Une erreur est survenue lors de la création de votre boutique.'));
       setSubmitting(false);
@@ -373,7 +374,7 @@ const DevenirVendeurPage = () => {
   // Already a vendor → straight to the dashboard.
   useEffect(() => {
     if (!sessionLoading && !vendorLoading && isAuthenticated && vendor) {
-      router.replace('/vendeur');
+      router.replace(appUrl('/vendeur'));
     }
   }, [sessionLoading, vendorLoading, isAuthenticated, vendor, router]);
 

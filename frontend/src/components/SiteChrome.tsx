@@ -15,21 +15,23 @@ import { isShopSiteRoute } from '@/src/lib/shopUrl';
 // a focused sign-in/onboarding flow reads as more professional and less
 // distracting without the marketplace's search bar, category nav and
 // footer around it. Every other route keeps the normal storefront chrome.
-const STANDALONE_PREFIXES = ['/vendeur', '/gestion', '/connexion', '/connexion-employe', '/devenir-vendeur'];
-// Only /vendeur has the new Merchant Cockpit design system — /gestion (Zayan
-// staff admin) hasn't been redesigned yet, so it stays on the storefront's
-// look even though it also skips the public Header/Footer above.
-const COCKPIT_PREFIX = '/vendeur';
+const STANDALONE_PREFIXES = ['/gestion', '/connexion', '/connexion-employe', '/devenir-vendeur'];
+// Only the vendor space (app/vendeur) has the new Merchant Cockpit design
+// system — /gestion (Zayan staff admin) hasn't been redesigned yet, so it
+// stays on the storefront's look even though it also skips the public
+// Header/Footer above.
 
 const SiteChrome = ({ children }: { children: React.ReactNode }) => {
   const pathname = usePathname();
-  // Le site d'une boutique (app/boutiques/[slug]/…) a son propre en-tête et
-  // son propre pied de page. Reconnu par les segments de la route : sur son
-  // sous-domaine, l'adresse vue est « / » ou « /contact ».
-  const isShopSite = isShopSiteRoute(useSelectedLayoutSegments());
+  const segments = useSelectedLayoutSegments();
+  // Le site d'une boutique (app/boutiques/[slug]/…) et l'espace des
+  // établissements (app/vendeur/…) ont leur propre présentation. Reconnus par
+  // les segments de la route : sur leur sous-domaine, l'adresse vue est « / »,
+  // « /contact » ou « /caisse ».
+  const isShopSite = isShopSiteRoute(segments);
+  const isCockpit = segments[0] === 'vendeur';
   const isStandalone =
-    isShopSite || STANDALONE_PREFIXES.some((prefix) => pathname === prefix || pathname?.startsWith(`${prefix}/`));
-  const isCockpit = pathname === COCKPIT_PREFIX || pathname?.startsWith(`${COCKPIT_PREFIX}/`);
+    isShopSite || isCockpit || STANDALONE_PREFIXES.some((prefix) => pathname === prefix || pathname?.startsWith(`${prefix}/`));
 
   // Radix portals (Select popovers, Sheet/Dialog overlays) render as direct
   // children of <body>, outside any wrapper div — so a `cockpit` class on a

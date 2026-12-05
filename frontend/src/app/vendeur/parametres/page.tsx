@@ -13,6 +13,7 @@ import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import QuartierMultiSelect from '@/src/components/vendeur/QuartierMultiSelect';
 
+import { mainSiteUrl } from '@/src/lib/shopUrl';
 const VendeurParametresPage = () => {
   const { vendor, refresh } = useVendor();
   const { logout } = useSession();
@@ -156,7 +157,8 @@ const VendeurParametresPage = () => {
     try {
       await apiClient.post(`/vendors/${vendor.slug}/close/`);
       await logout();
-      router.push('/');
+      // Accueil du site principal (hors de app.zayan-sn.com, le cas échéant).
+      router.push(mainSiteUrl('/'));
     } catch (err) {
       setCloseError(extractErrorMessage(err, 'Impossible de fermer la boutique pour le moment.'));
       setClosing(false);
