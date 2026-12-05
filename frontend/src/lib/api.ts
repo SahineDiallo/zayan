@@ -443,15 +443,30 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail> {
   return data;
 }
 
-export async function getVendorStorefront(slug: string): Promise<Vendor> {
-  const url = `${API_URL}/vendors/${slug}/`;
-  const response = await fetch(url);
+// Vitrine publique d'une boutique, lue par le serveur (app/boutiques/[slug]).
+// null : boutique inconnue ou non publique (en attente, éteinte, abonnement
+// impayé), la page répond 404. Toute autre erreur remonte (page d'erreur).
+export async function getVendorStorefront(slug: string): Promise<Vendor | null> {
+  const url = `${API_URL}/vendors/${encodeURIComponent(slug)}/`;
+  const response = await fetch(url, { cache: 'no-store' });
 
+  if (response.status === 404) return null;
   if (!response.ok) {
     throw new Error(`Failed to fetch vendor: ${response.status}`);
   }
 
   return response.json();
+}
+
+// Boutiques publiques, pour le plan du site (app/sitemap.ts). Mis en cache
+// une heure : une nouvelle boutique y apparaît au plus tard une heure après.
+export async function getPublicVendorSlugs(): Promise<string[]> {
+  const response = await fetch(`${API_URL}/public/vendor-sitemap/`, { next: { revalidate: 3600 } });
+  if (!response.ok) {
+    throw new Error(`Failed to fetch vendor sitemap: ${response.status}`);
+  }
+  const vendors: { slug: string }[] = await response.json();
+  return vendors.map((v) => v.slug);
 }
 
 export interface VendorCategoryTile {

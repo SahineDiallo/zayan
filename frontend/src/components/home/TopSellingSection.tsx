@@ -15,6 +15,7 @@ import { hasRealImage } from '@/src/lib/utils';
 import { realPromo } from '@/src/lib/pricing';
 import { SkeletonProductCard } from '@/src/components/ui/skeleton';
 import type { Product } from '@/src/lib/api';
+import { shopUrl } from '@/src/lib/shopUrl';
 
 // Modelled on the Cosmika/cosmetic04 demo's "This Week's Top Selling" widget:
 // one heading, three tabs swapping the same product row in place, a
@@ -162,7 +163,7 @@ const TopSellingSection = () => {
                           onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
-                            router.push(`/boutiques/${product.vendor!.slug}`);
+                            router.push(shopUrl(product.vendor!.slug));
                           }}
                           className="block text-xs text-body uppercase tracking-wide mb-1 hover:text-primary transition-colors relative z-10"
                         >

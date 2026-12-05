@@ -9,6 +9,7 @@ import { Search } from 'lucide-react';
 import { useSearchSuggestions } from '@/src/hooks/useSearchSuggestions';
 import { VendorLogo } from '@/src/components/shop/VendorMedia';
 import { cn } from '@/src/lib/utils';
+import { shopUrl } from '@/src/lib/shopUrl';
 
 interface SearchInputWithSuggestionsProps {
   value: string;
@@ -95,7 +96,7 @@ const SearchInputWithSuggestions = ({
 
   const goToVendor = useCallback(
     (slug: string) => {
-      router.push(`/boutiques/${slug}`);
+      router.push(shopUrl(slug));
       onNavigate?.();
       setIsFocused(false);
     },

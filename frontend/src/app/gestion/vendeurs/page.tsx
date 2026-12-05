@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useAdminVendors, toggleVendorActive } from '@/src/hooks/useAdminAnalytics';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { Skeleton } from '@/src/components/ui/skeleton';
+import { shopUrl } from '@/src/lib/shopUrl';
 
 const D = (s: string | null) =>
   s ? new Date(s).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: '2-digit' }) : '—';
@@ -101,7 +102,7 @@ const AdminVendeursPage = () => {
               {rows.map((v) => (
                 <tr key={v.id} className="border-b border-[#f5f5f5] last:border-0">
                   <td className={td}>
-                    <a href={`/boutiques/${v.slug}`} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                    <a href={shopUrl(v.slug)} target="_blank" rel="noreferrer" className="text-primary hover:underline">
                       {v.name}
                     </a>
                   </td>

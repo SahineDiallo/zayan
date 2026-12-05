@@ -6,10 +6,13 @@ import ShopFilterPanel from '@/src/components/shop/ShopFilterPanel';
 import MobileFilterDrawer from '@/src/components/shop/MobileFilterDrawer';
 import ProductGrid from '@/src/components/shop/ProductGrid';
 import { useVendorCategoriesTree } from '@/src/hooks/useVendorCategoriesTree';
-import { useProducts, type Filters } from '@/src/hooks/useFilteredProducts';
+import { useProducts, type Filters, type ProductsResponse } from '@/src/hooks/useFilteredProducts';
 
 interface VendorProductCatalogProps {
   vendorSlug: string;
+  // Première page du catalogue, chargée par le serveur avec les filtres par
+  // défaut (voir app/boutiques/[slug]/page.tsx).
+  initialProducts?: ProductsResponse | null;
 }
 
 const DEFAULT_FILTERS: Filters = {
@@ -27,12 +30,20 @@ const DEFAULT_FILTERS: Filters = {
 // catalog instead of the whole marketplace. Filter state stays local to
 // this component rather than URL-synced — this is a secondary section on
 // a page whose identity is already the vendor, unlike /boutique itself.
-const VendorProductCatalog = ({ vendorSlug }: VendorProductCatalogProps) => {
+const VendorProductCatalog = ({ vendorSlug, initialProducts }: VendorProductCatalogProps) => {
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const { availableCategories, isLoading: isLoadingCategories } = useVendorCategoriesTree(vendorSlug);
 
-  const { products, isLoading, totalPages } = useProducts('', { ...filters, vendor: vendorSlug });
+  // Tant que le visiteur n'a touché à aucun filtre, `filters` est encore
+  // DEFAULT_FILTERS lui-même : les produits chargés par le serveur valent pour
+  // ces filtres-là seulement.
+  const serverProducts = filters === DEFAULT_FILTERS ? initialProducts ?? undefined : undefined;
+  const { products, isLoading, totalPages } = useProducts('', { ...filters, vendor: vendorSlug }, serverProducts);
+  // SWR garde isLoading vrai tant que sa propre requête n'a pas abouti, même
+  // avec des données de départ : sans cela, la grille afficherait son
+  // squelette au lieu des produits déjà reçus du serveur.
+  const showSkeleton = isLoading && !serverProducts;
 
   const updateFilters = (partial: Partial<Filters>) => {
     setFilters((prev) => ({ ...prev, ...partial, page: partial.page ?? 1 }));
@@ -64,7 +75,7 @@ const VendorProductCatalog = ({ vendorSlug }: VendorProductCatalogProps) => {
 
         <ProductGrid
           products={products}
-          isLoading={isLoading}
+          isLoading={showSkeleton}
           currentPage={filters.page}
           totalPages={totalPages}
           onPageChange={(page) => updateFilters({ page })}

@@ -8,7 +8,9 @@ import { Heart } from 'lucide-react';
 import { useCart } from '@/src/hooks/useCart';
 import { hasRealImage } from '@/src/lib/utils';
 import { realPromo } from '@/src/lib/pricing';
+import { shopUrl } from '@/src/lib/shopUrl';
 import type { Product } from '@/src/lib/api';
+import { useMarketplaceHref, useOnShopSubdomain } from '@/src/components/boutique/ShopSubdomainContext';
 
 interface ShopProductCardProps {
   product: Product;
@@ -19,6 +21,11 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
   const router = useRouter();
   const [wishlisted, setWishlisted] = useState(false);
   const [adding, setAdding] = useState(false);
+  // Vitrine servie sur son sous-domaine : pas d'ajout rapide (le panier de ce
+  // sous-domaine serait distinct de celui de zayan-sn.com), la carte mène à
+  // la fiche produit du site principal. Voir ShopSubdomainContext.
+  const onShopSubdomain = useOnShopSubdomain();
+  const marketplaceHref = useMarketplaceHref();
 
   const primaryImage = product.images?.[0]?.image ?? product.image;
   const hoverImage = product.images?.[1]?.image ?? null;
@@ -63,7 +70,7 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
   };
 
   return (
-    <Link href={`/produits/${product.slug}`} className="group block overflow-hidden border border-[#e0e0e0] rounded-[5px]">
+    <Link href={marketplaceHref(`/produits/${product.slug}`)} className="group block overflow-hidden border border-[#e0e0e0] rounded-[5px]">
       <div className="relative aspect-square bg-[#f8f8f8] overflow-hidden">
         {discountPct > 0 && (
           <span className="absolute top-2 left-2 z-10 bg-discount text-white text-xs font-semibold px-2 py-1 rounded">
@@ -105,7 +112,7 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              router.push(`/boutiques/${product.vendor!.slug}`);
+              router.push(shopUrl(product.vendor!.slug));
             }}
             className="block text-xs text-body uppercase tracking-wide mb-1 hover:text-primary transition-colors relative z-10"
           >
@@ -125,9 +132,9 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
             <span className="text-foreground text-base font-semibold">{price.toLocaleString('fr-FR')} FCFA</span>
           )}
         </div>
-        {isMultiVariant ? (
+        {isMultiVariant || onShopSubdomain ? (
           <span className="absolute left-3 right-3 bottom-3 block text-center bg-primary group-hover:bg-primary-dark transition-all duration-300 ease-out text-white text-sm font-semibold py-2.5 rounded-md md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0">
-            Voir les options
+            {isMultiVariant ? 'Voir les options' : 'Voir le produit'}
           </span>
         ) : (
           <button

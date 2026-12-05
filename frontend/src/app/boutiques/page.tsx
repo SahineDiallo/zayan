@@ -6,6 +6,7 @@ import { ChevronRight, Store } from 'lucide-react';
 import { useVendorList } from '@/src/hooks/useVendorList';
 import { VendorLogo, VendorBanner } from '@/src/components/shop/VendorMedia';
 import { Skeleton } from '@/src/components/ui/skeleton';
+import { shopUrl } from '@/src/lib/shopUrl';
 
 const VendorCardSkeleton = () => (
   <div className="border border-[#e0e0e0] rounded-[5px] overflow-hidden">
@@ -56,7 +57,7 @@ const BoutiquesPage = () => {
             {vendors.map((vendor) => (
               <Link
                 key={vendor.id}
-                href={`/boutiques/${vendor.slug}`}
+                href={shopUrl(vendor.slug)}
                 className="group block border border-[#e0e0e0] rounded-[5px] overflow-hidden hover:border-primary/60 transition-colors"
               >
                 <VendorBanner src={vendor.banner} name={vendor.name} className="w-full h-28" />
