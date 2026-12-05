@@ -30,8 +30,10 @@ const SiteChrome = ({ children }: { children: React.ReactNode }) => {
   // « /contact » ou « /caisse ».
   const isShopSite = isShopSiteRoute(segments);
   const isCockpit = segments[0] === 'vendeur';
+  // La présentation aussi : à la racine, son adresse vue est « / ».
+  const isPresentation = segments[0] === 'presentation';
   const isStandalone =
-    isShopSite || isCockpit || STANDALONE_PREFIXES.some((prefix) => pathname === prefix || pathname?.startsWith(`${prefix}/`));
+    isShopSite || isCockpit || isPresentation || STANDALONE_PREFIXES.some((prefix) => pathname === prefix || pathname?.startsWith(`${prefix}/`));
 
   // Radix portals (Select popovers, Sheet/Dialog overlays) render as direct
   // children of <body>, outside any wrapper div — so a `cockpit` class on a

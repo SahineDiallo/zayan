@@ -13,7 +13,7 @@
 
 import type { MetadataRoute } from 'next';
 import { headers } from 'next/headers';
-import { classifyHost, mainSiteUrl, MAIN_SITE_URL, shopUrl } from '@/src/lib/shopUrl';
+import { classifyHost, HOME_URL, mainSiteUrl, MAIN_SITE_URL, shopUrl } from '@/src/lib/shopUrl';
 
 const PRIVATE_PATHS = ['/vendeur', '/gestion', '/compte', '/panier', '/commande', '/connexion'];
 // « /commande » couvre aussi /commander (règle par préfixe).
@@ -24,6 +24,8 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   const target = classifyHost(requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host'));
 
   if (target.kind === 'unknown' || target.kind === 'app') return { rules: { userAgent: '*', disallow: '/' } };
+  // La racine, quand elle ne sert que la présentation.
+  if (target.kind === 'home') return { rules: { userAgent: '*', allow: '/' }, sitemap: `${HOME_URL}/sitemap.xml` };
   if (target.kind === 'shop') {
     return {
       rules: { userAgent: '*', allow: '/', disallow: SHOP_PRIVATE_PATHS },
