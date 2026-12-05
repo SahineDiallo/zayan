@@ -38,7 +38,7 @@ export default function Faq() {
   return (
     <section id={SECTION_IDS.faq} className="scroll-mt-16 px-5 py-20 md:py-28">
       <div className="mx-auto max-w-3xl">
-        <h2 className="text-center text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Questions fréquentes</h2>
+        <h2 className="text-balance text-center text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Questions fréquentes</h2>
         <div className="mt-12 divide-y divide-neutral-200 border-y border-neutral-200">
           {QUESTIONS.map(({ q, a }) => (
             <details key={q} className="group py-1">

@@ -11,7 +11,7 @@ import { formatFcfa } from '@/src/lib/shopSite';
 function Price({ amount, unit }: { amount: number; unit?: string }) {
   return (
     <p className="flex flex-wrap items-baseline gap-x-1.5">
-      <span className="whitespace-nowrap text-[1.75rem] font-extrabold tracking-tight text-neutral-950">{formatFcfa(amount)}</span>
+      <span className="whitespace-nowrap text-[1.75rem] font-extrabold tabular-nums tracking-tight text-neutral-950">{formatFcfa(amount)}</span>
       {unit && <span className="text-sm text-neutral-500">{unit}</span>}
     </p>
   );
@@ -82,9 +82,8 @@ export default function Pricing({ plans }: { plans: Plan[] | null }) {
     <section id={SECTION_IDS.pricing} className="scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28">
       <div className="mx-auto max-w-6xl">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-sm font-semibold text-zayan">Tarifs</p>
-          <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Un abonnement à la taille de votre boutique.</h2>
-          <p className="mt-4 text-lg text-neutral-600">Payez avec Wave. Changez d&apos;abonnement quand votre boutique grandit.</p>
+          <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Un abonnement à la taille de votre boutique.</h2>
+          <p className="mt-4 text-lg text-neutral-600">Payez avec Wave. Passez à l&apos;abonnement supérieur quand votre boutique grandit.</p>
         </div>
 
         {plans && plans.length > 0 ? (

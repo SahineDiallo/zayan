@@ -15,7 +15,7 @@ export const HERO_CHAT: ChatMessage[] = [
 
 export default function Hero() {
   return (
-    <section data-section="hero" className="relative overflow-hidden px-5 pt-14 md:pt-24">
+    <section data-section="hero" className="relative isolate overflow-hidden px-5 pt-14 md:pt-24">
       <div
         className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[640px] bg-[radial-gradient(ellipse_60%_55%_at_50%_0%,rgba(155,7,98,0.10),transparent_70%)]"
         aria-hidden
@@ -24,7 +24,7 @@ export default function Hero() {
         <p className="inline-flex items-center rounded-full border border-zayan/20 bg-zayan/5 px-3.5 py-1 text-[13px] font-medium text-zayan">
           Pour les boutiques de beauté au Sénégal
         </p>
-        <h1 className="mt-6 text-[2.6rem] font-extrabold leading-[1.04] tracking-[-0.035em] text-neutral-950 sm:text-6xl lg:text-7xl">
+        <h1 className="text-balance mt-6 text-[2.6rem] font-extrabold leading-[1.04] tracking-[-0.035em] text-neutral-950 sm:text-6xl lg:text-7xl">
           Votre boutique de beauté, <span className="text-zayan">en ligne et en caisse</span>.
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-neutral-600 md:text-xl">

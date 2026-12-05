@@ -19,7 +19,7 @@ export default function PresentationNav() {
   return (
     <header className="sticky top-0 z-40 border-b border-neutral-200/70 bg-white/85 backdrop-blur-md">
       <nav aria-label="Navigation principale" className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-5">
-        <a href="#haut" className="shrink-0" aria-label="Zayan, haut de page">
+        <a href="#haut" className="shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zayan" aria-label="Zayan, haut de page">
           <Image src="/zayan_logo.png" alt="Zayan" width={112} height={28} priority className="h-6 w-auto" />
         </a>
 
@@ -37,7 +37,7 @@ export default function PresentationNav() {
         </div>
 
         <details className="group relative md:hidden">
-          <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-neutral-900 hover:bg-neutral-100 [&::-webkit-details-marker]:hidden">
+          <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-neutral-900 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-zayan [&::-webkit-details-marker]:hidden">
             <Menu className="h-6 w-6" aria-hidden />
             <span className="sr-only">Ouvrir le menu</span>
           </summary>

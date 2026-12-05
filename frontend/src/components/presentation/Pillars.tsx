@@ -35,8 +35,7 @@ export default function Pillars() {
     <section id={SECTION_IDS.features} className="scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28">
       <div className="mx-auto max-w-6xl">
         <div className="max-w-2xl">
-          <p className="text-sm font-semibold text-zayan">Fonctionnalités</p>
-          <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Tout votre commerce, au même endroit.</h2>
+          <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Tout votre commerce, au même endroit.</h2>
           <p className="mt-4 text-lg text-neutral-600">Une seule application pour vendre et gérer, en boutique comme en ligne.</p>
         </div>
 
@@ -48,7 +47,7 @@ export default function Pillars() {
             </div>
           </Card>
 
-          <Card icon={<Wallet className="h-5 w-5" />} title="Vendre en boutique" text="La caisse enregistre vos ventes au comptoir, au même endroit que vos commandes en ligne.">
+          <Card icon={<Wallet className="h-5 w-5" />} title="Vendre en boutique" text="Encaissez au comptoir et retrouvez ces ventes à côté de vos commandes en ligne.">
             <div className="space-y-1.5 text-[13px]">
               <p className="flex justify-between text-neutral-700"><span>2 × Sérum éclat</span><span>15 000</span></p>
               <p className="flex justify-between text-neutral-700"><span>1 × Savon noir</span><span>2 500</span></p>
@@ -72,7 +71,7 @@ export default function Pillars() {
             </div>
           </Card>
 
-          <Card icon={<Users className="h-5 w-5" />} title="Votre équipe" text="Un compte pour chaque employé, avec seulement les accès dont il a besoin.">
+          <Card icon={<Users className="h-5 w-5" />} title="Votre équipe" text="Donnez à chaque employé son compte et les accès dont il a besoin.">
             <div className="space-y-2">
               {[
                 { name: 'Fatou', role: 'Caissière', access: ['Caisse'] },

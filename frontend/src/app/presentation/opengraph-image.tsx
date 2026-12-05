@@ -27,7 +27,7 @@ export default function OpengraphImage() {
             Votre boutique de beauté, en ligne et en caisse.
           </div>
           <div style={{ display: 'flex', marginTop: 28, fontSize: 30, color: 'rgba(255,255,255,0.8)' }}>
-            Site · Caisse · Stock · Assistant WhatsApp
+            Site, caisse, stock et assistant WhatsApp
           </div>
         </div>
       </div>

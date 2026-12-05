@@ -1,7 +1,7 @@
 // Le site de la boutique : son adresse sur zayan-sn.com, les six modèles
 // (vendors : storefront_templates), le paiement et la marketplace.
 
-import { ArrowUpRight, Check } from 'lucide-react';
+import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { MARKETPLACE_URL, SECTION_IDS } from '@/src/lib/presentation';
 
@@ -68,8 +68,8 @@ const FACTS: ReactNode[] = [
   <>Paiement avec Wave ou à la livraison (Wave seul avec Jànq-bi)</>,
   <>
     Votre boutique apparaît aussi sur la{' '}
-    <a href={MARKETPLACE_URL} className="inline-flex items-center font-semibold text-zayan underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-zayan">
-      marketplace Zayan<ArrowUpRight className="h-4 w-4" aria-hidden />
+    <a href={MARKETPLACE_URL} className="font-semibold text-zayan underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-zayan">
+      marketplace Zayan
     </a>
   </>,
 ];
@@ -79,8 +79,7 @@ export default function ShopSiteSection() {
     <section id={SECTION_IDS.site} className="scroll-mt-16 px-5 py-20 md:py-28">
       <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-2">
         <div>
-          <p className="text-sm font-semibold text-zayan">Site de boutique</p>
-          <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Un vrai site pour votre boutique.</h2>
+          <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Un vrai site pour votre boutique.</h2>
           <p className="mt-5 text-lg leading-relaxed text-neutral-600">Choisissez parmi six modèles et donnez votre style à votre boutique en ligne.</p>
           <ul className="mt-8 space-y-3.5">
             {FACTS.map((fact, i) => (

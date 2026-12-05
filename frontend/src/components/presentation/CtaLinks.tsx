@@ -2,7 +2,7 @@
 // `tone` : « light » sur fond clair, « dark » sur les sections sombres,
 // « outline » pour un bouton secondaire (cartes des tarifs).
 
-import { ArrowRight, MessageCircle } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
 import { SIGNUP_URL, WHATSAPP_URL } from '@/src/lib/presentation';
 
 type Tone = 'light' | 'dark' | 'outline';
@@ -19,7 +19,6 @@ export function SignupLink({ tone = 'light', label = 'Créer ma boutique', class
   return (
     <a href={SIGNUP_URL} className={`${BASE} ${colors} ${className}`}>
       {label}
-      <ArrowRight className="h-4 w-4" aria-hidden />
     </a>
   );
 }

@@ -56,7 +56,7 @@ export default function DashboardMock() {
                   {kpi.alert && <AlertTriangle className="h-3 w-3 text-amber-500" />}
                   {kpi.label}
                 </p>
-                <p className="mt-1 text-base font-bold text-neutral-950 sm:text-2xl">
+                <p className="mt-1 text-base font-bold tabular-nums text-neutral-950 sm:text-2xl">
                   {kpi.value} <span className="text-[10px] font-medium text-neutral-500 sm:text-xs">{kpi.unit}</span>
                 </p>
               </div>

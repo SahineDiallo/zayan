@@ -53,8 +53,11 @@ export default async function PresentationPage() {
   const plans = await loadPlans();
   return (
     <div id="haut" className="bg-white text-neutral-950">
+      <a href="#contenu" className="sr-only z-50 rounded-full bg-zayan px-4 py-2 font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-3">
+        Aller au contenu
+      </a>
       <PresentationNav />
-      <main>
+      <main id="contenu">
         <Hero />
         <Pillars />
         <AssistantSection />

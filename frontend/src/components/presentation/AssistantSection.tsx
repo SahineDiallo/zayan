@@ -29,8 +29,7 @@ export default function AssistantSection() {
     >
       <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.1fr_1fr]">
         <div>
-          <p className="text-sm font-semibold text-white/70">Assistant WhatsApp</p>
-          <h2 className="mt-3 text-3xl font-extrabold tracking-tight md:text-5xl">Votre boutique répond sur WhatsApp.</h2>
+          <h2 className="text-balance text-3xl font-extrabold tracking-tight md:text-5xl">Gérez votre boutique depuis WhatsApp.</h2>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">
             Écrivez ou envoyez un vocal, en français ou en wolof, depuis votre téléphone. L&apos;assistant répond tout de suite.
           </p>
@@ -55,7 +54,7 @@ export default function AssistantSection() {
           </div>
           <p className="mt-5 flex items-center gap-2 text-[15px] text-white/80">
             <BellRing className="h-4 w-4 shrink-0" aria-hidden />
-            Et une alerte sur WhatsApp quand un produit arrive en stock bas.
+            Vous recevez aussi une alerte sur WhatsApp quand un produit passe en stock bas.
           </p>
         </div>
 
