@@ -98,6 +98,36 @@ class VerifierSousDomainesCommandTests(TestCase):
         call_command("verifier_sous_domaines", stdout=out)
         self.assertIn("Toutes les boutiques", out.getvalue())
 
+    def test_without_option_nothing_changes(self):
+        vendor = Vendor.objects.create(name="Awa Ancienne", slug="awa_ancienne", wave_number="770000001")
+        call_command("verifier_sous_domaines", stdout=StringIO())
+        vendor.refresh_from_db()
+        self.assertEqual(vendor.slug, "awa_ancienne")
+
+    def test_corriger_gives_every_shop_a_valid_slug(self):
+        underscore = Vendor.objects.create(name="Awa Ancienne", slug="awa_ancienne", wave_number="770000001")
+        reserved = Vendor.objects.create(name="Marchands", slug="marchands", wave_number="770000002")
+        valid = make_vendor(name="Boutique valide")
+
+        out = StringIO()
+        call_command("verifier_sous_domaines", "--corriger", stdout=out)
+
+        for vendor in (underscore, reserved, valid):
+            vendor.refresh_from_db()
+        self.assertEqual(underscore.slug, "awa-ancienne")
+        self.assertEqual(reserved.slug, "boutique-marchands")
+        self.assertEqual(valid.slug, "boutique-valide")
+        # L'ancienne et la nouvelle adresse, pour prévenir les marchands.
+        self.assertIn("awa_ancienne", out.getvalue())
+        self.assertIn("awa-ancienne", out.getvalue())
+
+    def test_corriger_avoids_a_slug_already_taken(self):
+        make_vendor(name="Awa Ancienne")  # prend « awa-ancienne »
+        old = Vendor.objects.create(name="Awa Ancienne!", slug="awa_ancienne", wave_number="770000001")
+        call_command("verifier_sous_domaines", "--corriger", stdout=StringIO())
+        old.refresh_from_db()
+        self.assertEqual(old.slug, "awa-ancienne-2")
+
 
 class PublicVendorSitemapTests(APITestCase):
     URL = "/api/public/vendor-sitemap/"
