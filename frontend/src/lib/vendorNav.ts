@@ -92,3 +92,21 @@ export const firstPermittedPath = (vendor: Vendor): string => {
   }
   return '/vendeur';
 };
+
+/**
+ * Page où arrive un membre de l'équipe une fois connecté : celle qu'il
+ * voulait ouvrir (`wanted`, route /vendeur/… ; venue du paramètre « next »)
+ * s'il y a accès d'après le menu, sinon firstPermittedPath. Le tableau de
+ * bord seul (/vendeur) n'est pas une demande précise : c'est la page par
+ * défaut de l'espace.
+ */
+export const staffLandingPath = (vendor: Vendor, wanted: string | null): string => {
+  const route = wanted?.split(/[?#]/, 1)[0];
+  if (wanted && route && route !== '/vendeur') {
+    const item = navGroups
+      .flatMap((group) => group.items)
+      .find((navItem) => !navItem.exact && (route === navItem.href || route.startsWith(`${navItem.href}/`)));
+    if (item && isNavItemVisible(item, vendor)) return wanted;
+  }
+  return firstPermittedPath(vendor);
+};

@@ -23,6 +23,7 @@ import { CockpitStat } from '@/src/components/cockpit/Card';
 import { Skeleton, SkeletonTableRows } from '@/src/components/ui/skeleton';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import type { Product } from '@/src/lib/api';
+import { vendorHref } from '@/src/lib/shopUrl';
 
 type StatusFilter = 'all' | 'active' | 'draft' | 'archived';
 type StockFilter = 'all' | 'in_stock' | 'low' | 'out';
@@ -329,7 +330,7 @@ const ProduitsPage = () => {
             Importer
           </button>
           <Link
-            href="/vendeur/produits/nouveau"
+            href={vendorHref('/vendeur/produits/nouveau')}
             className="inline-flex items-center gap-2 bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold px-4 py-2.5 rounded-xl"
           >
             <Plus className="w-4 h-4" />
@@ -606,7 +607,7 @@ const ProduitsPage = () => {
             <>
               <p className="text-cockpit-on-surface-variant mb-4">Vous n&apos;avez pas encore ajouté de produit.</p>
               <Link
-                href="/vendeur/produits/nouveau"
+                href={vendorHref('/vendeur/produits/nouveau')}
                 className="inline-block bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-white text-sm font-semibold px-6 py-2.5 rounded-xl"
               >
                 Ajouter mon premier produit
@@ -636,7 +637,7 @@ const ProduitsPage = () => {
                     </div>
                     <div className="min-w-0 flex-1">
                       <Link
-                        href={`/vendeur/produits/${product.slug}/modifier`}
+                        href={vendorHref(`/vendeur/produits/${product.slug}/modifier`)}
                         className="font-medium text-cockpit-on-surface truncate block hover:underline"
                       >
                         {product.name}
@@ -665,7 +666,7 @@ const ProduitsPage = () => {
                   </div>
                   <div className="flex items-center justify-between pt-3 mt-3 border-t border-cockpit-outline-variant/20">
                     <Link
-                      href={`/vendeur/produits/${product.slug}/modifier`}
+                      href={vendorHref(`/vendeur/produits/${product.slug}/modifier`)}
                       className="text-sm font-semibold text-cockpit-primary-container hover:underline"
                     >
                       {stock === 0 ? 'Réapprovisionner' : 'Modifier'}
@@ -770,21 +771,21 @@ const ProduitsPage = () => {
                         <div className="flex items-center justify-end gap-2">
                           {stock === 0 ? (
                             <Link
-                              href={`/vendeur/produits/${product.slug}/modifier`}
+                              href={vendorHref(`/vendeur/produits/${product.slug}/modifier`)}
                               className="shrink-0 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-cockpit-error text-white hover:bg-cockpit-error/90 transition-colors whitespace-nowrap"
                             >
                               Réappro express
                             </Link>
                           ) : stock < LOW_STOCK_THRESHOLD ? (
                             <Link
-                              href={`/vendeur/produits/${product.slug}/modifier`}
+                              href={vendorHref(`/vendeur/produits/${product.slug}/modifier`)}
                               className="shrink-0 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-cockpit-warning text-white hover:bg-cockpit-warning/90 transition-colors whitespace-nowrap"
                             >
                               Réappro
                             </Link>
                           ) : (
                             <Link
-                              href={`/vendeur/produits/${product.slug}/modifier`}
+                              href={vendorHref(`/vendeur/produits/${product.slug}/modifier`)}
                               className="shrink-0 text-sm font-semibold text-cockpit-primary-container hover:underline whitespace-nowrap"
                             >
                               Modifier

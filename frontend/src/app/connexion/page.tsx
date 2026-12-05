@@ -14,6 +14,7 @@ import {
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { CockpitButton } from '@/src/components/cockpit/Button';
 import { extractErrorMessage } from '@/src/lib/errors';
+import { APP_SUBDOMAIN_ENABLED, appUrl, mainSiteUrl, pageUrl } from '@/src/lib/shopUrl';
 import { safeNextPath } from '@/src/lib/safeNextPath';
 
 const formatDate = (iso: string) =>
@@ -145,6 +146,11 @@ const ConnexionPage = () => {
   const params = useSearchParams();
   // Page demandée, seulement si elle est sur ce site (voir safeNextPath).
   const nextPath = safeNextPath(params.get('next'));
+  // Une fois connecté : la page demandée, sinon le tableau de bord quand
+  // l'espace est sur app., l'accueil du site sinon (comme avant).
+  const destination = pageUrl(nextPath ?? (APP_SUBDOMAIN_ENABLED ? '/vendeur' : '/'));
+  // Garde la page demandée en passant à l'autre page de connexion.
+  const withNext = (path: string) => (nextPath ? `${path}?next=${encodeURIComponent(nextPath)}` : path);
   // The only two things that land here unauthenticated: a returning user
   // logging back in, and a brand-new merchant sent here from
   // /devenir-vendeur before they even have an account — those are different
@@ -158,9 +164,9 @@ const ConnexionPage = () => {
 
   useEffect(() => {
     if (!isLoading && isAuthenticated && !closedVendor) {
-      router.replace(nextPath || '/');
+      router.replace(destination);
     }
-  }, [isLoading, isAuthenticated, closedVendor, nextPath, router]);
+  }, [isLoading, isAuthenticated, closedVendor, destination, router]);
 
   const handleCredential = async (credential: string) => {
     setError(null);
@@ -172,7 +178,7 @@ const ConnexionPage = () => {
         setAuthenticating(false);
         return;
       }
-      router.replace(needsOnboarding ? '/devenir-vendeur' : nextPath || '/');
+      router.replace(needsOnboarding ? '/devenir-vendeur' : destination);
     } catch (err) {
       setAuthenticating(false);
       setError(extractErrorMessage(err, 'La connexion Google a échoué. Réessayez.'));
@@ -186,7 +192,7 @@ const ConnexionPage = () => {
     // stale until now. Sync it before navigating, or the vendeur layout's
     // own auth check would bounce straight back to /connexion.
     await refresh();
-    router.replace('/vendeur');
+    router.replace(appUrl('/vendeur'));
   };
 
   // Plain login is its own simple centered card — no marketing panel, this
@@ -199,7 +205,7 @@ const ConnexionPage = () => {
       <>
         <div className="min-h-screen flex items-center justify-center px-6 py-16 font-cockpit-body bg-cockpit-surface">
           <div className="w-full max-w-sm">
-            <Link href="/" className="flex items-center gap-1.5 mb-10 justify-center">
+            <Link href={mainSiteUrl('/')} className="flex items-center gap-1.5 mb-10 justify-center">
               <Image src="/zayan_logo.png" alt="Zayan" width={120} height={32} className="object-contain h-7 w-auto" priority />
             </Link>
 
@@ -227,7 +233,7 @@ const ConnexionPage = () => {
             </div>
 
             <Link
-              href="/connexion-employe"
+              href={withNext('/connexion-employe')}
               className="mt-6 flex items-center gap-3 rounded-xl border border-cockpit-outline-variant/40 bg-cockpit-surface-lowest px-4 py-3.5 transition-colors hover:border-cockpit-primary-container hover:bg-cockpit-primary-fixed/10"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cockpit-primary-fixed/40">
@@ -261,7 +267,7 @@ const ConnexionPage = () => {
           <div className="absolute -top-32 -left-32 w-96 h-96 bg-cockpit-primary-container/30 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-cockpit-tertiary-container/20 rounded-full blur-3xl pointer-events-none" />
 
-          <Link href="/" className="relative z-10 inline-flex items-center bg-white px-3 py-1.5 rounded w-fit">
+          <Link href={mainSiteUrl('/')} className="relative z-10 inline-flex items-center bg-white px-3 py-1.5 rounded w-fit">
             <Image src="/zayan_logo.png" alt="Zayan" width={120} height={32} className="object-contain h-6 w-auto" priority />
           </Link>
 
@@ -290,7 +296,7 @@ const ConnexionPage = () => {
             <ReactivationFlow vendor={closedVendor} onReactivated={handleReactivated} />
           ) : (
             <div className="w-full max-w-sm">
-              <Link href="/" className="lg:hidden flex items-center gap-1.5 mb-10 justify-center">
+              <Link href={mainSiteUrl('/')} className="lg:hidden flex items-center gap-1.5 mb-10 justify-center">
                 <Image src="/zayan_logo.png" alt="Zayan" width={120} height={32} className="object-contain h-7 w-auto" priority />
               </Link>
 

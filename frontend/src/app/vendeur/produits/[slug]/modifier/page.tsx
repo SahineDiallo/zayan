@@ -18,6 +18,7 @@ import LocationPicker from '@/src/components/vendeur/LocationPicker';
 import Select from '@/src/components/ui/select';
 import { Skeleton, SkeletonFormField } from '@/src/components/ui/skeleton';
 import type { Product } from '@/src/lib/api';
+import { vendorHref } from '@/src/lib/shopUrl';
 
 const ModifierProduitSkeleton = () => (
   <div className="max-w-2xl">
@@ -180,7 +181,7 @@ const ModifierProduitPage = () => {
     return (
       <div className="text-center py-16">
         <p className="text-cockpit-on-surface-variant mb-4">Produit introuvable.</p>
-        <Link href="/vendeur/produits" className="text-cockpit-primary-container font-semibold hover:underline">
+        <Link href={vendorHref('/vendeur/produits')} className="text-cockpit-primary-container font-semibold hover:underline">
           Retour à mes produits
         </Link>
       </div>
@@ -213,7 +214,7 @@ const ModifierProduitPage = () => {
           >
             {product.is_active ? 'Mettre en brouillon' : 'Publier'}
           </button>
-          <Link href="/vendeur/produits" className="text-sm font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface">
+          <Link href={vendorHref('/vendeur/produits')} className="text-sm font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface">
             Retour
           </Link>
         </div>

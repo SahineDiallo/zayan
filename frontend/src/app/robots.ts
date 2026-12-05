@@ -5,7 +5,8 @@
 //   du site, qui liste aussi les pages des boutiques.
 // - awa.zayan-sn.com : le site de la boutique est indexable, sauf son panier
 //   et ses commandes ; annonce son propre plan.
-// - sous-domaine qui ne peut pas être une boutique : rien n'est indexable.
+// - app.zayan-sn.com (espace des établissements) et sous-domaine qui ne
+//   peut pas être une boutique : rien n'est indexable.
 //
 // Interrupteur des sous-domaines coupé : pas de plan du site annoncé (ses
 // adresses complètes ne sont pas connues, voir lib/shopUrl.ts).
@@ -22,7 +23,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   const requestHeaders = await headers();
   const target = classifyHost(requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host'));
 
-  if (target.kind === 'unknown') return { rules: { userAgent: '*', disallow: '/' } };
+  if (target.kind === 'unknown' || target.kind === 'app') return { rules: { userAgent: '*', disallow: '/' } };
   if (target.kind === 'shop') {
     return {
       rules: { userAgent: '*', allow: '/', disallow: SHOP_PRIVATE_PATHS },

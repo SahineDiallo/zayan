@@ -15,6 +15,7 @@ import DescriptionEditor from '@/src/components/vendeur/DescriptionEditor';
 import BarcodeScannerModal from '@/src/components/vendeur/BarcodeScannerModal';
 import Select from '@/src/components/ui/select';
 import type { Product, ProductVariant } from '@/src/lib/api';
+import { vendorHref } from '@/src/lib/shopUrl';
 
 const fmtFCFA = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
 
@@ -106,7 +107,7 @@ const NouveauProduitPage = () => {
         stock,
         barcode: barcode || undefined,
       });
-      router.push(`/vendeur/produits/${product.slug}/modifier`);
+      router.push(vendorHref(`/vendeur/produits/${product.slug}/modifier`));
     } catch (err) {
       setError(extractErrorMessage(err, "Une erreur est survenue lors de la création du produit."));
     } finally {
@@ -118,7 +119,7 @@ const NouveauProduitPage = () => {
     <div className="font-cockpit-body">
       <div className="flex items-center justify-between gap-4 mb-6">
         <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Nouveau produit</h1>
-        <Link href="/vendeur/produits" className="text-sm font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface">
+        <Link href={vendorHref('/vendeur/produits')} className="text-sm font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface">
           Annuler
         </Link>
       </div>
@@ -211,7 +212,7 @@ const NouveauProduitPage = () => {
 
             <div className="flex items-center gap-3 pt-1">
               <Link
-                href={`/vendeur/produits/${existingMatch.product.slug}/modifier`}
+                href={vendorHref(`/vendeur/produits/${existingMatch.product.slug}/modifier`)}
                 className="text-xs font-semibold text-cockpit-primary-container hover:underline"
               >
                 Voir la fiche produit

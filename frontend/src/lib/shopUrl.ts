@@ -1,10 +1,13 @@
 // src/lib/shopUrl.ts
 //
+// Adresses des sous-domaines de Zayan : le site de chaque boutique et
+// l'espace des établissements (app.zayan-sn.com, voir plus bas).
+//
 // Adresse publique des boutiques : chaque boutique a son site sur son
 // sous-domaine, https://{slug}.zayan-sn.com : ses pages (accueil, boutique,
 // à propos, contact : voir SHOP_PAGES), ses fiches produit, son panier et sa
-// commande. La connexion et le compte client restent sur zayan-sn.com
-// (connexion Google déclarée pour zayan-sn.com seulement).
+// commande. La connexion n'y est pas : elle se fait sur zayan-sn.com, ou sur
+// app.zayan-sn.com quand l'espace des établissements y est servi.
 //
 // Interrupteur : NEXT_PUBLIC_SHOP_ROOT_DOMAIN (« zayan-sn.com » en production,
 // « localhost:3000 » en développement). Vide, le site de chaque boutique est
@@ -19,7 +22,8 @@ export const SHOP_SUBDOMAINS_ENABLED = ROOT !== '';
 /** Nom de domaine racine, sans le port (« zayan-sn.com », « localhost »). */
 const ROOT_HOSTNAME = ROOT.replace(/:\d+$/, '');
 
-const PROTOCOL = ROOT_HOSTNAME === 'localhost' ? 'http' : 'https';
+// En local (localhost, zayan.localhost) : pas de certificat, http.
+const PROTOCOL = ROOT_HOSTNAME === 'localhost' || ROOT_HOSTNAME.endsWith('.localhost') ? 'http' : 'https';
 
 /**
  * Adresse du site principal, sans barre finale (https://zayan-sn.com). null
@@ -44,7 +48,7 @@ export const SHOP_REDIRECT_HEADER = 'x-zayan-vers';
 // Même règle que vendors/subdomains.py côté Django : toute modification se
 // fait aux deux endroits.
 const RESERVED_SUBDOMAINS = new Set([
-  'www', 'api', 'app', 'admin', 'administrateur', 'zayan', 'marchands', 'marchand',
+  'www', 'api', 'app', 'admin', 'administrateur', 'zayan', 'marchands', 'marchand', 'marketplace',
   'boutique', 'boutiques', 'vendeur', 'vendeurs', 'gestion', 'compte',
   'static', 'media', 'cdn', 'assets', 'images',
   'mail', 'webmail', 'smtp', 'imap', 'pop', 'ftp', 'ns1', 'ns2', 'autodiscover',
@@ -103,6 +107,16 @@ export function absoluteShopUrl(slug: string, path = '/'): string | null {
 }
 
 /**
+ * Lien vers le site d'une boutique valable depuis n'importe quel hôte,
+ * l'espace des établissements (app.) compris : complet dès que
+ * l'interrupteur est actif, même pour un slug resté sur le site principal
+ * (https://zayan-sn.com/boutiques/awa_x).
+ */
+export function shopLink(slug: string): string {
+  return absoluteShopUrl(slug, '') ?? shopUrl(slug);
+}
+
+/**
  * Lien vers une page du site d'une boutique à partir de l'adresse de ce site
  * (`base`) : « » sur son sous-domaine, « /boutiques/awa » sur le site
  * principal. shopHref('', '/contact') → /contact ;
@@ -149,11 +163,106 @@ export function mainSiteUrl(path: string): string {
   return MAIN_SITE_URL ? `${MAIN_SITE_URL}${absolutePath}` : absolutePath;
 }
 
-export type HostKind = { kind: 'main' } | { kind: 'shop'; slug: string } | { kind: 'unknown' };
+// ─── Espace des établissements ───────────────────────────────────────────────
+//
+// L'espace des établissements (app/vendeur : tableau de bord, caisse,
+// commandes…) est servi sur app.zayan-sn.com quand
+// NEXT_PUBLIC_APP_SUBDOMAIN_ENABLED vaut « true » (en plus de
+// NEXT_PUBLIC_SHOP_ROOT_DOMAIN) : app.zayan-sn.com/caisse affiche
+// app/vendeur/caisse, et zayan-sn.com/vendeur/caisse y redirige. Ses pages
+// d'entrée (connexion, création de la boutique) y sont aussi. Sinon, tout
+// reste sur le site principal. Interrupteur à part de celui des boutiques :
+// la connexion Google sur app.zayan-sn.com demande d'abord d'y déclarer cette
+// adresse (console Google Cloud, voir deploy/SOUS-DOMAINES.md).
+//
+// Les pages de l'espace gardent leur nom de route, /vendeur/… (liens de
+// vendorNav, comparaisons) ; ces fonctions le traduisent en adresse.
+
+/** Vrai si l'espace des établissements est servi sur app.{domaine}. */
+export const APP_SUBDOMAIN_ENABLED =
+  SHOP_SUBDOMAINS_ENABLED && process.env.NEXT_PUBLIC_APP_SUBDOMAIN_ENABLED === 'true';
+
+/** Sous-domaine de l'espace, réservé (RESERVED_SUBDOMAINS) : aucune boutique ne peut le prendre. */
+const APP_SUBDOMAIN = 'app';
+
+const APP_URL = APP_SUBDOMAIN_ENABLED ? `${PROTOCOL}://${APP_SUBDOMAIN}.${ROOT}` : null;
+
+/** /vendeur, /vendeur/caisse, /vendeur?x=1… */
+const VENDOR_PATH = /^\/vendeur(?=$|[/?#])/;
+
+/** Vrai pour une page de l'espace des établissements, désignée par sa route (/vendeur/…). */
+export function isVendorPath(path: string): boolean {
+  return VENDOR_PATH.test(path);
+}
+
+/**
+ * Pages d'entrée de l'espace, servies sous leur propre nom sur app. (et non
+ * comme app/vendeur/…) : connexion des propriétaires (Google), des employés
+ * (numéro et mot de passe), création de la boutique.
+ */
+const APP_ENTRY_PAGES = new Set(['/connexion', '/connexion-employe', '/devenir-vendeur']);
+
+/** Vrai pour une page d'entrée de l'espace : /connexion, /connexion?next=…, /devenir-vendeur… */
+export function isAppEntryPath(path: string): boolean {
+  return APP_ENTRY_PAGES.has(path.split(/[?#]/, 1)[0]);
+}
+
+/** Vrai pour une page servie sur app. quand l'espace y est : l'espace lui-même et ses pages d'entrée. */
+export function isAppPath(path: string): boolean {
+  return isVendorPath(path) || isAppEntryPath(path);
+}
+
+/** /vendeur → /, /vendeur/caisse → /caisse, /vendeur?x=1 → /?x=1. */
+function withoutVendorPrefix(path: string): string {
+  const rest = path.replace(VENDOR_PATH, '');
+  return rest.startsWith('/') ? rest : `/${rest}`;
+}
+
+/**
+ * Lien vers une page de l'espace ou l'une de ses pages d'entrée depuis le
+ * reste du site (marketplace, inscription) : https://app.zayan-sn.com/caisse,
+ * https://app.zayan-sn.com/connexion quand l'espace y est servi, sinon
+ * /vendeur/caisse, /connexion. Toute autre adresse est rendue telle quelle.
+ */
+export function appUrl(path: string): string {
+  if (!APP_URL || !isAppPath(path)) return path;
+  return `${APP_URL}${isVendorPath(path) ? withoutVendorPrefix(path) : path}`;
+}
+
+/**
+ * Lien vers n'importe quelle page, valable depuis app. comme depuis le site
+ * principal : l'espace et ses pages d'entrée sur app. (appUrl), tout le reste
+ * sur le site principal (/gestion → https://zayan-sn.com/gestion).
+ */
+export function pageUrl(path: string): string {
+  return isAppPath(path) ? appUrl(path) : mainSiteUrl(path);
+}
+
+/**
+ * Lien entre deux pages de l'espace (menu, boutons) : /caisse sur
+ * app.zayan-sn.com, /vendeur/caisse sinon. L'espace n'est jamais affiché
+ * ailleurs que sur app. quand il y est servi (le site principal y redirige).
+ */
+export function vendorHref(path: string): string {
+  return APP_SUBDOMAIN_ENABLED && isVendorPath(path) ? withoutVendorPrefix(path) : path;
+}
+
+/**
+ * Route de la page de l'espace affichée, d'après usePathname() (l'adresse
+ * vue) : /caisse sur app.zayan-sn.com → /vendeur/caisse, à comparer aux
+ * liens de vendorNav.
+ */
+export function vendorRoute(pathname: string): string {
+  if (!APP_SUBDOMAIN_ENABLED || isVendorPath(pathname)) return pathname;
+  return pathname === '/' ? '/vendeur' : `/vendeur${pathname}`;
+}
+
+export type HostKind = { kind: 'main' } | { kind: 'app' } | { kind: 'shop'; slug: string } | { kind: 'unknown' };
 
 /**
  * Ce que sert un nom d'hôte : le site principal (zayan-sn.com, www., adresse
- * IP, tout autre nom), la vitrine d'une boutique (awa.zayan-sn.com) ou rien
+ * IP, tout autre nom), l'espace des établissements (app.zayan-sn.com, s'il y
+ * est servi), la vitrine d'une boutique (awa.zayan-sn.com) ou rien
  * (sous-domaine qui ne peut pas être une boutique : a.b.zayan-sn.com,
  * nom réservé, tiret bas). Interrupteur coupé : toujours le site principal.
  */
@@ -163,6 +272,7 @@ export function classifyHost(rawHost: string | null | undefined): HostKind {
   if (host === ROOT_HOSTNAME || host === `www.${ROOT_HOSTNAME}`) return { kind: 'main' };
   if (host.endsWith(`.${ROOT_HOSTNAME}`)) {
     const label = host.slice(0, -(ROOT_HOSTNAME.length + 1));
+    if (APP_SUBDOMAIN_ENABLED && label === APP_SUBDOMAIN) return { kind: 'app' };
     if (!label.includes('.') && isValidShopSubdomain(label)) return { kind: 'shop', slug: label };
     return { kind: 'unknown' };
   }

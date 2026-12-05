@@ -11,6 +11,7 @@ import { useVendor } from '@/src/hooks/useVendor';
 import { usePlans, type BillingPeriod, type PlanCode } from '@/src/hooks/usePlans';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
+import { appUrl, mainSiteUrl } from '@/src/lib/shopUrl';
 
 const cockpitInputClass =
   'w-full h-11 px-4 text-sm bg-white border border-cockpit-outline-variant/50 rounded-lg outline-none focus:border-cockpit-primary-container focus:ring-2 focus:ring-cockpit-primary-container/15 transition-colors font-cockpit-body text-cockpit-on-surface placeholder:text-cockpit-on-surface-variant/60';
@@ -24,7 +25,7 @@ function StandaloneHeader() {
   return (
     <header className="border-b border-cockpit-outline-variant/20 bg-cockpit-surface-lowest">
       <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-1.5">
+        <Link href={mainSiteUrl('/')} className="flex items-center gap-1.5">
           <Image src="/zayan_logo.png" alt="Zayan" width={120} height={32} className="object-contain h-6 w-auto" priority />
         </Link>
         <Link href="/connexion" className="text-sm font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors">
@@ -186,7 +187,7 @@ function OnboardingWizard({
       fd.append('plan_billing_period', billing);
       await apiClient.post('/vendors/', fd);
       await refreshVendor();
-      router.replace('/vendeur');
+      router.replace(appUrl('/vendeur'));
     } catch (err) {
       setError(extractErrorMessage(err, 'Une erreur est survenue lors de la création de votre boutique.'));
       setSubmitting(false);
@@ -373,7 +374,7 @@ const DevenirVendeurPage = () => {
   // Already a vendor → straight to the dashboard.
   useEffect(() => {
     if (!sessionLoading && !vendorLoading && isAuthenticated && vendor) {
-      router.replace('/vendeur');
+      router.replace(appUrl('/vendeur'));
     }
   }, [sessionLoading, vendorLoading, isAuthenticated, vendor, router]);
 

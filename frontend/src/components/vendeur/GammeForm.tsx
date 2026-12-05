@@ -10,6 +10,7 @@ import FeaturedProductsPicker from '@/src/components/vendeur/FeaturedProductsPic
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
+import { vendorHref } from '@/src/lib/shopUrl';
 
 const num = (v: string | null | undefined) => (v == null || v === '' ? '' : String(v));
 
@@ -61,7 +62,7 @@ const GammeForm = ({ existing }: { existing?: VendorGamme }) => {
       } else {
         await apiClient.post('/gammes/', fd);
       }
-      router.push('/vendeur/gammes');
+      router.push(vendorHref('/vendeur/gammes'));
     } catch (err) {
       setError(extractErrorMessage(err, 'Impossible d’enregistrer la gamme.'));
       setSaving(false);
@@ -136,7 +137,7 @@ const GammeForm = ({ existing }: { existing?: VendorGamme }) => {
           {saving && <Loader2 className="h-4 w-4 animate-spin" />}
           {existing ? 'Enregistrer' : 'Créer la gamme'}
         </button>
-        <button type="button" onClick={() => router.push('/vendeur/gammes')}
+        <button type="button" onClick={() => router.push(vendorHref('/vendeur/gammes'))}
           className="rounded-full border border-cockpit-outline-variant/40 px-5 py-2.5 text-sm font-semibold text-cockpit-on-surface-variant hover:bg-cockpit-surface-low">
           Annuler
         </button>

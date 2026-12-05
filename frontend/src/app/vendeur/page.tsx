@@ -17,7 +17,7 @@ import OrderStatusBadge from '@/src/components/vendeur/OrderStatusBadge';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { apiClient } from '@/src/lib/apiClient';
 import type { VendorStatsRange, PosPaymentMethod } from '@/src/lib/api';
-import { shopUrl } from '@/src/lib/shopUrl';
+import { shopLink, vendorHref } from '@/src/lib/shopUrl';
 
 const statusConfig: Record<VendorStatus, { label: string; color: string; bg: string; icon: typeof Clock; description: string }> = {
   PENDING: {
@@ -98,7 +98,7 @@ const VendeurOverviewPage = () => {
   };
 
   const shareShop = async () => {
-    const url = new URL(shopUrl(vendor.slug), window.location.origin).href;
+    const url = new URL(shopLink(vendor.slug), window.location.origin).href;
     if (navigator.share) {
       try { await navigator.share({ title: vendor.name, url }); return; } catch { /* user cancelled */ }
     }
@@ -128,7 +128,7 @@ const VendeurOverviewPage = () => {
             )}
           </p>
           <Link
-            href="/vendeur/abonnement"
+            href={vendorHref('/vendeur/abonnement')}
             className="ml-auto rounded-full bg-cockpit-primary-container px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-cockpit-primary"
           >
             Activer mon abonnement
@@ -143,7 +143,7 @@ const VendeurOverviewPage = () => {
             Réglez l’inscription unique <span className="font-semibold">Jànq-bi</span> pour rendre votre boutique visible.
           </p>
           <Link
-            href="/vendeur/abonnement"
+            href={vendorHref('/vendeur/abonnement')}
             className="ml-auto rounded-full bg-cockpit-primary-container px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-cockpit-primary"
           >
             Payer l’inscription
@@ -159,7 +159,7 @@ const VendeurOverviewPage = () => {
             <span className="font-semibold">{commissionOwed.toLocaleString('fr-FR')} FCFA</span> sur vos ventes en caisse.
           </p>
           <Link
-            href="/vendeur/abonnement"
+            href={vendorHref('/vendeur/abonnement')}
             className="ml-auto rounded-full bg-cockpit-primary-container px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-cockpit-primary"
           >
             Régler la commission
@@ -260,7 +260,7 @@ const VendeurOverviewPage = () => {
               </p>
               <p className="text-sm text-cockpit-primary-fixed opacity-95">À confirmer pour lancer la préparation</p>
               <Link
-                href="/vendeur/commandes"
+                href={vendorHref('/vendeur/commandes')}
                 className="mt-3 inline-flex items-center gap-1.5 bg-cockpit-surface-lowest text-cockpit-primary px-4 py-2 rounded-full font-cockpit-body text-sm font-semibold shadow-sm active:scale-95 transition-transform"
               >
                 Traiter les commandes
@@ -277,7 +277,7 @@ const VendeurOverviewPage = () => {
                   <strong className="font-semibold">{worstStockRow.product_name} :</strong> reste {worstStockRow.stock} unité{worstStockRow.stock > 1 ? 's' : ''}
                 </p>
               </div>
-              <Link href="/vendeur/inventaire" className="text-[11px] font-bold underline uppercase tracking-wide text-cockpit-primary-fixed shrink-0">
+              <Link href={vendorHref('/vendeur/inventaire')} className="text-[11px] font-bold underline uppercase tracking-wide text-cockpit-primary-fixed shrink-0">
                 Réassort
               </Link>
             </div>
@@ -294,7 +294,7 @@ const VendeurOverviewPage = () => {
               {lowStockCount > 1 && ` · ${lowStockCount} produits à réassortir`}
             </p>
           </div>
-          <Link href="/vendeur/inventaire" className="text-[11px] font-bold underline uppercase tracking-wide text-cockpit-warning shrink-0">
+          <Link href={vendorHref('/vendeur/inventaire')} className="text-[11px] font-bold underline uppercase tracking-wide text-cockpit-warning shrink-0">
             Réassort
           </Link>
         </div>
@@ -313,7 +313,7 @@ const VendeurOverviewPage = () => {
             <h2 className="font-cockpit-body text-base font-bold text-cockpit-on-surface">Commandes Récentes</h2>
             {pendingCount > 0 && <span className="w-2 h-2 rounded-full bg-cockpit-primary-container" />}
           </div>
-          <Link href="/vendeur/commandes" className="font-cockpit-body text-sm font-semibold text-cockpit-primary-container hover:underline flex items-center">
+          <Link href={vendorHref('/vendeur/commandes')} className="font-cockpit-body text-sm font-semibold text-cockpit-primary-container hover:underline flex items-center">
             Voir tout <ChevronRight className="w-4 h-4" />
           </Link>
         </div>

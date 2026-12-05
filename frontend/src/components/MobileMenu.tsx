@@ -11,6 +11,7 @@ import { navLinks, type NavLink } from '@/src/data/navigation';
 import SearchInputWithSuggestions from '@/src/components/search/SearchInputWithSuggestions';
 import { useSession } from '@/src/hooks/useSession';
 import TopOffersDrawer from './TopOffersDrawer';
+import { appUrl } from '@/src/lib/shopUrl';
 
 const CONTACT_PHONE = '+221 78 821 02 21';
 
@@ -244,7 +245,7 @@ const MobileMenu = () => {
         <div className="border-t border-[#eee] p-4 space-y-3">
           <SheetClose asChild>
             <Link
-              href={isAuthenticated ? '/vendeur' : 'https://marchands.zayan-sn.com'}
+              href={isAuthenticated ? appUrl('/vendeur') : 'https://marchands.zayan-sn.com'}
               className="flex items-center justify-center gap-2 rounded-md bg-rose-brand hover:bg-rose-brand-dark px-4 py-2.5 text-sm font-semibold text-white transition-colors"
             >
               <Store className="w-4 h-4" />
@@ -254,7 +255,7 @@ const MobileMenu = () => {
           {!isAuthenticated && (
             <SheetClose asChild>
               <Link
-                href="/connexion"
+                href={appUrl('/connexion')}
                 className="flex items-center justify-center gap-2 rounded-md border border-[#e0e0e0] px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-rose-brand"
               >
                 Se connecter

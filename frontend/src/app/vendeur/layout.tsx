@@ -11,7 +11,7 @@ import { useVendorOrders } from '@/src/hooks/useVendorOrders';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { navGroups, isNavItemVisible, type NavItem } from '@/src/lib/vendorNav';
 import SubscriptionLockModal from '@/src/components/vendeur/SubscriptionLockModal';
-import { shopUrl } from '@/src/lib/shopUrl';
+import { mainSiteUrl, shopLink, vendorHref, vendorRoute } from '@/src/lib/shopUrl';
 
 const NAV_GROUPS_STORAGE_KEY = 'zayan-vendeur-nav-groups-open';
 
@@ -36,7 +36,8 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
   const { user, isLoading: sessionLoading, isAuthenticated, logout } = useSession();
   const { vendor, isLoading: vendorLoading } = useVendor();
   const { orders, isLoading: ordersLoading } = useVendorOrders();
-  const pathname = usePathname();
+  // Route de la page (/vendeur/caisse), aussi sur app.zayan-sn.com où l'adresse est /caisse.
+  const pathname = vendorRoute(usePathname());
   const router = useRouter();
 
   const [newOrderCount, setNewOrderCount] = useState(0);
@@ -124,7 +125,8 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
 
   const handleLogout = async () => {
     await logout();
-    router.push('/');
+    // Accueil du site principal (hors de app.zayan-sn.com, le cas échéant).
+    router.push(mainSiteUrl('/'));
   };
 
   if (sessionLoading || (isAuthenticated && vendorLoading)) {
@@ -151,11 +153,13 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
           <p className="text-cockpit-on-surface mb-6 font-cockpit-body">
             Vous devez être connecté pour accéder à votre tableau de bord.
           </p>
+          {/* Connexion sur le même hôte que l'espace (app. quand il y est),
+              puis retour à cette page. */}
           <Link
-            href="/connexion?next=/vendeur"
+            href={`/connexion?next=${encodeURIComponent(pathname)}`}
             className="inline-block bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-cockpit-on-primary text-sm font-semibold px-7 py-2.5 rounded-lg"
           >
-            Se connecter avec Google
+            Se connecter
           </Link>
         </div>
       </div>
@@ -241,7 +245,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
               return (
                 <Link
                   key={item.href}
-                  href={item.href}
+                  href={vendorHref(item.href)}
                   className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors font-cockpit-body ${
                     active
                       ? 'bg-cockpit-primary-container text-cockpit-on-primary'
@@ -330,7 +334,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
           </div>
           <div className="ml-auto flex items-center gap-3">
             <Link
-              href={shopUrl(vendor.slug)}
+              href={shopLink(vendor.slug)}
               target="_blank"
               className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-cockpit-outline-variant/40 px-3 py-2 text-xs font-semibold font-cockpit-body text-cockpit-on-surface hover:bg-cockpit-surface-container transition-colors"
             >
@@ -398,7 +402,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
                     </div>
                     <div className="border-t border-cockpit-outline-variant/20 p-1.5">
                       <Link
-                        href="/vendeur/parametres"
+                        href={vendorHref('/vendeur/parametres')}
                         onClick={() => setProfileMenuOpen(false)}
                         className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium font-cockpit-body text-cockpit-on-surface-variant hover:bg-cockpit-surface-container hover:text-cockpit-on-surface transition-colors"
                       >
@@ -432,7 +436,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
           return (
             <Link
               key={item.href}
-              href={item.href}
+              href={vendorHref(item.href)}
               className={`flex flex-col items-center justify-center gap-0.5 min-w-14 h-12 font-cockpit-body transition-colors ${
                 active ? 'text-cockpit-primary-container' : 'text-cockpit-on-surface-variant'
               }`}
@@ -475,7 +479,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
                 return (
                   <Link
                     key={item.href}
-                    href={item.href}
+                    href={vendorHref(item.href)}
                     className={`flex flex-col items-center justify-center gap-1.5 rounded-lg py-3.5 px-2 text-center font-cockpit-body transition-colors ${
                       active
                         ? 'bg-cockpit-primary-container text-cockpit-on-primary'

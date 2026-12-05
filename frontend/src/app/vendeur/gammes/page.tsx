@@ -9,6 +9,7 @@ import { useVendorGammes } from '@/src/hooks/useGammes';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { apiClient } from '@/src/lib/apiClient';
+import { vendorHref } from '@/src/lib/shopUrl';
 
 const fmt = (v: number | string | null) =>
   v == null ? '—' : Math.round(Number(v)).toLocaleString('fr-FR');
@@ -35,7 +36,7 @@ const VendeurGammesPage = () => {
           <h1 className="font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Gammes</h1>
           <p className="mt-1 text-sm text-cockpit-on-surface-variant">Vos coffrets — plusieurs de vos produits vendus ensemble.</p>
         </div>
-        <Link href="/vendeur/gammes/nouvelle"
+        <Link href={vendorHref('/vendeur/gammes/nouvelle')}
           className="inline-flex items-center gap-2 rounded-full bg-cockpit-primary-container px-4 py-2 text-sm font-semibold text-white hover:bg-cockpit-primary">
           <Plus className="h-4 w-4" /> Nouvelle gamme
         </Link>
@@ -47,7 +48,7 @@ const VendeurGammesPage = () => {
         <div className="rounded-2xl border border-dashed border-cockpit-outline-variant/40 p-10 text-center">
           <Layers className="mx-auto h-8 w-8 text-cockpit-on-surface-variant" />
           <p className="mt-3 text-sm text-cockpit-on-surface-variant">Aucune gamme pour l’instant.</p>
-          <Link href="/vendeur/gammes/nouvelle" className="mt-3 inline-block text-sm font-semibold text-cockpit-primary-container hover:underline">
+          <Link href={vendorHref('/vendeur/gammes/nouvelle')} className="mt-3 inline-block text-sm font-semibold text-cockpit-primary-container hover:underline">
             Créer votre première gamme
           </Link>
         </div>
@@ -74,7 +75,7 @@ const VendeurGammesPage = () => {
                     <span className="ml-2 text-xs text-cockpit-on-surface-variant">valeur {fmt(g.components_total)} F</span>
                   </p>
                   <div className="mt-2 flex gap-2">
-                    <Link href={`/vendeur/gammes/${g.slug}/modifier`}
+                    <Link href={vendorHref(`/vendeur/gammes/${g.slug}/modifier`)}
                       className="inline-flex items-center gap-1 rounded-md border border-cockpit-outline-variant/40 px-2.5 py-1 text-xs font-medium hover:bg-cockpit-surface-low">
                       <Pencil className="h-3 w-3" /> Modifier
                     </Link>

@@ -19,7 +19,9 @@
 import type { MetadataRoute } from 'next';
 import { headers } from 'next/headers';
 import { getPublicProductSitemap, getPublicVendorSlugs, type SitemapProduct } from '@/src/lib/api';
-import { absoluteShopUrl, classifyHost, mainSiteUrl, MAIN_SITE_URL, SHOP_PAGES } from '@/src/lib/shopUrl';
+import {
+  absoluteShopUrl, APP_SUBDOMAIN_ENABLED, classifyHost, isAppEntryPath, mainSiteUrl, MAIN_SITE_URL, SHOP_PAGES,
+} from '@/src/lib/shopUrl';
 
 const PUBLIC_PAGES = [
   '/boutique', '/boutiques', '/meilleures-ventes', '/gammes', '/devenir-vendeur',
@@ -51,7 +53,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const requestHeaders = await headers();
   const target = classifyHost(requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host'));
 
-  if (target.kind === 'unknown') return [];
+  // Espace des établissements, sous-domaine inconnu : rien à indexer.
+  if (target.kind === 'unknown' || target.kind === 'app') return [];
   // Liste injoignable (API en panne) : le plan garde au moins les pages fixes.
   if (target.kind === 'shop') {
     const products = await getPublicProductSitemap(target.slug).catch(() => []);
@@ -64,7 +67,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
   return [
     { url: mainSiteUrl('/'), changeFrequency: 'daily', priority: 1 },
-    ...PUBLIC_PAGES.map((path) => ({ url: mainSiteUrl(path), changeFrequency: 'weekly' as const, priority: 0.5 })),
+    // /devenir-vendeur redirige vers app. (non indexé) quand l'espace y est servi.
+    ...PUBLIC_PAGES.filter((path) => !(APP_SUBDOMAIN_ENABLED && isAppEntryPath(path)))
+      .map((path) => ({ url: mainSiteUrl(path), changeFrequency: 'weekly' as const, priority: 0.5 })),
     ...slugs.flatMap((slug) => shopPages(slug, 0.8)),
     ...productPages(products, 0.6),
   ];

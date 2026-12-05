@@ -11,16 +11,39 @@
 //   zayan-sn.com/boutiques/awa/…     → awa.zayan-sn.com/… (308, permanente)
 //   x.y.zayan-sn.com, api_x.…        → zayan-sn.com/ (307)
 //
+// Et, si NEXT_PUBLIC_APP_SUBDOMAIN_ENABLED vaut « true », l'espace des
+// établissements (app/vendeur) :
+//
+//   app.zayan-sn.com/                → tableau de bord (app/vendeur)
+//   app.zayan-sn.com/caisse          → app/vendeur/caisse (adresse inchangée)
+//   app.zayan-sn.com/vendeur/caisse  → app.zayan-sn.com/caisse (308)
+//   zayan-sn.com/vendeur/caisse      → app.zayan-sn.com/caisse (307)
+//   app.zayan-sn.com/connexion       → app/connexion (aussi /connexion-employe,
+//                                      /devenir-vendeur : pages d'entrée)
+//   zayan-sn.com/connexion?next=…    → app.zayan-sn.com/connexion?next=… (307)
+//
+// Redirections temporaires vers app. : ces pages ne sont pas indexées, et
+// une redirection permanente (308), gardée par les navigateurs, rendrait
+// l'espace injoignable si l'on coupait l'interrupteur.
+//
+// Rien de l'espace n'est indexé : en-tête X-Robots-Tag sur app., robots.txt
+// qui interdit tout (app/robots.ts).
+//
 // /robots.txt et /sitemap.xml ne passent pas par ici : ils reconnaissent
 // eux-mêmes l'hôte (app/robots.ts, app/sitemap.ts).
 
 import { NextResponse, type NextRequest } from 'next/server';
 import {
+  APP_SUBDOMAIN_ENABLED,
   SHOP_HOST_HEADER,
   SHOP_REDIRECT_HEADER,
   SHOP_SUBDOMAINS_ENABLED,
+  appUrl,
   classifyHost,
+  isAppEntryPath,
+  isAppPath,
   isValidShopSubdomain,
+  isVendorPath,
   shopUrl,
 } from './lib/shopUrl';
 
@@ -51,6 +74,26 @@ function toMainSite(request: NextRequest, headers: Headers, path: string) {
   return NextResponse.rewrite(url, { request: { headers } });
 }
 
+/**
+ * Redirection temporaire vers un autre hôte (app.zayan-sn.com). Comme pour
+ * toMainSite, les requêtes en arrière-plan de Next reçoivent une réponse
+ * vide : Next recharge alors l'adresse en entier, et c'est ce chargement qui
+ * est redirigé.
+ */
+function redirectToHost(request: NextRequest, url: string) {
+  const mode = request.headers.get('sec-fetch-mode');
+  if (mode && mode !== 'navigate') return new NextResponse(null, { status: 204 });
+  return NextResponse.redirect(url, 307);
+}
+
+/** L'espace des établissements n'est pas à indexer. */
+function noIndex(response: NextResponse) {
+  response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return response;
+}
+
+const isReadRequest = (request: NextRequest) => request.method === 'GET' || request.method === 'HEAD';
+
 export function proxy(request: NextRequest) {
   if (!SHOP_SUBDOMAINS_ENABLED) return NextResponse.next();
 
@@ -62,17 +105,32 @@ export function proxy(request: NextRequest) {
   headers.delete(SHOP_REDIRECT_HEADER);
 
   if (target.kind === 'main') {
+    // L'espace des établissements et ses pages d'entrée sont sur
+    // app.zayan-sn.com : même page, mêmes paramètres.
+    if (APP_SUBDOMAIN_ENABLED && isAppPath(pathname) && isReadRequest(request)) {
+      return redirectToHost(request, `${appUrl(pathname)}${search}`);
+    }
     // Une seule adresse par page : l'ancienne (liens déjà partagés, pages
     // déjà indexées) mène au sous-domaine, même page, mêmes paramètres. Les
     // boutiques dont le slug ne peut pas être un sous-domaine restent ici.
     const shop = SHOP_PATH.exec(pathname);
-    if (shop && isValidShopSubdomain(shop[1]) && (request.method === 'GET' || request.method === 'HEAD')) {
+    if (shop && isValidShopSubdomain(shop[1]) && isReadRequest(request)) {
       return NextResponse.redirect(`${shopUrl(shop[1])}${shop[2] || '/'}${search}`, 308);
     }
     return NextResponse.next({ request: { headers } });
   }
 
   if (target.kind === 'unknown') return toMainSite(request, headers, '/');
+
+  if (target.kind === 'app') {
+    // Adresse avec /vendeur (lien ancien ou oublié) : la même sans le préfixe.
+    if (isVendorPath(pathname)) return noIndex(NextResponse.redirect(`${appUrl(pathname)}${search}`, 308));
+    // Connexion, création de la boutique : servies sous leur propre nom.
+    if (isAppEntryPath(pathname)) return noIndex(NextResponse.next({ request: { headers } }));
+    const url = request.nextUrl.clone();
+    url.pathname = `/vendeur${pathname === '/' ? '' : pathname}`;
+    return noIndex(NextResponse.rewrite(url, { request: { headers } }));
+  }
 
   // Sous-domaine d'une boutique : toutes les pages sont celles de son site
   // (app/boutiques/[slug]/…), paramètres conservés.

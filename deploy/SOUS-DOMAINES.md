@@ -5,8 +5,9 @@ panier), son pied de page et ses pages : accueil (le modèle choisi par le march
 le catalogue, avec filtres), à propos, contact, fiches de ses produits, panier, commande et suivi de commande. Les
 pages publiques sont rendues par le serveur et indexables : titre, description, image d'aperçu, adresse canonique,
 fiche `Store` (JSON-LD) sur l'accueil, fiche `Product` (prix, stock, photos) sur chaque fiche produit, `robots.txt` et
-`sitemap.xml` (pages et fiches produit) propres au sous-domaine. La connexion et le compte client restent sur
-`zayan-sn.com`.
+`sitemap.xml` (pages et fiches produit) propres au sous-domaine. La connexion se fait sur `zayan-sn.com`, puis sur
+`app.zayan-sn.com` une fois l'espace des établissements activé, séparément : voir
+[Espace des établissements](#espace-des-établissements-sur-appzayan-sncom).
 
 ```
 awa.zayan-sn.com/                    → accueil du site de la boutique « awa »
@@ -206,8 +207,8 @@ reste mieux qu'une erreur.
 - **Interrupteur coupé** (ou slug invalide), le site de la boutique est servi à `zayan-sn.com/boutiques/awa/…` et
   partage donc le panier de la marketplace, qui peut contenir des produits d'autres boutiques. Après un paiement Wave,
   le client revient alors sur la marketplace.
-- **La connexion** se fait sur `zayan-sn.com` : un client connecté y est reconnu dans le site des boutiques, mais il n'y
-  a pas de bouton de connexion dans le site d'une boutique (la commande se fait sans compte).
+- **La connexion** se fait sur `zayan-sn.com` (ou `app.zayan-sn.com`) : un client connecté y est reconnu dans le site des
+  boutiques, mais il n'y a pas de bouton de connexion dans le site d'une boutique (la commande se fait sans compte).
 - **Les filtres de la page Boutique** ne modifient pas l'adresse : seule la catégorie de départ y figure
   (`/boutique?categories=soins-visage`, lien des catégories de l'accueil).
 - **Le bandeau des cookies** de la marketplace (une simple information, sans choix à faire) n'est pas repris dans le
@@ -217,3 +218,109 @@ reste mieux qu'une erreur.
   métadonnées (titre, adresse canonique) sont dans le HTML. Le site des boutiques n'a pas ce problème.
 - **Le plan du site** est mis en cache une heure : un nouveau produit y apparaît au plus tard une heure après sa
   publication. Il est limité à 50 000 adresses ; au-delà, le découper (`generateSitemaps` de Next).
+
+## Espace des établissements sur `app.zayan-sn.com`
+
+L'espace des marchands et de leurs employés (tableau de bord, caisse, commandes…) passe de `zayan-sn.com/vendeur` à
+`app.zayan-sn.com`, sans le préfixe `/vendeur`. Ses pages d'entrée le suivent : connexion des propriétaires (Google),
+connexion des employés (numéro et mot de passe) et création de la boutique. L'équipe Zayan garde `/gestion` sur
+`zayan-sn.com`.
+
+```
+app.zayan-sn.com/                → tableau de bord
+app.zayan-sn.com/caisse          → la caisse (toute page de l'espace, sans /vendeur)
+app.zayan-sn.com/connexion       → connexion (aussi /connexion-employe et /devenir-vendeur)
+zayan-sn.com/vendeur/caisse      → app.zayan-sn.com/caisse (307)
+zayan-sn.com/connexion?next=…    → app.zayan-sn.com/connexion?next=… (307)
+app.zayan-sn.com/vendeur/caisse  → app.zayan-sn.com/caisse (308)
+```
+
+- **Rien n'est indexé** : en-tête `X-Robots-Tag: noindex, nofollow` sur chaque page, `robots.txt` qui interdit tout,
+  plan du site vide.
+- **Redirections temporaires (307)** depuis `zayan-sn.com` : une redirection permanente serait gardée par les
+  navigateurs et rendrait l'espace injoignable après un retour en arrière.
+- **Après la connexion**, on revient à la page demandée (`/connexion?next=/vendeur/caisse`), seulement si c'est une
+  page de Zayan (`safeNextPath`, `frontend/src/lib/shopUrl.ts`). Un employé n'y revient que s'il y a accès ; sinon il
+  arrive sur la première section de son menu.
+
+Interrupteur à part de celui des boutiques : **`NEXT_PUBLIC_APP_SUBDOMAIN_ENABLED=true`**, sans effet tant que
+`NEXT_PUBLIC_SHOP_ROOT_DOMAIN` est vide.
+
+### Prérequis
+
+Les sous-domaines des boutiques fonctionnent (étapes 1 à 7 ci-dessus) : `app.zayan-sn.com` utilise le même DNS
+générique, le même certificat et le même bloc nginx.
+
+Rien à changer côté Django : CORS et CSRF acceptent déjà `https://*.zayan-sn.com`. La session reste celle de l'API,
+sur `zayan-sn.com` ; le navigateur l'envoie aussi depuis `app.zayan-sn.com`, qui fait partie du même site.
+
+### 1. Google : déclarer la nouvelle adresse
+
+Dans la console Google Cloud, ouvrir le client OAuth du site (celui de `NEXT_PUBLIC_GOOGLE_CLIENT_ID`), puis
+**Origines JavaScript autorisées** : ajouter `https://app.zayan-sn.com`. Garder `https://zayan-sn.com`.
+
+Sans cette étape, le bouton Google de `app.zayan-sn.com/connexion` ne fonctionne pas : les propriétaires ne peuvent
+plus se connecter. Google indique que la prise en compte peut prendre de quelques minutes à quelques heures : attendre
+avant l'étape 2.
+
+### 2. Activer
+
+Dans `.env.production` du frontend :
+
+```
+NEXT_PUBLIC_APP_SUBDOMAIN_ENABLED=true
+```
+
+Puis `npm run build` et `pm2 restart all`.
+
+### 3. Vérifier
+
+```bash
+curl -sI https://zayan-sn.com/vendeur/caisse | grep -i location     # → https://app.zayan-sn.com/caisse
+curl -sI https://zayan-sn.com/connexion | grep -i location          # → https://app.zayan-sn.com/connexion
+curl -sI https://app.zayan-sn.com/connexion | grep -i x-robots-tag  # → noindex, nofollow
+curl -s  https://app.zayan-sn.com/robots.txt                         # → Disallow: /
+```
+
+Puis dans un navigateur :
+1. Ouvrir `https://app.zayan-sn.com/caisse` sans être connecté, cliquer sur « Se connecter », se connecter avec
+   Google : retour à la caisse.
+2. Faire une modification sans conséquence dans l'espace (renommer une gamme, puis lui rendre son nom). Une erreur
+   403 signale un problème d'origine (`CSRF_TRUSTED_ORIGINS`).
+3. Se déconnecter : retour à l'accueil de `zayan-sn.com`.
+4. Se connecter comme employé sur `app.zayan-sn.com/connexion-employe`.
+
+Le message WhatsApp envoyé à un nouvel employé donne toujours `zayan-sn.com/connexion-employe` (`vendors/views.py`),
+qui redirige vers `app.zayan-sn.com`.
+
+### Revenir en arrière
+
+Vider `NEXT_PUBLIC_APP_SUBDOMAIN_ENABLED`, puis reconstruire et redémarrer : l'espace et la connexion reviennent sur
+`zayan-sn.com`. `app.zayan-sn.com` renvoie alors vers l'accueil de `zayan-sn.com`. L'origine Google peut rester
+déclarée.
+
+## Essayer en local
+
+Chrome et Firefox envoient tout nom en `.localhost` vers la machine elle-même. Mais `app.localhost` et `localhost`
+sont deux sites différents pour le navigateur : la session ouverte sur l'API (`localhost:8000`) ne serait pas envoyée depuis
+`app.localhost:3000`. On prend donc une racine commune, `zayan.localhost`, comme en production avec `zayan-sn.com`.
+
+`frontend/.env.local` :
+
+```
+NEXT_PUBLIC_API_URL=http://zayan.localhost:8000/api
+NEXT_PUBLIC_URL=http://zayan.localhost:3000
+NEXT_PUBLIC_SHOP_ROOT_DOMAIN=zayan.localhost:3000
+NEXT_PUBLIC_APP_SUBDOMAIN_ENABLED=true
+```
+
+`.env` (Django) : `FRONTEND_URL=http://zayan.localhost:3000`. Django accepte déjà les noms en `.localhost` en
+développement (`DEBUG`), et CORS les origines `http://….localhost:3000`.
+
+Relancer `npm run dev` et `runserver` : leurs variables ne sont lues qu'au démarrage. Puis :
+- site principal : http://zayan.localhost:3000 ;
+- site d'une boutique : `http://{slug}.zayan.localhost:3000` ;
+- espace des établissements : http://app.zayan.localhost:3000.
+
+La connexion Google n'est en général pas configurée en local. Pour se connecter, passer par l'administration Django
+(http://zayan.localhost:8000/zayan-administrateur/), ou par la connexion des employés (numéro et mot de passe).
