@@ -164,6 +164,17 @@ class SubscriptionCycleTests(APITestCase):
         vendor.refresh_from_db()
         self.assertEqual((vendor.plan, vendor.subscription_status), (FREE_PLAN, SubscriptionStatus.ACTIVE))
 
+    def test_unpaid_old_free_plan_signup_becomes_visible(self):
+        # Avant C1, une inscription Jànq-bi restait PAST_DUE (masquée) jusqu'au
+        # paiement de l'inscription : elle doit passer ACTIVE, sans message de
+        # non-renouvellement (elle n'a jamais eu d'abonnement).
+        vendor = self.shop(plan=FREE_PLAN, subscription_status=SubscriptionStatus.PAST_DUE)
+        whatsapp = self.run_check()
+        vendor.refresh_from_db()
+        self.assertEqual((vendor.plan, vendor.subscription_status), (FREE_PLAN, SubscriptionStatus.ACTIVE))
+        self.assertEqual(float(vendor.commission_rate), 5)
+        self.assertFalse(self.calls_for(whatsapp.notify_moved_to_free_plan, vendor))
+
     def test_grace_keeps_plan_and_reminds(self):
         vendor = self.shop(plan=VendorPlan.LINGUERE, subscription_status=SubscriptionStatus.ACTIVE,
                            paid_until=self.now - timedelta(days=1))

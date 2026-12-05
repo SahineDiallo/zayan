@@ -4,7 +4,8 @@
     unpaid, move the shop to the free plan (Jànq-bi)
   - paid plan: remind when access ends within N days; after the grace period,
     move the shop to the free plan instead of hiding it (it stays online)
-  - shops still PAST_DUE from before this rule: move them to the free plan
+  - shops still PAST_DUE from before this rule (lapsed subscriptions, unpaid
+    Jànq-bi signups): move them to the free plan
 
 The actual renewal invoice is created on demand when the vendor taps
 "Renouveler" in /vendeur/abonnement — nothing is pre-invoiced here (a Wave
@@ -44,13 +45,18 @@ class Command(BaseCommand):
         grace_days = getattr(settings, "SUBSCRIPTION_GRACE_DAYS", 3)
         reminded = grace = lapsed = trials_ended = 0
 
-        # Before the free plan existed, a lapsed shop was hidden (PAST_DUE).
-        for vendor in Vendor.objects.filter(subscription_status=SubscriptionStatus.PAST_DUE).exclude(plan=FREE_PLAN):
+        # Before the free plan existed, a lapsed shop was hidden (PAST_DUE), and
+        # so was a Jànq-bi signup until its one-time fee was paid. Both move to
+        # the free plan; the old Jànq-bi signups never had a subscription, so
+        # they get no "not renewed" message.
+        for vendor in Vendor.objects.filter(subscription_status=SubscriptionStatus.PAST_DUE):
             lapsed += 1
             self.stdout.write(self.style.ERROR(f"  LAPSE  {vendor.name}  (masquée → offre gratuite)"))
             if not dry:
+                was_free = vendor.plan == FREE_PLAN
                 move_to_free_plan(vendor)
-                whatsapp_service.notify_moved_to_free_plan(vendor, dash, reason="lapsed")
+                if not was_free:
+                    whatsapp_service.notify_moved_to_free_plan(vendor, dash, reason="lapsed")
 
         active_like = (SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING)
         # The free plan is never paid: never reminded, never moved.
