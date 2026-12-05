@@ -15,8 +15,8 @@ import DescriptionEditor from '@/src/components/vendeur/DescriptionEditor';
 import BarcodeScannerModal from '@/src/components/vendeur/BarcodeScannerModal';
 import Select from '@/src/components/ui/select';
 import type { Product, ProductVariant } from '@/src/lib/api';
-
 import { vendorHref } from '@/src/lib/shopUrl';
+
 const fmtFCFA = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
 
 const NouveauProduitPage = () => {

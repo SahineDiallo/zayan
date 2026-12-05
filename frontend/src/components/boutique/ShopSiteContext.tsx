@@ -11,7 +11,8 @@
 //   produit, panier, commande) : useSiteHref(). Dans le site d'une boutique,
 //   ces pages existent aussi (/produits/…, /panier, /commander, /commande/…,
 //   /boutique) : le lien y reste. Les autres pages de la marketplace
-//   (connexion, compte, mentions légales…) restent sur zayan-sn.com.
+//   (compte, mentions légales…) restent sur zayan-sn.com ; la connexion y
+//   redirige vers app.zayan-sn.com quand l'espace des établissements y est.
 //
 // Le panier est rangé dans le navigateur pour une seule adresse : celui du
 // sous-domaine d'une boutique ne contient que ses produits, celui de

@@ -10,8 +10,8 @@ import FeaturedProductsPicker from '@/src/components/vendeur/FeaturedProductsPic
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
-
 import { vendorHref } from '@/src/lib/shopUrl';
+
 const num = (v: string | null | undefined) => (v == null || v === '' ? '' : String(v));
 
 const GammeForm = ({ existing }: { existing?: VendorGamme }) => {

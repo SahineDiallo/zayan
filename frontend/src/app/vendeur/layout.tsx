@@ -153,11 +153,13 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
           <p className="text-cockpit-on-surface mb-6 font-cockpit-body">
             Vous devez être connecté pour accéder à votre tableau de bord.
           </p>
+          {/* Connexion sur le même hôte que l'espace (app. quand il y est),
+              puis retour à cette page. */}
           <Link
-            href={mainSiteUrl('/connexion?next=/vendeur')}
+            href={`/connexion?next=${encodeURIComponent(pathname)}`}
             className="inline-block bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-cockpit-on-primary text-sm font-semibold px-7 py-2.5 rounded-lg"
           >
-            Se connecter avec Google
+            Se connecter
           </Link>
         </div>
       </div>
@@ -172,7 +174,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
             Vous n&apos;avez pas encore de boutique sur Zayan.
           </p>
           <Link
-            href={mainSiteUrl('/devenir-vendeur')}
+            href="/devenir-vendeur"
             className="inline-block bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-cockpit-on-primary text-sm font-semibold px-7 py-2.5 rounded-lg"
           >
             Devenir vendeur

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronRight, Loader2, Lock, Phone, Store } from 'lucide-react';
@@ -10,10 +10,10 @@ import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { CockpitButton } from '@/src/components/cockpit/Button';
-import { firstPermittedPath } from '@/src/lib/vendorNav';
+import { staffLandingPath } from '@/src/lib/vendorNav';
 import type { Vendor } from '@/src/hooks/useVendor';
+import { appUrl, isVendorPath, safeNextPath } from '@/src/lib/shopUrl';
 
-import { appUrl } from '@/src/lib/shopUrl';
 // Separate from /connexion (Google-only, for shop owners) — an invited team
 // member (cashier, inventory clerk...) doesn't necessarily have a Google
 // account the owner wants tied to the business. They get a phone number +
@@ -23,6 +23,10 @@ import { appUrl } from '@/src/lib/shopUrl';
 // login, PhoneOrUsernameBackend) — this page is what was missing.
 const ConnexionEmployePage = () => {
   const router = useRouter();
+  // Page de l'espace demandée avant la connexion (lien « Se connecter » de
+  // l'espace, transmis par /connexion) ; une autre page n'est pas suivie.
+  const next = safeNextPath(useSearchParams().get('next'));
+  const wanted = next && isVendorPath(next) ? next : null;
   const { isLoading, isAuthenticated, login } = useSession();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -31,9 +35,9 @@ const ConnexionEmployePage = () => {
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      router.replace(appUrl('/vendeur'));
+      router.replace(appUrl(wanted ?? '/vendeur'));
     }
-  }, [isLoading, isAuthenticated, router]);
+  }, [isLoading, isAuthenticated, wanted, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,13 +45,12 @@ const ConnexionEmployePage = () => {
     setSubmitting(true);
     try {
       await login(phone.trim(), password);
-      // Redirect straight to the first section this account actually has
-      // access to (e.g. a POS-only cashier lands on /vendeur/caisse, not a
-      // dashboard full of locked sections) rather than always /vendeur.
+      // La page demandée si ce compte y a accès, sinon la première section
+      // de son menu (voir staffLandingPath).
       try {
         const vendors = await apiClient.get<Vendor[]>('/vendors/mine/');
         const vendor = vendors[0];
-        router.replace(appUrl(vendor ? firstPermittedPath(vendor) : '/vendeur'));
+        router.replace(appUrl(vendor ? staffLandingPath(vendor, wanted) : '/vendeur'));
       } catch {
         router.replace(appUrl('/vendeur'));
       }
@@ -119,7 +122,7 @@ const ConnexionEmployePage = () => {
         </div>
 
         <Link
-          href="/connexion"
+          href={next ? `/connexion?next=${encodeURIComponent(next)}` : '/connexion'}
           className="mt-6 flex items-center gap-3 rounded-xl border border-cockpit-outline-variant/40 bg-cockpit-surface-lowest px-4 py-3.5 transition-colors hover:border-cockpit-primary-container hover:bg-cockpit-primary-fixed/10"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cockpit-primary-fixed/40">

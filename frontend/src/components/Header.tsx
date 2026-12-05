@@ -12,8 +12,8 @@ import SearchInputWithSuggestions from '@/src/components/search/SearchInputWithS
 import TopUtilityBar from './TopUtilityBar';
 import MainNav from './MainNav';
 import MobileMenu from './MobileMenu';
-
 import { appUrl } from '@/src/lib/shopUrl';
+
 const categories = [
   'Toutes les catégories',
   'Soins du visage',
@@ -86,7 +86,7 @@ const Header = () => {
               </Link>
             )}
             {!isAuthenticated && (
-              <Link href="/connexion" className="hidden sm:block text-sm font-semibold text-foreground hover:text-rose-brand transition-colors whitespace-nowrap">
+              <Link href={appUrl('/connexion')} className="hidden sm:block text-sm font-semibold text-foreground hover:text-rose-brand transition-colors whitespace-nowrap">
                 Se connecter
               </Link>
             )}

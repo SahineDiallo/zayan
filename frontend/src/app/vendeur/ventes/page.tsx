@@ -22,8 +22,8 @@ import ChannelBadge from '@/src/components/vendeur/ChannelBadge';
 import OrderDetailSheet from '@/src/components/vendeur/OrderDetailSheet';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import type { VendorOrder, OrderStatus, OrderChannel, PosPaymentMethod } from '@/src/lib/api';
-
 import { vendorHref } from '@/src/lib/shopUrl';
+
 const AVATAR_TINTS = [
   'bg-cockpit-primary-fixed text-cockpit-primary-container',
   'bg-cockpit-secondary-container text-cockpit-secondary',

@@ -12,8 +12,8 @@ import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/I
 import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import QuartierMultiSelect from '@/src/components/vendeur/QuartierMultiSelect';
-
 import { mainSiteUrl } from '@/src/lib/shopUrl';
+
 const VendeurParametresPage = () => {
   const { vendor, refresh } = useVendor();
   const { logout } = useSession();

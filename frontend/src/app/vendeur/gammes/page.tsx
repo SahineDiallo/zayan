@@ -9,8 +9,8 @@ import { useVendorGammes } from '@/src/hooks/useGammes';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { apiClient } from '@/src/lib/apiClient';
-
 import { vendorHref } from '@/src/lib/shopUrl';
+
 const fmt = (v: number | string | null) =>
   v == null ? '—' : Math.round(Number(v)).toLocaleString('fr-FR');
 

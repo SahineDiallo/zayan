@@ -7,6 +7,7 @@ import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { useSession } from '@/src/hooks/useSession';
 import type { VendorStaffMember } from '@/src/hooks/useVendorStaff';
+import { APP_SUBDOMAIN_ENABLED, appUrl } from '@/src/lib/shopUrl';
 
 interface VendorTeamManagerProps {
   vendorId: string;
@@ -15,6 +16,13 @@ interface VendorTeamManagerProps {
 }
 
 const MAX_STAFF = 3;
+
+// Adresse de connexion des employés, sans « https:// ». Le message WhatsApp
+// (vendors/views.py) donne toujours zayan-sn.com/connexion-employe, qui
+// redirige vers app.zayan-sn.com quand l'espace y est servi.
+const EMPLOYEE_LOGIN = APP_SUBDOMAIN_ENABLED
+  ? appUrl('/connexion-employe').replace(/^https?:\/\//, '')
+  : 'zayan-sn.com/connexion-employe';
 
 const PERMISSION_FIELDS: { key: 'can_manage_products' | 'can_manage_orders' | 'can_manage_storefront' | 'can_manage_settings' | 'can_use_pos' | 'can_manage_expenses'; label: string }[] = [
   { key: 'can_manage_products', label: 'Produits & Inventaire' },
@@ -114,7 +122,7 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
       {tempPassword && (
         <div className="mb-3 border border-cockpit-primary-container/30 bg-cockpit-primary-fixed/30 rounded-lg px-3 py-3">
           <p className="text-sm text-cockpit-on-surface mb-2">
-            Compte créé pour <strong>{tempPassword.phone}</strong>, connexion sur <strong>zayan-sn.com/connexion-employe</strong>.{' '}
+            Compte créé pour <strong>{tempPassword.phone}</strong>, connexion sur <strong>{EMPLOYEE_LOGIN}</strong>.{' '}
             {tempPassword.whatsappSent ? (
               <>Ses identifiants lui ont été envoyés par WhatsApp — vous pouvez aussi les partager vous-même, ce mot de passe ne sera plus affiché :</>
             ) : (

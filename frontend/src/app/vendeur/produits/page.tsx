@@ -23,8 +23,8 @@ import { CockpitStat } from '@/src/components/cockpit/Card';
 import { Skeleton, SkeletonTableRows } from '@/src/components/ui/skeleton';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import type { Product } from '@/src/lib/api';
-
 import { vendorHref } from '@/src/lib/shopUrl';
+
 type StatusFilter = 'all' | 'active' | 'draft' | 'archived';
 type StockFilter = 'all' | 'in_stock' | 'low' | 'out';
 

@@ -18,8 +18,8 @@ import LocationPicker from '@/src/components/vendeur/LocationPicker';
 import Select from '@/src/components/ui/select';
 import { Skeleton, SkeletonFormField } from '@/src/components/ui/skeleton';
 import type { Product } from '@/src/lib/api';
-
 import { vendorHref } from '@/src/lib/shopUrl';
+
 const ModifierProduitSkeleton = () => (
   <div className="max-w-2xl">
     <Skeleton className="h-6 w-56 mb-6" />

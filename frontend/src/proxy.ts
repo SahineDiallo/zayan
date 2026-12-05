@@ -17,7 +17,14 @@
 //   app.zayan-sn.com/                → tableau de bord (app/vendeur)
 //   app.zayan-sn.com/caisse          → app/vendeur/caisse (adresse inchangée)
 //   app.zayan-sn.com/vendeur/caisse  → app.zayan-sn.com/caisse (308)
-//   zayan-sn.com/vendeur/caisse      → app.zayan-sn.com/caisse (308)
+//   zayan-sn.com/vendeur/caisse      → app.zayan-sn.com/caisse (307)
+//   app.zayan-sn.com/connexion       → app/connexion (aussi /connexion-employe,
+//                                      /devenir-vendeur : pages d'entrée)
+//   zayan-sn.com/connexion?next=…    → app.zayan-sn.com/connexion?next=… (307)
+//
+// Redirections temporaires vers app. : ces pages ne sont pas indexées, et
+// une redirection permanente (308), gardée par les navigateurs, rendrait
+// l'espace injoignable si l'on coupait l'interrupteur.
 //
 // Rien de l'espace n'est indexé : en-tête X-Robots-Tag sur app., robots.txt
 // qui interdit tout (app/robots.ts).
@@ -33,6 +40,8 @@ import {
   SHOP_SUBDOMAINS_ENABLED,
   appUrl,
   classifyHost,
+  isAppEntryPath,
+  isAppPath,
   isValidShopSubdomain,
   isVendorPath,
   shopUrl,
@@ -66,7 +75,7 @@ function toMainSite(request: NextRequest, headers: Headers, path: string) {
 }
 
 /**
- * Redirection permanente vers un autre hôte (app.zayan-sn.com). Comme pour
+ * Redirection temporaire vers un autre hôte (app.zayan-sn.com). Comme pour
  * toMainSite, les requêtes en arrière-plan de Next reçoivent une réponse
  * vide : Next recharge alors l'adresse en entier, et c'est ce chargement qui
  * est redirigé.
@@ -74,7 +83,7 @@ function toMainSite(request: NextRequest, headers: Headers, path: string) {
 function redirectToHost(request: NextRequest, url: string) {
   const mode = request.headers.get('sec-fetch-mode');
   if (mode && mode !== 'navigate') return new NextResponse(null, { status: 204 });
-  return NextResponse.redirect(url, 308);
+  return NextResponse.redirect(url, 307);
 }
 
 /** L'espace des établissements n'est pas à indexer. */
@@ -96,9 +105,9 @@ export function proxy(request: NextRequest) {
   headers.delete(SHOP_REDIRECT_HEADER);
 
   if (target.kind === 'main') {
-    // L'espace des établissements est sur app.zayan-sn.com : même page,
-    // mêmes paramètres.
-    if (APP_SUBDOMAIN_ENABLED && isVendorPath(pathname) && isReadRequest(request)) {
+    // L'espace des établissements et ses pages d'entrée sont sur
+    // app.zayan-sn.com : même page, mêmes paramètres.
+    if (APP_SUBDOMAIN_ENABLED && isAppPath(pathname) && isReadRequest(request)) {
       return redirectToHost(request, `${appUrl(pathname)}${search}`);
     }
     // Une seule adresse par page : l'ancienne (liens déjà partagés, pages
@@ -116,6 +125,8 @@ export function proxy(request: NextRequest) {
   if (target.kind === 'app') {
     // Adresse avec /vendeur (lien ancien ou oublié) : la même sans le préfixe.
     if (isVendorPath(pathname)) return noIndex(NextResponse.redirect(`${appUrl(pathname)}${search}`, 308));
+    // Connexion, création de la boutique : servies sous leur propre nom.
+    if (isAppEntryPath(pathname)) return noIndex(NextResponse.next({ request: { headers } }));
     const url = request.nextUrl.clone();
     url.pathname = `/vendeur${pathname === '/' ? '' : pathname}`;
     return noIndex(NextResponse.rewrite(url, { request: { headers } }));

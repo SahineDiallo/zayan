@@ -6,8 +6,8 @@
 // Adresse publique des boutiques : chaque boutique a son site sur son
 // sous-domaine, https://{slug}.zayan-sn.com : ses pages (accueil, boutique,
 // à propos, contact : voir SHOP_PAGES), ses fiches produit, son panier et sa
-// commande. La connexion et le compte client restent sur zayan-sn.com
-// (connexion Google déclarée pour zayan-sn.com seulement).
+// commande. La connexion n'y est pas : elle se fait sur zayan-sn.com, ou sur
+// app.zayan-sn.com quand l'espace des établissements y est servi.
 //
 // Interrupteur : NEXT_PUBLIC_SHOP_ROOT_DOMAIN (« zayan-sn.com » en production,
 // « localhost:3000 » en développement). Vide, le site de chaque boutique est
@@ -169,10 +169,11 @@ export function mainSiteUrl(path: string): string {
 // commandes…) est servi sur app.zayan-sn.com quand
 // NEXT_PUBLIC_APP_SUBDOMAIN_ENABLED vaut « true » (en plus de
 // NEXT_PUBLIC_SHOP_ROOT_DOMAIN) : app.zayan-sn.com/caisse affiche
-// app/vendeur/caisse, et zayan-sn.com/vendeur/caisse y redirige. Sinon,
-// l'espace reste à /vendeur. Interrupteur à part de celui des boutiques : la
-// connexion Google sur app.zayan-sn.com demande d'abord d'y déclarer cette
-// adresse (console Google Cloud).
+// app/vendeur/caisse, et zayan-sn.com/vendeur/caisse y redirige. Ses pages
+// d'entrée (connexion, création de la boutique) y sont aussi. Sinon, tout
+// reste sur le site principal. Interrupteur à part de celui des boutiques :
+// la connexion Google sur app.zayan-sn.com demande d'abord d'y déclarer cette
+// adresse (console Google Cloud, voir deploy/SOUS-DOMAINES.md).
 //
 // Les pages de l'espace gardent leur nom de route, /vendeur/… (liens de
 // vendorNav, comparaisons) ; ces fonctions le traduisent en adresse.
@@ -194,6 +195,23 @@ export function isVendorPath(path: string): boolean {
   return VENDOR_PATH.test(path);
 }
 
+/**
+ * Pages d'entrée de l'espace, servies sous leur propre nom sur app. (et non
+ * comme app/vendeur/…) : connexion des propriétaires (Google), des employés
+ * (numéro et mot de passe), création de la boutique.
+ */
+const APP_ENTRY_PAGES = new Set(['/connexion', '/connexion-employe', '/devenir-vendeur']);
+
+/** Vrai pour une page d'entrée de l'espace : /connexion, /connexion?next=…, /devenir-vendeur… */
+export function isAppEntryPath(path: string): boolean {
+  return APP_ENTRY_PAGES.has(path.split(/[?#]/, 1)[0]);
+}
+
+/** Vrai pour une page servie sur app. quand l'espace y est : l'espace lui-même et ses pages d'entrée. */
+export function isAppPath(path: string): boolean {
+  return isVendorPath(path) || isAppEntryPath(path);
+}
+
 /** /vendeur → /, /vendeur/caisse → /caisse, /vendeur?x=1 → /?x=1. */
 function withoutVendorPrefix(path: string): string {
   const rest = path.replace(VENDOR_PATH, '');
@@ -201,13 +219,46 @@ function withoutVendorPrefix(path: string): string {
 }
 
 /**
- * Lien vers une page de l'espace depuis le reste du site (marketplace,
- * connexion, inscription) : https://app.zayan-sn.com/caisse quand l'espace y
- * est servi, sinon /vendeur/caisse. Une autre adresse est rendue telle
- * quelle (pratique pour la page où renvoyer après la connexion).
+ * Lien vers une page de l'espace ou l'une de ses pages d'entrée depuis le
+ * reste du site (marketplace, inscription) : https://app.zayan-sn.com/caisse,
+ * https://app.zayan-sn.com/connexion quand l'espace y est servi, sinon
+ * /vendeur/caisse, /connexion. Toute autre adresse est rendue telle quelle.
  */
 export function appUrl(path: string): string {
-  return APP_URL && isVendorPath(path) ? `${APP_URL}${withoutVendorPrefix(path)}` : path;
+  if (!APP_URL || !isAppPath(path)) return path;
+  return `${APP_URL}${isVendorPath(path) ? withoutVendorPrefix(path) : path}`;
+}
+
+/**
+ * Lien vers n'importe quelle page, valable depuis app. comme depuis le site
+ * principal : l'espace et ses pages d'entrée sur app. (appUrl), tout le reste
+ * sur le site principal (/gestion → https://zayan-sn.com/gestion).
+ */
+export function pageUrl(path: string): string {
+  return isAppPath(path) ? appUrl(path) : mainSiteUrl(path);
+}
+
+const PATH_CHECK_ORIGIN = 'http://zayan.invalid';
+
+/**
+ * Le paramètre « next » de /connexion (page où aller une fois connecté) s'il
+ * désigne une page de ce site (/vendeur/caisse?x=1), sinon null. Sans ce
+ * contrôle, un lien piégé (/connexion?next=https://autre.site, ou
+ * //autre.site, /\autre.site, que le navigateur lit comme une autre adresse)
+ * enverrait la personne, une fois connectée, sur un site qui imite Zayan.
+ * Le chemin est relu comme le ferait le navigateur, puis rendu sous sa forme
+ * normalisée, qui ne doit pas non plus commencer par « // » (/.//autre.site
+ * devient //autre.site).
+ */
+export function safeNextPath(next: string | null): string | null {
+  if (!next?.startsWith('/')) return null;
+  try {
+    const url = new URL(next, PATH_CHECK_ORIGIN);
+    if (url.origin !== PATH_CHECK_ORIGIN || url.pathname.startsWith('//')) return null;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return null;
+  }
 }
 
 /**
