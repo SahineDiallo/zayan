@@ -6,13 +6,15 @@ existant (www, api, marchands…) et rester unique. Le frontend applique la mêm
 règle (frontend/src/lib/shopUrl.ts) pour décider si une boutique a un
 sous-domaine ou garde l'adresse /boutiques/{slug}.
 """
+from datetime import datetime, timezone
 from io import StringIO
 
 from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APITestCase
 
-from catalog.tests.factories import make_vendor
+from catalog.models import Product, ProductVariant
+from catalog.tests.factories import make_product, make_vendor
 from vendors.models import Vendor, VendorStatus
 from vendors.subdomains import is_valid_shop_subdomain
 
@@ -151,3 +153,42 @@ class PublicVendorSitemapTests(APITestCase):
             make_vendor(name=f"Boutique {i}")
         r = self.client.get(self.URL)
         self.assertEqual(len(r.data), 25)
+
+
+class PublicProductSitemapTests(APITestCase):
+    URL = "/api/public/product-sitemap/"
+
+    def test_lists_only_public_products_of_public_shops(self):
+        shop = make_vendor(name="Awa Beauté")
+        visible = make_product(shop, name="Savon noir")
+        draft = make_product(shop, name="Brouillon")
+        draft.is_active = False
+        draft.save(update_fields=["is_active"])
+        archived = make_product(shop, name="Ancien savon")
+        archived.is_archived = True
+        archived.save(update_fields=["is_archived"])
+        make_product(make_vendor(name="Boutique en attente", status=VendorStatus.PENDING))
+        lapsed = make_vendor(name="Boutique impayée")
+        lapsed.subscription_status = "PAST_DUE"
+        lapsed.save(update_fields=["subscription_status"])
+        make_product(lapsed)
+        make_product(None, name="Produit sans boutique")
+
+        r = self.client.get(self.URL)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual([(p["slug"], p["vendor"]) for p in r.data], [(visible.slug, shop.slug)])
+
+    def test_one_shop_only(self):
+        awa = make_vendor(name="Awa")
+        fatou = make_vendor(name="Fatou")
+        mine = make_product(awa)
+        make_product(fatou)
+        r = self.client.get(self.URL, {"boutique": awa.slug})
+        self.assertEqual([p["slug"] for p in r.data], [mine.slug])
+
+    def test_last_change_is_the_latest_of_product_and_variants(self):
+        product = make_product(make_vendor(name="Awa"))
+        Product.objects.filter(pk=product.pk).update(updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc))
+        ProductVariant.objects.filter(product=product).update(updated_at=datetime(2026, 3, 1, tzinfo=timezone.utc))
+        r = self.client.get(self.URL)
+        self.assertEqual(r.data[0]["updated_at"], datetime(2026, 3, 1, tzinfo=timezone.utc))
