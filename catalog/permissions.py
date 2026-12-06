@@ -60,7 +60,7 @@ class IsOrderParticipant(permissions.BasePermission):
             if user.is_staff or obj.user_id == user.id:
                 return True
             return VendorStaff.objects.filter(
-                user=user, vendor__products__order_items__order=obj
+                user=user, suspended_at__isnull=True, vendor__products__order_items__order=obj
             ).exists()
         # update / partial_update / destroy on the Order resource itself.
         return bool(request.user and request.user.is_staff)

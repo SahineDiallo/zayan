@@ -33,6 +33,7 @@ from catalog.models import (
     WhatsAppConversation,
 )
 from catalog.services.whatsapp import whatsapp_service
+from vendors.entitlements import PlanLimitReached, check_limit, require_feature, used_count
 
 logger = logging.getLogger(__name__)
 
@@ -173,7 +174,28 @@ def _tool_send_product_image(vendor, args):
 
 # --- Tool implementations (write — draft only, never commits directly) -----
 
+def _plan_refusal(check):
+    """Lance un contrôle de l'offre ; renvoie la phrase de refus, ou None.
+    L'assistant répond poliment au lieu de remonter une erreur 403."""
+    try:
+        check()
+    except PlanLimitReached as exc:
+        return exc.detail["detail"]
+    return None
+
+
+def _pos_refusal(vendor):
+    return _plan_refusal(lambda: require_feature(vendor, "pos"))
+
+
+def _product_limit_refusal(vendor):
+    return _plan_refusal(lambda: check_limit(vendor, "products", used_count(vendor, "products")))
+
+
 def _tool_register_sale(vendor, args):
+    refusal = _pos_refusal(vendor)
+    if refusal:
+        return refusal
     product = _find_product(vendor, args.get("product", ""))
     if not product:
         return f"Produit introuvable : « {args.get('product', '')} ». Quel est le nom exact ?"
@@ -205,6 +227,9 @@ def _tool_register_sale(vendor, args):
     return {"_pending": {"action": "register_sale", "slots": slots, "draft": draft}}
 
 def _tool_add_product(vendor, args):
+    refusal = _product_limit_refusal(vendor)
+    if refusal:
+        return refusal
     name = (args.get("name") or "").strip()
     category_name = (args.get("category") or "").strip()
     price = args.get("price")
@@ -269,6 +294,9 @@ def _tool_add_gamme(vendor, args):
 def _commit_register_sale(vendor, slots):
     from catalog.services import commission
 
+    refusal = _pos_refusal(vendor)
+    if refusal:
+        return refusal
     product = Product.objects.filter(id=slots["product_id"], vendor=vendor).first()
     if not product:
         return "Le produit n'existe plus, vente annulée."
@@ -311,6 +339,9 @@ def _commit_register_sale(vendor, slots):
     return f"Vente enregistrée (commande #{order.order_number})."
 
 def _commit_add_product(vendor, slots):
+    refusal = _product_limit_refusal(vendor)
+    if refusal:
+        return refusal
     category = Category.objects.filter(id=slots["category_id"]).first()
     if not category:
         return "La catégorie n'existe plus, création annulée."

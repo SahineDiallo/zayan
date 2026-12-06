@@ -2,10 +2,14 @@
 
 import { useState } from 'react';
 import { Check, Copy, Trash2, UserPlus } from 'lucide-react';
-import { apiClient } from '@/src/lib/apiClient';
+import { ApiError, apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { useSession } from '@/src/hooks/useSession';
+import { usePlans } from '@/src/hooks/usePlans';
+import { useVendor } from '@/src/hooks/useVendor';
+import { CockpitButton } from '@/src/components/cockpit/Button';
+import { isPlanLimitBody, limitBody, openPlanPrompt } from '@/src/lib/planLimits';
 import type { VendorStaffMember } from '@/src/hooks/useVendorStaff';
 import { APP_SUBDOMAIN_ENABLED, appUrl } from '@/src/lib/shopUrl';
 
@@ -15,7 +19,9 @@ interface VendorTeamManagerProps {
   onChange: () => void;
 }
 
-const MAX_STAFF = 3;
+// Refus de l'offre : le message de montée s'ouvre déjà (apiClient), pas
+// besoin de répéter la phrase en rouge sous la liste.
+const isPlanRefusal = (err: unknown) => err instanceof ApiError && isPlanLimitBody(err.body);
 
 // Adresse de connexion des employés, sans « https:// ». Le message WhatsApp
 // (vendors/views.py) donne toujours zayan-sn.com/connexion-employe, qui
@@ -35,6 +41,9 @@ const PERMISSION_FIELDS: { key: 'can_manage_products' | 'can_manage_orders' | 'c
 
 const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps) => {
   const { user } = useSession();
+  const { vendor, refresh: refreshVendor } = useVendor();
+  const { plans } = usePlans();
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -46,7 +55,33 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
 
   const ownerRow = staff.find((s) => s.role === 'OWNER');
   const isOwner = ownerRow?.user_id === user?.id;
-  const atLimit = staff.length >= MAX_STAFF;
+  // Places = employés actifs en plus de la propriétaire (null = illimité).
+  const seats = vendor?.plan_usage?.staff_seats.limit ?? null;
+  const activeEmployees = staff.filter((s) => s.role !== 'OWNER' && !s.suspended_at).length;
+  const atLimit = seats !== null && activeEmployees >= seats;
+  const planName = vendor?.plan_info.name ?? '';
+
+  const promptSeats = () => {
+    if (!vendor) return;
+    openPlanPrompt(limitBody(
+      { ...vendor, plan_usage: { ...vendor.plan_usage, staff_seats: { used: activeEmployees, limit: seats } } },
+      plans, 'staff_seats',
+    ));
+  };
+
+  const handleSuspension = async (member: VendorStaffMember, action: 'suspend' | 'reactivate') => {
+    setError(null);
+    setBusyId(member.id);
+    try {
+      await apiClient.post(`/vendors/staff/${member.id}/${action}/`);
+      onChange();
+      refreshVendor();
+    } catch (err) {
+      if (!isPlanRefusal(err)) setError(extractErrorMessage(err, 'Impossible de modifier ce membre.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,8 +99,9 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
       setFirstName('');
       setLastName('');
       onChange();
+      refreshVendor();
     } catch (err) {
-      setError(extractErrorMessage(err, "Impossible d'ajouter ce membre."));
+      if (!isPlanRefusal(err)) setError(extractErrorMessage(err, "Impossible d'ajouter ce membre."));
     } finally {
       setInviting(false);
     }
@@ -110,7 +146,10 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
   return (
     <div className="font-cockpit-body">
       <label className={cockpitLabelClass}>
-        Membres <span className="text-cockpit-on-surface-variant font-normal">({staff.length}/{MAX_STAFF})</span>
+        Employés{' '}
+        <span className="text-cockpit-on-surface-variant font-normal">
+          ({seats === null ? activeEmployees : `${activeEmployees}/${seats} ${seats > 1 ? 'places' : 'place'}`})
+        </span>
       </label>
 
       {error && (
@@ -168,11 +207,26 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
                 </div>
                 <span
                   className={`text-xs font-semibold px-2 py-1 rounded shrink-0 ${
-                    member.role === 'OWNER' ? 'bg-cockpit-primary-fixed/60 text-cockpit-primary-container' : 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
+                    member.role === 'OWNER'
+                      ? 'bg-cockpit-primary-fixed/60 text-cockpit-primary-container'
+                      : member.suspended_at
+                        ? 'bg-cockpit-error-container text-cockpit-error'
+                        : 'bg-cockpit-surface-container text-cockpit-on-surface-variant'
                   }`}
                 >
-                  {member.role === 'OWNER' ? 'Propriétaire' : 'Employé'}
+                  {member.role === 'OWNER' ? 'Propriétaire' : member.suspended_at ? 'Suspendu' : 'Employé'}
                 </span>
+                {isOwner && member.role !== 'OWNER' && (
+                  <CockpitButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={busyId === member.id}
+                    onClick={() => handleSuspension(member, member.suspended_at ? 'reactivate' : 'suspend')}
+                  >
+                    {member.suspended_at ? 'Réactiver' : 'Suspendre'}
+                  </CockpitButton>
+                )}
                 {canRemove && (
                   <button
                     type="button"
@@ -207,9 +261,18 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
       </div>
 
       {atLimit ? (
-        <p className="text-sm text-cockpit-on-surface-variant">
-          Maximum {MAX_STAFF} membres atteint — retirez un membre pour en ajouter un nouveau.
-        </p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-cockpit-on-surface-variant">
+            {seats === 0
+              ? `${planName} ne comprend pas d'employé.`
+              : `${seats === 1 ? 'La place' : `Les ${seats} places`} de ${planName} ${seats === 1 ? 'est prise' : 'sont prises'} : suspendez un employé pour en ajouter un autre, ou passez à une offre supérieure.`}
+          </p>
+          {isOwner && (
+            <CockpitButton type="button" variant="secondary" size="sm" className="self-start sm:self-auto" onClick={promptSeats}>
+              Ajouter un employé
+            </CockpitButton>
+          )}
+        </div>
       ) : (
         <form onSubmit={handleInvite} className="flex flex-col sm:flex-row gap-2">
           <input

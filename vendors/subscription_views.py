@@ -12,6 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .access import require_vendor_owner
+from .entitlements import downgrade_preview
 from .models import SubscriptionPayment, Vendor
 from .plans import FREE_PLAN, PLANS, SubscriptionStatus, VendorPlan, is_recurring_upgrade, plan_billing, plan_config, plan_price
 from .services import subscription
@@ -20,7 +21,8 @@ logger = logging.getLogger(__name__)
 
 
 def _my_vendor(user):
-    return Vendor.objects.filter(staff__user=user).distinct().first()
+    # Une place suspendue ne donne plus accès à l'abonnement de la boutique.
+    return Vendor.objects.filter(staff__user=user, staff__suspended_at__isnull=True).distinct().first()
 
 
 def _month_commission(vendor):
@@ -32,6 +34,23 @@ def _month_commission(vendor):
     start = timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     total = vendor.commission_entries.filter(created_at__gte=start).aggregate(t=Sum("amount"))["t"]
     return int(total or 0)
+
+
+def _upgrade_quotes(vendor):
+    """Montant au prorata de chaque offre supérieure, si la montée immédiate
+    est possible (offre payante en cours), sinon {}."""
+    import math
+
+    from django.utils import timezone
+
+    now = timezone.now()
+    if not subscription.can_upgrade_now(vendor, now):
+        return {}
+    days_left = math.ceil((vendor.paid_until - now).total_seconds() / 86400)
+    return {
+        code: {"amount": subscription.prorated_upgrade_amount(vendor, code, now=now), "days_left": days_left}
+        for code in PLANS if is_recurring_upgrade(vendor.plan, code)
+    }
 
 
 def _state(vendor):
@@ -84,6 +103,7 @@ def _state(vendor):
             "paid_at": p.paid_at,
             "created_at": p.created_at,
             "is_renewal": p.is_renewal,
+            "kind": p.kind,
         }
         for p in vendor.subscription_payments.order_by("-created_at")[:50]
     ]
@@ -117,6 +137,7 @@ def _state(vendor):
             "created_at": last.created_at,
         },
         "history": history,
+        "upgrade_quotes": _upgrade_quotes(vendor),
     }
 
 
@@ -194,8 +215,9 @@ def subscription_reconcile(request, payment_id):
 def subscription_request_upgrade(request):
     """Choose the plan the next payment buys (apply_subscription_result
     switches to it once paid). During the trial or on the free plan, any paid
-    plan can be chosen. On a paid plan, only a higher tier, applied at the
-    next renewal: no proration yet (C2 adds an immediate, prorated upgrade)."""
+    plan can be chosen. On a paid plan, a lower plan waits for the next paid
+    renewal; a higher one goes through /upgrade/ (prorated, immediate) while
+    the period runs, or waits for the renewal during the grace period."""
     vendor = _my_vendor(request.user)
     if not vendor:
         return Response({"detail": "Aucune boutique."}, status=404)
@@ -208,12 +230,19 @@ def subscription_request_upgrade(request):
     choosing = vendor.subscription_status == SubscriptionStatus.TRIALING or vendor.plan == FREE_PLAN
     if choosing and plan_billing(target_plan) != "RECURRING":
         return Response({"detail": "Choisissez une offre payante."}, status=400)
-    if not choosing and not is_recurring_upgrade(vendor.plan, target_plan):
-        return Response(
-            {"detail": "Seul un passage vers une formule supérieure est disponible ici. "
-                       "Contactez le support pour toute autre demande."},
-            status=400,
-        )
+    if not choosing:
+        if plan_billing(target_plan) != "RECURRING" or target_plan == vendor.plan:
+            return Response(
+                {"detail": "Choisissez une autre offre payante. Sans renouvellement, la boutique passe "
+                           "d'elle-même sur Jànq-bi."},
+                status=400,
+            )
+        if is_recurring_upgrade(vendor.plan, target_plan) and subscription.can_upgrade_now(vendor):
+            return Response(
+                {"detail": f"{plan_config(target_plan)['name']} peut s'appliquer tout de suite : "
+                           "payez la différence au prorata."},
+                status=400,
+            )
 
     vendor.pending_plan = target_plan
     vendor.save(update_fields=["pending_plan", "updated_at"])
@@ -222,6 +251,52 @@ def subscription_request_upgrade(request):
         "pending_plan_name": plan_config(vendor.pending_plan)["name"],
         "effective_at": vendor.paid_until,
     })
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def subscription_upgrade(request):
+    """Montée immédiate : paie la différence au prorata jusqu'à l'échéance ;
+    l'offre change dès le paiement (apply_subscription_result)."""
+    vendor = _my_vendor(request.user)
+    if not vendor:
+        return Response({"detail": "Aucune boutique."}, status=404)
+    require_vendor_owner(request.user, vendor,
+                         message="Seul(e) le/la propriétaire peut changer de formule.")
+    target_plan = (request.data or {}).get("plan")
+    if target_plan not in VendorPlan.values:
+        return Response({"detail": "Formule invalide."}, status=400)
+    if not subscription.can_upgrade_now(vendor):
+        return Response(
+            {"detail": "La montée immédiate se fait pendant une période payée. Choisissez l'offre : "
+                       "elle s'appliquera au paiement."},
+            status=400,
+        )
+    if not is_recurring_upgrade(vendor.plan, target_plan):
+        return Response(
+            {"detail": f"Choisissez une offre supérieure à {plan_config(vendor.plan)['name']}."},
+            status=400,
+        )
+    try:
+        payment = subscription.create_upgrade_checkout(vendor, target_plan)
+    except subscription.SubscriptionError as e:
+        return Response({"detail": str(e)}, status=502)
+    return Response({
+        "wave_launch_url": payment.wave_launch_url, "payment_id": str(payment.id), "amount": payment.amount,
+    })
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def subscription_preview(request):
+    """Ce qui dépassera avec l'offre visée, montré avant une descente."""
+    vendor = _my_vendor(request.user)
+    if not vendor:
+        return Response({"detail": "Aucune boutique."}, status=404)
+    target_plan = request.query_params.get("plan")
+    if target_plan not in VendorPlan.values:
+        return Response({"detail": "Formule invalide."}, status=400)
+    return Response(downgrade_preview(vendor, target_plan))
 
 
 @api_view(["POST"])

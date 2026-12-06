@@ -330,6 +330,18 @@ def import_rows(vendor, headers, rows, mapping):
         else:
             current_group["variants"].append(variant_data)
 
+    # Avant de créer quoi que ce soit : le fichier doit tenir dans l'offre.
+    # Un import partiel laisserait la boutique deviner quels produits manquent.
+    from vendors.entitlements import PlanLimitReached, check_limit, used_count
+
+    used = used_count(vendor, "products")
+    try:
+        check_limit(vendor, "products", used, adding=len(groups))
+    except PlanLimitReached as exc:
+        left = max(exc.detail["limit"] - used, 0)
+        exc.detail["detail"] += f" Ce fichier en contient {len(groups)}, vous pouvez encore en ajouter {left}."
+        raise
+
     # Second pass: actually create. Each Product/ProductVariant is saved
     # individually (not bulk_create) so their own save() methods run —
     # slug/new_until on Product, sku/barcode auto-generation on

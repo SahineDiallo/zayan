@@ -14,6 +14,8 @@ import {
 } from '@/src/hooks/useInvoicing';
 import { extractErrorMessage } from '@/src/lib/errors';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
+import PlanLockedBanner from '@/src/components/vendeur/PlanLockedBanner';
+import { usePlanGate } from '@/src/hooks/usePlanGate';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { CockpitCard, CockpitStat } from '@/src/components/cockpit/Card';
 import { CockpitButton } from '@/src/components/cockpit/Button';
@@ -699,6 +701,7 @@ const TABS: { key: string; label: string }[] = [
 
 const VendeurFacturationPage = () => {
   const { vendor } = useVendor();
+  const gate = usePlanGate();
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
@@ -748,6 +751,7 @@ const VendeurFacturationPage = () => {
 
   return (
     <div className="font-cockpit-body">
+      <PlanLockedBanner feature="invoicing" />
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-1">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-wider text-cockpit-on-surface-variant/70 mb-1">
@@ -758,7 +762,7 @@ const VendeurFacturationPage = () => {
             Émettez des factures, créez des devis proforma pour vos clients et gérez vos avoirs.
           </p>
         </div>
-        <CockpitButton type="button" onClick={() => setShowNewModal(true)}>
+        <CockpitButton type="button" onClick={gate.withFeature('invoicing', () => setShowNewModal(true))}>
           <Plus className="w-4 h-4" />
           Nouvelle facture / proforma
         </CockpitButton>

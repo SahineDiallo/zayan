@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   Check, CheckCircle2, Clock, Download, Loader2, ShieldAlert, Sparkles, Zap,
@@ -8,6 +8,7 @@ import {
 import { useVendor } from '@/src/hooks/useVendor';
 import { usePlans } from '@/src/hooks/usePlans';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
+import PlanUsageGauges from '@/src/components/vendeur/PlanUsageGauges';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
@@ -25,7 +26,18 @@ interface SubHistoryEntry {
   paid_at: string | null;
   created_at: string;
   is_renewal: boolean;
+  kind?: 'PERIOD' | 'UPGRADE';
 }
+
+/** Aperçu d'une descente (GET /subscription/preview/?plan=). */
+interface DowngradePreview {
+  plan: string;
+  plan_name: string;
+  items: { key: string; label: string; used: number | null; limit: number | null; effect: string }[];
+}
+
+// Rang dans la grille, pour savoir si une offre est au-dessus ou en dessous.
+const PLAN_RANK: Record<string, number> = { DIANKH_BI: 0, LINGUERE: 1, DALINCOR: 2, WURUS: 3 };
 
 interface SubState {
   plan: string;
@@ -66,6 +78,8 @@ interface SubState {
     created_at: string;
   };
   history: SubHistoryEntry[];
+  /** Montée immédiate : montant au prorata par offre supérieure ({} si impossible). */
+  upgrade_quotes: Record<string, { amount: number; days_left: number }>;
 }
 
 const PAYMENT_STATUS_LABELS: Record<string, { label: string; cls: string }> = {
@@ -87,6 +101,8 @@ const VendeurAbonnementPage = () => {
   const params = useSearchParams();
   const justReturned = params.get('pd'); // 'ok' | 'err' | null
   const justComm = params.get('comm'); // 'ok' | 'err' | null
+  // Offre demandée par le message de montée (« Choisir {offre} »).
+  const wanted = params.get('offre');
 
   const [state, setState] = useState<SubState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -98,6 +114,12 @@ const VendeurAbonnementPage = () => {
   const { plans } = usePlans();
   const [upgradingTo, setUpgradingTo] = useState<string | null>(null);
   const [upgradeError, setUpgradeError] = useState<string | null>(null);
+  // Panneau ouvert sous les offres : montée au prorata ou descente avec aperçu.
+  const [panel, setPanel] = useState<{ kind: 'upgrade' | 'downgrade'; code: string } | null>(null);
+  const [preview, setPreview] = useState<DowngradePreview | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const wantedHandled = useRef(false);
 
   const load = useCallback(async () => {
     try {
@@ -111,7 +133,8 @@ const VendeurAbonnementPage = () => {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  // L'usage (jauges) bouge plus souvent que le reste : relu à l'ouverture.
+  useEffect(() => { load(); refreshVendor(); }, [load, refreshVendor]);
 
   // On return from Wave, reconcile the pending payment then refresh.
   useEffect(() => {
@@ -160,8 +183,6 @@ const VendeurAbonnementPage = () => {
     tick();
   }, [justComm]);
 
-  if (!vendor) return null;
-  if (!vendor.my_permissions?.is_owner) return <NoSectionAccess />;
 
   const startPayment = async () => {
     setPaying(true);
@@ -208,6 +229,42 @@ const VendeurAbonnementPage = () => {
     }
   };
 
+  const startUpgrade = async (planCode: string) => {
+    setPaying(true);
+    setError(null);
+    try {
+      const { wave_launch_url, payment_id } = await apiClient.post<{ wave_launch_url: string; payment_id: string }>(
+        '/subscription/upgrade/',
+        { plan: planCode },
+      );
+      window.sessionStorage.setItem('zayan_sub_payment_id', payment_id);
+      window.location.href = wave_launch_url;
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Impossible de démarrer le paiement. Réessayez.'));
+      setPaying(false);
+    }
+  };
+
+  const openPanel = useCallback(async (kind: 'upgrade' | 'downgrade', code: string) => {
+    setPanel({ kind, code });
+    setError(null);
+    setPreview(null);
+    setPreviewError(null);
+    window.setTimeout(() => panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+    if (kind === 'downgrade') {
+      try {
+        setPreview(await apiClient.get<DowngradePreview>(`/subscription/preview/?plan=${code}`));
+      } catch (err) {
+        setPreviewError(extractErrorMessage(err, "Impossible d'afficher l'aperçu. Réessayez."));
+      }
+    }
+  }, []);
+
+  const confirmDowngrade = async (planCode: string) => {
+    await requestUpgrade(planCode);
+    setPanel(null);
+  };
+
   const cancelPendingUpgrade = async () => {
     setUpgradingTo('cancel');
     setUpgradeError(null);
@@ -220,6 +277,23 @@ const VendeurAbonnementPage = () => {
       setUpgradingTo(null);
     }
   };
+
+  // ?offre=CODE : la carte est mise en avant et son panneau s'ouvre, une fois.
+  useEffect(() => {
+    if (wantedHandled.current || !state || plans.length === 0 || !wanted) return;
+    wantedHandled.current = true;
+    const target = plans.find((p) => p.code === wanted);
+    if (!target || target.code === state.plan || target.billing === 'FREE') return;
+    if (state.upgrade_quotes?.[target.code]) void openPanel('upgrade', target.code);
+    else if (state.billing === 'RECURRING' && state.subscription_status === 'ACTIVE'
+      && PLAN_RANK[target.code] < PLAN_RANK[state.plan]) void openPanel('downgrade', target.code);
+    else if (state.pending_plan !== target.code) void requestUpgrade(target.code);
+    // requestUpgrade est recréée à chaque rendu ; l'effet ne doit tourner qu'une fois.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, plans, wanted, openPanel]);
+
+  if (!vendor) return null;
+  if (!vendor.my_permissions?.is_owner) return <NoSectionAccess />;
 
   const s = state;
   const su = s ? STATUS_UI[s.subscription_status] : null;
@@ -240,6 +314,13 @@ const VendeurAbonnementPage = () => {
   const cta = isPaidActive && !s?.pending_plan ? 'Renouveler maintenant' : 'Payer avec Wave';
   const freeName = freePlan?.name ?? 'Jànq-bi';
   const daysLeft = s?.trial_days_left ?? 0;
+  const periodLabel = s?.billing_period === 'YEAR' ? 'an' : 'mois';
+  const priceFor = (code: string) => {
+    const plan = plans.find((p) => p.code === code);
+    return s?.billing_period === 'YEAR' && plan?.price_year ? plan.price_year : plan?.price_month ?? null;
+  };
+  const panelPlan = panel ? plans.find((p) => p.code === panel.code) : undefined;
+  const panelQuote = panel && s ? s.upgrade_quotes?.[panel.code] : undefined;
 
   return (
     <div className="max-w-5xl space-y-6 font-cockpit-body">
@@ -431,7 +512,7 @@ const VendeurAbonnementPage = () => {
                     <p className="text-xs text-cockpit-on-surface-variant mt-1">
                       {isTrial
                         ? `Sans offre payée à cette date, votre boutique passe sur ${freeName} et reste en ligne.`
-                        : `Sans renouvellement, votre boutique passe sur ${freeName} après le délai de grâce. Elle reste en ligne.`}
+                        : `Sans renouvellement, votre boutique passe sur ${freeName} le ${fmtDate(s.grace_ends_at)}. Elle reste en ligne.`}
                     </p>
                   </div>
                 </div>
@@ -460,6 +541,8 @@ const VendeurAbonnementPage = () => {
             </div>
           )}
 
+          {vendor.plan_usage && <PlanUsageGauges usage={vendor.plan_usage} planName={s.plan_name} />}
+
           {plans.length > 0 && (
             <div>
               <p className="text-sm font-semibold text-cockpit-on-surface mb-3">
@@ -470,13 +553,19 @@ const VendeurAbonnementPage = () => {
                 {plans.map((p) => {
                   const isCurrent = p.code === s.plan;
                   const isPending = p.code === s.pending_plan;
-                  const rank: Record<string, number> = { DIANKH_BI: 0, LINGUERE: 1, DALINCOR: 2, WURUS: 3 };
-                  const isUpgrade = rank[p.code] > rank[s.plan];
+                  const isUpgrade = PLAN_RANK[p.code] > PLAN_RANK[s.plan];
+                  const quote = s.upgrade_quotes?.[p.code];
+                  // Descente : offre payante inférieure, pendant une période payée.
+                  const canDowngrade = !choosing && isPaidActive && !isUpgrade && !isCurrent && p.billing === 'RECURRING';
+                  const isSelected = p.code === wanted || p.code === panel?.code;
                   return (
                     <div
                       key={p.code}
+                      data-selected={isSelected || undefined}
                       className={`rounded-2xl border p-5 flex flex-col justify-between ${
-                        isCurrent ? 'border-cockpit-primary-container ring-1 ring-cockpit-primary-container' : 'border-cockpit-outline-variant/30'
+                        isSelected && !isCurrent
+                          ? 'border-cockpit-primary-container ring-2 ring-cockpit-primary-container/60 shadow-md'
+                          : isCurrent ? 'border-cockpit-primary-container ring-1 ring-cockpit-primary-container' : 'border-cockpit-outline-variant/30'
                       } bg-cockpit-surface-lowest`}
                     >
                       <div>
@@ -514,6 +603,28 @@ const VendeurAbonnementPage = () => {
                         <p className="text-xs text-center text-cockpit-on-surface-variant py-2.5">
                           {isTrial ? 'Après l’essai, sans offre choisie' : 'Si vous ne renouvelez pas'}
                         </p>
+                      ) : quote && !choosing ? (
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => openPanel('upgrade', p.code)}
+                            className="w-full py-2.5 rounded-xl text-sm font-semibold bg-cockpit-primary-container text-white hover:bg-cockpit-primary transition-colors"
+                          >
+                            Passer à {p.name} maintenant
+                          </button>
+                          <p className="mt-2 text-xs text-center text-cockpit-on-surface-variant">
+                            {fmt(quote.amount)} FCFA pour les {quote.days_left} jours restants, puis {fmt(priceFor(p.code))} FCFA / {periodLabel}
+                          </p>
+                        </div>
+                      ) : canDowngrade ? (
+                        <button
+                          type="button"
+                          onClick={() => openPanel('downgrade', p.code)}
+                          disabled={Boolean(s.pending_plan)}
+                          className="w-full py-2.5 rounded-xl text-sm font-semibold border border-cockpit-outline-variant/50 text-cockpit-on-surface hover:bg-cockpit-surface-container transition-colors disabled:opacity-50"
+                        >
+                          Passer à {p.name} au renouvellement ({fmtDate(s.paid_until)})
+                        </button>
                       ) : choosing || isUpgrade ? (
                         <button
                           type="button"
@@ -525,13 +636,104 @@ const VendeurAbonnementPage = () => {
                         </button>
                       ) : (
                         <p className="text-xs text-center text-cockpit-on-surface-variant py-2.5">
-                          Contactez le support pour rétrograder
+                          Disponible au renouvellement
                         </p>
                       )}
                     </div>
                   );
                 })}
               </div>
+            </div>
+          )}
+
+          {panel && panelPlan && (
+            <div
+              ref={panelRef}
+              data-panel={panel.kind}
+              className="scroll-mt-24 rounded-2xl border border-cockpit-primary-container/40 bg-cockpit-surface-lowest p-5"
+            >
+              {panel.kind === 'upgrade' ? (
+                <>
+                  <p className="text-sm font-semibold text-cockpit-on-surface">Passer à {panelPlan.name} maintenant</p>
+                  {panelQuote ? (
+                    <>
+                      <div className="mt-4 flex items-end gap-1.5">
+                        <span className="text-3xl font-bold text-cockpit-on-surface">{fmt(panelQuote.amount)} FCFA</span>
+                      </div>
+                      <p className="mt-1 text-xs text-cockpit-on-surface-variant">
+                        La différence pour les {panelQuote.days_left} jours restants de votre période. {panelPlan.name}{' '}
+                        s’applique dès le paiement ; votre échéance du {fmtDate(s.paid_until)} ne change pas, puis le
+                        renouvellement coûte {fmt(priceFor(panelPlan.code))} FCFA / {periodLabel}.
+                      </p>
+                      {error && <p className="mt-3 text-sm text-cockpit-error">{error}</p>}
+                      <div className="mt-4 flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => startUpgrade(panelPlan.code)}
+                          disabled={paying}
+                          className="inline-flex items-center gap-2 rounded-full bg-cockpit-primary-container px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cockpit-primary disabled:opacity-60"
+                        >
+                          {paying && <Loader2 className="h-4 w-4 animate-spin" />}
+                          Payer avec Wave
+                        </button>
+                        <button type="button" onClick={() => setPanel(null)} className="text-sm font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface">
+                          Annuler
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="mt-2 text-sm text-cockpit-on-surface-variant">
+                      La montée immédiate n’est plus possible : choisissez l’offre, elle s’appliquera au paiement.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold text-cockpit-on-surface">
+                    Passer à {panelPlan.name} au renouvellement ({fmtDate(s.paid_until)})
+                  </p>
+                  <p className="mt-1 text-xs text-cockpit-on-surface-variant">
+                    Vous gardez {s.plan_name} jusqu’au {fmtDate(s.paid_until)}. Le renouvellement sera facturé
+                    {' '}{fmt(priceFor(panelPlan.code))} FCFA / {periodLabel}, au prix de {panelPlan.name}.
+                  </p>
+                  {previewError && <p className="mt-3 text-sm text-cockpit-error">{previewError}</p>}
+                  {!preview && !previewError && <Skeleton className="mt-4 h-16 w-full" />}
+                  {preview && (
+                    preview.items.length === 0 ? (
+                      <p className="mt-4 text-sm text-cockpit-on-surface">
+                        Rien ne dépassera : tout ce que vous utilisez tient dans {panelPlan.name}.
+                      </p>
+                    ) : (
+                      <div className="mt-4">
+                        <p className="text-sm font-medium text-cockpit-on-surface">Ce qui dépassera avec {panelPlan.name} :</p>
+                        <ul className="mt-2 space-y-1.5">
+                          {preview.items.map((item) => (
+                            <li key={item.key} className="flex items-start gap-2 text-sm text-cockpit-on-surface">
+                              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-cockpit-warning" />
+                              <span><strong className="font-semibold">{item.label}</strong> : {item.effect}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )
+                  )}
+                  {upgradeError && <p className="mt-3 text-sm text-cockpit-error">{upgradeError}</p>}
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => confirmDowngrade(panelPlan.code)}
+                      disabled={!preview || upgradingTo !== null}
+                      className="inline-flex items-center gap-2 rounded-full bg-cockpit-primary-container px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cockpit-primary disabled:opacity-60"
+                    >
+                      {upgradingTo === panelPlan.code && <Loader2 className="h-4 w-4 animate-spin" />}
+                      Confirmer le passage à {panelPlan.name}
+                    </button>
+                    <button type="button" onClick={() => setPanel(null)} className="text-sm font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface">
+                      Annuler
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           )}
 

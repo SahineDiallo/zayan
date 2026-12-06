@@ -16,6 +16,8 @@ import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import VendorExpenseSalariesTab from '@/src/components/vendeur/VendorExpenseSalariesTab';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
+import PlanLockedBanner from '@/src/components/vendeur/PlanLockedBanner';
+import { usePlanGate } from '@/src/hooks/usePlanGate';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { CockpitCard, CockpitStat } from '@/src/components/cockpit/Card';
 import { CockpitButton } from '@/src/components/cockpit/Button';
@@ -216,6 +218,7 @@ function EditExpenseRow({ item, onCancel, onSaved }: { item: VendorExpense; onCa
 
 const VendeurDepensesPage = () => {
   const { vendor } = useVendor();
+  const gate = usePlanGate();
   const { expenses, isLoading, refresh } = useVendorExpenses(vendor?.id);
   const { summary, isLoading: summaryLoading, refresh: refreshSummary } = useExpenseSummary(vendor?.id);
   const [showNewModal, setShowNewModal] = useState(false);
@@ -319,6 +322,7 @@ const VendeurDepensesPage = () => {
 
   return (
     <div className="font-cockpit-body">
+      <PlanLockedBanner feature="expenses" />
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-1">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -340,7 +344,7 @@ const VendeurDepensesPage = () => {
             <Download className="w-4 h-4" />
             Rapport PDF
           </CockpitButton>
-          <CockpitButton type="button" onClick={() => setShowNewModal(true)}>
+          <CockpitButton type="button" onClick={gate.withFeature('expenses', () => setShowNewModal(true))}>
             <Plus className="w-4 h-4" />
             Nouvelle dépense
           </CockpitButton>

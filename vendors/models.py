@@ -185,6 +185,11 @@ class SubscriptionPaymentStatus(models.TextChoices):
     CANCELLED = "CANCELLED", "Annulé"
 
 
+class SubscriptionPaymentKind(models.TextChoices):
+    PERIOD = "PERIOD", "Période"
+    UPGRADE = "UPGRADE", "Montée en cours de période"
+
+
 class SubscriptionPayment(TimeStampedModel):
     """One vendor subscription charge, collected via a Wave checkout to Zayan's
     wallet (client_reference = "sub-<id>"). On success it extends
@@ -210,6 +215,10 @@ class SubscriptionPayment(TimeStampedModel):
     period_end = models.DateTimeField(null=True, blank=True)
     paid_at = models.DateTimeField(null=True, blank=True)
     is_renewal = models.BooleanField(default=False)
+    # PERIOD achète une période entière ; UPGRADE paie la différence au
+    # prorata jusqu'à paid_until, qui ne bouge pas.
+    kind = models.CharField(max_length=10, choices=SubscriptionPaymentKind.choices,
+                            default=SubscriptionPaymentKind.PERIOD)
 
     # Sweep of this revenue out of the shared wallet to Zayan's number.
     payout_status = models.CharField(
@@ -299,6 +308,9 @@ class VendorStaff(TimeStampedModel):
         max_digits=10, decimal_places=2, null=True, blank=True,
         verbose_name="Salaire mensuel",
     )
+    # Vide = actif. Rempli quand l'offre ne compte plus assez de places : la
+    # ligne reste (rien n'est supprimé) mais ne donne plus aucun accès.
+    suspended_at = models.DateTimeField(null=True, blank=True, verbose_name="Suspendu le")
 
     class Meta:
         verbose_name = "Membre du vendeur"
@@ -341,3 +353,21 @@ class VendorReactivationCode(TimeStampedModel):
 
     def __str__(self):
         return f"{self.vendor.name} — code de réactivation"
+
+
+class AssistantUsage(TimeStampedModel):
+    """Messages traités par l'assistant WhatsApp pour une boutique, par mois
+    civil (fuseau de Django). Le quota de l'offre se lit dessus."""
+    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name="assistant_usage")
+    month = models.DateField(help_text="1er jour du mois")
+    messages = models.PositiveIntegerField(default=0)
+    warned_at = models.DateTimeField(null=True, blank=True)
+    capped_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Usage de l'assistant"
+        verbose_name_plural = "Usage de l'assistant"
+        unique_together = ("vendor", "month")
+
+    def __str__(self):
+        return f"{self.vendor} {self.month:%m/%Y} : {self.messages}"

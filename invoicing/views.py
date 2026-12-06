@@ -11,6 +11,7 @@ from rest_framework.response import Response
 
 from catalog.models import Order, OrderChannel, PaymentMethod, PaymentStatus
 from vendors.access import VendorPermission, my_vendor_ids, require_vendor_access
+from vendors.entitlements import require_feature
 from vendors.models import Vendor
 
 from .models import Client, InvoiceDocument, DocumentStatus, DocumentType
@@ -57,10 +58,12 @@ class ClientViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         vendor = self._vendor_from_request(self.request.data)
+        require_feature(vendor, "clients_page")
         serializer.save(vendor=vendor)
 
     def perform_update(self, serializer):
         require_vendor_access(self.request.user, serializer.instance.vendor, VendorPermission.ORDERS)
+        require_feature(serializer.instance.vendor, "clients_page")
         serializer.save()
 
     def perform_destroy(self, instance):
@@ -114,6 +117,7 @@ class ClientViewSet(viewsets.ModelViewSet):
         becomes an editable record with their own detail view. Idempotent:
         already-backfilled phones are skipped every time this runs again."""
         vendor = self._vendor_from_request(request.data)
+        require_feature(vendor, "clients_page")
 
         existing_phones = set(
             Client.objects.filter(vendor=vendor).exclude(phone="").values_list("phone", flat=True)
@@ -175,6 +179,7 @@ class ClientViewSet(viewsets.ModelViewSet):
         re-uploaded (not cached server-side between steps) to keep this
         endpoint stateless — simplest option for a one-shot import flow."""
         vendor = self._vendor_from_request(request.data)
+        require_feature(vendor, "clients_page")
         uploaded_file = request.FILES.get("file")
         if not uploaded_file:
             raise ValidationError({"file": "Ce champ est requis."})
@@ -257,10 +262,12 @@ class InvoiceDocumentViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         vendor = self._vendor_from_request(self.request.data)
+        require_feature(vendor, "invoicing")
         serializer.save(vendor=vendor)
 
     def perform_update(self, serializer):
         require_vendor_access(self.request.user, serializer.instance.vendor, VendorPermission.ORDERS)
+        require_feature(serializer.instance.vendor, "invoicing")
         serializer.save()
 
     def perform_destroy(self, instance):
@@ -283,6 +290,7 @@ class InvoiceDocumentViewSet(viewsets.ModelViewSet):
     def mark_sent(self, request, pk=None):
         document = self.get_object()
         require_vendor_access(request.user, document.vendor, VendorPermission.ORDERS)
+        require_feature(document.vendor, "invoicing")
         if document.status != DocumentStatus.DRAFT:
             raise ValidationError("Ce document n'est plus en brouillon.")
         document.status = DocumentStatus.SENT
@@ -293,6 +301,7 @@ class InvoiceDocumentViewSet(viewsets.ModelViewSet):
     def mark_paid(self, request, pk=None):
         document = self.get_object()
         require_vendor_access(request.user, document.vendor, VendorPermission.ORDERS)
+        require_feature(document.vendor, "invoicing")
         if document.document_type == DocumentType.PROFORMA:
             raise ValidationError("Un devis proforma ne peut pas être marqué payé — convertissez-le d'abord en facture.")
         document.status = DocumentStatus.PAID
@@ -305,6 +314,7 @@ class InvoiceDocumentViewSet(viewsets.ModelViewSet):
         """A proforma the client has verbally/manually agreed to."""
         document = self.get_object()
         require_vendor_access(request.user, document.vendor, VendorPermission.ORDERS)
+        require_feature(document.vendor, "invoicing")
         if document.document_type != DocumentType.PROFORMA:
             raise ValidationError("Seul un devis proforma peut être accepté.")
         document.status = DocumentStatus.ACCEPTED
@@ -318,6 +328,7 @@ class InvoiceDocumentViewSet(viewsets.ModelViewSet):
         proforma it came from. The proforma itself is left as CONVERTED."""
         proforma = self.get_object()
         require_vendor_access(request.user, proforma.vendor, VendorPermission.ORDERS)
+        require_feature(proforma.vendor, "invoicing")
         if proforma.document_type != DocumentType.PROFORMA:
             raise ValidationError("Seul un devis proforma peut être converti.")
         if proforma.status == DocumentStatus.CONVERTED:

@@ -3,6 +3,7 @@ import {
   MapPin, Package, Receipt, ShoppingBag, Store, Truck, Users, Wallet, Settings,
 } from 'lucide-react';
 import type { Vendor } from '@/src/hooks/useVendor';
+import type { PlanFeatureKey } from '@/src/lib/planLimits';
 
 export type NavPermission = 'products' | 'orders' | 'settings' | 'storefront' | 'pos' | 'owner' | 'expenses' | null;
 
@@ -13,7 +14,8 @@ export interface NavItem {
   exact: boolean;
   permission: NavPermission;
   hideOnPosOnly?: boolean;
-  hideWithoutClientsPage?: boolean;
+  /** Fonction de l'offre : sans elle, l'entrée reste avec un cadenas. */
+  planFeature?: PlanFeatureKey;
 }
 
 export interface NavGroup {
@@ -47,8 +49,8 @@ export const navGroups: NavGroup[] = [
       { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag, exact: false, permission: 'orders' },
       { href: '/vendeur/livraisons', label: 'Livraisons', icon: Truck, exact: false, permission: 'orders' },
       { href: '/vendeur/ventes', label: 'Ventes', icon: Receipt, exact: false, permission: 'orders' },
-      { href: '/vendeur/clients', label: 'Clients', icon: Contact, exact: false, permission: 'orders', hideWithoutClientsPage: true },
-      { href: '/vendeur/caisse', label: 'Caisse', icon: Wallet, exact: false, permission: 'pos' },
+      { href: '/vendeur/clients', label: 'Clients', icon: Contact, exact: false, permission: 'orders', planFeature: 'clients_page' },
+      { href: '/vendeur/caisse', label: 'Caisse', icon: Wallet, exact: false, permission: 'pos', planFeature: 'pos' },
     ],
   },
   {
@@ -62,8 +64,8 @@ export const navGroups: NavGroup[] = [
     label: 'Gestion',
     items: [
       { href: '/vendeur/equipe', label: 'Équipe', icon: Users, exact: false, permission: 'owner' },
-      { href: '/vendeur/depenses', label: 'Dépenses', icon: Banknote, exact: false, permission: 'expenses' },
-      { href: '/vendeur/facturation', label: 'Facturation', icon: FileText, exact: false, permission: 'orders' },
+      { href: '/vendeur/depenses', label: 'Dépenses', icon: Banknote, exact: false, permission: 'expenses', planFeature: 'expenses' },
+      { href: '/vendeur/facturation', label: 'Facturation', icon: FileText, exact: false, permission: 'orders', planFeature: 'invoicing' },
       { href: '/vendeur/abonnement', label: 'Abonnement', icon: CreditCard, exact: false, permission: 'owner' },
     ],
   },
@@ -71,13 +73,15 @@ export const navGroups: NavGroup[] = [
 
 export const isNavItemVisible = (item: NavItem, vendor: Vendor): boolean => {
   if (item.hideOnPosOnly && vendor.plan_features.pos_only) return false;
-  if (item.hideWithoutClientsPage && vendor.plan_features.clients_page === false) return false;
   if (item.permission === null) return true;
   const perms = vendor.my_permissions;
   if (item.permission === 'owner') return perms?.is_owner ?? false;
-  if (item.permission === 'pos' && !vendor.plan_features.pos) return false;
   return perms?.[item.permission] ?? false;
 };
+
+/** Entrée visible mais hors de l'offre : affichée avec un cadenas. */
+export const isNavItemLocked = (item: NavItem, vendor: Vendor): boolean =>
+  Boolean(item.planFeature && !vendor.plan_features[item.planFeature]);
 
 // The first section this vendor/staff member actually has access to, in the
 // sidebar's own display order — e.g. a POS-only cashier lands on /vendeur/
@@ -87,7 +91,7 @@ export const isNavItemVisible = (item: NavItem, vendor: Vendor): boolean => {
 export const firstPermittedPath = (vendor: Vendor): string => {
   for (const group of navGroups) {
     for (const item of group.items) {
-      if (isNavItemVisible(item, vendor)) return item.href;
+      if (isNavItemVisible(item, vendor) && !isNavItemLocked(item, vendor)) return item.href;
     }
   }
   return '/vendeur';

@@ -46,7 +46,14 @@ class RequestUpgradeEndpointTests(APITestCase):
         self.owner = make_vendor_owner(self.vendor)
         self.client.force_authenticate(self.owner)
 
+    def in_grace(self):
+        # Échéance passée : la montée attend le paiement du renouvellement
+        # (pendant une période en cours, elle passe par /upgrade/, au prorata).
+        self.vendor.paid_until = timezone.now() - timezone.timedelta(days=1)
+        self.vendor.save(update_fields=["paid_until"])
+
     def test_owner_can_queue_an_upgrade(self):
+        self.in_grace()
         r = self.client.post("/api/subscription/request-upgrade/", {"plan": VendorPlan.DALINCOR}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(r.data["pending_plan"], VendorPlan.DALINCOR)
@@ -55,13 +62,14 @@ class RequestUpgradeEndpointTests(APITestCase):
         # Current plan must NOT change yet — only queued.
         self.assertEqual(self.vendor.plan, VendorPlan.LINGUERE)
 
-    def test_downgrade_is_rejected(self):
+    def test_downgrade_is_queued_for_the_renewal(self):
         self.vendor.plan = VendorPlan.WURUS
         self.vendor.save(update_fields=["plan"])
         r = self.client.post("/api/subscription/request-upgrade/", {"plan": VendorPlan.LINGUERE}, format="json")
-        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.status_code, 200, r.content)
         self.vendor.refresh_from_db()
-        self.assertIsNone(self.vendor.pending_plan)
+        self.assertEqual(self.vendor.pending_plan, VendorPlan.LINGUERE)
+        self.assertEqual(self.vendor.plan, VendorPlan.WURUS)
 
     def test_diankh_bi_target_is_rejected(self):
         r = self.client.post("/api/subscription/request-upgrade/", {"plan": VendorPlan.DIANKH_BI}, format="json")
@@ -89,6 +97,7 @@ class RequestUpgradeEndpointTests(APITestCase):
         self.assertIsNone(self.vendor.pending_plan)
 
     def test_subscription_state_reflects_pending_plan(self):
+        self.in_grace()
         self.client.post("/api/subscription/request-upgrade/", {"plan": VendorPlan.WURUS}, format="json")
         r = self.client.get("/api/subscription/")
         self.assertEqual(r.status_code, 200, r.content)

@@ -47,7 +47,7 @@ def _write_vendor_ids(user):
     if not user.is_authenticated:
         return []
     q = Q(staff__user=user, staff__role=VendorStaffRole.OWNER) | Q(
-        staff__user=user, staff__can_manage_orders=True
+        staff__user=user, staff__can_manage_orders=True, staff__suspended_at__isnull=True
     )
     return list(
         Vendor.objects.filter(q)
