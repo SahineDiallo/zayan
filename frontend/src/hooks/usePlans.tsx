@@ -10,7 +10,7 @@ export type PlanBilling = 'FREE' | 'RECURRING';
 export interface PlanLimits {
   products: number | null;
   staff_seats: number | null;
-  storefront_templates: string[];
+  storefront_themes: string[];
   banners: number | null;
   testimonials: number | null;
   featured_products: number | null;

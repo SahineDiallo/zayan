@@ -13,7 +13,7 @@ from accounts.validators import senegal_phone_validator
 from catalog.models import Product
 
 from .models import Vendor, VendorDeliveryZone, VendorBanner, VendorStaff, VendorStaffRole, VendorTestimonial
-from .entitlements import check_limit, check_template, usage
+from .entitlements import check_limit, usage
 from .plans import TRIAL_DAYS, TRIAL_PLAN, SubscriptionStatus, VendorPlan, plan_config
 
 
@@ -176,6 +176,7 @@ class VendorSelfSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["status", "closed_at"]
         read_only_fields = [
+            "storefront_template",
             "slug", "status", "rejection_reason", "commission_rate",
             "plan", "subscription_status", "plan_billing_period", "trial_ends_at", "paid_until",
             "inscription_paid_at", "created_at", "updated_at",
@@ -202,12 +203,6 @@ class VendorSelfSerializer(serializers.ModelSerializer):
             "price_year": cfg["price_year"],
             "support": cfg["support"],
         }
-
-    def validate_storefront_template(self, value):
-        # Le modèle en place reste permis même s'il n'est plus inclus (rien ne disparaît).
-        if self.instance and value != self.instance.storefront_template:
-            check_template(self.instance, value)
-        return value
 
     def get_plan_usage(self, obj):
         return usage(obj)

@@ -133,6 +133,14 @@ class ValidateDocumentTests(StorefrontTestCase):
             validate_document(vendor, doc)
         self.assertEqual(ctx.exception.detail["key"], "banners")
 
+    def test_produits_choisis_limites_par_l_offre(self):
+        vendor = make_vendor(plan=VendorPlan.DIANKH_BI)
+        doc = full_document(vendor)
+        doc["sections"] = [s for s in doc["sections"] if s["type"] in ("products", "new_arrivals")]
+        with self.assertRaises(PlanLimitReached) as ctx:
+            validate_document(vendor, doc)
+        self.assertEqual(ctx.exception.detail["key"], "featured_products")
+
     def test_temoignages_limites_par_l_offre(self):
         vendor = make_vendor(plan=VendorPlan.LINGUERE)
         doc = full_document(vendor)

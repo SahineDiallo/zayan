@@ -86,8 +86,8 @@ def _run(serializer_class, data, vendor, prefix=""):
 
 def validate_document(vendor, data):
     """Renvoie le document normalisé ou lève InvalidDocument ; lève
-    PlanLimitReached quand les bannières ou les témoignages dépassent
-    l'offre (règle R1)."""
+    PlanLimitReached quand les bannières, les produits choisis ou les
+    témoignages dépassent l'offre (règle R1)."""
     if not isinstance(data, dict):
         raise InvalidDocument({"document": "Document attendu."})
     top, errors = _run(DocumentSerializer, data, vendor)
@@ -118,6 +118,9 @@ def validate_document(vendor, data):
     slides = sum(len(s["settings"]["slides"]) for s in sections if s["type"] == "hero")
     if slides:
         check_limit(vendor, "banners", used=0, adding=slides)
+    picked = sum(len(s["settings"]["products"]) for s in sections if s["type"] == "products")
+    if picked:
+        check_limit(vendor, "featured_products", used=0, adding=picked)
     quotes = sum(len(s["settings"]["items"]) for s in sections if s["type"] == "testimonials")
     if quotes:
         check_limit(vendor, "testimonials", used=0, adding=quotes)
