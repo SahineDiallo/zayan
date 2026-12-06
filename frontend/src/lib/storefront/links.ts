@@ -1,6 +1,11 @@
 // Où mène un lien du document (menu, boutons, barre d'annonce).
 
-import type { ResolvedLink } from './types';
+// Types de liens ici plutôt que dans types.ts : ce fichier reste sans
+// dépendance pour que Node puisse le tester seul.
+export type PagePath = '/' | '/boutique' | '/a-propos' | '/contact';
+export type LinkKind = 'page' | 'product' | 'category' | 'gamme' | 'whatsapp' | 'url';
+export type SiteLink = { kind: LinkKind; value: string };
+export type ResolvedLink = SiteLink & { slug?: string };
 
 export type LinkTarget =
   | { scope: 'shop'; path: string }
@@ -23,7 +28,7 @@ export function linkTarget(link: ResolvedLink): LinkTarget | null {
     case 'product':
       return link.slug ? { scope: 'shop', path: `/produits/${link.slug}` } : null;
     case 'category':
-      return link.slug ? { scope: 'shop', path: `/boutique?category=${encodeURIComponent(link.slug)}` } : null;
+      return link.slug ? { scope: 'shop', path: `/boutique?categories=${encodeURIComponent(link.slug)}` } : null;
     case 'gamme':
       // Les pages de gamme restent sur la marketplace (voir le ledger, tâche 6).
       return link.slug ? { scope: 'site', path: `/gammes/${link.slug}` } : null;

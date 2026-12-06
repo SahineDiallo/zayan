@@ -8,9 +8,9 @@ import type { ThemeId } from './tokens';
 export type { ThemeId };
 export type FontIndex = 1 | 2 | 3;
 
-export type PagePath = '/' | '/boutique' | '/a-propos' | '/contact';
-export type LinkKind = 'page' | 'product' | 'category' | 'gamme' | 'whatsapp' | 'url';
-export type SiteLink = { kind: LinkKind; value: string };
+import type { SiteLink, ResolvedLink } from './links';
+
+export type { PagePath, LinkKind, SiteLink, ResolvedLink } from './links';
 export type ImageRef = { id: string; alt: string };
 
 export const FEATURE_ICONS = [
@@ -61,7 +61,6 @@ export type StorefrontDocument = {
 
 // --- Version résolue (aperçu et site public) ---------------------------------
 
-export type ResolvedLink = SiteLink & { slug?: string };
 export type ResolvedImage = { id: string; url: string; width: number; height: number; alt: string };
 export type ResolvedCategory = { id: string; name: string; slug: string; image: string | null };
 type ResolvedButton = { button_label: string; button_link: ResolvedLink | null };

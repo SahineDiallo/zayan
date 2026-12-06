@@ -1,0 +1,58 @@
+'use client';
+// Catégories en tuiles : rondes (Karité), carrées avec bandeau (Bissap),
+// hautes et sobres (Saloum). Chacune mène à la page Boutique filtrée.
+
+import Image from 'next/image';
+import { ShopLink } from '@/src/components/boutique/ShopSiteContext';
+import { hasRealImage } from '@/src/lib/utils';
+import { MediaImage, SectionHeading, SectionShell, type SectionProps } from '../parts';
+import type { ResolvedSettings } from '@/src/lib/storefront/types';
+
+const TILE = {
+  KARITE: { media: 'aspect-square rounded-full', label: 'mt-4 text-center font-semibold', grid: 'grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4' },
+  BISSAP: { media: 'aspect-square', label: 'bg-[var(--brand)] px-4 py-3 font-bold text-[var(--on-brand)]', grid: 'grid-cols-2 gap-4 sm:grid-cols-4' },
+  SALOUM: { media: 'aspect-[3/4]', label: 'mt-4 text-center text-sm uppercase tracking-[0.16em]', grid: 'grid-cols-2 gap-6 sm:grid-cols-4' },
+} as const;
+
+export default function CategoriesSection({ settings, theme, background, headingId }: SectionProps<ResolvedSettings['categories']>) {
+  const tile = TILE[theme];
+  // Moins de quatre catégories : tuiles plus serrées, alignées comme le titre.
+  const few = settings.items.length < 4;
+  return (
+    <SectionShell background={background} labelledBy={settings.title ? headingId : undefined}>
+      <div className="site-container px-4">
+        {settings.title && (
+          <SectionHeading id={headingId} theme={theme}>
+            {settings.title}
+          </SectionHeading>
+        )}
+        <ul className={`grid ${tile.grid} ${few ? 'sm:max-w-3xl sm:grid-cols-3' : ''} ${few && theme !== 'BISSAP' ? 'sm:mx-auto' : ''}`}>
+          {settings.items.map((item) => {
+            const fallback = hasRealImage(item.category.image) ? item.category.image : null;
+            return (
+              <li key={item.category.id}>
+                <ShopLink
+                  href={`/boutique?categories=${encodeURIComponent(item.category.slug)}`}
+                  className="group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current"
+                >
+                  <div className={`relative overflow-hidden bg-[var(--surface-alt)] ${tile.media}`}>
+                    {item.image ? (
+                      <MediaImage image={item.image} sizes="(min-width: 640px) 25vw, 50vw" className="transition duration-500 group-hover:scale-105" />
+                    ) : fallback ? (
+                      <Image src={fallback} alt="" fill sizes="(min-width: 640px) 25vw, 50vw" className="object-cover transition duration-500 group-hover:scale-105" />
+                    ) : (
+                      <span aria-hidden className="absolute inset-0 grid place-items-center font-heading text-5xl text-[var(--link)] opacity-70">
+                        {item.label.charAt(0)}
+                      </span>
+                    )}
+                  </div>
+                  <p className={tile.label}>{item.label}</p>
+                </ShopLink>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </SectionShell>
+  );
+}
