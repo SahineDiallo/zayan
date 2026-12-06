@@ -155,6 +155,34 @@ class ImportParseError(Exception):
     pass
 
 
+# Lignes examinées pour trouver celle des titres de colonnes.
+HEADER_SEARCH_ROWS = 10
+
+
+def _cell_text(cell):
+    return "" if cell is None else str(cell).strip()
+
+
+def _split_header(all_rows):
+    """Sépare la ligne des titres des lignes de données. Un fichier soigné
+    commence souvent par un titre, un sous-titre ou une ligne vide : la ligne
+    des titres est la première (parmi les dix premières) où au moins deux
+    cellules ressemblent à un nom de colonne connu ; à défaut, la première
+    ligne non vide. Les lignes vides sont ignorées."""
+    rows = [[_cell_text(cell) for cell in row] for row in all_rows]
+    filled = [index for index, row in enumerate(rows) if any(row)]
+    if not filled:
+        raise ImportParseError("Le fichier est vide.")
+    header_index = filled[0]
+    for index in filled[:HEADER_SEARCH_ROWS]:
+        known = sum(1 for field in guess_mapping([c for c in rows[index] if c]).values() if field)
+        if known >= 2:
+            header_index = index
+            break
+    data = [row for row in rows[header_index + 1:] if any(row)]
+    return rows[header_index], data[:MAX_ROWS]
+
+
 def parse_uploaded_file(uploaded_file):
     """Returns (headers: list[str], rows: list[list[str]]) from an .xlsx or
     .csv upload. Capped at MAX_ROWS data rows (a product catalog import is
@@ -169,12 +197,7 @@ def parse_uploaded_file(uploaded_file):
         except UnicodeDecodeError:
             text = raw.decode("latin-1")
         reader = csv.reader(io.StringIO(text))
-        all_rows = list(reader)
-        if not all_rows:
-            raise ImportParseError("Le fichier est vide.")
-        headers = [h.strip() for h in all_rows[0]]
-        rows = all_rows[1:1 + MAX_ROWS]
-        return headers, rows
+        return _split_header(list(reader))
 
     if name.endswith(".xlsx") or name.endswith(".xlsm"):
         try:
@@ -182,15 +205,7 @@ def parse_uploaded_file(uploaded_file):
         except Exception as e:  # noqa: BLE001
             raise ImportParseError(f"Impossible de lire ce fichier Excel : {e}")
         sheet = wb.active
-        all_rows = list(sheet.iter_rows(values_only=True))
-        if not all_rows:
-            raise ImportParseError("Le fichier est vide.")
-        headers = [str(h).strip() if h is not None else "" for h in all_rows[0]]
-        rows = [
-            ["" if cell is None else str(cell).strip() for cell in row]
-            for row in all_rows[1:1 + MAX_ROWS]
-        ]
-        return headers, rows
+        return _split_header(sheet.iter_rows(values_only=True))
 
     raise ImportParseError("Format non supporté — utilisez un fichier .xlsx ou .csv.")
 
