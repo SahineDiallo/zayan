@@ -13,7 +13,7 @@ from accounts.validators import senegal_phone_validator
 # which nests a full VendorPublicSerializer and would recurse forever.
 from catalog.models import Product
 
-from .models import Vendor, VendorDeliveryZone, VendorBanner, VendorStaff, VendorStaffRole, VendorTestimonial
+from .models import Vendor, VendorDeliveryZone, VendorOnboarding, VendorBanner, VendorStaff, VendorStaffRole, VendorTestimonial
 from .entitlements import check_limit, usage
 from .onboarding import SELLS_KEYS
 from .plans import ALL_THEMES, TRIAL_DAYS, TRIAL_PLAN, SubscriptionStatus, VendorPlan, plan_config
@@ -324,4 +324,5 @@ class VendorApplicationSerializer(serializers.ModelSerializer):
             except IntegrityError:  # adresse prise entre la vérification et l'enregistrement
                 raise self._slug_taken(slug or unique_shop_slug(validated_data["name"]))
             storefront_document.create_starter_site(vendor, theme, validated_data.get("sells"))
+            VendorOnboarding.objects.create(vendor=vendor)
         return vendor

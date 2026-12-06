@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.decorators import action, api_view, permission_classes
-from rest_framework.exceptions import MethodNotAllowed, PermissionDenied, ValidationError
+from rest_framework.exceptions import MethodNotAllowed, NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
@@ -17,9 +17,10 @@ from accounts.serializers import RegisterSerializer
 
 from .entitlements import check_limit, usage, used_count
 from .access import VendorPermission, my_vendor_ids, require_vendor_access, require_vendor_owner
-from .models import Vendor, VendorBanner, VendorDeliveryZone, VendorStaff, VendorStaffRole, VendorStatus, VendorTestimonial
+from .models import Vendor, VendorBanner, VendorDeliveryZone, VendorOnboarding, VendorStaff, VendorStaffRole, VendorStatus, VendorTestimonial
 from .plans import public_plans
 from .permissions import IsVendorStaffOrReadOnly
+from .onboarding import onboarding_state
 from .subdomains import subdomain_slug_base, unique_shop_slug
 from .serializers import (
     VendorApplicationSerializer,
@@ -733,3 +734,43 @@ def public_product_sitemap(request):
         {"slug": slug, "vendor": vendor, "updated_at": max(d for d in (product_at, variants_at) if d)}
         for slug, vendor, product_at, variants_at in rows
     ])
+
+
+# --- Premiers pas (spec D2 §4) -----------------------------------------------
+
+def _onboarding_vendor(request, source):
+    from django.core.exceptions import ValidationError as ModelValidationError
+
+    try:
+        vendor = Vendor.objects.filter(pk=source.get("vendor")).first()
+    except (ModelValidationError, ValueError):
+        vendor = None
+    if vendor is None:
+        raise NotFound("Boutique introuvable.")
+    if not request.user.is_staff and not vendor.staff.filter(user=request.user).exists():
+        raise PermissionDenied("Vous n’avez pas accès à cette boutique.")
+    return vendor
+
+
+@api_view(["GET", "PATCH"])
+@permission_classes([IsAuthenticated])
+def onboarding(request):
+    if request.method == "GET":
+        vendor = _onboarding_vendor(request, request.query_params)
+        return Response(onboarding_state(vendor, request.user))
+    vendor = _onboarding_vendor(request, request.data)
+    require_vendor_owner(request.user, vendor, message="Seul(e) le/la propriétaire gère les premiers pas.")
+    collapsed = request.data.get("collapsed")
+    if not isinstance(collapsed, bool):
+        raise ValidationError({"collapsed": "Valeur attendue : vrai ou faux."})
+    VendorOnboarding.objects.filter(vendor=vendor).update(collapsed=collapsed)
+    return Response(onboarding_state(vendor, request.user))
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def onboarding_shared(request):
+    vendor = _onboarding_vendor(request, request.data)
+    require_vendor_owner(request.user, vendor, message="Seul(e) le/la propriétaire gère les premiers pas.")
+    VendorOnboarding.objects.filter(vendor=vendor, shared_at__isnull=True).update(shared_at=timezone.now())
+    return Response(onboarding_state(vendor, request.user))

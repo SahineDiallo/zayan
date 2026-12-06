@@ -373,3 +373,21 @@ class AssistantUsage(TimeStampedModel):
 
     def __str__(self):
         return f"{self.vendor} {self.month:%m/%Y} : {self.messages}"
+
+
+class VendorOnboarding(TimeStampedModel):
+    """Premiers pas d'une boutique créée par l'assistant (spec D2 §4). Les
+    étapes logo, produit, livraison et site se lisent sur les vraies données ;
+    seuls le partage, l'état replié et la fin sont gardés ici. Une boutique
+    sans cette ligne (créée avant D2) ne voit jamais la carte."""
+    vendor = models.OneToOneField(Vendor, on_delete=models.CASCADE, related_name="onboarding")
+    shared_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    collapsed = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name = "Premiers pas"
+        verbose_name_plural = "Premiers pas"
+
+    def __str__(self):
+        return f"Premiers pas de {self.vendor.name}"
