@@ -16,6 +16,7 @@ from vendors import analytics_views as av
 urlpatterns = [
     path("", include("pages.urls")),
     path('zayan-administrateur/', admin.site.urls),
+    path("api/", include("storefront.urls")),
     path("api/", include("catalog.urls")),
     path("api/invoicing/", include("invoicing.urls")),
     path("api/accounts/", include("accounts.urls")),
