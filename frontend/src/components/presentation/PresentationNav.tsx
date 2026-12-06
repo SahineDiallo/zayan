@@ -2,7 +2,7 @@
 // un <details> (MobileMenu) : il s'ouvre sans JavaScript.
 
 import Image from 'next/image';
-import { Menu } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { SignupLink } from '@/src/components/presentation/CtaLinks';
 import MobileMenu from '@/src/components/presentation/MobileMenu';
 import { LOGIN_URL, MARKETPLACE_URL, SECTION_IDS } from '@/src/lib/presentation';
@@ -39,8 +39,10 @@ export default function PresentationNav() {
 
         <MobileMenu className="group relative md:hidden">
           <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-neutral-900 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-zayan [&::-webkit-details-marker]:hidden">
-            <Menu className="h-6 w-6" aria-hidden />
-            <span className="sr-only">Ouvrir le menu</span>
+            <Menu className="h-6 w-6 group-open:hidden" aria-hidden />
+            <X className="hidden h-6 w-6 group-open:block" aria-hidden />
+            <span className="sr-only group-open:hidden">Ouvrir le menu</span>
+            <span className="sr-only hidden group-open:inline">Fermer le menu</span>
           </summary>
           <div className="absolute right-0 top-14 w-64 rounded-2xl border border-neutral-200 bg-white p-3 shadow-xl">
             <ul className="flex flex-col">
