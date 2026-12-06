@@ -70,6 +70,8 @@ const VendorProductCatalog = ({ vendorSlug, initialCategories = [], initialProdu
 
       <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-8 items-start">
         <div className="hidden md:block sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
+          {/* Titres masqués : les filtres et les fiches (h3) restent sous un h2. */}
+          <h2 className="sr-only">Filtres</h2>
           <ShopFilterPanel
             filters={filters}
             onFilterChange={updateFilters}
@@ -78,13 +80,16 @@ const VendorProductCatalog = ({ vendorSlug, initialCategories = [], initialProdu
           />
         </div>
 
-        <ProductGrid
-          products={products}
-          isLoading={showSkeleton}
-          currentPage={filters.page}
-          totalPages={totalPages}
-          onPageChange={(page) => updateFilters({ page })}
-        />
+        <div>
+          <h2 className="sr-only">Produits</h2>
+          <ProductGrid
+            products={products}
+            isLoading={showSkeleton}
+            currentPage={filters.page}
+            totalPages={totalPages}
+            onPageChange={(page) => updateFilters({ page })}
+          />
+        </div>
       </div>
 
       <MobileFilterDrawer

@@ -56,7 +56,7 @@ export const navGroups: NavGroup[] = [
   {
     label: 'Boutique',
     items: [
-      { href: '/vendeur/boutique', label: 'Ma boutique', icon: Store, exact: false, permission: 'storefront', hideOnPosOnly: true },
+      { href: '/vendeur/boutique', label: 'Mon site', icon: Store, exact: false, permission: 'storefront', hideOnPosOnly: true },
       { href: '/vendeur/parametres', label: 'Paramètres', icon: Settings, exact: false, permission: 'settings' },
     ],
   },

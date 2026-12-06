@@ -10,7 +10,7 @@ const MENU = [
   { icon: Boxes, label: 'Inventaire' },
   { icon: Users, label: 'Clients' },
   { icon: BarChart3, label: 'Ventes' },
-  { icon: Store, label: 'Ma boutique' },
+  { icon: Store, label: 'Mon site' },
 ];
 
 const KPIS = [

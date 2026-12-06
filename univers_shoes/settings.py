@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     'catalog',
     'cart',
     'invoicing',
+    'storefront',
     "pages",
 ]
 

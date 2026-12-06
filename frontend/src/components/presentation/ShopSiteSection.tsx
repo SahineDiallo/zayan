@@ -1,70 +1,49 @@
-// Le site de la boutique : son adresse sur zayan-sn.com, les six modèles
-// (vendors : storefront_templates), le paiement et la marketplace.
+// Le site de la boutique : son adresse sur zayan-sn.com, les trois thèmes
+// (vendors : storefront_themes), le paiement et la marketplace.
 
 import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { MARKETPLACE_URL, SECTION_IDS } from '@/src/lib/presentation';
+import { THEME_META } from '@/src/lib/storefront/themes';
 
-/** Vignette abstraite de chaque modèle, pour en donner l'allure. */
-const TEMPLATES: { name: string; preview: ReactNode }[] = [
+/** Vignette abstraite de chaque thème, pour en donner l'allure. */
+const THEMES: { id: keyof typeof THEME_META; preview: ReactNode }[] = [
   {
-    name: 'Minimal',
+    id: 'KARITE',
     preview: (
-      <div className="flex h-full flex-col items-center gap-1.5 p-2.5">
-        <span className="h-1.5 w-8 rounded-full bg-neutral-800" />
-        <span className="grid w-full flex-1 grid-cols-3 gap-1">{[0, 1, 2, 3, 4, 5].map((i) => <span key={i} className="rounded-sm bg-neutral-200" />)}</span>
+      <div className="flex h-full flex-col items-center bg-[#f7eef3] px-3 pt-3">
+        <span className="h-10 w-8 rounded-t-full bg-zayan/60" />
+        <span className="mt-1.5 h-1.5 w-12 rounded-full bg-neutral-800" />
+        <svg viewBox="0 0 100 12" preserveAspectRatio="none" className="mt-auto h-3 w-[calc(100%+1.5rem)] fill-white"><path d="M0 6 Q25 0 50 6 T100 6 V12 H0Z" /></svg>
       </div>
     ),
   },
   {
-    name: 'Split',
+    id: 'BISSAP',
     preview: (
-      <div className="grid h-full grid-cols-2">
-        <span className="bg-zayan/70" />
-        <span className="flex flex-col justify-center gap-1 p-2"><span className="h-1.5 w-10 rounded-full bg-neutral-800" /><span className="h-1 w-8 rounded-full bg-neutral-300" /><span className="mt-1 h-2.5 w-7 rounded-full bg-zayan" /></span>
+      <div className="relative flex h-full flex-col justify-center gap-1 overflow-hidden bg-zayan p-3">
+        <span className="h-2.5 w-14 bg-white" />
+        <span className="h-2.5 w-10 bg-white" />
+        <span className="mt-1 h-2.5 w-8 bg-neutral-950" />
+        <span className="absolute -bottom-3 -right-3 h-12 w-12 rounded-full border-[3px] border-dashed border-white/40" />
+        <span className="absolute inset-x-0 bottom-0 h-3 bg-white [clip-path:polygon(0_100%,100%_0,100%_100%)]" />
       </div>
     ),
   },
   {
-    name: 'Éditorial',
+    id: 'SALOUM',
     preview: (
-      <div className="flex h-full flex-col justify-end gap-1 bg-[#f4ece6] p-2.5">
-        <span className="font-serif text-[15px] italic leading-none text-neutral-900">Éclat</span>
-        <span className="h-1 w-12 rounded-full bg-neutral-400" />
-      </div>
-    ),
-  },
-  {
-    name: 'Cosmika',
-    preview: (
-      <div className="flex h-full flex-col">
-        <span className="h-1/2 bg-gradient-to-r from-zayan to-[#e879c6]" />
-        <span className="grid flex-1 grid-cols-4 gap-1 p-1.5">{[0, 1, 2, 3].map((i) => <span key={i} className="rounded-full bg-neutral-200" />)}</span>
-      </div>
-    ),
-  },
-  {
-    name: 'Panorama',
-    preview: (
-      <div className="flex h-full flex-col gap-1 p-1.5">
-        <span className="h-3/5 rounded-sm bg-gradient-to-r from-[#d8b4a0] via-[#c08a73] to-[#8c5a48]" />
-        <span className="grid flex-1 grid-cols-3 gap-1">{[0, 1, 2].map((i) => <span key={i} className="rounded-sm bg-neutral-200" />)}</span>
-      </div>
-    ),
-  },
-  {
-    name: 'Vitrine',
-    preview: (
-      <div className="grid h-full grid-cols-[1.4fr_1fr] gap-1 p-1.5">
-        <span className="rounded-sm bg-zayan-dark/80" />
-        <span className="grid grid-rows-2 gap-1"><span className="rounded-sm bg-neutral-200" /><span className="rounded-sm bg-neutral-300" /></span>
+      <div className="flex h-full flex-col items-center bg-white">
+        <span className="h-3/5 w-full bg-gradient-to-b from-[#d9cfc4] to-[#b9a999]" />
+        <span className="mt-2 h-1 w-14 bg-neutral-800" />
+        <span className="mt-1.5 h-px w-6 bg-neutral-400" />
       </div>
     ),
   },
 ];
 
 const FACTS: ReactNode[] = [
-  <>Votre adresse à vous : <strong className="font-semibold text-neutral-950">votreboutique.zayan-sn.com</strong></>,
+  <>Votre adresse à vous : <strong className="font-semibold text-neutral-950">votreboutique.zayan-sn.com</strong></>,
   <>Paiement avec Wave ou à la livraison (Wave seul avec Jànq-bi)</>,
   <>
     Votre boutique apparaît aussi sur la{' '}
@@ -80,7 +59,7 @@ export default function ShopSiteSection() {
       <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-2">
         <div>
           <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Un vrai site pour votre boutique.</h2>
-          <p className="mt-5 text-lg leading-relaxed text-neutral-600">Choisissez parmi six modèles et donnez votre style à votre boutique en ligne.</p>
+          <p className="mt-5 text-lg leading-relaxed text-neutral-600">Trois thèmes, une page d’accueil que vous composez section par section, et les couleurs de votre marque.</p>
           <ul className="mt-8 space-y-3.5">
             {FACTS.map((fact, i) => (
               <li key={i} className="flex items-start gap-3 text-[16px] text-neutral-700">
@@ -98,11 +77,12 @@ export default function ShopSiteSection() {
             <span className="h-2.5 w-2.5 rounded-full bg-neutral-300" />
             <span className="ml-3 rounded-md bg-white px-3 py-0.5 text-xs text-neutral-500 ring-1 ring-neutral-200">votreboutique.zayan-sn.com</span>
           </div>
-          <ul className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 sm:gap-4 sm:p-6">
-            {TEMPLATES.map((template) => (
-              <li key={template.name}>
-                <div className="aspect-[4/3] overflow-hidden rounded-lg bg-white ring-1 ring-neutral-200" aria-hidden>{template.preview}</div>
-                <p className="mt-2 text-center text-[13px] font-medium text-neutral-700">{template.name}</p>
+          <ul className="grid grid-cols-3 gap-3 p-4 sm:gap-5 sm:p-6">
+            {THEMES.map((theme) => (
+              <li key={theme.id}>
+                <div className="aspect-[3/4] overflow-hidden rounded-lg bg-white ring-1 ring-neutral-200" aria-hidden>{theme.preview}</div>
+                <p className="mt-2.5 text-center text-[13px] font-semibold text-neutral-800">{THEME_META[theme.id].name}</p>
+                <p className="text-center text-xs text-neutral-500">{THEME_META[theme.id].tagline}</p>
               </li>
             ))}
           </ul>

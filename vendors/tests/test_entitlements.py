@@ -7,7 +7,9 @@ from rest_framework.test import APITestCase
 
 from catalog.models import Location
 from catalog.tests.factories import make_product, make_vendor, make_vendor_owner
-from vendors.entitlements import PlanLimitReached, check_limit, required_plan, require_feature
+from vendors.entitlements import (
+    PlanLimitReached, check_limit, check_theme, effective_theme, required_plan, require_feature,
+)
 from vendors.models import VendorTestimonial
 from vendors.plans import VendorPlan
 
@@ -84,24 +86,26 @@ class EntitlementTests(APITestCase):
         self.assertEqual((r.json()["code"], r.json()["key"], r.json()["required_plan"]),
                          ("plan_limit", "testimonials", "WURUS"))
 
-    # Modèles de site
-    def test_template_outside_plan_is_refused(self):
+    # Thèmes de site
+    def test_check_theme_refuse_saloum_sur_lingeer(self):
         vendor = self.shop(VendorPlan.LINGUERE)
-        r = self.client.patch(f"/api/vendors/{vendor.slug}/", {"storefront_template": "COSMIKA"}, format="json")
-        self.assertEqual(r.status_code, 403, r.content)
-        self.assertEqual((r.json()["key"], r.json()["detail"], r.json()["required_plan"]),
-                         ("storefront_templates", "Le modèle Cosmika est inclus dans Dalincor.", "DALINCOR"))
-        r = self.client.patch(f"/api/vendors/{vendor.slug}/", {"storefront_template": "SPLIT"}, format="json")
-        self.assertEqual(r.status_code, 200, r.content)
+        with self.assertRaises(PlanLimitReached) as ctx:
+            check_theme(vendor, "SALOUM")
+        body = ctx.exception.detail
+        self.assertEqual((body["code"], body["key"], body["detail"], body["required_plan"]),
+                         ("plan_limit", "storefront_themes", "Le thème Saloum est inclus dans Dalincor.", "DALINCOR"))
+        check_theme(vendor, "BISSAP")
 
-    def test_current_template_kept_when_no_longer_included(self):
-        vendor = self.shop(VendorPlan.DIANKH_BI, storefront_template="COSMIKA")
-        r = self.client.patch(f"/api/vendors/{vendor.slug}/", {
-            "storefront_template": "COSMIKA", "storefront_headline": "Bienvenue",
-        }, format="json")
+    def test_effective_theme_apres_descente(self):
+        self.assertEqual(effective_theme(self.shop(VendorPlan.DIANKH_BI), "SALOUM"), "KARITE")
+        self.assertEqual(effective_theme(self.shop(VendorPlan.WURUS), "SALOUM"), "SALOUM")
+
+    def test_ancien_modele_n_est_plus_modifiable(self):
+        vendor = self.shop(VendorPlan.WURUS)
+        r = self.client.patch(f"/api/vendors/{vendor.slug}/", {"storefront_template": "COSMIKA"}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         vendor.refresh_from_db()
-        self.assertEqual(vendor.storefront_template, "COSMIKA")
+        self.assertNotEqual(vendor.storefront_template, "COSMIKA")
 
     # Produits mis en avant (Lingeer : 3)
     def test_featured_products_cap(self):

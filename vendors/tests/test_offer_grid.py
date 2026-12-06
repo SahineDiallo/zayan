@@ -34,8 +34,9 @@ class PlanGridTests(TestCase):
         self.assertEqual(self.column("limits", "banners"), [1, 2, 5, None])
         self.assertEqual(self.column("limits", "featured_products"), [0, 3, 6, None])
         self.assertEqual(self.column("limits", "testimonials"), [0, 0, 3, None])
-        self.assertEqual(len(self.plans[1]["limits"]["storefront_templates"]), 3)
-        self.assertEqual(self.plans[0]["limits"]["storefront_templates"], ["MINIMAL"])
+        self.assertEqual(self.column("limits", "storefront_themes"), [
+            ["KARITE"], ["KARITE", "BISSAP"], ["KARITE", "BISSAP", "SALOUM"], ["KARITE", "BISSAP", "SALOUM"],
+        ])
 
     def test_features(self):
         self.assertEqual(self.column("features", "pos"), [False, True, True, True])
@@ -60,6 +61,11 @@ class PlanGridTests(TestCase):
         labels = [[row["label"] for row in plan["comparison"]] for plan in self.plans]
         self.assertTrue(all(lbl == labels[0] for lbl in labels))
         self.assertGreaterEqual(len(labels[0]), 10)
+
+    def test_comparaison_compte_les_themes(self):
+        site = [next(row["value"] for row in plan["comparison"] if row["label"] == "Site de boutique")
+                for plan in self.plans]
+        self.assertEqual(site, ["1 thème", "2 thèmes", "3 thèmes", "3 thèmes"])
 
 
 # --- Cycle d'abonnement (spec §5) -------------------------------------------

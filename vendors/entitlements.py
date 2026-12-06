@@ -1,7 +1,7 @@
 """Ce que l'offre d'une boutique lui donne (sous-projet C2).
 
 Une seule source de règles, lue dans vendors/plans.py : chaque point d'entrée
-qui crée ou écrit appelle require_feature, check_limit ou check_template avant
+qui crée ou écrit appelle require_feature, check_limit ou check_theme avant
 d'agir. Un refus est une erreur 403 au format unique `plan_limit` (spec C2 §4),
 que l'espace transforme en message de montée d'offre. La lecture n'est jamais
 contrôlée : rien de ce qu'une boutique a créé ne disparaît.
@@ -9,7 +9,7 @@ contrôlée : rien de ce qu'une boutique a créé ne disparaît.
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
-from vendors.plans import PLANS, plan_config
+from vendors.plans import ALL_THEMES, PLANS, THEME_LABELS, plan_config
 
 # Ordre de montée : Jànq-bi, Lingeer, Dalincor, Wurus (ordre de PLANS).
 PLAN_ORDER = list(PLANS.keys())
@@ -104,19 +104,23 @@ def check_limit(vendor, key, used, adding=1):
         raise PlanLimitReached.for_limit(vendor, key, limit, used, adding)
 
 
-def check_template(vendor, template):
-    """Refuse un modèle de site que l'offre ne contient pas."""
-    from vendors.models import StorefrontTemplate
-
-    allowed = plan_config(vendor.plan)["limits"].get("storefront_templates")
-    if allowed is None or template in allowed:
+def check_theme(vendor, theme):
+    """Refuse un thème de site que l'offre ne contient pas."""
+    allowed = plan_config(vendor.plan)["limits"].get("storefront_themes")
+    if allowed is None or theme in allowed:
         return
     plan = next((code for code in PLAN_ORDER
-                 if template in (PLANS[code]["limits"].get("storefront_templates") or [])), None)
-    label = StorefrontTemplate(template).label if template in StorefrontTemplate.values else template
+                 if theme in (PLANS[code]["limits"].get("storefront_themes") or [])), None)
     where = f" dans {plan_config(plan)['name']}" if plan else ""
-    raise PlanLimitReached(detail=f"Le modèle {label} est inclus{where}.", kind="feature",
-                           key="storefront_templates", plan=plan)
+    raise PlanLimitReached(detail=f"Le thème {THEME_LABELS.get(theme, theme)} est inclus{where}.", kind="feature",
+                           key="storefront_themes", plan=plan)
+
+
+def effective_theme(vendor, theme):
+    """Le thème affiché : celui choisi s'il est dans l'offre, sinon le premier
+    thème de l'offre (rien ne disparaît : le choix revient à la remontée)."""
+    allowed = plan_config(vendor.plan)["limits"].get("storefront_themes") or ALL_THEMES
+    return theme if theme in allowed else allowed[0]
 
 
 COUNTED = ("products", "staff_seats", "stock_locations", "assistant_messages")

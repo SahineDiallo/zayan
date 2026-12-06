@@ -1,6 +1,7 @@
 // frontend/src/lib/api.ts
 
 import type { Vendor } from '@/src/hooks/useVendor';
+import type { ResolvedPage } from '@/src/lib/storefront/types';
 
 // Must match the hostname the app itself is served from (localhost), not 127.0.0.1 -
 // see apiClient.ts for why (cross-site cookie behavior).
@@ -472,6 +473,14 @@ export async function getProductDetail(slug: string): Promise<ProductDetail | nu
 // Vitrine publique d'une boutique, lue par le serveur (app/boutiques/[slug]).
 // null : boutique inconnue ou non publique (en attente, éteinte, abonnement
 // impayé), la page répond 404. Toute autre erreur remonte (page d'erreur).
+/** Accueil publié d'une boutique, résolu par le serveur (storefront/resolve.py). */
+export async function getShopStorefront(slug: string): Promise<ResolvedPage | null> {
+  const response = await fetch(`${API_URL}/public/shops/${encodeURIComponent(slug)}/storefront/`, { cache: 'no-store' });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Failed to fetch storefront: ${response.status}`);
+  return response.json();
+}
+
 export async function getVendorStorefront(slug: string): Promise<Vendor | null> {
   const url = `${API_URL}/vendors/${encodeURIComponent(slug)}/`;
   const response = await fetch(url, { cache: 'no-store' });

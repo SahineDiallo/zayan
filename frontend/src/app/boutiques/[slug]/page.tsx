@@ -1,23 +1,18 @@
 // app/boutiques/[slug]/page.tsx
 //
-// Accueil du site d'une boutique : le modèle de page choisi par le marchand
-// (bannières, produits en vedette…), puis un aperçu de ses produits et le
-// lien vers la page Boutique. Rendu par le serveur pour être indexé, avec la
-// fiche « Store » (JSON-LD) de la boutique.
+// Accueil du site d'une boutique : les sections composées par le marchand
+// dans « Mon site » (spec §5), rendues par le serveur pour être indexées,
+// avec la fiche « Store » (JSON-LD) de la boutique.
 
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import StorefrontView from '@/src/components/boutique/StorefrontView';
 import { ShopLink } from '@/src/components/boutique/ShopSiteContext';
-import ShopProductCard from '@/src/components/shop/ShopProductCard';
-import type { ProductsResponse } from '@/src/hooks/useFilteredProducts';
-import { getProducts } from '@/src/lib/api';
+import StorefrontPageView from '@/src/components/storefront/StorefrontPageView';
+import { ShopNameProvider } from '@/src/components/storefront/ShopName';
+import { loadStorefront } from '@/src/lib/storefront/load';
 import { loadShop, shopDescription, shopPageMetadata, storeJsonLd } from '@/src/lib/shopSite';
 
 type PageProps = { params: Promise<{ slug: string }> };
-
-/** Produits montrés sur l'accueil ; tous sont sur la page Boutique. */
-const PREVIEW_SIZE = 8;
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
@@ -26,46 +21,26 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ShopHomePage({ params }: PageProps) {
   const { slug } = await params;
-  const vendor = await loadShop(slug);
+  const [vendor, storefront] = await Promise.all([loadShop(slug), loadStorefront(slug)]);
   if (!vendor) notFound();
 
-  // Sans produits (API momentanément en erreur), l'accueil s'affiche quand
-  // même, sans cette section.
-  const products = (await getProducts(undefined, { page: 1, page_size: PREVIEW_SIZE, vendor: vendor.slug }).catch(
-    () => null,
-  )) as ProductsResponse | null;
-  const preview = products?.results ?? [];
-
   return (
-    <>
+    <ShopNameProvider name={vendor.name}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: storeJsonLd(vendor) }} />
-      <StorefrontView vendor={vendor} />
-
-      {preview.length > 0 && (
-        <section aria-labelledby="nos-produits" className="site-container border-t border-[#eee] px-4 py-10 md:py-14">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <h2 id="nos-produits" className="text-2xl font-bold text-foreground md:text-3xl">
-              Nos produits
-            </h2>
-            <ShopLink href="/boutique" className="whitespace-nowrap text-sm font-semibold text-foreground underline underline-offset-4">
-              Voir tout{products && products.count > preview.length ? ` (${products.count})` : ''}
-            </ShopLink>
-          </div>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
-            {preview.map((product) => (
-              <ShopProductCard key={product.pkId} product={product} />
-            ))}
-          </div>
-          <div className="mt-10 text-center">
-            <ShopLink
-              href="/boutique"
-              className="inline-block rounded-md bg-primary px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-dark"
-            >
-              Voir tous les produits
-            </ShopLink>
-          </div>
+      {storefront && storefront.sections.length > 0 ? (
+        <StorefrontPageView page={storefront} />
+      ) : (
+        // Accueil indisponible (API en erreur) : la page Boutique reste accessible.
+        <section className="site-container px-4 py-24 text-center">
+          <h1 className="font-heading text-3xl md:text-4xl">{vendor.name}</h1>
+          <ShopLink
+            href="/boutique"
+            className="mt-8 inline-flex min-h-12 items-center bg-[var(--brand)] px-7 font-semibold text-[var(--on-brand)] [border-radius:var(--radius-button)]"
+          >
+            Voir les produits
+          </ShopLink>
         </section>
       )}
-    </>
+    </ShopNameProvider>
   );
 }

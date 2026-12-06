@@ -31,7 +31,8 @@ TRIAL_PLAN = VendorPlan.DALINCOR  # toute nouvelle boutique commence par cet ess
 TRIAL_DAYS = 30
 FREE_PLAN = VendorPlan.DIANKH_BI  # sans paiement : fin d'essai, abonnement non renouvelé
 
-ALL_TEMPLATES = ["MINIMAL", "SPLIT", "EDITORIAL", "COSMIKA", "PANORAMA", "VITRINE"]
+ALL_THEMES = ["KARITE", "BISSAP", "SALOUM"]
+THEME_LABELS = {"KARITE": "Karité", "BISSAP": "Bissap", "SALOUM": "Saloum"}
 
 # Ordered entry → recommended → top. The frontend selection screen renders
 # them in this order.
@@ -51,7 +52,7 @@ PLANS = {
         "limits": {
             "products": 30,
             "staff_seats": 0,
-            "storefront_templates": ["MINIMAL"],
+            "storefront_themes": ["KARITE"],
             "banners": 1,
             "testimonials": 0,
             "featured_products": 0,
@@ -91,7 +92,7 @@ PLANS = {
         "limits": {
             "products": 150,
             "staff_seats": 1,
-            "storefront_templates": ["MINIMAL", "SPLIT", "EDITORIAL"],
+            "storefront_themes": ["KARITE", "BISSAP"],
             "banners": 2,
             "testimonials": 0,
             "featured_products": 3,
@@ -132,7 +133,7 @@ PLANS = {
         "limits": {
             "products": 500,
             "staff_seats": 3,
-            "storefront_templates": ALL_TEMPLATES,
+            "storefront_themes": ALL_THEMES,
             "banners": 5,
             "testimonials": 3,
             "featured_products": 6,
@@ -155,7 +156,7 @@ PLANS = {
             "500 produits",
             "3 emplacements de stock",
             "Dépenses et bénéfice",
-            "6 modèles de site",
+            "3 thèmes de site",
         ],
     },
     VendorPlan.WURUS: {
@@ -173,7 +174,7 @@ PLANS = {
         "limits": {
             "products": None,
             "staff_seats": 10,
-            "storefront_templates": ALL_TEMPLATES,
+            "storefront_themes": ALL_THEMES,
             "banners": None,
             "testimonials": None,
             "featured_products": None,
@@ -223,7 +224,7 @@ def plan_comparison(cfg: dict) -> list[dict]:
     """Lignes du tableau comparatif (mêmes libellés, même ordre pour chaque
     offre), tirées des prix, limites et fonctions : aucune valeur en double."""
     limits, features = cfg["limits"], cfg["features"]
-    templates = len(limits["storefront_templates"])
+    themes = len(limits["storefront_themes"])
     staff = limits["staff_seats"]
     rows = [
         ("Pour qui", cfg["audience"]),
@@ -231,7 +232,7 @@ def plan_comparison(cfg: dict) -> list[dict]:
         ("À l'année", f"{_fcfa(cfg['price_year'])} (2 mois offerts)" if cfg["price_year"] else "—"),
         ("Commission", f"{cfg['commission_rate']} % des ventes en ligne" if cfg["commission_rate"] else "Aucune"),
         ("Produits", _count(limits["products"], "", "", "Illimités")),
-        ("Site de boutique", "Modèle Minimal" if templates == 1 else f"{templates} modèles"),
+        ("Site de boutique", _count(themes, "thème", "thèmes", "")),
         ("Marketplace Zayan", "Oui"),
         ("Paiement des clientes", "Wave" if features["wave_only"] else "Wave ou à la livraison"),
         ("Caisse", _yes(features["pos"])),
