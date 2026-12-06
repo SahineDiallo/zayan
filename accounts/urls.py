@@ -13,4 +13,6 @@ urlpatterns = [
     path('signup/', views.signup, name='accounts-signup'),
     path('verify-email/', views.verify_email, name='accounts-verify-email'),
     path('resend-code/', views.resend_code, name='accounts-resend-code'),
+    path('password-reset/', views.password_reset, name='accounts-password-reset'),
+    path('password-reset/confirm/', views.password_reset_confirm, name='accounts-password-reset-confirm'),
 ]

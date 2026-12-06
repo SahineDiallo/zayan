@@ -250,6 +250,12 @@ REST_FRAMEWORK = {
         'rest_framework.renderers.JSONRenderer',
     ],
 
+    # Limites d'essais de l'authentification (accounts/throttles.py).
+    'DEFAULT_THROTTLE_RATES': {
+        'auth_login': '20/min',
+        'auth_signup': '30/hour',
+        'auth_code': '30/min',
+    },
     # ✅ PAGINATION SETTINGS
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20, 

@@ -1,11 +1,13 @@
 import requests
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash, get_user_model
+from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import Http404
 from django.middleware.csrf import get_token
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
@@ -14,6 +16,7 @@ from .email_codes import (
     send_existing_account_email,
 )
 from .models import EmailCodePurpose
+from .throttles import CodeThrottle, LoginThrottle, SignupThrottle
 from .serializers import ChangePasswordSerializer, EmailSignupSerializer, RegisterSerializer, UserSerializer
 
 User = get_user_model()
@@ -55,10 +58,13 @@ def csrf(request):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([LoginThrottle])
 def login_view(request):
-    """Legacy phone + password login. No UI points here anymore (sign-up is
-    Google-only), but the endpoint stays for pre-existing accounts and for
-    invited staff who received a temporary password."""
+    """Connexion par e-mail et mot de passe (spec D2 §2.1), ou ancienne
+    connexion par identifiant (téléphone ou nom d'utilisateur) gardée pour les
+    comptes anciens et les employés invités avec un mot de passe provisoire."""
+    if "email" in request.data:
+        return _email_login(request)
     username = request.data.get('username')
     password = request.data.get('password')
     user = authenticate(request, username=username, password=password)
@@ -113,6 +119,14 @@ def google_auth(request):
 
     email = claims["email"].lower()
     user = User.objects.filter(email__iexact=email).first()
+    if user is not None and not user.email_verified:
+        # Inscription par e-mail jamais confirmée : Google prouve que l'adresse
+        # appartient à cette personne, qui reprend le compte. Le mot de passe
+        # choisi par l'inconnu qui avait commencé l'inscription ne sert plus.
+        user.set_unusable_password()
+        user.email_verified = True
+        user.save(update_fields=["password", "email_verified"])
+        user.email_codes.all().delete()
     if user is None:
         first_name = claims.get("given_name", "")
         last_name = claims.get("family_name", "")
@@ -189,6 +203,7 @@ def auth_methods(request):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([SignupThrottle])
 def signup(request):
     _require_email_auth()
     serializer = EmailSignupSerializer(data=request.data)
@@ -219,6 +234,7 @@ def signup(request):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([CodeThrottle])
 def verify_email(request):
     _require_email_auth()
     email = str(request.data.get("email", "")).strip().lower()
@@ -236,6 +252,7 @@ def verify_email(request):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([CodeThrottle])
 def resend_code(request):
     _require_email_auth()
     email = str(request.data.get("email", "")).strip().lower()
@@ -252,3 +269,59 @@ def resend_code(request):
     except OSError:
         return Response({"detail": SEND_FAILED}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     return Response({"detail": RESEND_DETAIL}, status=status.HTTP_202_ACCEPTED)
+
+
+WRONG_CREDENTIALS = "E-mail ou mot de passe incorrect."
+RESET_DETAIL = "Si un compte utilise cette adresse, un code vient d’y être envoyé."
+
+
+def _email_login(request):
+    _require_email_auth()
+    email = str(request.data.get("email", "")).strip().lower()
+    password = str(request.data.get("password", ""))
+    user = User.objects.filter(email__iexact=email, email_verified=True).first() if email else None
+    if user is None:
+        User().set_password(password)  # même durée de réponse qu'une adresse connue
+    elif user.is_active and user.check_password(password):
+        return _signed_in_response(request, user)
+    return Response({"detail": WRONG_CREDENTIALS}, status=status.HTTP_401_UNAUTHORIZED)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([SignupThrottle])
+def password_reset(request):
+    _require_email_auth()
+    email = str(request.data.get("email", "")).strip().lower()
+    user = User.objects.filter(email__iexact=email).first() if email else None
+    try:
+        if user is not None:
+            _send_new_code(user, EmailCodePurpose.RESET)
+    except OSError:
+        return Response({"detail": SEND_FAILED}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    return Response({"detail": RESET_DETAIL}, status=status.HTTP_202_ACCEPTED)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([CodeThrottle])
+def password_reset_confirm(request):
+    _require_email_auth()
+    email = str(request.data.get("email", "")).strip().lower()
+    user = User.objects.filter(email__iexact=email).first() if email else None
+    if user is None:
+        return _code_error(CodeError("invalid_code"))
+    password = str(request.data.get("password", ""))
+    try:
+        validate_password(password, user=user)
+    except DjangoValidationError as error:
+        return Response({"password": list(error.messages)}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        check_code(user, EmailCodePurpose.RESET, request.data.get("code", ""))
+    except CodeError as error:
+        return _code_error(error)
+    user.set_password(password)
+    user.email_verified = True
+    user.save(update_fields=["password", "email_verified"])
+    user.email_codes.all().delete()
+    return _signed_in_response(request, user)
