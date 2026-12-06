@@ -27,7 +27,7 @@ export default function PresentationFooter() {
       <footer className="border-t border-neutral-200 bg-white px-5 py-12 text-[15px]">
         <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[1.4fr_1fr_1fr_1.4fr]">
           <div>
-            <Image src="/zayan_logo.png" alt="Zayan" width={112} height={28} className="h-6 w-auto" />
+            <Image src="/ZAYAAN.png" alt="Zayan" width={112} height={29} className="h-6 w-auto" />
             <p className="mt-4 max-w-xs text-neutral-600">Le logiciel des boutiques de beauté au Sénégal.</p>
           </div>
           <div>
