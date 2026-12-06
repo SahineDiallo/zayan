@@ -5,8 +5,9 @@
 // précédente. Un 409 veut dire que le brouillon a changé ailleurs (autre
 // onglet, autre personne) : l'éditeur s'arrête et propose de recharger.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, apiClient } from '@/src/lib/apiClient';
+import { DraftQueue } from '@/src/lib/storefront/draftQueue';
 import type { StorefrontDocument } from '@/src/lib/storefront/types';
 
 export type DraftStatus = 'loading' | 'saving' | 'saved' | 'error' | 'conflict';
@@ -34,14 +35,9 @@ export function useStorefrontDraft(vendorId: string | undefined) {
   const [state, setState] = useState<Omit<DraftState, 'version'>>({ published_at: null, unpublished_changes: 0, advice: [] });
 
   const current = useRef<StorefrontDocument | null>(null);
-  const version = useRef(0);
-  const pending = useRef<StorefrontDocument | null>(null);
-  const request = useRef<Promise<void> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const conflict = useRef(false);
 
-  const accept = useCallback((data: DraftState & { document?: StorefrontDocument }) => {
-    version.current = data.version;
+  const show = useCallback((data: DraftState & { document?: StorefrontDocument }) => {
     setState({ published_at: data.published_at, unpublished_changes: data.unpublished_changes, advice: data.advice });
     if (data.document) {
       current.current = data.document;
@@ -49,70 +45,60 @@ export function useStorefrontDraft(vendorId: string | undefined) {
     }
   }, []);
 
-  const fail = useCallback((error: unknown) => {
+  /** Affiche l'échec ; renvoie true si c'est un conflit (409). */
+  const fail = useCallback((error: unknown): boolean => {
     if (error instanceof ApiError && error.status === 409) {
-      conflict.current = true;
-      pending.current = null;
       setStatus('conflict');
-      return;
+      return true;
     }
     const fields = invalidErrors(error);
     if (fields) setErrors(fields);
     // 403 (offre) : apiClient a déjà ouvert le message de l'offre.
     setStatus('error');
+    return false;
   }, []);
 
-  /** Envoie le dernier état en attente, puis le suivant s'il en est arrivé un pendant l'envoi. */
-  const flush = useCallback(async (): Promise<void> => {
-    if (request.current) return request.current;
-    const next = pending.current;
-    if (!next || !vendorId || conflict.current) return;
-    pending.current = null;
-    request.current = (async () => {
-      try {
-        const data = await apiClient.put<DraftState>('/storefront/draft/', {
-          vendor: vendorId,
-          version: version.current,
-          document: next,
-        });
-        accept(data);
-        setErrors({});
-        if (!pending.current) setStatus('saved');
-      } catch (error) {
-        fail(error);
-      } finally {
-        request.current = null;
-      }
-    })();
-    await request.current;
-    if (pending.current && !conflict.current) await flush();
-  }, [vendorId, accept, fail]);
+  // Une file par boutique : la changer repart d'un brouillon chargé.
+  const queue = useMemo(
+    () =>
+      new DraftQueue<StorefrontDocument, DraftState>({
+        save: (document, version) =>
+          apiClient.put<DraftState>('/storefront/draft/', { vendor: vendorId, version, document }),
+        saved: (data, idle) => {
+          // La réponse d'un enregistrement ne renvoie pas le document : seul l'état change.
+          setState({ published_at: data.published_at, unpublished_changes: data.unpublished_changes, advice: data.advice });
+          setErrors({});
+          if (idle) setStatus('saved');
+        },
+        failed: fail,
+      }),
+    [vendorId, fail],
+  );
 
-  /** Attend que tout soit enregistré (avant de publier ou d'annuler). */
+  /** Attend que tout soit envoyé (avant de publier ou d'annuler) ; true si le serveur a le dernier état. */
   const settle = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    while ((pending.current || request.current) && !conflict.current) {
-      await (request.current ?? flush());
-    }
-  }, [flush]);
+    return queue.settle();
+  }, [queue]);
 
   const load = useCallback(async () => {
     if (!vendorId) return;
-    setStatus('loading');
-    conflict.current = false;
-    pending.current = null;
-    try {
-      const data = await apiClient.get<DraftState & { document: StorefrontDocument }>(
-        `/storefront/draft/?vendor=${encodeURIComponent(vendorId)}`,
-      );
-      accept(data);
-      setErrors({});
-      setStatus('saved');
-    } catch (error) {
-      fail(error);
-    }
-  }, [vendorId, accept, fail]);
+    queue.reset();
+    // Les mises à jour d'état arrivent dans les rappels de la requête, jamais pendant l'effet qui charge.
+    const url = `/storefront/draft/?vendor=${encodeURIComponent(vendorId)}`;
+    await apiClient.get<DraftState & { document: StorefrontDocument }>(url).then(
+      (data) => {
+        queue.loaded(data.version);
+        show(data);
+        setErrors({});
+        setStatus('saved');
+      },
+      (error: unknown) => {
+        if (fail(error)) queue.stop();
+      },
+    );
+  }, [vendorId, queue, show, fail]);
 
   useEffect(() => {
     load();
@@ -135,54 +121,63 @@ export function useStorefrontDraft(vendorId: string | undefined) {
 
   const setDocument = useCallback(
     (updater: (document: StorefrontDocument) => StorefrontDocument) => {
-      if (!current.current || conflict.current) return;
+      if (!current.current || queue.conflict) return;
       const next = updater(current.current);
       current.current = next;
       setDocumentState(next);
-      pending.current = next;
+      queue.push(next);
       setStatus('saving');
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => {
         timer.current = null;
-        flush();
+        queue.flush();
       }, SAVE_DELAY);
     },
-    [flush],
+    [queue],
   );
+
+  /** Recharge le brouillon du serveur (après un conflit). */
+  const reload = useCallback(() => {
+    setStatus('loading');
+    return load();
+  }, [load]);
 
   /** Publie le brouillon enregistré ; renvoie true si le site est à jour. */
   const publish = useCallback(async (): Promise<boolean> => {
-    await settle();
-    if (conflict.current || !vendorId) return false;
+    if (!(await settle()) || !vendorId) return false;
     try {
       const data = await apiClient.post<{ published_at: string }>('/storefront/publish/', {
         vendor: vendorId,
-        version: version.current,
+        version: queue.version,
       });
       setState((previous) => ({ ...previous, published_at: data.published_at, unpublished_changes: 0 }));
       setErrors({});
       setStatus('saved');
       return true;
     } catch (error) {
-      fail(error);
+      if (fail(error)) queue.stop();
       return false;
     }
-  }, [settle, vendorId, fail]);
+  }, [settle, vendorId, queue, fail]);
 
   /** Revient à la version publiée (ou à l'accueil de départ). */
   const discard = useCallback(async () => {
     await settle();
     if (!vendorId) return;
-    pending.current = null;
+    queue.cancel();
     try {
-      accept(await apiClient.post<DraftState & { document: StorefrontDocument }>('/storefront/discard/', { vendor: vendorId }));
-      conflict.current = false;
+      const data = await apiClient.post<DraftState & { document: StorefrontDocument }>('/storefront/discard/', {
+        vendor: vendorId,
+      });
+      queue.reset();
+      queue.loaded(data.version);
+      show(data);
       setErrors({});
       setStatus('saved');
     } catch (error) {
-      fail(error);
+      if (fail(error)) queue.stop();
     }
-  }, [settle, vendorId, accept, fail]);
+  }, [settle, vendorId, queue, show, fail]);
 
   return {
     document,
@@ -194,6 +189,6 @@ export function useStorefrontDraft(vendorId: string | undefined) {
     publishedAt: state.published_at,
     publish,
     discard,
-    reload: load,
+    reload,
   };
 }
