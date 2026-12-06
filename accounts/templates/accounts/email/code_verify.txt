@@ -1,0 +1,10 @@
+{% autoescape off %}{% if first_name %}Bonjour {{ first_name }},{% else %}Bonjour,{% endif %}
+
+Voici votre code pour confirmer votre adresse e-mail sur Zayan :
+
+{{ code }}
+
+Il est valable {{ minutes }} minutes. Si vous n’avez pas demandé ce code, ignorez cet e-mail : personne ne pourra utiliser votre adresse sans lui.
+
+L’équipe Zayan
+{% endautoescape %}

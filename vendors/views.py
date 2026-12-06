@@ -63,6 +63,12 @@ class VendorViewSet(viewsets.ModelViewSet):
         # Public: approved, active (vendor's own switch), AND subscription not lapsed.
         return public_vendors(base)
 
+    def create(self, request, *args, **kwargs):
+        # Un compte inscrit par e-mail n'ouvre de boutique qu'après avoir saisi son code (spec D2 §2.2).
+        if request.user.is_authenticated and not request.user.email_verified:
+            raise PermissionDenied("Confirmez votre adresse e-mail avant de créer votre boutique.")
+        return super().create(request, *args, **kwargs)
+
     def get_serializer_class(self):
         if self.action == "create":
             return VendorApplicationSerializer

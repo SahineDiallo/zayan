@@ -1,0 +1,8 @@
+{% extends "accounts/email/base.html" %}
+{% block title %}Votre code Zayan{% endblock %}
+{% block content %}
+<p style="margin:0 0 12px;">{% if first_name %}Bonjour {{ first_name }},{% else %}Bonjour,{% endif %}</p>
+<p style="margin:0;">Voici votre code pour choisir un nouveau mot de passe sur Zayan :</p>
+<p style="margin:24px 0;text-align:center;"><span style="display:inline-block;padding:14px 22px;border-radius:12px;background:#F6F1F4;font-size:30px;font-weight:bold;letter-spacing:8px;color:#9B0762;">{{ code }}</span></p>
+<p style="margin:0;">Il est valable {{ minutes }} minutes. Si vous n’avez rien demandé, ignorez cet e-mail : votre mot de passe actuel ne change pas.</p>
+{% endblock %}

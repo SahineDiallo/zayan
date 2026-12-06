@@ -1,0 +1,10 @@
+{% autoescape off %}{% if first_name %}Bonjour {{ first_name }},{% else %}Bonjour,{% endif %}
+
+Voici votre code pour choisir un nouveau mot de passe sur Zayan :
+
+{{ code }}
+
+Il est valable {{ minutes }} minutes. Si vous n’avez rien demandé, ignorez cet e-mail : votre mot de passe actuel ne change pas.
+
+L’équipe Zayan
+{% endautoescape %}

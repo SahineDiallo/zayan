@@ -423,6 +423,20 @@ UNFOLD = {
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 
+# Envoi d'e-mails (inscription par e-mail, mot de passe oublié — spec D2 §2.2).
+# Sans EMAIL_HOST en production, l'inscription par e-mail reste coupée et seul
+# Google est proposé ; en DEBUG, les e-mails s'écrivent dans le journal.
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() == "true"
+EMAIL_TIMEOUT = 15
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Zayan <no-reply@zayan-sn.com>")
+if DEBUG and not EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+EMAIL_AUTH_ENABLED = bool(EMAIL_HOST) or DEBUG
+
 # Anthropic (Claude) — powers the vendor "Suggérer avec l'IA" product-description
 # button. When unset the endpoint returns 503 and the UI simply hides / errors
 # gracefully; nothing else depends on it.
