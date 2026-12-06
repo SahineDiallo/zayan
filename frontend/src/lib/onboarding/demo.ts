@@ -2,8 +2,8 @@
 // d'inscription. Les deux pages ne partagent pas la mémoire de l'onglet
 // (autres sous-domaines) : les réponses voyagent dans l'adresse du lien.
 
-import type { ThemeId } from '../storefront/tokens.js';
-import { SELLS, recommendTheme, type SellsKey } from './sells.js';
+import type { ThemeId } from '../storefront/tokens';
+import { SELLS, recommendTheme, type SellsKey } from './sells';
 
 export const SHOP_NAME_MAX = 80;
 
