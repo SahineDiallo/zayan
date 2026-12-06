@@ -34,7 +34,7 @@ export interface ClosedVendorInfo {
   has_whatsapp: boolean;
 }
 
-interface GoogleAuthResult {
+export interface GoogleAuthResult {
   user: SessionUser;
   needsOnboarding: boolean;
   closedVendor: ClosedVendorInfo | null;
@@ -46,6 +46,13 @@ interface UseSessionReturn {
   isAuthenticated: boolean;
   error: Error | undefined;
   login: (username: string, password: string) => Promise<SessionUser>;
+  /** Inscription par e-mail : envoie un code, n'ouvre pas encore la session. */
+  signupWithEmail: (firstName: string, email: string, password: string) => Promise<void>;
+  verifyEmail: (email: string, code: string) => Promise<GoogleAuthResult>;
+  loginWithEmail: (email: string, password: string) => Promise<GoogleAuthResult>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  confirmPasswordReset: (email: string, code: string, password: string) => Promise<GoogleAuthResult>;
+  resendCode: (email: string, purpose: 'verify' | 'reset') => Promise<void>;
   loginWithGoogle: (credential: string) => Promise<GoogleAuthResult>;
   logout: () => Promise<void>;
   refresh: () => Promise<SessionUser | null | undefined>;
@@ -71,10 +78,12 @@ export function useSession(): UseSessionReturn {
     return user;
   };
 
-  const loginWithGoogle = async (credential: string): Promise<GoogleAuthResult> => {
+  // Toute ouverture de session (Google, code e-mail, mot de passe) renvoie la
+  // même réponse : l'utilisateur, needs_onboarding et une boutique fermée éventuelle.
+  const signIn = async (path: string, body: Record<string, string>): Promise<GoogleAuthResult> => {
     const data = await apiClient.post<SessionUser & { needs_onboarding: boolean; closed_vendor?: ClosedVendorInfo }>(
-      '/accounts/google/',
-      { credential },
+      path,
+      body,
     );
     const { needs_onboarding, closed_vendor, ...user } = data;
     // The backend DOES create a real session here even when closed_vendor is
@@ -91,6 +100,21 @@ export function useSession(): UseSessionReturn {
     return { user, needsOnboarding: needs_onboarding, closedVendor: closed_vendor ?? null };
   };
 
+  const loginWithGoogle = (credential: string) => signIn('/accounts/google/', { credential });
+  const signupWithEmail = async (firstName: string, email: string, password: string) => {
+    await apiClient.post('/accounts/signup/', { first_name: firstName, email, password });
+  };
+  const verifyEmail = (email: string, code: string) => signIn('/accounts/verify-email/', { email, code });
+  const loginWithEmail = (email: string, password: string) => signIn('/accounts/login/', { email, password });
+  const requestPasswordReset = async (email: string) => {
+    await apiClient.post('/accounts/password-reset/', { email });
+  };
+  const confirmPasswordReset = (email: string, code: string, password: string) =>
+    signIn('/accounts/password-reset/confirm/', { email, code, password });
+  const resendCode = async (email: string, purpose: 'verify' | 'reset') => {
+    await apiClient.post('/accounts/resend-code/', { email, purpose });
+  };
+
   const logout = async () => {
     await apiClient.post('/accounts/logout/');
     await mutate(null, false);
@@ -103,6 +127,12 @@ export function useSession(): UseSessionReturn {
     error,
     login,
     loginWithGoogle,
+    signupWithEmail,
+    verifyEmail,
+    loginWithEmail,
+    requestPasswordReset,
+    confirmPasswordReset,
+    resendCode,
     logout,
     refresh: () => mutate(),
   };

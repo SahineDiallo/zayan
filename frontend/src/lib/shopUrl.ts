@@ -110,6 +110,11 @@ export const SHOP_PAGES = [
  * (https://awa.zayan-sn.com/contact) quand il est en service, sinon
  * /boutiques/awa/contact. Sans path, pas de barre finale.
  */
+/** Adresse d'une boutique à montrer, sans protocole (« atelier-nafi.zayan-sn.com »). */
+export function shopHostLabel(slug: string): string {
+  return `${slug}.${ROOT_HOSTNAME || 'zayan-sn.com'}`;
+}
+
 export function shopUrl(slug: string, path = ''): string {
   return shopHref(hasSubdomain(slug) ? `${PROTOCOL}://${slug}.${ROOT}` : `/boutiques/${slug}`, path);
 }
