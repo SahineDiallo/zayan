@@ -9,26 +9,25 @@ import {
 } from 'next/font/google';
 import type { FontIndex, ThemeId } from './types';
 
-const base = { subsets: ['latin', 'latin-ext'] as ('latin' | 'latin-ext')[], display: 'swap' as const, preload: false };
-
-const youngSerif = Young_Serif({ ...base, weight: '400', variable: '--sf-young-serif' });
-const figtree = Figtree({ ...base, variable: '--sf-figtree' });
-const lora = Lora({ ...base, variable: '--sf-lora' });
-const karla = Karla({ ...base, variable: '--sf-karla' });
-const fraunces = Fraunces({ ...base, variable: '--sf-fraunces' });
-const nunitoSans = Nunito_Sans({ ...base, variable: '--sf-nunito-sans' });
-const syne = Syne({ ...base, variable: '--sf-syne' });
-const manrope = Manrope({ ...base, variable: '--sf-manrope' });
-const unbounded = Unbounded({ ...base, variable: '--sf-unbounded' });
-const dmSans = DM_Sans({ ...base, variable: '--sf-dm-sans' });
-const archivoBlack = Archivo_Black({ ...base, weight: '400', variable: '--sf-archivo-black' });
-const workSans = Work_Sans({ ...base, variable: '--sf-work-sans' });
-const marcellus = Marcellus({ ...base, weight: '400', variable: '--sf-marcellus' });
-const jost = Jost({ ...base, variable: '--sf-jost' });
-const cormorant = Cormorant_Garamond({ ...base, weight: ['400', '500', '600', '700'], variable: '--sf-cormorant' });
-const mulish = Mulish({ ...base, variable: '--sf-mulish' });
-const bodoniModa = Bodoni_Moda({ ...base, variable: '--sf-bodoni-moda' });
-const hankenGrotesk = Hanken_Grotesk({ ...base, variable: '--sf-hanken-grotesk' });
+// next/font exige des options écrites en toutes lettres à chaque appel.
+const youngSerif = Young_Serif({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, weight: '400', variable: '--sf-young-serif' });
+const figtree = Figtree({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-figtree' });
+const lora = Lora({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-lora' });
+const karla = Karla({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-karla' });
+const fraunces = Fraunces({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-fraunces' });
+const nunitoSans = Nunito_Sans({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-nunito-sans' });
+const syne = Syne({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-syne' });
+const manrope = Manrope({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-manrope' });
+const unbounded = Unbounded({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-unbounded' });
+const dmSans = DM_Sans({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-dm-sans' });
+const archivoBlack = Archivo_Black({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, weight: '400', variable: '--sf-archivo-black' });
+const workSans = Work_Sans({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-work-sans' });
+const marcellus = Marcellus({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, weight: '400', variable: '--sf-marcellus' });
+const jost = Jost({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-jost' });
+const cormorant = Cormorant_Garamond({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, weight: ['400', '500', '600', '700'], variable: '--sf-cormorant' });
+const mulish = Mulish({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-mulish' });
+const bodoniModa = Bodoni_Moda({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-bodoni-moda' });
+const hankenGrotesk = Hanken_Grotesk({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-hanken-grotesk' });
 
 type Font = { variable: string; style: { fontFamily: string } };
 type Pair = { label: string; heading: Font; body: Font };

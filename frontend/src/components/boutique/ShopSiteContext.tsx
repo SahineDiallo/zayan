@@ -24,6 +24,8 @@
 import Link from 'next/link';
 import { createContext, useContext, type ComponentProps } from 'react';
 import { mainSiteUrl, shopHref } from '@/src/lib/shopUrl';
+import { linkTarget } from '@/src/lib/storefront/links';
+import type { ResolvedLink } from '@/src/lib/storefront/types';
 
 interface ShopSite {
   /** Slug de la boutique. */
@@ -31,6 +33,8 @@ interface ShopSite {
   /** Adresse du site de la boutique : « » sur son sous-domaine, « /boutiques/awa » sinon. */
   base: string;
   onSubdomain: boolean;
+  /** Lien WhatsApp de la boutique, ou null (liens « WhatsApp » des sections). */
+  whatsappHref: string | null;
 }
 
 const ShopSiteContext = createContext<ShopSite | null>(null);
@@ -38,13 +42,17 @@ const ShopSiteContext = createContext<ShopSite | null>(null);
 export const ShopSiteProvider = ({
   slug,
   onSubdomain,
+  whatsappHref = null,
   children,
 }: {
   slug: string;
   onSubdomain: boolean;
+  whatsappHref?: string | null;
   children: React.ReactNode;
 }) => (
-  <ShopSiteContext.Provider value={{ slug, onSubdomain, base: onSubdomain ? '' : `/boutiques/${slug}` }}>
+  <ShopSiteContext.Provider
+    value={{ slug, onSubdomain, whatsappHref, base: onSubdomain ? '' : `/boutiques/${slug}` }}
+  >
     {children}
   </ShopSiteContext.Provider>
 );
@@ -80,4 +88,23 @@ export function useSiteHref() {
 export function ShopLink({ href, ...props }: Omit<ComponentProps<typeof Link>, 'href'> & { href: string }) {
   const shopHrefFor = useShopHref();
   return <Link href={shopHrefFor(href)} {...props} />;
+}
+
+/**
+ * Adresse d'un lien du document de l'accueil (menu, boutons, barre
+ * d'annonce), ou null si sa cible n'existe plus. `external` : à ouvrir dans
+ * un nouvel onglet.
+ */
+export function useLinkHref() {
+  const site = useShopSite();
+  const shopHrefFor = useShopHref();
+  const siteHref = useSiteHref();
+  return (link: ResolvedLink | null | undefined): { href: string; external: boolean } | null => {
+    const target = link ? linkTarget(link) : null;
+    if (!target) return null;
+    if (target.scope === 'shop') return { href: shopHrefFor(target.path), external: false };
+    if (target.scope === 'site') return { href: siteHref(target.path), external: false };
+    if (target.scope === 'external') return { href: target.url, external: true };
+    return site?.whatsappHref ? { href: site.whatsappHref, external: true } : null;
+  };
 }

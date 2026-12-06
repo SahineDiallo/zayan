@@ -14,6 +14,11 @@ import { notFound } from 'next/navigation';
 import ShopFooter from '@/src/components/boutique/ShopFooter';
 import ShopHeader from '@/src/components/boutique/ShopHeader';
 import { ShopSiteProvider } from '@/src/components/boutique/ShopSiteContext';
+import AnnouncementBar from '@/src/components/storefront/AnnouncementBar';
+import ThemeRoot from '@/src/components/storefront/ThemeRoot';
+import { defaultResolvedSite } from '@/src/lib/storefront/defaults';
+import { loadStorefront } from '@/src/lib/storefront/load';
+import { THEME_META } from '@/src/lib/storefront/themes';
 import { displayPhone, internationalPhone, whatsappUrl } from '@/src/lib/phone';
 import { loadShop } from '@/src/lib/shopSite';
 import { SHOP_HOST_HEADER } from '@/src/lib/shopUrl';
@@ -32,32 +37,38 @@ export async function generateMetadata({ params }: Omit<LayoutProps, 'children'>
 
 export default async function ShopSiteLayout({ children, params }: LayoutProps) {
   const { slug } = await params;
-  const [vendor, requestHeaders] = await Promise.all([loadShop(slug), headers()]);
+  const [vendor, requestHeaders, storefront] = await Promise.all([loadShop(slug), headers(), loadStorefront(slug)]);
   if (!vendor) notFound();
 
   const onSubdomain = requestHeaders.get(SHOP_HOST_HEADER) === vendor.slug;
   const phone = internationalPhone(vendor.phone);
+  const whatsappHref = whatsappUrl(vendor.whatsapp_number, `Bonjour ${vendor.name}, je vous écris depuis votre boutique en ligne.`);
+  // API momentanément injoignable : le site garde son contenu, dans le thème par défaut.
+  const page = storefront ?? { theme: 'KARITE' as const, brand_color: '#9B0762', fonts: 1 as const, site: defaultResolvedSite };
 
   return (
-    <ShopSiteProvider slug={vendor.slug} onSubdomain={onSubdomain}>
-      <div className="flex min-h-screen flex-col bg-white">
+    <ShopSiteProvider slug={vendor.slug} onSubdomain={onSubdomain} whatsappHref={whatsappHref}>
+      <ThemeRoot page={page} className="flex min-h-screen flex-col">
         <a
           href="#contenu"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:shadow-lg"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:shadow-lg"
         >
           Aller au contenu
         </a>
+        <AnnouncementBar announcement={page.site.announcement} />
         <ShopHeader
           name={vendor.name}
           logo={hasRealImage(vendor.logo) ? vendor.logo : null}
           phone={phone ? { label: displayPhone(vendor.phone), href: `tel:${phone}` } : null}
-          whatsappHref={whatsappUrl(vendor.whatsapp_number, `Bonjour ${vendor.name}, je vous écris depuis votre boutique en ligne.`)}
+          whatsappHref={whatsappHref}
+          variant={THEME_META[page.theme].header}
+          menu={page.site.menu}
         />
         <main id="contenu" className="flex-1">
           {children}
         </main>
-        <ShopFooter vendor={vendor} />
-      </div>
+        <ShopFooter vendor={vendor} site={page.site} />
+      </ThemeRoot>
     </ShopSiteProvider>
   );
 }

@@ -323,3 +323,14 @@ body {
 [data-billing='year'] [data-price='month'] {
   display: none;
 }
+
+/* Sites des boutiques : thème posé par components/storefront/ThemeRoot.tsx
+   (couleurs, polices et arrondis calculés pour chaque boutique). */
+.shop-theme {
+  font-family: var(--font-body), system-ui, sans-serif;
+  background: var(--surface);
+  color: var(--ink);
+}
+.shop-theme :where(h1, h2, h3, .font-heading) {
+  font-family: var(--font-heading), Georgia, serif;
+}
