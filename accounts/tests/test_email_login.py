@@ -106,6 +106,15 @@ class EmailLoginTests(TestCase):
         self.assertIn("password", r.json())
         self.assertEqual(self.confirm(code).status_code, 200)
 
+    def test_reset_mot_de_passe_faible_meme_reponse_adresse_inconnue(self):
+        # Revue finale : le refus du mot de passe ne doit pas dire si l'adresse est inscrite.
+        self.make_user()
+        body = {"code": "000000", "password": "court"}
+        known = self.client.post(CONFIRM, {"email": EMAIL, **body}, format="json")
+        unknown = self.client.post(CONFIRM, {"email": "personne@exemple.sn", **body}, format="json")
+        self.assertEqual(known.status_code, 400)
+        self.assertEqual((unknown.status_code, unknown.json()), (known.status_code, known.json()))
+
     def test_reset_compte_google(self):
         user = User.objects.create_user(username="awa", email=EMAIL)
         user.set_unusable_password()
@@ -131,6 +140,22 @@ class EmailLoginTests(TestCase):
         self.assertFalse(EmailCode.objects.filter(user=user).exists())
         self.client.post("/api/accounts/logout/")
         self.assertEqual(self.login().status_code, 401)
+
+    def test_ancienne_connexion_compte_non_verifie_refusee(self):
+        # Revue finale : l'ancien formulaire (identifiant = e-mail) n'ouvre pas un compte non vérifié.
+        self.make_user(email_verified=False)
+        r = self.client.post(LOGIN, {"username": EMAIL, "password": PASSWORD}, format="json")
+        self.assertEqual(r.status_code, 401)
+        self.assertEqual(self.client.get(ME).status_code, 403)
+
+    def test_limite_connexion_malgre_x_forwarded_for_change(self):
+        # Derrière nginx, X-Forwarded-For vaut « ce que le client a envoyé, sa vraie adresse ».
+        for i in range(20):
+            self.client.post(LOGIN, {"email": "personne@exemple.sn", "password": "x"}, format="json",
+                             HTTP_X_FORWARDED_FOR=f"10.0.0.{i}, 203.0.113.5")
+        r = self.client.post(LOGIN, {"email": "personne@exemple.sn", "password": "x"}, format="json",
+                             HTTP_X_FORWARDED_FOR="10.0.0.99, 203.0.113.5")
+        self.assertEqual(r.status_code, 429)
 
     def test_limite_connexion(self):
         for _ in range(20):

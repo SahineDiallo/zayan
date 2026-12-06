@@ -250,6 +250,10 @@ REST_FRAMEWORK = {
         'rest_framework.renderers.JSONRenderer',
     ],
 
+    # Nombre de serveurs mandataires devant Django (nginx : 1). Les limites
+    # d'essais prennent alors l'adresse ajoutée par nginx à X-Forwarded-For, et
+    # non ce que le client y a écrit. Avec Cloudflare devant nginx : 2.
+    'NUM_PROXIES': int(os.getenv('DRF_NUM_PROXIES', '1')),
     # Limites d'essais de l'authentification (accounts/throttles.py).
     'DEFAULT_THROTTLE_RATES': {
         'auth_login': '20/min',

@@ -320,6 +320,10 @@ export default function EmailAuthForm({
             <button type="button" className={linkClass} onClick={() => go(mode === 'verify' ? 'signup' : 'forgot')}>
               Modifier l’adresse
             </button>
+            {/* Les limites d'envoi ne se disent pas (elles diraient qui est inscrit) : on explique quoi faire. */}
+            <p className="basis-full text-xs text-cockpit-on-surface-variant">
+              Rien reçu&#8239;? Regardez dans vos courriers indésirables. Après cinq envois, attendez une heure avant d’en demander un autre.
+            </p>
           </>
         )}
         {mode === 'forgot' && (

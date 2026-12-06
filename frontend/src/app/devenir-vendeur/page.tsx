@@ -48,7 +48,7 @@ function Wizard({ firstName, onCreated }: { firstName: string; onCreated: (creat
   const step = answers.step;
   const name = answers.name.trim();
   const slug = answers.slugEdited ? answers.slug : slugFromName(answers.name);
-  const { check, pending } = useSlugCheck(name, slug);
+  const { check, pending, failed, retry } = useSlugCheck(name, slug);
   const text = sellsText(answers.sells);
 
   // Le focus passe au titre de l'étape à chaque changement d'étape.
@@ -159,6 +159,8 @@ function Wizard({ firstName, onCreated }: { firstName: string; onCreated: (creat
             slugEdited={answers.slugEdited}
             check={check}
             pending={pending}
+            failed={failed}
+            onRetry={retry}
             serverError={nameError}
             onChange={(patch) => {
               if (patch.name !== undefined) setNameError(null);

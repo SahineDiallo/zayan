@@ -22,3 +22,8 @@ class PhoneOrUsernameBackend(ModelBackend):
         if user and user.check_password(password) and self.user_can_authenticate(user):
             return user
         return None
+
+    def user_can_authenticate(self, user):
+        # Un compte inscrit par e-mail n'ouvre aucune session tant que son code
+        # n'est pas saisi (spec D2 §2.2) : ni par ce formulaire, ni par une session.
+        return super().user_can_authenticate(user) and getattr(user, "email_verified", True)

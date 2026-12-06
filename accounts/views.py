@@ -309,13 +309,15 @@ def password_reset_confirm(request):
     _require_email_auth()
     email = str(request.data.get("email", "")).strip().lower()
     user = User.objects.filter(email__iexact=email).first() if email else None
-    if user is None:
-        return _code_error(CodeError("invalid_code"))
     password = str(request.data.get("password", ""))
     try:
-        validate_password(password, user=user)
+        # Même contrôle pour une adresse inconnue : le refus du mot de passe ne
+        # doit pas dire si l'adresse est inscrite.
+        validate_password(password, user=user or User(email=email))
     except DjangoValidationError as error:
         return Response({"password": list(error.messages)}, status=status.HTTP_400_BAD_REQUEST)
+    if user is None:
+        return _code_error(CodeError("invalid_code"))
     try:
         check_code(user, EmailCodePurpose.RESET, request.data.get("code", ""))
     except CodeError as error:

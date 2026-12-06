@@ -24,13 +24,19 @@ export function useSlugCheck(name: string, slug: string) {
     return () => clearTimeout(timer);
   }, [name, slug]);
   const ready = asked.name.length >= NAME_MIN && isValidShopSubdomain(asked.slug);
-  const { data, isLoading } = useSWR<SlugCheck>(
+  const { data, error, isLoading, mutate } = useSWR<SlugCheck>(
     ready ? ['slug-check', asked.slug, asked.name] : null,
     () => apiClient.get<SlugCheck>(`/vendors/slug-check/?slug=${encodeURIComponent(asked.slug)}&name=${encodeURIComponent(asked.name)}`),
-    { revalidateOnFocus: false },
+    // Un échec s'affiche avec « Réessayer » plutôt que des essais en silence.
+    { revalidateOnFocus: false, shouldRetryOnError: false },
   );
   const pending = asked.name !== name || asked.slug !== slug || isLoading;
-  return { check: pending || data?.slug !== slug ? null : data, pending: pending && ready };
+  return {
+    check: pending || data?.slug !== slug ? null : data,
+    pending: pending && ready,
+    failed: ready && !pending && Boolean(error),
+    retry: () => void mutate(),
+  };
 }
 
 type Props = {
@@ -39,11 +45,14 @@ type Props = {
   slugEdited: boolean;
   check: SlugCheck | null;
   pending: boolean;
+  /** La vérification a échoué (réseau, session) : un message et « Réessayer ». */
+  failed: boolean;
+  onRetry: () => void;
   serverError: string | null;
   onChange: (patch: { name?: string; slug?: string; slugEdited?: boolean }) => void;
 };
 
-export default function StepName({ name, slug, slugEdited, check, pending, serverError, onChange }: Props) {
+export default function StepName({ name, slug, slugEdited, check, pending, failed, onRetry, serverError, onChange }: Props) {
   const id = useId();
   const trimmed = name.trim();
   const slugValid = isValidShopSubdomain(slug);
@@ -54,6 +63,19 @@ export default function StepName({ name, slug, slugEdited, check, pending, serve
   if (trimmed.length >= NAME_MIN) {
     if (!slugValid) {
       status = <span className="text-cockpit-error">Cette adresse n’est pas possible : choisissez-en une autre.</span>;
+    } else if (failed) {
+      status = (
+        <span className="text-cockpit-error">
+          Vérification impossible. Vérifiez votre connexion.{' '}
+          <button
+            type="button"
+            onClick={onRetry}
+            className="rounded font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cockpit-primary-container"
+          >
+            Réessayer
+          </button>
+        </span>
+      );
     } else if (pending || !check) {
       status = (
         <span className="inline-flex items-center gap-1.5 text-cockpit-on-surface-variant">
