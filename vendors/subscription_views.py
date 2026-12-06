@@ -21,7 +21,8 @@ logger = logging.getLogger(__name__)
 
 
 def _my_vendor(user):
-    return Vendor.objects.filter(staff__user=user).distinct().first()
+    # Une place suspendue ne donne plus accès à l'abonnement de la boutique.
+    return Vendor.objects.filter(staff__user=user, staff__suspended_at__isnull=True).distinct().first()
 
 
 def _month_commission(vendor):

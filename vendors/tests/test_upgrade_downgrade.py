@@ -76,6 +76,14 @@ class UpgradeDowngradeTests(APITestCase):
         vendor = self.paid_shop(VendorPlan.LINGUERE, start=end - timedelta(days=30), end=end)
         self.assertEqual(prorated_upgrade_amount(vendor, VendorPlan.DALINCOR, now=self.now), 100)
 
+    def test_early_renewal_bills_every_remaining_day(self):
+        # Renouvelée 20 jours avant l'échéance : 40 jours payés restent, sur
+        # une période de 30 ; la différence se paie pour les 40 jours.
+        vendor = self.paid_shop(VendorPlan.LINGUERE, start=self.now + timedelta(days=10),
+                                end=self.now + timedelta(days=40))
+        expected = hundred_up(diff(VendorPlan.DALINCOR, VendorPlan.LINGUERE) * 40 / 30)
+        self.assertEqual(prorated_upgrade_amount(vendor, VendorPlan.DALINCOR, now=self.now), expected)
+
     # Paiement de la montée
     @patch(WAVE, return_value=SESSION)
     def test_upgrade_endpoint_starts_a_prorated_checkout(self, _wave):

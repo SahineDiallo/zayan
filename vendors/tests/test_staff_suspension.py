@@ -147,6 +147,8 @@ class StaffSuspensionTests(APITestCase):
         payload = {"vendor": str(vendor.id), "name": "Savon", "description": "Savon noir",
                    "category_pkId": str(make_category().id)}
         self.assertEqual(self.client.post("/api/products/", payload, format="json").status_code, 403)
+        # Ni l'abonnement de la boutique (offre, paiements, commission).
+        self.assertEqual(self.client.get("/api/subscription/").status_code, 404)
 
     def test_suspended_employees_free_their_seat_for_invites(self):
         vendor = self.shop(VendorPlan.LINGUERE)

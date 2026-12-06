@@ -157,3 +157,28 @@ class PlanLimitTests(APITestCase):
                  "price": "1000", "description": "Savon", "stock": 0}
         self.assertEqual(_commit_add_product(vendor, slots), "Votre offre Jànq-bi permet 30 produits.")
         self.assertEqual(Product.objects.filter(vendor=vendor).count(), 30)
+
+
+class RecurringExpensesPlanTests(APITestCase):
+    """Relecture finale : sans la fonction Dépenses, le passage quotidien ne
+    crée plus de dépense à partir d'un modèle récurrent."""
+
+    def test_recurring_template_paused_without_expenses(self):
+        from decimal import Decimal
+        from io import StringIO
+
+        from django.core.management import call_command
+        from django.utils import timezone
+
+        from catalog.models import Expense, ExpenseCategory, ExpenseRecurrence
+
+        today = timezone.localdate()
+        vendor = make_vendor(plan=VendorPlan.LINGUERE)
+        template = Expense.objects.create(
+            vendor=vendor, category=ExpenseCategory.RENT, label="Loyer", amount=Decimal("50000"), date=today,
+            recurrence=ExpenseRecurrence.MONTHLY, next_due_date=today,
+        )
+        call_command("generate_recurring_expenses", stdout=StringIO())
+        self.assertFalse(Expense.objects.filter(generated_from=template).exists())
+        template.refresh_from_db()
+        self.assertEqual(template.next_due_date, today)

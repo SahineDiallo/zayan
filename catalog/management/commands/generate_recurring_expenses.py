@@ -25,6 +25,7 @@ from django.utils import timezone
 
 from catalog.models import Expense, ExpenseRecurrence
 from catalog.services.expenses import generate_occurrence
+from vendors.plans import plan_config
 
 
 class Command(BaseCommand):
@@ -43,7 +44,11 @@ class Command(BaseCommand):
             next_due_date__lte=today,
         ).exclude(recurrence=ExpenseRecurrence.NONE)
 
-        for template in templates:
+        for template in templates.select_related("vendor"):
+            # Sans la fonction Dépenses, la page est en lecture seule : le
+            # modèle attend (sa date ne bouge pas) qu'une offre la contienne.
+            if not plan_config(template.vendor.plan)["features"].get("expenses"):
+                continue
             if dry:
                 self.stdout.write(
                     f"[dry-run] would generate {template.label} ({template.amount} FCFA) "

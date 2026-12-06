@@ -139,7 +139,9 @@ def prorated_upgrade_amount(vendor, target_plan, now=None):
     else:
         # Échéance posée à la main (sans paiement) : une période ordinaire.
         duration = add_period(vendor.paid_until, period) - vendor.paid_until
-    remaining = min(max(vendor.paid_until - now, timedelta(0)), duration)
+    # Pas de plafond à une période : après un renouvellement anticipé, tout
+    # le temps payé restant passe à l'offre visée et se paie.
+    remaining = max(vendor.paid_until - now, timedelta(0))
     micro = timedelta(microseconds=1)
     amount = Fraction(difference) * Fraction(remaining // micro, duration // micro)
     return max(100, math.ceil(amount / 100) * 100)
