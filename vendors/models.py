@@ -39,6 +39,8 @@ class Vendor(TimeStampedModel):
         error_messages={"unique": "Ce nom de boutique est déjà utilisé, veuillez en choisir un autre."},
     )
     slug = models.SlugField(unique=True, blank=True)
+    # Ce que vend la boutique, choisi à l'inscription (clés de vendors/onboarding.SELLS_KEYS).
+    sells = models.JSONField(default=list, blank=True)
     logo = models.ImageField(upload_to="vendors/logos/", blank=True, null=True)
     banner = models.ImageField(upload_to="vendors/banners/", blank=True, null=True)
     description = models.TextField(blank=True)

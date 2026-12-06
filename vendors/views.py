@@ -20,6 +20,7 @@ from .access import VendorPermission, my_vendor_ids, require_vendor_access, requ
 from .models import Vendor, VendorBanner, VendorDeliveryZone, VendorStaff, VendorStaffRole, VendorStatus, VendorTestimonial
 from .plans import public_plans
 from .permissions import IsVendorStaffOrReadOnly
+from .subdomains import subdomain_slug_base, unique_shop_slug
 from .serializers import (
     VendorApplicationSerializer,
     VendorBannerWriteSerializer,
@@ -62,6 +63,20 @@ class VendorViewSet(viewsets.ModelViewSet):
             return base.filter(Q(status="APPROVED") | Q(id__in=my_vendor_ids(user))).distinct()
         # Public: approved, active (vendor's own switch), AND subscription not lapsed.
         return public_vendors(base)
+
+    @action(detail=False, methods=["get"], url_path="slug-check", permission_classes=[IsAuthenticated])
+    def slug_check(self, request):
+        """Adresse de site proposée à l'assistant (spec D2 §3.2) : normalisée, libre ou
+        non. Avec `name`, dit aussi si le nom est libre (il est unique sur Zayan)."""
+        slug = subdomain_slug_base(str(request.query_params.get("slug", "")))
+        available = not Vendor.objects.filter(slug=slug).exists()
+        name = str(request.query_params.get("name", "")).strip()
+        return Response({
+            "slug": slug,
+            "available": available,
+            "suggestion": None if available else unique_shop_slug(slug),
+            "name_available": not (name and Vendor.objects.filter(name=name).exists()),
+        })
 
     def create(self, request, *args, **kwargs):
         # Un compte inscrit par e-mail n'ouvre de boutique qu'après avoir saisi son code (spec D2 §2.2).
