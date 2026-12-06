@@ -472,6 +472,26 @@ SUBSCRIPTION_GRACE_DAYS = int(os.getenv("SUBSCRIPTION_GRACE_DAYS", "3"))
 # vendor's payout) never absorbs this fee.
 WAVE_PAYOUT_FEE_RATE = Decimal(os.getenv("WAVE_PAYOUT_FEE_RATE", "0.01"))
 
+# Journal : les erreurs du serveur (500 et leur trace) vont sur la sortie
+# d'erreur, que uWSGI écrit dans /var/log/uwsgi/zayan.log. Sans ce réglage,
+# Django ne les montre que si DEBUG est vrai, sinon il les envoie par e-mail aux
+# ADMINS (aucun n'est déclaré) : une panne en production ne laissait aucune trace.
+# Les refus ordinaires (4xx) restent hors du journal.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "simple": {"format": "{asctime} {levelname} {name} : {message}", "style": "{"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "simple"},
+    },
+    "loggers": {
+        "django": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+    },
+}
+
 # Sentry — optional. Only initialised when SENTRY_DSN is set.
 SENTRY_DSN = os.getenv("SENTRY_DSN")
 if SENTRY_DSN:
