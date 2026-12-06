@@ -1,387 +1,233 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
+// Assistant de création d'une boutique (spec D2 §3) : quatre étapes courtes,
+// la miniature du site en direct, et le site en ligne dès la fin.
+
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Check, ImageIcon, Loader2 } from 'lucide-react';
+import { mutate as revalidate } from 'swr';
+import { Loader2 } from 'lucide-react';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
-import { apiClient } from '@/src/lib/apiClient';
+import { useWizardAnswers } from '@/src/hooks/useWizardAnswers';
+import { ApiError, apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { appUrl, mainSiteUrl } from '@/src/lib/shopUrl';
+import { appUrl } from '@/src/lib/shopUrl';
+import { recommendTheme, sellsText, slugFromName, type SellsKey } from '@/src/lib/onboarding/sells';
+import type { ThemeId } from '@/src/lib/storefront/tokens';
+import { CockpitButton } from '@/src/components/cockpit/Button';
+import SiteMiniature from '@/src/components/onboarding/SiteMiniature';
+import WizardLayout, { WIZARD_STEPS } from '@/src/components/onboarding/wizard/WizardLayout';
+import StepName, { NAME_MAX, NAME_MIN, useSlugCheck } from '@/src/components/onboarding/wizard/StepName';
+import StepSells from '@/src/components/onboarding/wizard/StepSells';
+import StepTheme from '@/src/components/onboarding/wizard/StepTheme';
+import StepNumbers, { cleanPhone, isSenegalPhone } from '@/src/components/onboarding/wizard/StepNumbers';
+import Done from '@/src/components/onboarding/wizard/Done';
 
-const cockpitInputClass =
-  'w-full h-11 px-4 text-sm bg-white border border-cockpit-outline-variant/50 rounded-lg outline-none focus:border-cockpit-primary-container focus:ring-2 focus:ring-cockpit-primary-container/15 transition-colors font-cockpit-body text-cockpit-on-surface placeholder:text-cockpit-on-surface-variant/60';
-const cockpitLabelClass = 'block text-sm font-medium text-cockpit-on-surface mb-1.5 font-cockpit-body';
+type Created = { name: string; slug: string; theme: ThemeId; sells: SellsKey[] };
 
-const STEPS = ['Identité', 'Visuels', 'Numéros'] as const;
+const TITLES = ['Le nom de votre boutique', 'Que vendez-vous ?', 'Choisissez votre thème', 'Vos numéros'];
+const LOST = 'Connexion perdue. Vos réponses sont gardées, réessayez.';
 
-/* ---------- Standalone header ---------- */
-
-function StandaloneHeader() {
-  return (
-    <header className="border-b border-cockpit-outline-variant/20 bg-cockpit-surface-lowest">
-      <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
-        <Link href={mainSiteUrl('/')} className="flex items-center gap-1.5">
-          <Image src="/zayan_logo.png" alt="Zayan" width={120} height={32} className="object-contain h-6 w-auto" priority />
-        </Link>
-        <Link href="/connexion" className="text-sm font-semibold text-cockpit-on-surface-variant hover:text-cockpit-on-surface transition-colors">
-          Déjà un compte ?
-        </Link>
-      </div>
-    </header>
-  );
+/** Premier message d'une erreur de champ renvoyée par Django. */
+function firstMessage(value: unknown): string | undefined {
+  if (Array.isArray(value)) return value.length ? String(value[0]) : undefined;
+  return typeof value === 'string' ? value : undefined;
 }
 
-/* ---------- Step indicator ---------- */
-
-function StepIndicator({ current }: { current: number }) {
-  return (
-    <div className="mb-8">
-      <div className="flex items-center justify-between">
-        {STEPS.map((label, i) => {
-          const done = i < current;
-          const active = i === current;
-          return (
-            <div key={label} className="flex flex-1 items-center last:flex-none">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`flex h-8 w-8 items-center justify-center rounded-full border text-sm font-semibold transition-colors font-cockpit-body ${
-                    done
-                      ? 'border-cockpit-primary-container bg-cockpit-primary-container text-white'
-                      : active
-                        ? 'border-cockpit-primary-container text-cockpit-primary-container'
-                        : 'border-cockpit-outline-variant/50 text-cockpit-on-surface-variant'
-                  }`}
-                >
-                  {done ? <Check className="h-4 w-4" /> : i + 1}
-                </span>
-                <span className={`hidden text-sm font-medium sm:block font-cockpit-body ${active || done ? 'text-cockpit-on-surface' : 'text-cockpit-on-surface-variant'}`}>
-                  {label}
-                </span>
-              </div>
-              {i < STEPS.length - 1 && (
-                <span className={`mx-3 h-px flex-1 ${done ? 'bg-cockpit-primary-container' : 'bg-cockpit-outline-variant/30'}`} />
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/* ---------- Image picker ---------- */
-
-function ImagePicker({
-  id, label, hint, shape, file, onChange, required,
-}: {
-  id: string;
-  label: string;
-  hint: string;
-  shape: 'circle' | 'wide';
-  file: File | null;
-  onChange: (f: File | null) => void;
-  required?: boolean;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
-
-  return (
-    <div>
-      <label htmlFor={id} className={cockpitLabelClass}>
-        {label} {required ? <span className="text-cockpit-error">*</span> : <span className="font-normal text-cockpit-on-surface-variant">(optionnel)</span>}
-      </label>
-      <div className="flex items-center gap-4">
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          className={`relative flex shrink-0 items-center justify-center overflow-hidden border border-dashed border-cockpit-outline-variant/50 bg-cockpit-surface-low text-cockpit-on-surface-variant transition-colors hover:border-cockpit-primary-container ${
-            shape === 'circle' ? 'h-20 w-20 rounded-full' : 'h-20 w-36 rounded-lg'
-          }`}
-        >
-          {preview ? (
-            <Image src={preview} alt="" fill className="object-cover" unoptimized />
-          ) : (
-            <ImageIcon className="h-6 w-6" />
-          )}
-        </button>
-        <div className="min-w-0 text-sm text-cockpit-on-surface-variant font-cockpit-body">
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="font-semibold text-cockpit-primary-container hover:underline"
-          >
-            {file ? 'Changer' : 'Choisir un fichier'}
-          </button>
-          {file && (
-            <button type="button" onClick={() => onChange(null)} className="ml-3 hover:underline">
-              Retirer
-            </button>
-          )}
-          <p className="mt-1 text-xs">{hint}</p>
-        </div>
-      </div>
-      <input
-        ref={inputRef}
-        id={id}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => onChange(e.target.files?.[0] ?? null)}
-      />
-    </div>
-  );
-}
-
-/* ---------- Onboarding wizard ---------- */
-
-function OnboardingWizard({ firstName }: { firstName: string }) {
-  const router = useRouter();
+function Wizard({ firstName, onCreated }: { firstName: string; onCreated: (created: Created) => void }) {
+  const { answers, update, clear } = useWizardAnswers();
   const { refresh: refreshVendor } = useVendor();
-
-  const [step, setStep] = useState(0);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [logo, setLogo] = useState<File | null>(null);
-  const [banner, setBanner] = useState<File | null>(null);
-  const [waveNumber, setWaveNumber] = useState('');
-  const [whatsappNumber, setWhatsappNumber] = useState('');
-  const [sameNumber, setSameNumber] = useState(true);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const shownStep = useRef(answers.step);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [phoneErrors, setPhoneErrors] = useState<{ whatsapp?: string; wave?: string }>({});
 
-  const cleanPhone = (v: string) => v.replace(/[\s.-]/g, '');
-  const effectiveWhatsapp = sameNumber ? waveNumber : whatsappNumber;
+  const step = answers.step;
+  const name = answers.name.trim();
+  const slug = answers.slugEdited ? answers.slug : slugFromName(answers.name);
+  const { check, pending } = useSlugCheck(name, slug);
+  const text = sellsText(answers.sells);
 
-  const stepValid = [
-    name.trim().length >= 2 && description.trim().length >= 10,
-    Boolean(logo),
-    cleanPhone(waveNumber).length >= 9 && cleanPhone(effectiveWhatsapp).length >= 9,
+  // Le focus passe au titre de l'étape à chaque changement d'étape.
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    titleRef.current?.focus();
+  }, [step]);
+
+  const valid = [
+    name.length >= NAME_MIN && name.length <= NAME_MAX && !nameError && Boolean(check?.available && check.name_available),
+    answers.sells.length > 0,
+    true,
+    isSenegalPhone(answers.whatsapp) && (answers.sameNumber || isSenegalPhone(answers.wave)),
   ][step];
 
-  const handleSubmit = async () => {
+  const go = (next: number) => {
     setError(null);
+    update({ step: next });
+  };
+
+  const create = async () => {
     setSubmitting(true);
+    setError(null);
+    setPhoneErrors({});
+    const whatsapp = cleanPhone(answers.whatsapp);
     try {
-      const fd = new FormData();
-      fd.append('name', name.trim());
-      fd.append('description', description.trim());
-      if (logo) fd.append('logo', logo);
-      if (banner) fd.append('banner', banner);
-      fd.append('wave_number', cleanPhone(waveNumber));
-      fd.append('whatsapp_number', cleanPhone(effectiveWhatsapp));
-      await apiClient.post('/vendors/', fd);
-      await refreshVendor();
-      router.replace(appUrl('/vendeur'));
+      const vendor = await apiClient.post<{ name: string; slug: string }>('/vendors/', {
+        name,
+        slug,
+        sells: answers.sells,
+        theme: answers.theme,
+        whatsapp_number: whatsapp,
+        wave_number: answers.sameNumber ? whatsapp : cleanPhone(answers.wave),
+      });
+      onCreated({ name: vendor.name || name, slug: vendor.slug || slug, theme: answers.theme, sells: answers.sells });
+      clear();
+      void refreshVendor();
     } catch (err) {
-      setError(extractErrorMessage(err, 'Une erreur est survenue lors de la création de votre boutique.'));
       setSubmitting(false);
+      // Les réponses restent : aucune erreur ne les efface.
+      if (!(err instanceof ApiError)) {
+        setError(LOST);
+        return;
+      }
+      const body = (err.body && typeof err.body === 'object' ? err.body : {}) as Record<string, unknown>;
+      if (body.slug || body.name) {
+        // Adresse ou nom pris entre-temps : retour à l'étape 1, qui montre la proposition du serveur.
+        await revalidate((key) => Array.isArray(key) && key[0] === 'slug-check');
+        setNameError(firstMessage(body.name) ?? null);
+        go(0);
+      } else if (body.whatsapp_number || body.wave_number) {
+        setPhoneErrors({ whatsapp: firstMessage(body.whatsapp_number), wave: firstMessage(body.wave_number) });
+      } else if (body.theme) {
+        go(2);
+        setError(firstMessage(body.theme) ?? null);
+      } else {
+        setError(extractErrorMessage(err, 'La création de la boutique a échoué. Réessayez.'));
+      }
     }
   };
 
-  const next = () => {
-    if (step < STEPS.length - 1) setStep((s) => s + 1);
-    else void handleSubmit();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!valid || submitting) return;
+    if (step < WIZARD_STEPS - 1) go(step + 1);
+    else void create();
   };
 
+  const hints = [
+    `Bonjour${firstName ? ` ${firstName}` : ''} ! Votre site sera en ligne à la fin de ces quatre étapes.`,
+    'Choisissez tout ce qui s’applique.',
+    'Le thème conseillé suit vos réponses.',
+    'WhatsApp pour parler à vos clients, Wave pour recevoir leurs paiements.',
+  ];
+
   return (
-    <div className="mx-auto max-w-xl font-cockpit-body">
-      <p className="text-sm text-cockpit-on-surface-variant">Bonjour {firstName || 'et bienvenue'} 👋</p>
-      <h2 className="mt-1 font-cockpit-display text-2xl font-bold text-cockpit-on-surface">Créons votre boutique</h2>
-      <p className="mt-1 text-sm text-cockpit-on-surface-variant">Trois étapes rapides. Vous pourrez tout modifier plus tard.</p>
-
-      <div className="mt-4 rounded-xl border border-cockpit-primary-container/30 bg-cockpit-primary-container/5 px-4 py-3 text-sm text-cockpit-on-surface-variant">
-        <p className="font-semibold text-cockpit-on-surface">30 jours de Dalincor offerts</p>
-        <p className="mt-1">
-          Aucun paiement à l&rsquo;inscription. À la fin de l&rsquo;essai, vous choisissez votre offre, ou vous
-          restez sur Jànq-bi, gratuite.
-        </p>
-      </div>
-
-      <div className="mt-8 rounded-2xl border border-cockpit-outline-variant/30 bg-cockpit-surface-lowest p-6 md:p-8 shadow-sm">
-        <StepIndicator current={step} />
-
+    <form onSubmit={submit} noValidate>
+      <WizardLayout
+        step={step}
+        title={TITLES[step]}
+        titleRef={titleRef}
+        hint={hints[step]}
+        error={error}
+        preview={
+          <div key={answers.theme} className="sf-fade">
+            <SiteMiniature theme={answers.theme} name={name || 'Votre boutique'} slug={slug} text={text} />
+          </div>
+        }
+        footer={
+          <>
+            {step > 0 && (
+              <CockpitButton type="button" variant="secondary" size="lg" onClick={() => go(step - 1)} disabled={submitting}>
+                Retour
+              </CockpitButton>
+            )}
+            <CockpitButton type="submit" size="lg" disabled={!valid || submitting} className="flex-1">
+              {submitting && <Loader2 aria-hidden className="h-4 w-4 motion-safe:animate-spin" />}
+              {step < WIZARD_STEPS - 1 ? 'Continuer' : submitting ? 'Création…' : 'Créer ma boutique'}
+            </CockpitButton>
+          </>
+        }
+      >
         {step === 0 && (
-          <div className="space-y-4">
-            <div>
-              <label htmlFor="shop-name" className={cockpitLabelClass}>
-                Nom de la boutique <span className="text-cockpit-error">*</span>
-              </label>
-              <input
-                id="shop-name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Ex : Awa Cosmetics"
-                className={cockpitInputClass}
-                autoFocus
-              />
-            </div>
-            <div>
-              <label htmlFor="shop-desc" className={cockpitLabelClass}>
-                Description courte <span className="text-cockpit-error">*</span>
-              </label>
-              <textarea
-                id="shop-desc"
-                value={description}
-                onChange={(e) => setDescription(e.target.value.slice(0, 200))}
-                rows={3}
-                placeholder="Présentez votre boutique en une phrase ou deux."
-                className={`${cockpitInputClass} h-auto resize-none py-2`}
-              />
-              <p className="mt-1 text-right text-xs text-cockpit-on-surface-variant">{description.length}/200</p>
-            </div>
-          </div>
+          <StepName
+            name={answers.name}
+            slug={slug}
+            slugEdited={answers.slugEdited}
+            check={check}
+            pending={pending}
+            serverError={nameError}
+            onChange={(patch) => {
+              if (patch.name !== undefined) setNameError(null);
+              update(patch);
+            }}
+          />
         )}
-
-        {step === 1 && (
-          <div className="space-y-6">
-            <ImagePicker
-              id="shop-logo"
-              label="Logo de la boutique"
-              hint="Carré, format JPG ou PNG. Visible partout sur Zayan."
-              shape="circle"
-              file={logo}
-              onChange={setLogo}
-              required
-            />
-            <ImagePicker
-              id="shop-banner"
-              label="Bannière"
-              hint="Image large affichée en haut de votre boutique."
-              shape="wide"
-              file={banner}
-              onChange={setBanner}
-            />
-          </div>
-        )}
-
+        {step === 1 && <StepSells sells={answers.sells} onChange={(sells) => update({ sells })} />}
         {step === 2 && (
-          <div className="space-y-4">
-            <div>
-              <label htmlFor="wave-number" className={cockpitLabelClass}>
-                Numéro Wave <span className="text-cockpit-error">*</span>
-              </label>
-              <input
-                id="wave-number"
-                type="tel"
-                value={waveNumber}
-                onChange={(e) => setWaveNumber(e.target.value)}
-                placeholder="77 123 45 67"
-                className={cockpitInputClass}
-                autoFocus
-              />
-              <p className="mt-1 text-xs text-cockpit-on-surface-variant">C’est sur ce numéro que les acheteurs vous paient.</p>
-            </div>
-            <label className="flex items-center gap-2 text-sm text-cockpit-on-surface-variant">
-              <input
-                type="checkbox"
-                checked={sameNumber}
-                onChange={(e) => setSameNumber(e.target.checked)}
-                className="h-4 w-4 accent-cockpit-primary-container"
-              />
-              Mon numéro WhatsApp est le même
-            </label>
-            {!sameNumber && (
-              <div>
-                <label htmlFor="whatsapp-number" className={cockpitLabelClass}>
-                  Numéro WhatsApp <span className="text-cockpit-error">*</span>
-                </label>
-                <input
-                  id="whatsapp-number"
-                  type="tel"
-                  value={whatsappNumber}
-                  onChange={(e) => setWhatsappNumber(e.target.value)}
-                  placeholder="77 123 45 67"
-                  className={cockpitInputClass}
-                />
-                <p className="mt-1 text-xs text-cockpit-on-surface-variant">Vous recevrez vos commandes ici.</p>
-              </div>
-            )}
-          </div>
+          <StepTheme
+            theme={answers.theme}
+            recommended={recommendTheme(answers.sells)}
+            name={name || 'Votre boutique'}
+            slug={slug}
+            text={text}
+            onChange={(theme) => update({ theme, themeTouched: true })}
+          />
         )}
-
-        {error && <p className="mt-4 text-sm text-cockpit-error">{error}</p>}
-
-        <div className="mt-8 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => setStep((s) => Math.max(0, s - 1))}
-            disabled={step === 0 || submitting}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-cockpit-on-surface-variant transition-colors hover:text-cockpit-on-surface disabled:invisible"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Retour
-          </button>
-          <button
-            type="button"
-            onClick={next}
-            disabled={!stepValid || submitting}
-            className="inline-flex items-center gap-2 rounded-full bg-cockpit-primary-container px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cockpit-primary disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {submitting ? (
-              <><Loader2 className="h-4 w-4 animate-spin" /> Création...</>
-            ) : step === STEPS.length - 1 ? (
-              <>Créer ma boutique <Check className="h-4 w-4" /></>
-            ) : (
-              <>Continuer <ArrowRight className="h-4 w-4" /></>
-            )}
-          </button>
-        </div>
-      </div>
-    </div>
+        {step === 3 && (
+          <StepNumbers
+            whatsapp={answers.whatsapp}
+            wave={answers.wave}
+            sameNumber={answers.sameNumber}
+            errors={phoneErrors}
+            onChange={(patch) => {
+              setPhoneErrors({});
+              update(patch);
+            }}
+          />
+        )}
+      </WizardLayout>
+    </form>
   );
 }
-
-/* ---------- Page ---------- */
 
 const DevenirVendeurPage = () => {
   const router = useRouter();
   const { isLoading: sessionLoading, isAuthenticated, user } = useSession();
   const { vendor, isLoading: vendorLoading } = useVendor();
+  const [created, setCreated] = useState<Created | null>(null);
 
-  // This page assumes the visitor is already signed in — /connexion is the
-  // one entry point that handles Google sign-in and sends a not-yet-onboarded
-  // vendor on here. Landing here signed out (a stale bookmark, a shared
-  // link) sends them to sign in first, then straight back to pick up where
-  // they left off.
+  // Cette page suppose une session : /connexion est la seule entrée, et y
+  // renvoie ensuite. Arrivé ici sans session (favori, lien partagé), on passe
+  // d'abord par la connexion.
   useEffect(() => {
     if (!sessionLoading && !isAuthenticated) {
       router.replace('/connexion?next=/devenir-vendeur');
     }
   }, [sessionLoading, isAuthenticated, router]);
 
-  // Already a vendor → straight to the dashboard.
+  // Déjà une boutique : le tableau de bord. Pas pendant l'écran de fin, qui
+  // suit justement la création.
   useEffect(() => {
-    if (!sessionLoading && !vendorLoading && isAuthenticated && vendor) {
+    if (!created && !sessionLoading && !vendorLoading && isAuthenticated && vendor) {
       router.replace(appUrl('/vendeur'));
     }
-  }, [sessionLoading, vendorLoading, isAuthenticated, vendor, router]);
+  }, [created, sessionLoading, vendorLoading, isAuthenticated, vendor, router]);
 
-  const loading = sessionLoading || !isAuthenticated || (isAuthenticated && vendorLoading);
+  if (created) return <Done {...created} />;
 
-  let body: React.ReactNode;
-  if (loading || (isAuthenticated && vendor)) {
-    body = (
-      <div className="flex justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-cockpit-on-surface-variant" />
+  if (sessionLoading || !isAuthenticated || vendorLoading || vendor) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-cockpit-surface">
+        <Loader2 aria-label="Chargement" className="h-6 w-6 text-cockpit-on-surface-variant motion-safe:animate-spin" />
       </div>
     );
-  } else {
-    body = <OnboardingWizard firstName={user?.first_name ?? ''} />;
   }
 
-  return (
-    <div className="min-h-screen bg-cockpit-surface font-cockpit-body">
-      <StandaloneHeader />
-      <section className="py-12 md:py-16">
-        <div className="max-w-5xl mx-auto px-6">{body}</div>
-      </section>
-    </div>
-  );
+  return <Wizard firstName={user?.first_name ?? ''} onCreated={setCreated} />;
 };
 
 export default DevenirVendeurPage;

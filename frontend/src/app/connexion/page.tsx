@@ -9,7 +9,7 @@ import { AlertTriangle, Check, ChevronRight, Loader2, Lock, MessageCircle, Users
 import GoogleSignInButton from '@/src/components/auth/GoogleSignInButton';
 import EmailAuthForm from '@/src/components/auth/EmailAuthForm';
 import ThemeFan from '@/src/components/onboarding/ThemeFan';
-import WaveDivider from '@/src/components/onboarding/WaveDivider';
+import WaveDivider, { PRUNE_PANEL } from '@/src/components/onboarding/WaveDivider';
 import Spiral from '@/src/components/onboarding/Spiral';
 import AuthLoadingScreen from '@/src/components/auth/AuthLoadingScreen';
 import PageLoading from '@/src/components/PageLoading';
@@ -244,7 +244,7 @@ const ConnexionContent = () => {
         <div className="flex justify-center px-5 py-10 sm:px-8 lg:items-center lg:py-16">
           <div className="w-full max-w-[24rem]">
             <Link href={mainSiteUrl('/')} className="mb-10 inline-flex">
-              <Image src="/zayan_logo.png" alt="Zayan" width={120} height={32} className="h-7 w-auto object-contain" priority />
+              <Image src="/ZAYAAN.png" alt="Zayan" width={153} height={40} className="h-7 w-auto object-contain" priority />
             </Link>
 
             {closedVendor ? (
@@ -326,7 +326,7 @@ const ConnexionContent = () => {
         {/* Panneau prune des grands écrans. */}
         <section
           aria-labelledby="connexion-panneau"
-          className="relative hidden overflow-hidden bg-[linear-gradient(180deg,#9B0762_0%,#74054a_58%,#4b0230_100%)] text-white lg:flex lg:flex-col"
+          className={`relative hidden overflow-hidden lg:flex lg:flex-col ${PRUNE_PANEL}`}
         >
           <WaveDivider orientation="vertical" />
           <Spiral animate className="absolute -right-16 -top-16 h-80 w-80 text-white/15" />

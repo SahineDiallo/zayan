@@ -4,6 +4,9 @@
 
 type Props = { orientation: 'vertical' | 'horizontal' };
 
+/** Fond du panneau prune qui porte la vague (connexion et assistant). */
+export const PRUNE_PANEL = 'bg-[linear-gradient(180deg,#9B0762_0%,#74054a_58%,#4b0230_100%)] text-white';
+
 export default function WaveDivider({ orientation }: Props) {
   if (orientation === 'vertical') {
     return (
