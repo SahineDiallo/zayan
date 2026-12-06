@@ -24,7 +24,7 @@ export default function ImageTextSection({ settings, theme, background, headingI
         <div className={`relative ${imageRight ? 'md:order-2' : ''}`}>
           {theme === 'BISSAP' && <Spiral className="absolute -left-6 -top-8 hidden h-24 w-24 text-[var(--link)] md:block" />}
           <div className={`relative overflow-hidden ${MEDIA[theme]}`}>
-            <MediaImage image={settings.image} sizes="(min-width: 768px) 50vw, 100vw" />
+            <MediaImage image={settings.image} sizes="(min-width: 768px) 50vw, 100vw" fallbackAlt={settings.title} />
           </div>
         </div>
         <div className={theme === 'SALOUM' ? 'md:px-6' : ''}>

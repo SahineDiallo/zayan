@@ -43,7 +43,7 @@ const THEMES: { id: keyof typeof THEME_META; preview: ReactNode }[] = [
 ];
 
 const FACTS: ReactNode[] = [
-  <>Votre adresse à vous : <strong className="font-semibold text-neutral-950">votreboutique.zayan-sn.com</strong></>,
+  <>Votre adresse à vous : <strong className="font-semibold text-neutral-950">votreboutique.zayan-sn.com</strong></>,
   <>Paiement avec Wave ou à la livraison (Wave seul avec Jànq-bi)</>,
   <>
     Votre boutique apparaît aussi sur la{' '}

@@ -64,7 +64,7 @@ function SlideBody({
     </div>
   );
   const media = slide.image ? (
-    <MediaImage image={slide.image} priority={first} sizes="(min-width: 768px) 50vw, 100vw" fallbackAlt="" />
+    <MediaImage image={slide.image} priority={first} sizes="(min-width: 768px) 50vw, 100vw" fallbackAlt={slide.title} />
   ) : (
     <Monogram text={shopName} className="h-full w-full" />
   );

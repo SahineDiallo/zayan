@@ -108,7 +108,7 @@ export default function SectionList({ sections, invalidIds, onReorder, onMove, o
       </Reorder.Group>
       <ConfirmDialog
         open={toDelete !== null}
-        title={toDelete ? `Supprimer la section « ${SECTION_INFO[toDelete.type].name} » ?` : ''}
+        title={toDelete ? `Supprimer la section « ${SECTION_INFO[toDelete.type].name} » ?` : ''}
         description="Elle disparaît de votre brouillon. Votre site publié ne change qu’au moment où vous publiez."
         confirmLabel="Supprimer"
         cancelLabel="Garder la section"

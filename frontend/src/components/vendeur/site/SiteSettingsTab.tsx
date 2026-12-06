@@ -40,7 +40,7 @@ export default function SiteSettingsTab({
               label="Texte"
               value={announcement.text}
               max={90}
-              placeholder="Livraison offerte à Dakar dès 25 000 FCFA"
+              placeholder="Livraison offerte à Dakar dès 25 000 FCFA"
               error={error('announcement.text')}
               onChange={(text) => set({ announcement: { ...announcement, text } })}
             />

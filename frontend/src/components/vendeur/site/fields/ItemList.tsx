@@ -46,15 +46,15 @@ export default function ItemList<T>({
             <span aria-hidden className="flex-1 text-xs font-semibold text-cockpit-on-surface-variant">
               {`${itemName} ${index + 1}`}
             </span>
-            <button type="button" aria-label={`Monter : ${itemName} ${index + 1}`} disabled={index === 0} onClick={() => move(index, -1)} className={iconButton}>
+            <button type="button" aria-label={`Monter : ${itemName} ${index + 1}`} disabled={index === 0} onClick={() => move(index, -1)} className={iconButton}>
               <ArrowUp className="h-4 w-4" aria-hidden />
             </button>
-            <button type="button" aria-label={`Descendre : ${itemName} ${index + 1}`} disabled={index === items.length - 1} onClick={() => move(index, 1)} className={iconButton}>
+            <button type="button" aria-label={`Descendre : ${itemName} ${index + 1}`} disabled={index === items.length - 1} onClick={() => move(index, 1)} className={iconButton}>
               <ArrowDown className="h-4 w-4" aria-hidden />
             </button>
             <button
               type="button"
-              aria-label={`Retirer : ${itemName} ${index + 1}`}
+              aria-label={`Retirer : ${itemName} ${index + 1}`}
               disabled={items.length <= min}
               onClick={() => onChange(items.filter((_, position) => position !== index))}
               className={iconButton}

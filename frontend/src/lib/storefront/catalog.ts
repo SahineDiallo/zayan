@@ -5,14 +5,14 @@ import type { Section, SectionSettings, SectionType } from './types';
 
 export const SECTION_INFO: Record<SectionType, { name: string; description: string }> = {
   hero: { name: 'Grande bannière', description: 'Une grande image, un titre et un bouton en haut de la page. Jusqu’à cinq diapositives.' },
-  categories: { name: 'Catégories', description: 'Vos catégories en vignettes ; chacune ouvre ses produits.' },
+  categories: { name: 'Catégories', description: 'Vos catégories en vignettes ; chacune ouvre ses produits.' },
   gammes: { name: 'Gammes', description: 'Vos coffrets, avec leur prix.' },
   products: { name: 'Produits choisis', description: 'Les produits que vous voulez mettre en avant, dans votre ordre.' },
   category_products: { name: 'Produits d’une catégorie', description: 'Les produits d’une catégorie, mis à jour automatiquement.' },
   new_arrivals: { name: 'Nouveautés', description: 'Vos derniers produits ajoutés, mis à jour automatiquement.' },
   image_text: { name: 'Image et texte', description: 'Racontez votre histoire ou votre savoir-faire.' },
   promo: { name: 'Bandeau promo', description: 'Une offre sur la couleur de votre marque, avec un bouton.' },
-  features: { name: 'Atouts', description: 'Livraison, paiement, conseil : deux à quatre engagements.' },
+  features: { name: 'Atouts', description: 'Livraison, paiement, conseil : deux à quatre engagements.' },
   testimonials: { name: 'Témoignages', description: 'Ce que vos clientes disent de vous, avec leur note.' },
   faq: { name: 'Questions fréquentes', description: 'Les réponses aux questions qu’on vous pose souvent.' },
 };
@@ -69,14 +69,14 @@ export function starterSettings<T extends SectionType>(type: T, context: Starter
         { icon: 'paiement', title: 'Paiement Wave', text: 'Payez en toute sécurité depuis votre téléphone.' },
         { icon: 'livraison', title: 'Commande suivie', text: 'Suivez votre commande en ligne, étape par étape.' },
         ...(context.hasWhatsapp
-          ? [{ icon: 'whatsapp' as const, title: 'Conseil sur WhatsApp', text: 'Une question ? Écrivez-nous, nous vous répondons.' }]
+          ? [{ icon: 'whatsapp' as const, title: 'Conseil sur WhatsApp', text: 'Une question ? Écrivez-nous, nous vous répondons.' }]
           : []),
       ],
     },
     testimonials: { title: 'Ce qu’en disent nos clientes', items: [{ author: '', quote: '', rating: 5 }] },
     faq: {
       title: 'Questions fréquentes',
-      items: [{ question: 'Comment payer ma commande ?', answer: 'Par Wave, au moment de la commande.' }],
+      items: [{ question: 'Comment payer ma commande ?', answer: 'Par Wave, au moment de la commande.' }],
     },
   };
   return settings[type];
@@ -139,7 +139,7 @@ export function describeError(path: string, message: string, sections: Section[]
 } {
   const index = errorSectionIndex(path);
   const field = [...path.matchAll(/([a-z_]+)(?:\[\d+\])?/g)].map((m) => m[1]).filter((key) => key in FIELD_LABELS).pop();
-  const text = field ? `${FIELD_LABELS[field]} : ${message}` : message;
+  const text = field ? `${FIELD_LABELS[field]} : ${message}` : message;
   if (index !== null) {
     const section = sections[index];
     return { sectionId: section?.id ?? null, place: section ? SECTION_INFO[section.type].name : 'Section', text };

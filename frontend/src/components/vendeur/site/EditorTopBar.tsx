@@ -108,7 +108,7 @@ export default function EditorTopBar({
       </div>
       <ConfirmDialog
         open={confirmDiscard}
-        title="Annuler les changements ?"
+        title="Annuler les changements ?"
         description="Votre brouillon revient à la version publiée de votre site. Les changements non publiés seront perdus."
         confirmLabel="Annuler les changements"
         cancelLabel="Garder mes changements"

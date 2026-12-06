@@ -112,7 +112,7 @@ export default function ImageField({
           value={value.alt}
           max={150}
           error={altError}
-          hint="Ce que montre l’image : elle aide les personnes malvoyantes et le référencement."
+          hint="Ce que montre l’image : elle aide les personnes malvoyantes et le référencement."
           onChange={(alt) => onChange({ ...value, alt })}
         />
       )}

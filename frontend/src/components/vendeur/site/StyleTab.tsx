@@ -154,7 +154,7 @@ export default function StyleTab({ document, onChange }: { document: StorefrontD
         </div>
         {tokens.linkAdjusted && (
           <p className="mt-3 rounded-lg bg-cockpit-surface-low px-3 py-2 text-xs leading-relaxed text-cockpit-on-surface-variant">
-            Votre couleur est claire : Zayan l’assombrit pour les liens, afin qu’ils restent lisibles.
+            Votre couleur est claire : Zayan l’assombrit pour les liens, afin qu’ils restent lisibles.
           </p>
         )}
       </section>

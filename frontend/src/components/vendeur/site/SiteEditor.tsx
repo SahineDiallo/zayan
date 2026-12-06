@@ -254,7 +254,7 @@ export default function SiteEditor({ vendor }: { vendor: Vendor }) {
             role="alert"
             className="max-h-40 overflow-y-auto bg-cockpit-error-container px-4 py-2.5 text-sm text-cockpit-on-error-container"
           >
-            <p className="font-semibold">À corriger avant l’enregistrement :</p>
+            <p className="font-semibold">À corriger avant l’enregistrement :</p>
             <ul className="mt-1 space-y-0.5">
               {errorList.map((error) => (
                 <li key={error.path}>
@@ -277,7 +277,7 @@ export default function SiteEditor({ vendor }: { vendor: Vendor }) {
                       {error.place}
                     </button>
                   )}
-                  {` : ${error.text}`}
+                  {` : ${error.text}`}
                 </li>
               ))}
             </ul>
@@ -285,7 +285,7 @@ export default function SiteEditor({ vendor }: { vendor: Vendor }) {
         )}
         {vendor.status !== "APPROVED" && (
           <p className="bg-cockpit-surface-low px-4 py-2 text-xs text-cockpit-on-surface-variant">
-            Votre boutique n’est pas encore approuvée : votre site sera visible
+            Votre boutique n’est pas encore approuvée : votre site sera visible
             dès son approbation.
           </p>
         )}

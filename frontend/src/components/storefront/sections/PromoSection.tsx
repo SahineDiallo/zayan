@@ -36,7 +36,7 @@ export default function PromoSection({ settings, theme, background, headingId }:
             <div className="grid items-center gap-10 md:grid-cols-2 md:gap-16">
               {body}
               <div className="relative aspect-[4/3] overflow-hidden [border-radius:var(--radius-card)]">
-                <MediaImage image={settings.image} sizes="(min-width: 768px) 50vw, 100vw" />
+                <MediaImage image={settings.image} sizes="(min-width: 768px) 50vw, 100vw" fallbackAlt={settings.title} />
               </div>
             </div>
           ) : (

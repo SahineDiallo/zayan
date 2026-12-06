@@ -90,7 +90,7 @@ const ShopFooter = ({ vendor, site }: { vendor: Vendor; site: ResolvedPage['site
             {zones.length > 0 && (
               <li className="flex gap-2">
                 <Truck className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>Livraison : {zones.join(', ')}</span>
+                <span>Livraison : {zones.join(', ')}</span>
               </li>
             )}
             <li>

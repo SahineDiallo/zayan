@@ -14,7 +14,7 @@ const CARD = {
 function Rating({ value }: { value: number }) {
   return (
     <p className="flex gap-0.5 text-[var(--link)]">
-      <span className="sr-only">{`Note : ${value} sur 5`}</span>
+      <span className="sr-only">{`Note : ${value} sur 5`}</span>
       {[1, 2, 3, 4, 5].map((n) => (
         <Star key={n} aria-hidden className="h-4 w-4" fill={n <= value ? 'currentColor' : 'none'} strokeWidth={1.5} />
       ))}

@@ -110,7 +110,7 @@ export default function AddSectionGallery({
       >
         <DialogTitle className="font-cockpit-display text-lg font-bold text-cockpit-on-surface">Ajouter une section</DialogTitle>
         <DialogDescription className="text-sm text-cockpit-on-surface-variant">
-          Elle s’ajoute en bas de la page ; vous pourrez la déplacer ensuite.
+          Elle s’ajoute en bas de la page ; vous pourrez la déplacer ensuite.
         </DialogDescription>
         <ul className="-mx-1 grid gap-3 overflow-y-auto px-1 pb-1 sm:grid-cols-2 lg:grid-cols-3">
           {SECTION_ORDER.map((type) => {

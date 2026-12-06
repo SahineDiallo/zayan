@@ -57,7 +57,7 @@ export default function SectionForm({ section, index, errors, onChange, onBack }
       <p className="mb-5 mt-1 text-sm text-cockpit-on-surface-variant">{info.description}</p>
       {section.hidden && (
         <p className="mb-4 rounded-lg bg-cockpit-surface-low px-3 py-2 text-xs text-cockpit-on-surface-variant">
-          Cette section est masquée : elle n’apparaît pas sur votre site.
+          Cette section est masquée : elle n’apparaît pas sur votre site.
         </p>
       )}
       <Form
