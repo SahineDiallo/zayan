@@ -6,7 +6,7 @@
 // la couleur de marque (Bissap), nom espacé et centré (Saloum). Sur téléphone, les
 // pages sont dans un menu plein écran : fermeture par le bouton, Échap ou le
 // choix d'une page ; le focus reste dans le menu tant qu'il est ouvert, puis
-// revient au bouton.
+// revient au bouton. Le menu est rendu dans la racine du thème ([data-theme]).
 //
 // La page affichée est reconnue par le segment de la route sous
 // app/boutiques/[slug] (et non par l'adresse, qui diffère entre le
@@ -50,6 +50,10 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu }: ShopHead
   // ferme sans effet à synchroniser.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === here;
+  // Le menu plein écran sort de l'en-tête (son flou d'arrière-plan
+  // enfermerait un élément fixe), mais reste dans la racine du thème : sinon
+  // il perd les couleurs et les polices de la boutique (fond transparent).
+  const [host, setHost] = useState<HTMLElement | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
@@ -179,7 +183,10 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu }: ShopHead
     <button
       ref={trigger}
       type="button"
-      onClick={() => setOpenOn(here)}
+      onClick={(event) => {
+        setHost(event.currentTarget.closest<HTMLElement>('[data-theme]') ?? document.body);
+        setOpenOn(here);
+      }}
       aria-expanded={open}
       aria-haspopup="dialog"
       className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-[var(--radius-button)] border border-current/25 px-3 text-sm font-semibold md:hidden"
@@ -222,6 +229,7 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu }: ShopHead
       {stacked && desktopNav}
 
       {open &&
+        host &&
         createPortal(
           <div
             ref={panel}
@@ -308,7 +316,7 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu }: ShopHead
               </div>
             )}
           </div>,
-          document.body,
+          host,
         )}
     </header>
   );
