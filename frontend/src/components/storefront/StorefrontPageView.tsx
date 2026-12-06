@@ -27,7 +27,9 @@ export default function StorefrontPageView({ page, selectedId, onSelect }: Props
 
   const select = (id: string) => (event: MouseEvent | KeyboardEvent) => {
     if ('key' in event && event.key !== 'Enter' && event.key !== ' ') return;
+    // Dans l'aperçu, le clic choisit la section : ni lien suivi, ni produit ajouté au panier.
     event.preventDefault();
+    event.stopPropagation();
     onSelect?.(id);
   };
 
@@ -54,11 +56,18 @@ export default function StorefrontPageView({ page, selectedId, onSelect }: Props
                 'aria-pressed': selected,
                 onClickCapture: select(section.id),
                 onKeyDown: select(section.id),
-                className: `relative cursor-pointer outline-offset-[-3px] ${
-                  selected ? 'outline outline-[3px] outline-[#2563EB]' : 'hover:outline hover:outline-2 hover:outline-[#2563EB]/50'
-                }`,
+                className: 'group relative cursor-pointer focus-visible:outline-none',
               })}
             >
+              {onSelect && (
+                // Contour de sélection posé au-dessus de la section (son fond recouvrirait un outline).
+                <span
+                  aria-hidden
+                  className={`pointer-events-none absolute inset-0 z-20 ring-inset ${
+                    selected ? 'ring-[3px] ring-[#2563EB]' : 'ring-0 ring-[#2563EB]/50 group-hover:ring-2 group-focus-visible:ring-[3px]'
+                  }`}
+                />
+              )}
               <Component
                 settings={section.settings}
                 theme={page.theme}

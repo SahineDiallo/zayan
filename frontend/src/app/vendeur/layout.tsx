@@ -35,6 +35,8 @@ function playNotificationBeep() {
   }
 }
 
+const PREVIEW_PATH = '/vendeur/boutique/apercu';
+
 const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
   const { user, isLoading: sessionLoading, isAuthenticated, logout } = useSession();
   const { vendor, isLoading: vendorLoading, error: vendorError } = useVendor();
@@ -42,6 +44,9 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
   // Route de la page (/vendeur/caisse), aussi sur app.zayan-sn.com où l'adresse est /caisse.
   const pathname = vendorRoute(usePathname());
   const router = useRouter();
+  // Aperçu de l'éditeur « Mon site », affiché dans un cadre de l'éditeur :
+  // la page seule, sans le menu de l'espace ni l'alerte des commandes.
+  const isPreview = pathname === PREVIEW_PATH;
 
   const [newOrderCount, setNewOrderCount] = useState(0);
   const seenOrderNumbers = useRef<Set<string> | null>(null);
@@ -100,7 +105,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
     // orders exist". Seeding from that transient empty state, then seeing
     // the real orders land a moment later, would look like a burst of new
     // orders and fire a false alert.
-    if (sessionLoading || !isAuthenticated || ordersLoading) return;
+    if (isPreview || sessionLoading || !isAuthenticated || ordersLoading) return;
     if (!seenOrderNumbers.current) {
       seenOrderNumbers.current = new Set(orders.map((o) => o.order_number));
       return;
@@ -115,7 +120,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
       }
       playNotificationBeep();
     }
-  }, [orders, ordersLoading, sessionLoading, isAuthenticated, pathname]);
+  }, [orders, ordersLoading, sessionLoading, isAuthenticated, pathname, isPreview]);
 
   useEffect(() => {
     if (pathname === '/vendeur/commandes') setNewOrderCount(0);
@@ -133,6 +138,7 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
   };
 
   if (sessionLoading || (isAuthenticated && vendorLoading)) {
+    if (isPreview) return <div className="min-h-screen bg-white" aria-busy="true" />;
     return (
       <div className="cockpit min-h-screen flex">
         <div className="hidden md:block w-64 shrink-0 border-r border-cockpit-outline-variant/40 bg-cockpit-surface-lowest p-4 space-y-3">
@@ -226,6 +232,8 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
   if (vendor.subscription_status === 'PAST_DUE') {
     return <SubscriptionLockModal vendor={vendor} />;
   }
+
+  if (isPreview) return <>{children}</>;
 
   const isItemVisible = (item: NavItem) => isNavItemVisible(item, vendor);
   const isItemLocked = (item: NavItem) => isNavItemLocked(item, vendor);

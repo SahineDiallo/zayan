@@ -31,7 +31,8 @@ export type SectionSettings = {
   products: { title: string; products: string[] };
   category_products: { title: string; category: string; count: ProductCount };
   new_arrivals: { title: string; count: ProductCount };
-  image_text: Button & { image: ImageRef; image_position: 'left' | 'right'; title: string; text: string };
+  // Image obligatoire à la publication ; vide le temps que la marchande la choisisse.
+  image_text: Button & { image: ImageRef | null; image_position: 'left' | 'right'; title: string; text: string };
   promo: Button & { image: ImageRef | null; title: string; text: string };
   features: { title: string; items: { icon: FeatureIcon; title: string; text: string }[] };
   testimonials: { title: string; items: { author: string; quote: string; rating: number }[] };
