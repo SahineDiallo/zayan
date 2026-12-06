@@ -14,6 +14,7 @@ import { useVendorInventory } from '@/src/hooks/useVendorInventory';
 import VendorStatsCards, { VendorSecondaryStatsCards } from '@/src/components/vendeur/VendorStatsCards';
 import VendorStatsCharts from '@/src/components/vendeur/VendorStatsCharts';
 import OrderStatusBadge from '@/src/components/vendeur/OrderStatusBadge';
+import OnboardingCard from '@/src/components/vendeur/OnboardingCard';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { apiClient } from '@/src/lib/apiClient';
 import type { VendorStatsRange, PosPaymentMethod } from '@/src/lib/api';
@@ -239,6 +240,9 @@ const VendeurOverviewPage = () => {
           ))}
         </div>
       </div>
+
+      {/* Premiers pas des nouvelles boutiques (spec D2 §4.1), sous l'en-tête qui porte le h1. */}
+      <OnboardingCard vendor={vendor} />
 
       {/* Priority action: orders awaiting confirmation */}
       {pendingCount > 0 && (

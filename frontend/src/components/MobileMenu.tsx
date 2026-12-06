@@ -84,7 +84,7 @@ const MobileMenu = () => {
         <SheetTitle className="sr-only">Menu</SheetTitle>
 
         <div className="p-4 border-b border-[#eee]">
-          <Image src="/zayan_logo.png" alt="Zayan" width={120} height={32} className="object-contain h-7 w-auto" />
+          <Image src="/ZAYAAN.png" alt="Zayan" width={120} height={31} className="object-contain h-7 w-auto" />
         </div>
 
         <form onSubmit={handleSearch} className="flex items-center border border-[#ddd] rounded-md overflow-hidden m-4">

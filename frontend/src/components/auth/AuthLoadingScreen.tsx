@@ -62,7 +62,7 @@ const AuthLoadingScreen = ({ steps = DEFAULT_STEPS, interval = 1600 }: AuthLoadi
           transition={{ duration: 2.2, ease: 'easeInOut', repeat: Infinity }}
           className="flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-sm"
         >
-          <Image src="/zayan_logo.png" alt="Zayan" width={80} height={22} className="h-4 w-auto object-contain" priority />
+          <Image src="/ZAYAAN.png" alt="Zayan" width={80} height={21} className="h-4 w-auto object-contain" priority />
         </motion.div>
       </div>
 

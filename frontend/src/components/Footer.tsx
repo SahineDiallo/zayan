@@ -57,7 +57,7 @@ const Footer = () => {
       <div className="site-container px-4 py-12 grid grid-cols-1 md:grid-cols-5 gap-10">
         <div className="md:col-span-1">
           <Link href="/" className="inline-block bg-white px-3 py-1.5 rounded mb-4">
-            <Image src="/zayan_logo.png" alt="Zayan" width={140} height={37} className="object-contain h-6 w-auto" />
+            <Image src="/ZAYAAN.png" alt="Zayan" width={140} height={37} className="object-contain h-6 w-auto" />
           </Link>
           <p className="text-sm text-gray-400 mb-3 flex items-start gap-2">
             <MapPin className="w-4 h-4 mt-0.5 shrink-0" />

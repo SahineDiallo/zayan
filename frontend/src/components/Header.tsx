@@ -54,7 +54,7 @@ const Header = () => {
           <div className="flex items-center gap-3 md:gap-8 min-w-0">
             <MobileMenu />
             <Link href="/" className="shrink-0 border border-foreground px-3 py-1.5 md:px-4 md:py-2 flex items-center">
-              <Image src="/zayan_logo.png" alt="Zayan" width={140} height={37} className="object-contain h-5 w-auto md:h-6" priority />
+              <Image src="/ZAYAAN.png" alt="Zayan" width={140} height={37} className="object-contain h-5 w-auto md:h-6" priority />
             </Link>
           </div>
 

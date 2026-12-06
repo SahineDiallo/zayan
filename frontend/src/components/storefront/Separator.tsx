@@ -10,14 +10,25 @@ const PATHS: Record<SeparatorKind, string> = {
   curve: 'M0,72 Q720,-30 1440,72 Z',
 };
 
-export default function Separator({ kind, from, to }: { kind: SeparatorKind; from: Background; to: Background }) {
+export default function Separator({
+  kind,
+  from,
+  to,
+  heightClass,
+}: {
+  kind: SeparatorKind;
+  from: Background;
+  to: Background;
+  /** Hauteur, à la place de celle du site (les miniatures en ont besoin d'une plus petite). */
+  heightClass?: string;
+}) {
   return (
     <div aria-hidden className="relative -my-px leading-[0]" style={{ background: BACKGROUND_VAR[from] }}>
       <svg
         viewBox="0 0 1440 72"
         preserveAspectRatio="none"
         focusable="false"
-        className={`block w-full ${kind === 'slant' ? 'h-10 md:h-16' : 'h-8 md:h-14'}`}
+        className={`block w-full ${heightClass ?? (kind === 'slant' ? 'h-10 md:h-16' : 'h-8 md:h-14')}`}
       >
         <path d={PATHS[kind]} style={{ fill: BACKGROUND_VAR[to] }} />
       </svg>

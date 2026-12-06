@@ -66,3 +66,24 @@ class ChangePasswordSerializer(serializers.Serializer):
         if not self.context["request"].user.check_password(value):
             raise serializers.ValidationError("Mot de passe actuel incorrect.")
         return value
+
+
+class EmailSignupSerializer(serializers.Serializer):
+    """Inscription par e-mail (spec D2 §2.1) : prénom, adresse, mot de passe."""
+    first_name = serializers.CharField(max_length=150)
+    email = serializers.EmailField(max_length=254)
+    password = serializers.CharField(max_length=128, write_only=True, trim_whitespace=False)
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+    def validate(self, attrs):
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        probe = User(email=attrs["email"], first_name=attrs["first_name"])
+        try:
+            validate_password(attrs["password"], user=probe)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError({"password": list(error.messages)})
+        return attrs

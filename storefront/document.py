@@ -7,6 +7,7 @@ Forme du document (spec §6) :
      "sections": [{"id": "<uuid>", "type": "hero", "hidden": false, "settings": {...}}]}
 """
 
+import copy
 import uuid
 
 from django.db.models import Count
@@ -169,12 +170,26 @@ def starter_features(vendor):
     return items
 
 
-def starter_document(vendor, theme=None):
-    """Accueil proposé à une boutique qui n'a encore rien composé (spec §9)."""
+def sells_text(sells):
+    """Texte de la bannière de départ d'après ce que vend la boutique (spec D2 §3.3)."""
+    from vendors.onboarding import SELLS_KEYS, SELLS_WORDS
+
+    words = [SELLS_WORDS[key] for key in SELLS_KEYS if key in sells and key in SELLS_WORDS]
+    if not words:
+        return "Découvrez notre sélection, à commander en ligne."
+    listed = words[0] if len(words) == 1 else f"{', '.join(words[:-1])} et {words[-1]}"
+    return f"{listed[0].upper()}{listed[1:]}, à commander en ligne."
+
+
+def starter_document(vendor, theme=None, sells=None):
+    """Accueil proposé à une boutique qui n'a encore rien composé (spec §9).
+    Avec `sells` (assistant de création, spec D2), le texte de la bannière
+    reprend ce que vend la boutique."""
+    text = sells_text(sells) if sells is not None else vendor.description
     sections = [_section("hero", {"slides": [{
         "image": None,
         "title": _shorten(vendor.name, 80),
-        "text": _shorten(vendor.description, 200),
+        "text": _shorten(text, 200),
         "button_label": "Découvrir la boutique",
         "button_link": {"kind": "page", "value": "/boutique"},
     }]})]
@@ -197,6 +212,20 @@ def starter_document(vendor, theme=None):
         "site": default_site(),
         "sections": sections,
     }
+
+
+def create_starter_site(vendor, theme=None, sells=None):
+    """Site d'une boutique qui vient d'être créée : l'accueil de départ, déjà
+    publié. `published_by` reste vide : cette publication est celle de Zayan,
+    pas celle du marchand (l'étape « Personnaliser votre site » le lit)."""
+    from django.utils import timezone
+
+    from .models import StorefrontPage
+
+    document = starter_document(vendor, theme=theme, sells=sells)
+    return StorefrontPage.objects.create(
+        vendor=vendor, draft=document, published=copy.deepcopy(document), published_at=timezone.now(),
+    )
 
 
 # --- Changements non publiés -------------------------------------------------

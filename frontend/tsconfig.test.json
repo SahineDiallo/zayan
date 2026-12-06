@@ -5,8 +5,14 @@
     "moduleResolution": "NodeNext",
     "strict": true,
     "skipLibCheck": true,
-    "types": ["node"],
-    "outDir": ".storefront-tests"
+    "types": [
+      "node"
+    ],
+    "outDir": ".storefront-tests",
+    "rootDir": "src/lib"
   },
-  "include": ["src/lib/storefront/*.test.ts"]
+  "include": [
+    "src/lib/storefront/*.test.ts",
+    "src/lib/onboarding/*.test.ts"
+  ]
 }

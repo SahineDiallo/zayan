@@ -1,0 +1,10 @@
+{% autoescape off %}{% if first_name %}Bonjour {{ first_name }},{% else %}Bonjour,{% endif %}
+
+Quelqu’un vient de demander à créer un compte Zayan avec cette adresse. Vous en avez déjà un : il suffit de vous connecter.
+
+{{ login_url }}
+
+Mot de passe oublié ? Choisissez « Mot de passe oublié ? » sur la page de connexion. Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail.
+
+L’équipe Zayan
+{% endautoescape %}

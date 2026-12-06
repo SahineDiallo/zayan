@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -12,9 +13,11 @@ from accounts.validators import senegal_phone_validator
 # which nests a full VendorPublicSerializer and would recurse forever.
 from catalog.models import Product
 
-from .models import Vendor, VendorDeliveryZone, VendorBanner, VendorStaff, VendorStaffRole, VendorTestimonial
+from .models import Vendor, VendorDeliveryZone, VendorOnboarding, VendorBanner, VendorStaff, VendorStaffRole, VendorTestimonial
 from .entitlements import check_limit, usage
-from .plans import TRIAL_DAYS, TRIAL_PLAN, SubscriptionStatus, VendorPlan, plan_config
+from .onboarding import SELLS_KEYS
+from .plans import ALL_THEMES, TRIAL_DAYS, TRIAL_PLAN, SubscriptionStatus, VendorPlan, plan_config
+from .subdomains import SLUG_MAX_LENGTH, is_valid_shop_subdomain, unique_shop_slug
 
 
 class VendorDeliveryZoneSerializer(serializers.ModelSerializer):
@@ -262,14 +265,41 @@ class VendorApplicationSerializer(serializers.ModelSerializer):
     # The onboarding flow makes these mandatory even though the model allows blank.
     wave_number = serializers.CharField(required=True, validators=[senegal_phone_validator])
     whatsapp_number = serializers.CharField(required=True, validators=[senegal_phone_validator])
+    # Assistant de création (spec D2 §3) ; facultatifs pour les anciens clients de l'API.
+    slug = serializers.CharField(required=False, max_length=SLUG_MAX_LENGTH)
+    sells = serializers.ListField(
+        child=serializers.ChoiceField(choices=SELLS_KEYS), required=False, allow_empty=False,
+        max_length=len(SELLS_KEYS),
+    )
+    theme = serializers.ChoiceField(choices=ALL_THEMES, required=False, write_only=True)
 
     class Meta:
         model = Vendor
         fields = [
             "id", "name", "slug", "description", "logo", "banner",
-            "phone", "email", "wave_number", "whatsapp_number",
+            "phone", "email", "wave_number", "whatsapp_number", "sells", "theme",
         ]
-        read_only_fields = ["slug"]
+
+    def validate_slug(self, value):
+        if not is_valid_shop_subdomain(value):
+            raise serializers.ValidationError(
+                "Adresse invalide : lettres minuscules, chiffres et tirets seulement, sans nom réservé."
+            )
+        return value
+
+    def validate_sells(self, value):
+        return [key for key in SELLS_KEYS if key in value]
+
+    def validate_theme(self, value):
+        if value not in plan_config(TRIAL_PLAN)["limits"].get("storefront_themes", ALL_THEMES[:1]):
+            raise serializers.ValidationError("Ce thème n’est pas inclus dans l’essai.")
+        return value
+
+    @staticmethod
+    def _slug_taken(slug):
+        return serializers.ValidationError(
+            {"slug": ["Cette adresse est déjà prise."], "suggestion": unique_shop_slug(slug)}
+        )
 
     def create(self, validated_data):
         now = timezone.now()
@@ -280,4 +310,19 @@ class VendorApplicationSerializer(serializers.ModelSerializer):
         validated_data["subscription_status"] = SubscriptionStatus.TRIALING
         validated_data["trial_ends_at"] = now + timedelta(days=TRIAL_DAYS)
         validated_data["commission_rate"] = plan_config(TRIAL_PLAN)["commission_rate"]
-        return super().create(validated_data)
+        from storefront import document as storefront_document
+
+        theme = validated_data.pop("theme", None)
+        slug = validated_data.get("slug")
+        # Boutique et site naissent ensemble, ou pas du tout (spec D2 §3.3).
+        with transaction.atomic():
+            if slug and Vendor.objects.filter(slug=slug).exists():
+                raise self._slug_taken(slug)
+            try:
+                with transaction.atomic():
+                    vendor = super().create(validated_data)
+            except IntegrityError:  # adresse prise entre la vérification et l'enregistrement
+                raise self._slug_taken(slug or unique_shop_slug(validated_data["name"]))
+            storefront_document.create_starter_site(vendor, theme, validated_data.get("sells"))
+            VendorOnboarding.objects.create(vendor=vendor)
+        return vendor

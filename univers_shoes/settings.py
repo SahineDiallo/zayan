@@ -250,6 +250,16 @@ REST_FRAMEWORK = {
         'rest_framework.renderers.JSONRenderer',
     ],
 
+    # Nombre de serveurs mandataires devant Django (nginx : 1). Les limites
+    # d'essais prennent alors l'adresse ajoutée par nginx à X-Forwarded-For, et
+    # non ce que le client y a écrit. Avec Cloudflare devant nginx : 2.
+    'NUM_PROXIES': int(os.getenv('DRF_NUM_PROXIES', '1')),
+    # Limites d'essais de l'authentification (accounts/throttles.py).
+    'DEFAULT_THROTTLE_RATES': {
+        'auth_login': '20/min',
+        'auth_signup': '30/hour',
+        'auth_code': '30/min',
+    },
     # ✅ PAGINATION SETTINGS
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20, 
@@ -422,6 +432,20 @@ UNFOLD = {
 
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
+
+# Envoi d'e-mails (inscription par e-mail, mot de passe oublié — spec D2 §2.2).
+# Sans EMAIL_HOST en production, l'inscription par e-mail reste coupée et seul
+# Google est proposé ; en DEBUG, les e-mails s'écrivent dans le journal.
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() == "true"
+EMAIL_TIMEOUT = 15
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Zayan <no-reply@zayan-sn.com>")
+if DEBUG and not EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+EMAIL_AUTH_ENABLED = bool(EMAIL_HOST) or DEBUG
 
 # Anthropic (Claude) — powers the vendor "Suggérer avec l'IA" product-description
 # button. When unset the endpoint returns 503 and the UI simply hides / errors
