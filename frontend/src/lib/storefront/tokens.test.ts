@@ -1,0 +1,49 @@
+// Tests des couleurs calculées (spec §3.2), lancés par Node seul :
+//   cd frontend && npm run test:storefront
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { contrastRatio, mix, themeTokens, type ThemeId } from './tokens.js';
+
+const THEMES: ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM'];
+const COLORS = ['#2F5D50', '#B0174F', '#1E2A44', '#9B0762', '#FFFF00', '#F5F5DC', '#777777', '#000000', '#FFFFFF'];
+
+test('contraste du noir sur blanc', () => {
+  assert.ok(Math.abs(contrastRatio('#000000', '#FFFFFF') - 21) < 0.01);
+  assert.equal(contrastRatio('#777777', '#777777'), 1);
+});
+
+test('mélange de deux couleurs', () => {
+  assert.equal(mix('#000000', '#FFFFFF', 0.5).toUpperCase(), '#808080');
+  assert.equal(mix('#2F5D50', '#FFFFFF', 0).toUpperCase(), '#2F5D50');
+});
+
+for (const theme of THEMES) {
+  for (const color of COLORS) {
+    test(`${theme} ${color} : tous les seuils tenus`, () => {
+      const t = themeTokens(theme, color);
+      assert.ok(contrastRatio(t.onBrand, t.brand) >= 4.5, `texte sur la marque ${contrastRatio(t.onBrand, t.brand)}`);
+      assert.ok(contrastRatio(t.ink, t.surface) >= 7, 'texte sur le fond');
+      assert.ok(contrastRatio(t.ink, t.surfaceAlt) >= 7, 'texte sur le fond alterné');
+      assert.ok(contrastRatio(t.muted, t.surface) >= 4.5, 'texte secondaire sur le fond');
+      assert.ok(contrastRatio(t.muted, t.surfaceAlt) >= 4.5, 'texte secondaire sur le fond alterné');
+      assert.ok(contrastRatio(t.link, t.surface) >= 4.5, 'lien sur le fond');
+      assert.ok(contrastRatio(t.link, t.surfaceAlt) >= 4.5, 'lien sur le fond alterné');
+      assert.ok(contrastRatio(t.brand, t.surface) >= 1.25, 'bouton visible sur le fond');
+    });
+  }
+}
+
+test('lien assombri seulement pour une couleur claire', () => {
+  assert.equal(themeTokens('SALOUM', '#FFFF00').linkAdjusted, true);
+  assert.equal(themeTokens('SALOUM', '#1E2A44').linkAdjusted, false);
+});
+
+test('fond teinté pour Karité, blanc pour Bissap et Saloum', () => {
+  assert.notEqual(themeTokens('KARITE', '#2F5D50').surface.toUpperCase(), '#FFFFFF');
+  assert.equal(themeTokens('BISSAP', '#2F5D50').surface.toUpperCase(), '#FFFFFF');
+  assert.equal(themeTokens('SALOUM', '#2F5D50').surface.toUpperCase(), '#FFFFFF');
+});
+
+test('couleur invalide : retombe sur la couleur de Zayan', () => {
+  assert.equal(themeTokens('KARITE', 'rouge').brand.toUpperCase(), themeTokens('KARITE', '#9B0762').brand.toUpperCase());
+});

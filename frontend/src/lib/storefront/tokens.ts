@@ -1,0 +1,112 @@
+// Couleurs d'un site de boutique, calculées à partir de la seule couleur de
+// marque choisie par le marchand (spec §3.2). Contraste selon WCAG 2.1 : le
+// texte reste lisible quelle que soit la couleur choisie.
+//
+// Fonctions pures, sans import : testées par `npm run test:storefront`.
+
+export type ThemeId = 'KARITE' | 'BISSAP' | 'SALOUM';
+
+export type ThemeTokens = {
+  /** Fond des boutons, de la barre d'annonce et des blocs pleins. */
+  brand: string;
+  /** Texte posé sur `brand`. */
+  onBrand: string;
+  surface: string;
+  surfaceAlt: string;
+  /** Texte courant. */
+  ink: string;
+  /** Texte secondaire (descriptions, légendes). */
+  muted: string;
+  /** Liens et prix mis en avant. */
+  link: string;
+  /** Filets et bordures, décoratifs. */
+  line: string;
+  /** Vrai quand la couleur a dû être assombrie pour les liens. */
+  linkAdjusted: boolean;
+};
+
+export const DEFAULT_BRAND_COLOR = '#9B0762';
+const WHITE = '#FFFFFF';
+const BLACK = '#000000';
+const HEX = /^#[0-9A-Fa-f]{6}$/;
+
+function channels(hex: string): [number, number, number] {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
+}
+
+function toHex(rgb: number[]): string {
+  return `#${rgb.map((c) => Math.round(Math.min(255, Math.max(0, c))).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = channels(hex).map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** `a` mêlée à une part `t` de `b` (0 : `a` seule, 1 : `b` seule). */
+export function mix(a: string, b: string, t: number): string {
+  const ca = channels(a);
+  const cb = channels(b);
+  return toHex(ca.map((c, i) => c + (cb[i] - c) * t));
+}
+
+/** Assombrit `color` par pas de 5 % jusqu'à atteindre `ratio` sur chaque fond. */
+function darkenUntil(color: string, backgrounds: string[], ratio: number): string {
+  for (let t = 0; t <= 1.0001; t += 0.05) {
+    const candidate = mix(color, BLACK, t);
+    if (backgrounds.every((bg) => contrastRatio(candidate, bg) >= ratio)) return candidate;
+  }
+  return BLACK;
+}
+
+function bestTextOn(background: string, dark: string): string {
+  const options = [WHITE, dark, BLACK];
+  return options.find((c) => contrastRatio(c, background) >= 4.5 && (c !== BLACK || contrastRatio(WHITE, background) < 4.5))
+    ?? (contrastRatio(BLACK, background) >= contrastRatio(WHITE, background) ? BLACK : WHITE);
+}
+
+export function themeTokens(theme: ThemeId, brandColor: string): ThemeTokens {
+  const brandInput = HEX.test(brandColor) ? brandColor.toUpperCase() : DEFAULT_BRAND_COLOR;
+  const surface = theme === 'KARITE' ? mix(brandInput, WHITE, 0.94) : WHITE;
+  const surfaceAlt = mix(brandInput, WHITE, 0.88);
+  const ink = darkenUntil(mix(brandInput, BLACK, 0.85), [surface, surfaceAlt], 7);
+  const link = darkenUntil(brandInput, [surface, surfaceAlt], 4.5);
+  // Une couleur presque identique au fond ferait des boutons invisibles : on
+  // prend alors la version assombrie des liens.
+  const brand = contrastRatio(brandInput, surface) >= 1.25 ? brandInput : link;
+  const onBrand = contrastRatio(WHITE, brand) >= contrastRatio(ink, brand) ? WHITE : ink;
+  const muted = darkenUntil(mix(ink, surface, 0.35), [surface, surfaceAlt], 4.5);
+  return {
+    brand,
+    onBrand: contrastRatio(onBrand, brand) >= 4.5 ? onBrand : bestTextOn(brand, ink),
+    surface,
+    surfaceAlt,
+    ink,
+    muted,
+    link,
+    line: mix(ink, surface, 0.85),
+    linkAdjusted: link !== brandInput,
+  };
+}
+
+/** Variables CSS posées sur la racine du site. */
+export function tokensToStyle(tokens: ThemeTokens): Record<string, string> {
+  return {
+    '--brand': tokens.brand,
+    '--on-brand': tokens.onBrand,
+    '--surface': tokens.surface,
+    '--surface-alt': tokens.surfaceAlt,
+    '--ink': tokens.ink,
+    '--ink-muted': tokens.muted,
+    '--link': tokens.link,
+    '--line': tokens.line,
+  };
+}
