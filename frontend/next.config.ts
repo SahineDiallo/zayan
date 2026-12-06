@@ -67,9 +67,6 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  // Configuration de l'URL de base pour les assets
-  assetPrefix: process.env.NODE_ENV === 'production' ? 'https://zayan-sn.com' : '',
-
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production', // Supprime les console.log en production
   },
