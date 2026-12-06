@@ -1,4 +1,7 @@
+from unittest import mock
+
 from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 from rest_framework.test import APIClient
 
 from catalog.tests.factories import make_vendor, make_vendor_owner
@@ -33,6 +36,13 @@ class StorefrontImageTests(StorefrontTestCase):
         r = self.send(big)
         self.assertEqual(r.status_code, 400, r.content)
         self.assertIn("5 Mo", r.json()["detail"])
+
+    def test_image_trop_grande_en_pixels_400(self):
+        # Entre une et deux fois la limite, Pillow avertit sans refuser : la vue doit refuser elle-même.
+        with mock.patch.object(Image, "MAX_IMAGE_PIXELS", 1000):
+            r = self.send(upload("immense.png", "PNG", (40, 30)))
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertFalse(StorefrontImage.objects.filter(vendor=self.vendor).exists())
 
     def test_faux_png_400(self):
         fake = SimpleUploadedFile("photo.png", b"ceci n'est pas une image", content_type="image/png")

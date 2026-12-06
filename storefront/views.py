@@ -202,9 +202,13 @@ def images(request):
     try:
         with Image.open(upload) as probe:
             image_format = probe.format
+            pixels = probe.width * probe.height
             probe.verify()
     except Exception:  # fichier illisible, piégé ou trop grand en pixels
         return _bad_image("Ce fichier n’est pas une image lisible.")
+    # Pillow ne refuse qu'au-delà de deux fois sa limite : entre les deux, il se contente d'avertir.
+    if pixels > Image.MAX_IMAGE_PIXELS:
+        return _bad_image("L’image est trop grande. Réduisez-la avant de l’envoyer.")
     if image_format not in IMAGE_FORMATS:
         return _bad_image("Formats acceptés : JPEG, PNG ou WebP.")
     upload.seek(0)
