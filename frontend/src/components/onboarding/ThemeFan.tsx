@@ -14,7 +14,7 @@ const EXAMPLES: { theme: ThemeId; name: string; sells: SellsKey[]; place: string
 export default function ThemeFan() {
   return (
     <div className="relative mx-auto aspect-[16/11] w-full max-w-[34rem]">
-      <p className="sr-only">Trois exemples de sites : thèmes Karité, Saloum et Bissap.</p>
+      <p className="sr-only">Trois exemples de sites : thèmes Karité, Saloum et Bissap.</p>
       <div aria-hidden>
         {EXAMPLES.map(({ theme, name, sells, place }) => (
           <SiteMiniature

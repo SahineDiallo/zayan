@@ -53,7 +53,7 @@ export default function StepName({ name, slug, slugEdited, check, pending, serve
   let status: ReactNode = null;
   if (trimmed.length >= NAME_MIN) {
     if (!slugValid) {
-      status = <span className="text-cockpit-error">Cette adresse n’est pas possible : choisissez-en une autre.</span>;
+      status = <span className="text-cockpit-error">Cette adresse n’est pas possible : choisissez-en une autre.</span>;
     } else if (pending || !check) {
       status = (
         <span className="inline-flex items-center gap-1.5 text-cockpit-on-surface-variant">
@@ -69,7 +69,7 @@ export default function StepName({ name, slug, slugEdited, check, pending, serve
     } else {
       status = (
         <span className="text-cockpit-error">
-          Adresse déjà prise. Proposition : <strong className="font-semibold">{check.suggestion}</strong>
+          Adresse déjà prise. Proposition : <strong className="font-semibold">{check.suggestion}</strong>
         </span>
       );
     }

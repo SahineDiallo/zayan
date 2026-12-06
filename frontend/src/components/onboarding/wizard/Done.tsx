@@ -31,7 +31,7 @@ export default function Done({ name, slug, theme, sells }: Props) {
           <h1 ref={title} tabIndex={-1} className="relative font-cockpit-display text-[2.1rem] font-bold leading-[1.1] outline-none sm:text-[2.6rem]">
             Votre boutique est en ligne
           </h1>
-          <p className="relative mt-4 text-cockpit-on-surface-variant">Vos clients peuvent déjà visiter votre site :</p>
+          <p className="relative mt-4 text-cockpit-on-surface-variant">Vos clients peuvent déjà visiter votre site :</p>
           <a
             href={shopLink(slug)}
             target="_blank"

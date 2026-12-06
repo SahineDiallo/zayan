@@ -20,7 +20,7 @@ const ROWS: Record<OnboardingStepKey, Row> = {
   },
   product: {
     title: 'Ajouter votre premier produit',
-    text: 'Une photo, un prix, un stock : vos clients peuvent le commander.',
+    text: 'Une photo, un prix, un stock : vos clients peuvent le commander.',
     action: { label: 'Ajouter un produit', href: '/vendeur/produits/nouveau' },
   },
   delivery: {
@@ -83,7 +83,7 @@ export default function OnboardingCard({ vendor }: { vendor: { id: string; name:
       await navigator.clipboard.writeText(url());
       setNotice('Lien copié');
     } catch {
-      setNotice(`Copie impossible. Votre lien : ${url()}`);
+      setNotice(`Copie impossible. Votre lien : ${url()}`);
       return;
     }
     await markShared();

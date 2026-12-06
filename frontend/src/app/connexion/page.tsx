@@ -256,7 +256,7 @@ const ConnexionContent = () => {
                 </h1>
                 <p className="mt-2 text-sm text-cockpit-on-surface-variant">
                   {isSignup
-                    ? 'Créez votre compte : votre site sera en ligne dès la fin de l’inscription.'
+                    ? 'Créez votre compte : votre site sera en ligne dès la fin de l’inscription.'
                     : 'Connectez-vous pour retrouver votre boutique.'}
                 </p>
 
@@ -290,7 +290,7 @@ const ConnexionContent = () => {
                 {isSignup ? (
                   <>
                     <p className="mt-8 text-sm text-cockpit-on-surface-variant">
-                      Déjà une boutique ?{' '}
+                      Déjà une boutique ?{' '}
                       <Link href="/connexion" className={linkClass}>Se connecter</Link>
                     </p>
                     <p className="mt-3 text-xs text-cockpit-on-surface-variant">
@@ -300,7 +300,7 @@ const ConnexionContent = () => {
                 ) : (
                   <>
                     <p className="mt-8 text-sm text-cockpit-on-surface-variant">
-                      Pas encore de boutique ?{' '}
+                      Pas encore de boutique ?{' '}
                       <Link href="/devenir-vendeur" className={linkClass}>Créer ma boutique</Link>
                     </p>
                     <Link
@@ -311,7 +311,7 @@ const ConnexionContent = () => {
                         <Users className="h-4 w-4 text-cockpit-primary-container" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold text-cockpit-on-surface">Vous êtes un membre d’équipe ?</span>
+                        <span className="block text-sm font-semibold text-cockpit-on-surface">Vous êtes un membre d’équipe ?</span>
                         <span className="block text-xs text-cockpit-on-surface-variant">Connectez-vous avec le numéro fourni par votre responsable</span>
                       </span>
                       <ChevronRight className="h-4 w-4 shrink-0 text-cockpit-on-surface-variant" />

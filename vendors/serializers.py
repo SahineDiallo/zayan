@@ -283,7 +283,7 @@ class VendorApplicationSerializer(serializers.ModelSerializer):
     def validate_slug(self, value):
         if not is_valid_shop_subdomain(value):
             raise serializers.ValidationError(
-                "Adresse invalide : lettres minuscules, chiffres et tirets seulement, sans nom réservé."
+                "Adresse invalide : lettres minuscules, chiffres et tirets seulement, sans nom réservé."
             )
         return value
 
