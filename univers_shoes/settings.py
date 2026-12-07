@@ -24,6 +24,12 @@ if DEBUG:
     ALLOWED_HOSTS.append(".localhost")
 SITE_URL = os.getenv("SITE_URL")
 
+# Notifications push de l'espace boutique (vendors/webpush.py) : clés VAPID
+# générées par « manage.py generate_vapid_keys ». Sans elles, aucun envoi.
+VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "").strip()
+VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "").strip()
+VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:contact@zayan-sn.com").strip()
+
 # Application definition
 
 INSTALLED_APPS = [
