@@ -20,6 +20,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from catalog.models import ProductVariant
+from catalog.services.vendor_notifications import notify_low_stock
 from catalog.services.whatsapp import whatsapp_service
 from vendors.models import Vendor
 from vendors.plans import SubscriptionStatus
@@ -59,10 +60,6 @@ class Command(BaseCommand):
             if not variants:
                 continue
 
-            if not vendor.whatsapp_number:
-                skipped_no_phone += 1
-                continue
-
             now = timezone.now()
             if vendor.last_low_stock_alert_at and (now - vendor.last_low_stock_alert_at).days < DEDUP_DAYS:
                 skipped_dedup += 1
@@ -71,7 +68,13 @@ class Command(BaseCommand):
             if dry:
                 self.stdout.write(f"[dry-run] would alert {vendor.name}: {len(variants)} low-stock item(s)")
             else:
-                whatsapp_service.notify_low_stock(vendor, variants)
+                # Cloche et push de l'espace pour toutes les boutiques ;
+                # WhatsApp en plus pour celles qui ont donné un numéro.
+                notify_low_stock(vendor, variants)
+                if vendor.whatsapp_number:
+                    whatsapp_service.notify_low_stock(vendor, variants)
+                else:
+                    skipped_no_phone += 1
                 vendor.last_low_stock_alert_at = now
                 vendor.save(update_fields=["last_low_stock_alert_at"])
             alerted += 1
