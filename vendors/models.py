@@ -313,6 +313,8 @@ class VendorStaff(TimeStampedModel):
     # Vide = actif. Rempli quand l'offre ne compte plus assez de places : la
     # ligne reste (rien n'est supprimé) mais ne donne plus aucun accès.
     suspended_at = models.DateTimeField(null=True, blank=True, verbose_name="Suspendu le")
+    # Cloche de l'espace : tout ce qui est plus ancien est « vu » pour ce membre.
+    notifications_seen_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = "Membre du vendeur"
@@ -391,3 +393,49 @@ class VendorOnboarding(TimeStampedModel):
 
     def __str__(self):
         return f"Premiers pas de {self.vendor.name}"
+
+
+class VendorNotificationKind(models.TextChoices):
+    ORDER_NEW = "ORDER_NEW", "Nouvelle commande"
+    ORDER_CANCELLED = "ORDER_CANCELLED", "Commande annulée"
+    CLAIM_OPENED = "CLAIM_OPENED", "Réclamation"
+    LOW_STOCK = "LOW_STOCK", "Stock bas"
+
+
+class VendorNotification(models.Model):
+    """Un événement de la boutique, montré dans la cloche et envoyé en push (vendors/notifications.py)."""
+
+    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name="notifications")
+    kind = models.CharField(max_length=20, choices=VendorNotificationKind.choices)
+    title = models.CharField(max_length=120)
+    body = models.CharField(max_length=255, blank=True)
+    url = models.CharField(max_length=200)
+    # Un même événement (webhook Wave rejoué…) ne notifie qu'une fois.
+    dedup_key = models.CharField(max_length=100, null=True, blank=True, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["vendor", "-created_at"])]
+        verbose_name = "Notification de boutique"
+        verbose_name_plural = "Notifications de boutique"
+
+    def __str__(self):
+        return f"{self.vendor.name} : {self.title}"
+
+
+class PushSubscription(models.Model):
+    """Un appareil (navigateur) qui reçoit les notifications push d'un compte."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="push_subscriptions")
+    endpoint = models.URLField(max_length=500, unique=True)
+    p256dh = models.CharField(max_length=100)
+    auth = models.CharField(max_length=50)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Abonnement push"
+        verbose_name_plural = "Abonnements push"
+
+    def __str__(self):
+        return f"Appareil de {self.user}"
