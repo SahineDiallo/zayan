@@ -1,13 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, ChevronDown, Grid2x2, Lock, LogOut, Mail, Phone, Search, Settings, Store, Users, X } from 'lucide-react';
+import { ChevronDown, Grid2x2, Lock, LogOut, Mail, Phone, Search, Settings, Store, Users, X } from 'lucide-react';
 import { useSession } from '@/src/hooks/useSession';
 import { useVendor } from '@/src/hooks/useVendor';
-import { useVendorOrders } from '@/src/hooks/useVendorOrders';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { navGroups, isNavItemLocked, isNavItemVisible, type NavItem } from '@/src/lib/vendorNav';
 import SubscriptionLockModal from '@/src/components/vendeur/SubscriptionLockModal';
@@ -17,32 +16,16 @@ import { isStaffSuspendedBody } from '@/src/lib/planLimits';
 import { mainSiteUrl, shopLink, vendorHref, vendorRoute } from '@/src/lib/shopUrl';
 import PwaSetup from '@/src/components/pwa/PwaSetup';
 import InstallAppButton from '@/src/components/pwa/InstallAppButton';
+import NotificationBell from '@/src/components/notifications/NotificationBell';
+import { forgetPushDevice } from '@/src/lib/pushDevice';
 
 const NAV_GROUPS_STORAGE_KEY = 'zayan-vendeur-nav-groups-open';
-
-function playNotificationBeep() {
-  try {
-    const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new AudioContextClass();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.frequency.value = 880;
-    gain.gain.setValueAtTime(0.15, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.3);
-  } catch {
-    // AudioContext unavailable/blocked — silently skip the sound, the badge still shows.
-  }
-}
 
 const PREVIEW_PATH = '/vendeur/boutique/apercu';
 
 const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
   const { user, isLoading: sessionLoading, isAuthenticated, logout } = useSession();
   const { vendor, isLoading: vendorLoading, error: vendorError } = useVendor();
-  const { orders, isLoading: ordersLoading } = useVendorOrders();
   // Route de la page (/vendeur/caisse), aussi sur app.zayan-sn.com où l'adresse est /caisse.
   const pathname = vendorRoute(usePathname());
   const router = useRouter();
@@ -50,8 +33,6 @@ const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
   // la page seule, sans le menu de l'espace ni l'alerte des commandes.
   const isPreview = pathname === PREVIEW_PATH;
 
-  const [newOrderCount, setNewOrderCount] = useState(0);
-  const seenOrderNumbers = useRef<Set<string> | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
@@ -99,41 +80,12 @@ const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
-    // Wait for the session AND the first real orders fetch to resolve before
-    // ever touching seenOrderNumbers. useVendorOrders() only starts fetching
-    // once isAuthenticated is confirmed true — while the session check
-    // itself is still in flight, isAuthenticated is falsy and ordersLoading
-    // reports false too (nothing to load yet), which looks identical to "no
-    // orders exist". Seeding from that transient empty state, then seeing
-    // the real orders land a moment later, would look like a burst of new
-    // orders and fire a false alert.
-    if (isPreview || sessionLoading || !isAuthenticated || ordersLoading) return;
-    if (!seenOrderNumbers.current) {
-      seenOrderNumbers.current = new Set(orders.map((o) => o.order_number));
-      return;
-    }
-    const unseen = orders.filter((o) => !seenOrderNumbers.current!.has(o.order_number));
-    if (unseen.length > 0) {
-      unseen.forEach((o) => seenOrderNumbers.current!.add(o.order_number));
-      // Already looking at the list — it'll show up there; don't also nag
-      // with a badge, but still cue the sound.
-      if (pathname !== '/vendeur/commandes') {
-        setNewOrderCount((c) => c + unseen.length);
-      }
-      playNotificationBeep();
-    }
-  }, [orders, ordersLoading, sessionLoading, isAuthenticated, pathname, isPreview]);
-
-  useEffect(() => {
-    if (pathname === '/vendeur/commandes') setNewOrderCount(0);
-  }, [pathname]);
-
-  useEffect(() => {
     setMobileMenuOpen(false);
     setProfileMenuOpen(false);
   }, [pathname]);
 
   const handleLogout = async () => {
+    await forgetPushDevice(); // avant la déconnexion : l'API demande d'être connecté
     await logout();
     // Accueil du site principal (hors de app.zayan-sn.com, le cas échéant).
     router.push(mainSiteUrl('/'));
@@ -280,7 +232,6 @@ const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
             const renderItem = (item: NavItem) => {
               const active = item.exact ? pathname === item.href : pathname?.startsWith(item.href);
               const Icon = item.icon;
-              const showBadge = item.href === '/vendeur/commandes' && newOrderCount > 0;
               const locked = isItemLocked(item);
               return (
                 <Link
@@ -296,11 +247,6 @@ const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
                   <Icon className="w-4 h-4 shrink-0" />
                   {item.label}
                   {locked && lockIcon}
-                  {showBadge && (
-                    <span className="bg-cockpit-error text-white text-[10px] font-semibold rounded-full px-1.5 py-0.5 min-w-4.5 text-center ml-auto">
-                      {newOrderCount}
-                    </span>
-                  )}
                 </Link>
               );
             };
@@ -387,16 +333,7 @@ const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
               <Store className="w-3.5 h-3.5" />
               {vendor.name}
             </Link>
-            <button
-              type="button"
-              className="relative w-9 h-9 rounded-full flex items-center justify-center text-cockpit-on-surface-variant hover:bg-cockpit-surface-container transition-colors"
-              aria-label="Notifications"
-            >
-              <Bell className="w-[18px] h-[18px]" />
-              {newOrderCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-cockpit-error" />
-              )}
-            </button>
+            <NotificationBell vendorId={vendor.id} />
             <div className="relative">
               <button
                 type="button"

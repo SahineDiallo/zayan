@@ -17,6 +17,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from catalog.services.vendor_notifications import notify_new_order
+
 from catalog.models import Order, OrderStatus, PaymentStatus, WaveWebhookEvent
 from catalog.services import delivery, inventory, settlement, wave
 from catalog.services.whatsapp import whatsapp_service
@@ -62,6 +64,7 @@ def _notify_paid(order_id):
     order = Order.objects.get(id=order_id)
     vendor_ids = order.items.values_list("product__vendor_id", flat=True).distinct()
     for vendor in Vendor.objects.filter(id__in=[v for v in vendor_ids if v]):
+        notify_new_order(order, vendor)  # avant le WhatsApp, qui peut échouer
         whatsapp_service.notify_new_order_vendor(order, vendor)
     whatsapp_service.notify_new_order_client(order)
 

@@ -30,6 +30,7 @@ from .models import (
     SettlementStatus, VendorSettlement,
 )
 from .ops_serializers import ClaimSerializer
+from .services.vendor_notifications import notify_claim_opened, notify_order_cancelled
 from .services import inventory
 from .services import refund as refund_svc
 from .services import settlement as settlement_svc
@@ -69,6 +70,7 @@ def cancel_order_view(request, order_number):
         return Response({"detail": str(e)}, status=http.HTTP_409_CONFLICT)
     except refund_svc.RefundError as e:
         return Response({"detail": str(e)}, status=http.HTTP_502_BAD_GATEWAY)
+    notify_order_cancelled(order, reason)
     return Response({
         "order_number": order.order_number,
         "status": order.status,
@@ -176,6 +178,8 @@ def order_claim_view(request, order_number):
         reason=reason,
         detail=(data.get("detail") or "")[:2000],
     )
+    if role == ClaimRole.BUYER:
+        notify_claim_opened(claim)  # la boutique qui l'ouvre le sait déjà
     try:
         whatsapp_service.notify_claim_opened(claim)
     except Exception:  # noqa: BLE001

@@ -49,6 +49,7 @@ from .permissions import (
 )
 from rest_framework import mixins
 from vendors.access import VendorPermission, my_vendor_ids, permitted_vendor_ids, require_vendor_access
+from .services.vendor_notifications import notify_new_order
 from .services import import_products
 from vendors.models import Vendor, VendorStaff
 from vendors.entitlements import check_limit, require_feature, used_count
@@ -2464,6 +2465,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         if payment_method != 'WAVE':
             vendor_ids = OrderItem.objects.filter(order=order).values_list('product__vendor_id', flat=True).distinct()
             for vendor in Vendor.objects.filter(id__in=vendor_ids):
+                notify_new_order(order, vendor)  # cloche et push de l'espace
                 try:
                     whatsapp_service.notify_new_order_vendor(order, vendor)
                 except Exception as e:

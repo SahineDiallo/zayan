@@ -4,6 +4,7 @@
 //   Aucune page n'est gardée : elles montrent les données de la boutique.
 // - Fichiers de /_next/static/ (noms uniques à chaque build) : gardés en cache.
 // - API, envois (POST…) et autres fichiers : jamais touchés.
+// - Notifications push : affichées, et la cloche de l’onglet ouvert prévenue (fin du fichier).
 const CACHE = 'zayan-espace-v1';
 const MAX_FICHIERS = 300;
 
@@ -85,4 +86,65 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/_next/static/') || url.pathname === '/icons/espace-192.png') {
     event.respondWith(depuisLeCache(request));
   }
+});
+
+// --- Notifications push (vendors/webpush.py) ---------------------------------
+// Le contenu arrive chiffré ; le navigateur le déchiffre avant cet événement.
+
+// Les liens sont des chemins /vendeur/... ; sur app.zayan-sn.com l'espace est à la racine.
+function lienEspace(chemin) {
+  const portee = new URL(self.registration.scope);
+  let cible = chemin || '/vendeur';
+  if (portee.pathname === '/' && cible.startsWith('/vendeur')) cible = cible.slice('/vendeur'.length) || '/';
+  return new URL(cible, portee.origin).href;
+}
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(
+    Promise.all([
+      // Son et vibration : ceux des réglages de notification du téléphone.
+      self.registration.showNotification(data.title || 'Zayan', {
+        body: data.body || '',
+        tag: data.tag,
+        renotify: Boolean(data.tag),
+        icon: '/icons/espace-192.png',
+        badge: '/icons/badge-96.png',
+        vibrate: [180, 80, 180],
+        lang: 'fr',
+        data: { url: lienEspace(data.url) },
+      }),
+      // Nombre de non-lues sur l'icône de l'application installée.
+      typeof data.unread === 'number' && self.navigator.setAppBadge
+        ? self.navigator.setAppBadge(data.unread).catch(() => {})
+        : null,
+      // Espace ouvert : la cloche se met à jour aussitôt (et sonne).
+      self.clients
+        .matchAll({ type: 'window', includeUncontrolled: true })
+        .then((fenetres) => fenetres.forEach((fenetre) => fenetre.postMessage({ type: 'zayan:notification' }))),
+    ]),
+  );
+});
+
+// Un clic ouvre la page de la notification, dans l'onglet de l'espace s'il y en a un.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || self.registration.scope;
+  event.waitUntil(
+    (async () => {
+      const fenetres = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const ouverte = fenetres.find((fenetre) => new URL(fenetre.url).origin === new URL(url).origin);
+      if (ouverte) {
+        await ouverte.focus();
+        if ('navigate' in ouverte) await ouverte.navigate(url).catch(() => {});
+        return;
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
 });
