@@ -15,6 +15,8 @@ import PlanUpgradePrompt from '@/src/components/vendeur/PlanUpgradePrompt';
 import { ApiError } from '@/src/lib/apiClient';
 import { isStaffSuspendedBody } from '@/src/lib/planLimits';
 import { mainSiteUrl, shopLink, vendorHref, vendorRoute } from '@/src/lib/shopUrl';
+import PwaSetup from '@/src/components/pwa/PwaSetup';
+import InstallAppButton from '@/src/components/pwa/InstallAppButton';
 
 const NAV_GROUPS_STORAGE_KEY = 'zayan-vendeur-nav-groups-open';
 
@@ -37,7 +39,7 @@ function playNotificationBeep() {
 
 const PREVIEW_PATH = '/vendeur/boutique/apercu';
 
-const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
+const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
   const { user, isLoading: sessionLoading, isAuthenticated, logout } = useSession();
   const { vendor, isLoading: vendorLoading, error: vendorError } = useVendor();
   const { orders, isLoading: ordersLoading } = useVendorOrders();
@@ -339,6 +341,10 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
               )}
             </p>
           </div>
+          <InstallAppButton
+            className="flex w-full items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium font-cockpit-body whitespace-nowrap text-cockpit-primary-container hover:bg-cockpit-surface-container transition-colors"
+            hintClassName="flex items-start gap-2.5 px-3 py-2 text-xs leading-snug font-cockpit-body text-cockpit-on-surface-variant"
+          />
           <button
             type="button"
             onClick={handleLogout}
@@ -537,6 +543,10 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
                 );
               })}
             </div>
+            <InstallAppButton
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-cockpit-primary-container py-3 text-sm font-semibold font-cockpit-body text-cockpit-on-primary"
+              hintClassName="mt-3 flex items-start gap-2 rounded-lg bg-cockpit-surface-container px-3 py-3 text-xs leading-snug font-cockpit-body text-cockpit-on-surface-variant"
+            />
             <button
               type="button"
               onClick={handleLogout}
@@ -551,5 +561,14 @@ const VendeurLayout = ({ children }: { children: React.ReactNode }) => {
     </div>
   );
 };
+
+// PwaSetup en dehors de VendeurSpace : l'espace reste installable quelle que
+// soit la page affichée (chargement, connexion, boutique suspendue…).
+const VendeurLayout = ({ children }: { children: React.ReactNode }) => (
+  <>
+    <PwaSetup />
+    <VendeurSpace>{children}</VendeurSpace>
+  </>
+);
 
 export default VendeurLayout;
