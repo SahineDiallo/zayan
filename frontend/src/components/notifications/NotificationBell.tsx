@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { AlertTriangle, Bell, Package, ShoppingBag, X, XCircle } from 'lucide-react';
 import { useVendorNotifications, type VendorNotificationKind } from '@/src/hooks/useVendorNotifications';
+import { syncPushDevice } from '@/src/lib/pushDevice';
 import { vendorHref } from '@/src/lib/shopUrl';
 import PushToggle from './PushToggle';
 import { playChime, setSoundEnabled, soundEnabled } from './sound';
@@ -59,6 +60,11 @@ export default function NotificationBell({ vendorId }: { vendorId: string }) {
     }
     previous.current = unread;
   }, [unread, loaded, sound]);
+
+  // Appareil abonné : rattaché au compte connecté dès l'ouverture de l'espace.
+  useEffect(() => {
+    void syncPushDevice();
+  }, []);
 
   // Notification push reçue pendant que l'espace est ouvert : nombre à jour (et carillon) sans attendre.
   useEffect(() => {

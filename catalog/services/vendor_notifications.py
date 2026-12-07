@@ -2,8 +2,15 @@
 
 Appelées là où part déjà le WhatsApp ; ``vendors.notifications.notify`` ne lève jamais d'erreur.
 """
+import functools
+import logging
+
+from django.db import transaction
+
 from vendors.models import Vendor, VendorNotificationKind
 from vendors.notifications import notify
+
+logger = logging.getLogger(__name__)
 
 ORDERS_URL = "/vendeur/commandes"
 INVENTORY_URL = "/vendeur/inventaire"
@@ -22,10 +29,25 @@ def _first_name(order) -> str:
     return parts[0] if parts else "Client"
 
 
+def _never_raises(fn):
+    """Une notification ne fait jamais échouer une commande : point de sauvegarde
+    (la transaction de la commande reste utilisable) et erreur seulement journalisée."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            with transaction.atomic():
+                return fn(*args, **kwargs)
+        except Exception:  # noqa: BLE001
+            logger.exception("Notification de l'espace impossible (%s)", fn.__name__)
+            return None
+    return wrapper
+
+
 def _vendors_on(order):
     return Vendor.objects.filter(id__in=order.items.values_list("product__vendor_id", flat=True).distinct())
 
 
+@_never_raises
 def notify_new_order(order, vendor):
     """Nouvelle commande, avec la part de cette boutique seulement."""
     items = [i for i in order.items.select_related("product") if i.product and i.product.vendor_id == vendor.id]
@@ -41,6 +63,7 @@ def notify_new_order(order, vendor):
     )
 
 
+@_never_raises
 def notify_order_cancelled(order, reason=""):
     for vendor in _vendors_on(order):
         notify(
@@ -51,6 +74,7 @@ def notify_order_cancelled(order, reason=""):
         )
 
 
+@_never_raises
 def notify_claim_opened(claim):
     for vendor in _vendors_on(claim.order):
         notify(
@@ -61,6 +85,7 @@ def notify_claim_opened(claim):
         )
 
 
+@_never_raises
 def notify_low_stock(vendor, variants):
     names = [v.product.name for v in variants[:3]]
     others = len(variants) - len(names)

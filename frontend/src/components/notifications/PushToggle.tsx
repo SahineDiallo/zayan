@@ -49,11 +49,8 @@ export default function PushToggle() {
         setState('denied');
         return;
       }
+      // Rattachement au compte connecté : NotificationBell (lib/pushDevice).
       const subscription = await registration.pushManager.getSubscription();
-      if (subscription) {
-        // L'appareil a pu changer de compte : l'abonnement suit le compte connecté.
-        await apiClient.post('/vendors/push/subscriptions/', subscription.toJSON());
-      }
       if (!cancelled) setState(subscription ? 'on' : 'off');
     })().catch(() => {
       // Service push ou serveur injoignable : l'interrupteur reste caché.

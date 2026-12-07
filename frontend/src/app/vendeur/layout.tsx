@@ -17,6 +17,7 @@ import { mainSiteUrl, shopLink, vendorHref, vendorRoute } from '@/src/lib/shopUr
 import PwaSetup from '@/src/components/pwa/PwaSetup';
 import InstallAppButton from '@/src/components/pwa/InstallAppButton';
 import NotificationBell from '@/src/components/notifications/NotificationBell';
+import { forgetPushDevice } from '@/src/lib/pushDevice';
 
 const NAV_GROUPS_STORAGE_KEY = 'zayan-vendeur-nav-groups-open';
 
@@ -84,6 +85,7 @@ const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
   }, [pathname]);
 
   const handleLogout = async () => {
+    await forgetPushDevice(); // avant la déconnexion : l'API demande d'être connecté
     await logout();
     // Accueil du site principal (hors de app.zayan-sn.com, le cas échéant).
     router.push(mainSiteUrl('/'));

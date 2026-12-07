@@ -45,6 +45,15 @@ class NotificationEventTests(APITestCase):
         self.assertEqual(binta.body, "Aminata · 1 article · 3 000 FCFA")
         self.assertEqual(awa.url, "/vendeur/commandes")
 
+    def test_erreur_de_notification_ne_bloque_pas_la_commande(self, *_):
+        with mock.patch("catalog.services.vendor_notifications._first_name", side_effect=RuntimeError("panne")), \
+                self.assertLogs("catalog.services.vendor_notifications", level="ERROR"):
+            r = self.client.post("/api/orders/", {
+                "customer_name": "Aminata Ndiaye", "customer_phone": "770000000", "payment_method": "CASH",
+                "items": [self.item(self.parfum, 1)],
+            }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+
     def test_commande_wave_notifiee_au_paiement_une_seule_fois(self, *_):
         order = make_order(vendors_products=[(self.parfum, 1)])
         _notify_paid(order.id)
