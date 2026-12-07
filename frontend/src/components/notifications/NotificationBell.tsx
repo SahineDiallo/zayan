@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { AlertTriangle, Bell, Package, ShoppingBag, X, XCircle } from 'lucide-react';
 import { useVendorNotifications, type VendorNotificationKind } from '@/src/hooks/useVendorNotifications';
 import { vendorHref } from '@/src/lib/shopUrl';
+import PushToggle from './PushToggle';
 import { playChime, setSoundEnabled, soundEnabled } from './sound';
 
 const ICONS: Record<VendorNotificationKind, typeof Bell> = {
@@ -35,7 +36,7 @@ type BadgeNavigator = Navigator & { setAppBadge?: (n?: number) => Promise<void>;
  * Ouvrir la cloche marque tout comme vu.
  */
 export default function NotificationBell({ vendorId }: { vendorId: string }) {
-  const { items, unread, loaded, markSeen } = useVendorNotifications(vendorId);
+  const { items, unread, loaded, markSeen, refresh } = useVendorNotifications(vendorId);
   const [open, setOpen] = useState(false);
   // Racine .cockpit de l'espace : le panneau y est rendu (couleurs de l'espace),
   // hors de l'en-tête dont le flou d'arrière-plan enfermerait la feuille mobile.
@@ -58,6 +59,16 @@ export default function NotificationBell({ vendorId }: { vendorId: string }) {
     }
     previous.current = unread;
   }, [unread, loaded, sound]);
+
+  // Notification push reçue pendant que l'espace est ouvert : nombre à jour (et carillon) sans attendre.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = (event: MessageEvent<{ type?: string }>) => {
+      if (event.data?.type === 'zayan:notification') void refresh();
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [refresh]);
 
   useEffect(() => {
     if (!open) return;
@@ -146,6 +157,7 @@ export default function NotificationBell({ vendorId }: { vendorId: string }) {
           )}
         </div>
         <div className="border-t border-cockpit-outline-variant/30 px-4 py-2">
+          <PushToggle />
           <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm text-cockpit-on-surface">
             <span>Son à l’arrivée d’une notification</span>
             <input

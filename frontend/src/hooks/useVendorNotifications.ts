@@ -54,6 +54,7 @@ export function useVendorNotifications(vendorId: string | undefined) {
     unread: data?.unread ?? 0,
     loaded: data !== undefined,
     markSeen,
-    refresh: () => mutate(),
+    /** Relecture immédiate (fonction stable : SWR garde la même). */
+    refresh: mutate,
   };
 }
