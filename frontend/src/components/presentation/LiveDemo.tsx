@@ -8,9 +8,8 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import SiteMiniature from '@/src/components/onboarding/SiteMiniature';
-import Spiral from '@/src/components/onboarding/Spiral';
-import WaveDivider, { PRUNE_PANEL } from '@/src/components/onboarding/WaveDivider';
 import { SignupLink, WhatsAppLink } from '@/src/components/presentation/CtaLinks';
+import { PRUNE_DOTS } from '@/src/components/presentation/vitrine';
 import { demoQuery, SHOP_NAME_MAX } from '@/src/lib/onboarding/demo';
 import { recommendTheme, SELLS, sellsText, slugFromName, type SellsKey } from '@/src/lib/onboarding/sells';
 import { SIGNUP_URL } from '@/src/lib/presentation';
@@ -72,7 +71,8 @@ export default function LiveDemo({ children }: { children: ReactNode }) {
         {children}
 
         <form className="mt-8 max-w-xl" onSubmit={(event) => event.preventDefault()}>
-          <label htmlFor={nameId} className="block text-sm font-semibold text-neutral-900">
+          <p className="mb-4 text-lg font-bold tracking-tight text-zayan">Essayez : tapez le nom de votre boutique.</p>
+          <label htmlFor={nameId} className="block text-sm font-semibold text-zayan-night">
             Nom de votre boutique
           </label>
           <input
@@ -84,18 +84,18 @@ export default function LiveDemo({ children }: { children: ReactNode }) {
             placeholder="Atelier Nafi"
             autoComplete="off"
             spellCheck={false}
-            className="mt-2 min-h-13 w-full rounded-xl border border-neutral-300 bg-white px-4 text-lg text-neutral-950 shadow-sm placeholder:text-neutral-400 focus:border-zayan focus:outline-none focus:ring-4 focus:ring-zayan/15"
+            className="mt-2 min-h-13 w-full rounded-xl border border-neutral-300 bg-white px-4 text-lg text-zayan-night shadow-sm placeholder:text-neutral-400 focus:border-zayan focus:outline-none focus:ring-4 focus:ring-zayan/15"
           />
 
           <fieldset className="mt-7">
-            <legend className="text-sm font-semibold text-neutral-900">Ce que vous vendez</legend>
+            <legend className="text-sm font-semibold text-zayan-night">Ce que vous vendez</legend>
             <div className="mt-3 flex flex-wrap gap-2">
               {SELLS.map((item) => {
                 const checked = sells.includes(item.key);
                 return (
                   <label
                     key={item.key}
-                    className="relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-800 transition-colors hover:border-zayan has-[:checked]:border-zayan has-[:checked]:bg-zayan has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-zayan"
+                    className="relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-4 text-sm font-medium text-ink-soft transition-colors hover:border-zayan has-[:checked]:border-zayan has-[:checked]:bg-zayan has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-zayan"
                   >
                     <input
                       type="checkbox"
@@ -115,16 +115,13 @@ export default function LiveDemo({ children }: { children: ReactNode }) {
         </form>
       </div>
 
-      <div className={`relative overflow-hidden ${PRUNE_PANEL}`}>
-        <div className="hidden lg:block">
-          <WaveDivider orientation="vertical" fillClassName="fill-white" />
-        </div>
-        <Spiral
-          animate
-          className="pointer-events-none absolute -right-28 -top-24 h-[26rem] w-[26rem] text-white/15 lg:-right-20 lg:-top-16 lg:h-[34rem] lg:w-[34rem]"
-        />
+      {/* Vitrine : à droite sur grand écran, en carte sous le formulaire sur téléphone. */}
+      <div
+        data-vitrine
+        className={`relative mb-3 ms-3 me-3 overflow-hidden rounded-[2rem] sm:ms-4 sm:me-4 lg:my-4 lg:ms-0 lg:rounded-[2.5rem] ${PRUNE_DOTS}`}
+      >
 
-        <div className="relative mx-auto w-full max-w-[34rem] px-5 pb-16 pt-12 sm:px-8 lg:py-20 lg:pl-20 lg:pr-12 xl:pl-24">
+        <div className="relative mx-auto w-full max-w-[34rem] px-5 pb-10 pt-10 sm:px-8 lg:px-12 lg:py-16">
           <div key={theme} className={fade ? 'sf-fade' : undefined}>
             <SiteMiniature theme={theme} name={shownName} slug={slug} text={sellsText(sells)} showAddress={false} />
           </div>
@@ -155,10 +152,6 @@ export default function LiveDemo({ children }: { children: ReactNode }) {
           </fieldset>
 
           <div className="mt-9 lg:hidden">{actions('dark')}</div>
-        </div>
-
-        <div className="lg:hidden">
-          <WaveDivider orientation="horizontal" fillClassName="fill-white" />
         </div>
       </div>
 

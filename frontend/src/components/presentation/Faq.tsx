@@ -8,6 +8,7 @@
 import { Plus } from 'lucide-react';
 import type { Plan } from '@/src/hooks/usePlans';
 import { breakEvenFcfa } from '@/src/lib/offers';
+import { VITRINE } from '@/src/components/presentation/vitrine';
 import { SECTION_IDS } from '@/src/lib/presentation';
 import { formatFcfa } from '@/src/lib/shopSite';
 
@@ -70,17 +71,17 @@ function questions(plans: Plan[] | null) {
 
 export default function Faq({ plans }: { plans: Plan[] | null }) {
   return (
-    <section id={SECTION_IDS.faq} className="scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28">
+    <section id={SECTION_IDS.faq} className={`scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28 ${VITRINE}`}>
       <div className="mx-auto max-w-3xl">
-        <h2 className="text-balance text-center text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Questions fréquentes</h2>
+        <h2 className="font-display text-balance text-center text-3xl font-bold tracking-tight text-zayan-night md:text-5xl">Questions fréquentes</h2>
         <div className="mt-12 divide-y divide-neutral-200 border-y border-neutral-200">
           {questions(plans).map(({ q, a }) => (
             <details key={q} className="group py-1">
-              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-md py-3 text-left text-[17px] font-semibold text-neutral-950 focus-visible:outline-2 focus-visible:outline-zayan [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-md py-3 text-left text-[17px] font-semibold text-zayan-night focus-visible:outline-2 focus-visible:outline-zayan [&::-webkit-details-marker]:hidden">
                 {q}
                 <Plus className="h-5 w-5 shrink-0 text-zayan transition-transform group-open:rotate-45 motion-reduce:transition-none" aria-hidden />
               </summary>
-              <p className="pb-5 pr-9 text-[16px] leading-relaxed text-neutral-600">{a}</p>
+              <p className="pb-5 pr-9 text-[16px] leading-relaxed text-ink-soft">{a}</p>
             </details>
           ))}
         </div>

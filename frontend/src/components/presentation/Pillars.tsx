@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { Globe, PackageCheck, Users, Wallet } from 'lucide-react';
 import dashboard from '@/public/presentation/tableau-de-bord.png';
 import pos from '@/public/presentation/caisse.png';
+import { VITRINE } from '@/src/components/presentation/vitrine';
 import { SECTION_IDS } from '@/src/lib/presentation';
 
 const PILLARS = [
@@ -33,13 +34,13 @@ const PILLARS = [
 
 export default function Pillars() {
   return (
-    <section id={SECTION_IDS.features} className="scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28">
+    <section id={SECTION_IDS.features} className={`scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28 ${VITRINE}`}>
       <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
         <div>
-          <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">
+          <h2 className="font-display text-balance text-3xl font-bold tracking-tight text-zayan-night md:text-5xl">
             Tout votre commerce, au même endroit.
           </h2>
-          <p className="mt-4 text-lg text-neutral-600">Une seule application pour vendre et gérer, en boutique comme en ligne.</p>
+          <p className="mt-4 text-lg text-ink-soft">Une seule application pour vendre et gérer, en boutique comme en ligne.</p>
           <ul className="mt-10 space-y-7">
             {PILLARS.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex gap-4">
@@ -47,8 +48,8 @@ export default function Pillars() {
                   <Icon className="h-5 w-5" aria-hidden />
                 </span>
                 <div>
-                  <h3 className="text-lg font-bold tracking-tight text-neutral-950">{title}</h3>
-                  <p className="mt-1 text-[15px] leading-relaxed text-neutral-600">{text}</p>
+                  <h3 className="font-display text-lg font-bold tracking-tight text-zayan-night">{title}</h3>
+                  <p className="mt-1 text-[15px] leading-relaxed text-ink-soft">{text}</p>
                 </div>
               </li>
             ))}

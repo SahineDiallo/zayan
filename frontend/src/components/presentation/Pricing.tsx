@@ -14,8 +14,8 @@ import { formatFcfa } from '@/src/lib/shopSite';
 function Price({ amount, unit }: { amount: number; unit?: string }) {
   return (
     <p className="flex flex-wrap items-baseline gap-x-1.5">
-      <span className="whitespace-nowrap text-[1.75rem] font-extrabold tabular-nums tracking-tight text-neutral-950">{formatFcfa(amount)}</span>
-      {unit && <span className="text-sm text-neutral-500">{unit}</span>}
+      <span className="whitespace-nowrap text-[1.75rem] font-extrabold tabular-nums tracking-tight text-zayan-night">{formatFcfa(amount)}</span>
+      {unit && <span className="text-sm text-ink-muted">{unit}</span>}
     </p>
   );
 }
@@ -25,8 +25,8 @@ function PlanPrice({ plan }: { plan: Plan }) {
   if (plan.billing === 'FREE') {
     return (
       <div>
-        <p className="text-[1.75rem] font-extrabold tracking-tight text-neutral-950">Gratuit</p>
-        <p className="mt-1 text-sm text-neutral-500">{plan.commission_rate} % des ventes en ligne</p>
+        <p className="text-[1.75rem] font-extrabold tracking-tight text-zayan-night">Gratuit</p>
+        <p className="mt-1 text-sm text-ink-muted">{plan.commission_rate} % des ventes en ligne</p>
       </div>
     );
   }
@@ -35,7 +35,7 @@ function PlanPrice({ plan }: { plan: Plan }) {
     <div>
       <div data-price={offered ? 'month' : undefined}>
         <Price amount={plan.price_month ?? 0} unit="/ mois" />
-        {!offered && <p data-price="year" className="mt-1 text-sm text-neutral-500">abonnement mensuel seulement</p>}
+        {!offered && <p data-price="year" className="mt-1 text-sm text-ink-muted">abonnement mensuel seulement</p>}
       </div>
       {offered && plan.price_year && (
         <div data-price="year">
@@ -58,14 +58,14 @@ function PlanCard({ plan }: { plan: Plan }) {
       {plan.recommended && (
         <span className="absolute -top-3 left-7 rounded-full bg-zayan px-3 py-1 text-xs font-bold text-white">Recommandé</span>
       )}
-      <h3 className="text-xl font-bold text-neutral-950">{plan.name}</h3>
-      <p className="mt-1 text-[15px] text-neutral-600">{plan.audience}</p>
+      <h3 className="font-display text-xl font-bold text-zayan-night">{plan.name}</h3>
+      <p className="mt-1 text-[15px] text-ink-soft">{plan.audience}</p>
       <div className="mt-6 min-h-[5.5rem]">
         <PlanPrice plan={plan} />
       </div>
       <ul className="mb-8 mt-3 space-y-2.5 border-t border-neutral-200 pt-5">
         {plan.highlights.map((highlight) => (
-          <li key={highlight} className="flex items-start gap-2.5 text-[15px] text-neutral-700">
+          <li key={highlight} className="flex items-start gap-2.5 text-[15px] text-ink-soft">
             <Check className="mt-0.5 h-4 w-4 shrink-0 text-zayan" aria-hidden />
             {highlight}
           </li>
@@ -85,11 +85,11 @@ export default function Pricing({ plans }: { plans: Plan[] | null }) {
     <section id={SECTION_IDS.pricing} className="scroll-mt-16 bg-white px-5 py-20 md:py-28">
       <div className="mx-auto max-w-6xl">
         <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Une offre pour chaque étape de votre boutique.</h2>
-          <p className="mt-4 text-pretty text-lg text-neutral-600">
+          <h2 className="font-display text-balance text-3xl font-bold tracking-tight text-zayan-night md:text-5xl">Une offre pour chaque étape de votre boutique.</h2>
+          <p className="mt-4 text-pretty text-lg text-ink-soft">
             {trialPlan && freePlan
               ? `${trialPlan.trial_days} jours de ${trialPlan.name} offerts à l’inscription. Ensuite, vous choisissez votre offre, ou vous restez sur ${freePlan.name}, gratuite.`
-              : 'Payez avec Wave. Passez à l\'offre supérieure quand votre boutique grandit.'}
+              : 'Payez avec Wave. Passez à l’offre supérieure quand votre boutique grandit.'}
           </p>
         </div>
 
@@ -101,8 +101,8 @@ export default function Pricing({ plans }: { plans: Plan[] | null }) {
               </ul>
             </BillingToggle>
             {breakEven != null && freePlan && entryPlan && (
-              <p className="mx-auto mt-10 max-w-2xl text-pretty text-center text-[17px] text-neutral-700">
-                Au-delà de <strong className="whitespace-nowrap font-semibold text-neutral-950">{formatFcfa(breakEven)}</strong> de
+              <p className="mx-auto mt-10 max-w-2xl text-pretty text-center text-[17px] text-ink-soft">
+                Au-delà de <strong className="whitespace-nowrap font-semibold text-zayan-night">{formatFcfa(breakEven)}</strong> de
                 ventes en ligne par mois, {entryPlan.name} vous coûte moins cher que la commission de {freePlan.name}.
               </p>
             )}
@@ -110,7 +110,7 @@ export default function Pricing({ plans }: { plans: Plan[] | null }) {
           </div>
         ) : (
           <div className="mt-10 text-center">
-            <p className="text-lg text-neutral-700">Découvrez nos abonnements à l’inscription.</p>
+            <p className="text-lg text-ink-soft">Découvrez nos abonnements à l’inscription.</p>
             <SignupLink className="mt-6" />
           </div>
         )}

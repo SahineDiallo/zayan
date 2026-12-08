@@ -20,7 +20,7 @@ const SHOPS: { name: string; theme: ThemeId; sells: SellsKey[] }[] = [
 ];
 
 const FACTS: ReactNode[] = [
-  <>Votre adresse à vous : <strong className="font-semibold text-neutral-950">votreboutique.zayan-sn.com</strong></>,
+  <>Votre adresse à vous : <strong className="font-semibold text-zayan-night">votreboutique.zayan-sn.com</strong></>,
   <>Une page d’accueil que vous composez section par section, aux couleurs de votre marque</>,
   <>Paiement avec Wave ou à la livraison (Wave seul avec Jànq-bi)</>,
   <>
@@ -35,10 +35,10 @@ export default function ShopSiteSection() {
   return (
     <section id={SECTION_IDS.site} className="scroll-mt-16 bg-white px-5 py-20 md:py-28">
       <div className="mx-auto max-w-6xl">
-        <h2 className="max-w-2xl text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">
+        <h2 className="font-display max-w-2xl text-balance text-3xl font-bold tracking-tight text-zayan-night md:text-5xl">
           Un vrai site pour votre boutique.
         </h2>
-        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-neutral-600">
+        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-soft">
           Trois thèmes, pensés pour la beauté, la mode et les bijoux. Pendant l’essai, vous avez les trois.
         </p>
 
@@ -47,7 +47,7 @@ export default function ShopSiteSection() {
           {SHOPS.map((shop) => (
             <li key={shop.theme}>
               <SiteMiniature theme={shop.theme} name={shop.name} slug={slugFromName(shop.name)} text={sellsText(shop.sells)} />
-              <p className="mt-3 text-[15px] font-semibold text-neutral-900">
+              <p className="mt-3 text-[15px] font-semibold text-zayan-night">
                 {shop.name}, thème {THEME_META[shop.theme].name}
               </p>
             </li>
@@ -65,10 +65,10 @@ export default function ShopSiteSection() {
             />
           </div>
           <div>
-            <h3 className="text-2xl font-bold tracking-tight text-neutral-950">Vous gardez la main sur votre site.</h3>
+            <h3 className="font-display text-2xl font-bold tracking-tight text-zayan-night">Vous gardez la main sur votre site.</h3>
             <ul className="mt-6 space-y-3.5">
               {FACTS.map((fact, i) => (
-                <li key={i} className="flex items-start gap-3 text-[16px] text-neutral-700">
+                <li key={i} className="flex items-start gap-3 text-[16px] text-ink-soft">
                   <Check className="mt-1 h-4 w-4 shrink-0 text-zayan" aria-hidden />
                   <span>{fact}</span>
                 </li>

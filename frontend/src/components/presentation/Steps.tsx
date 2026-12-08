@@ -5,6 +5,7 @@
 import Image from 'next/image';
 import firstSteps from '@/public/presentation/premiers-pas.png';
 import { SignupLink } from '@/src/components/presentation/CtaLinks';
+import { VITRINE } from '@/src/components/presentation/vitrine';
 import { SECTION_IDS } from '@/src/lib/presentation';
 
 const STEPS = [
@@ -21,10 +22,10 @@ const STEPS = [
 
 export default function Steps() {
   return (
-    <section id={SECTION_IDS.steps} className="scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28">
+    <section id={SECTION_IDS.steps} className={`scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28 ${VITRINE}`}>
       <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-2">
         <div>
-          <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">
+          <h2 className="font-display text-balance text-3xl font-bold tracking-tight text-zayan-night md:text-5xl">
             Lancez-vous en trois étapes.
           </h2>
           <ol className="mt-10 space-y-8">
@@ -34,8 +35,8 @@ export default function Steps() {
                   {i + 1}
                 </span>
                 <div>
-                  <h3 className="text-xl font-bold tracking-tight text-neutral-950">{step.title}</h3>
-                  <p className="mt-1.5 text-[16px] leading-relaxed text-neutral-600">{step.text}</p>
+                  <h3 className="font-display text-xl font-bold tracking-tight text-zayan-night">{step.title}</h3>
+                  <p className="mt-1.5 text-[16px] leading-relaxed text-ink-soft">{step.text}</p>
                 </div>
               </li>
             ))}
