@@ -14,6 +14,7 @@
   "include": [
     "src/lib/storefront/*.test.ts",
     "src/lib/onboarding/*.test.ts",
-    "src/lib/notifications/*.test.ts"
+    "src/lib/notifications/*.test.ts",
+    "src/lib/receipt/*.test.ts"
   ]
 }

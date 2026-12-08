@@ -6,6 +6,7 @@ import {
   ChevronLeft, ChevronRight, Clock, Download, Eye, Plus, Printer, Receipt, Search, ShieldCheck, Wallet,
 } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
+import { orderReceipt, printReceipt } from '@/src/lib/receipt/print';
 import { deltaPct, useVendorOrders, useVendorSalesSummary } from '@/src/hooks/useVendorOrders';
 import { useVendorProductCategories } from '@/src/hooks/useVendorProducts';
 import { apiClient } from '@/src/lib/apiClient';
@@ -39,51 +40,6 @@ const DATE_PRESETS: { key: string; label: string; days: number }[] = [
   { key: '30d', label: '30 Derniers Jours', days: 29 },
 ];
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
-
-function printOrderReceipt(order: VendorOrder, vendorName: string) {
-  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string
-  ));
-  const fcfa = (n: string | number) => `${Math.round(Number(n)).toLocaleString('fr-FR')} FCFA`;
-  const rows = order.items.map((it) => `
-    <div class="row">
-      <span>${it.quantity} × ${esc(it.product_name)}${it.variant_details ? ` (${esc(it.variant_details)})` : ''}</span>
-      <span class="r">${fcfa(it.line_total)}</span>
-    </div>`).join('');
-
-  const html = `<!doctype html><html><head><meta charset="utf-8" />
-<title>Reçu ${esc(order.order_number)}</title>
-<style>
-  @page { margin: 4mm; }
-  body { font-family: -apple-system, Helvetica, Arial, sans-serif; width: 76mm; margin: 0; padding: 4mm; color: #171717; }
-  h1 { font-size: 14px; text-align: center; margin: 0 0 2px; }
-  .meta { text-align: center; font-size: 10px; color: #666; margin: 0 0 10px; }
-  .kv { font-size: 11px; margin: 1px 0; }
-  .kv b { display: inline-block; min-width: 62px; }
-  .sep { border-top: 1px dashed #999; margin: 8px 0; }
-  .row { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #eee; font-size: 12px; }
-  .row .r { font-weight: 600; white-space: nowrap; }
-  .tot { display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; margin-top: 8px; }
-  .thanks { text-align: center; font-size: 10px; color: #666; margin-top: 14px; }
-</style></head><body>
-  <h1>${esc(vendorName)}</h1>
-  <p class="meta">${new Date().toLocaleString('fr-FR')}</p>
-  <p class="kv"><b>Commande</b> ${esc(order.order_number)}</p>
-  <p class="kv"><b>Client</b> ${esc(order.customer_name)}</p>
-  <p class="kv"><b>Téléphone</b> ${esc(order.customer_phone)}</p>
-  <p class="kv"><b>Canal</b> ${esc(order.channel_display)}</p>
-  <div class="sep"></div>
-  ${rows}
-  <div class="tot"><span>Total</span><span>${fcfa(order.vendor_total)}</span></div>
-  <p class="thanks">Reçu de vente — Zayan</p>
-</body></html>`;
-
-  const w = window.open('', '_blank', 'width=380,height=640');
-  if (!w) return;
-  w.document.write(html);
-  w.document.close();
-  w.onload = () => { w.focus(); w.print(); };
-}
 
 const CSV_PAGE_SIZE = 100;
 const CSV_MAX_PAGES = 20;
@@ -621,7 +577,7 @@ const VentesPage = () => {
                     {paymentMethodLabel(order.payment_method)}
                     <Printer
                       className="w-3.5 h-3.5 text-cockpit-on-surface-variant"
-                      onClick={(e) => { e.stopPropagation(); printOrderReceipt(order, vendor?.name ?? ''); }}
+                      onClick={(e) => { e.stopPropagation(); if (vendor) printReceipt(orderReceipt(order, vendor)); }}
                     />
                   </span>
                 </div>
@@ -698,7 +654,7 @@ const VentesPage = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => printOrderReceipt(order, vendor?.name ?? '')}
+                          onClick={() => vendor && printReceipt(orderReceipt(order, vendor))}
                           title="Imprimer reçu"
                           className="p-1.5 rounded-lg text-cockpit-on-surface-variant hover:bg-cockpit-surface-container transition-colors"
                         >
