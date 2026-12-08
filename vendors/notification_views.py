@@ -36,7 +36,8 @@ def _membership(request, vendor_id):
     membership = VendorStaff.objects.filter(
         vendor_id=vendor_id, user=request.user, suspended_at__isnull=True,
     ).first()
-    if membership is None or vendor_id not in set(my_vendor_ids(request.user)):
+    # Cette boutique seulement (un compte de l'équipe Zayan les verrait toutes).
+    if membership is None or not my_vendor_ids(request.user).filter(id=vendor_id).exists():
         raise PermissionDenied("Vous n’avez pas accès à cette boutique.")
     return membership
 
@@ -62,10 +63,31 @@ def notification_list(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def notification_seen(request):
-    membership = _membership(request, (request.data or {}).get("vendor"))
-    membership.notifications_seen_at = timezone.now()
-    membership.save(update_fields=["notifications_seen_at"])
-    return Response({"unread": 0})
+    data = request.data or {}
+    membership = _membership(request, data.get("vendor"))
+    if "last" in data:
+        # Vu jusqu'à la dernière notification affichée, et non jusqu'à
+        # maintenant : une notification enregistrée pendant ce temps (sa
+        # transaction pas encore validée) reste non lue.
+        seen = _shown_at(membership, data.get("last"))
+    else:
+        seen = timezone.now()  # client d'avant ce champ
+    if seen and (membership.notifications_seen_at is None or seen > membership.notifications_seen_at):
+        membership.notifications_seen_at = seen
+        membership.save(update_fields=["notifications_seen_at"])
+    return Response({"unread": unread_count(membership)})
+
+
+def _shown_at(membership, last):
+    """Date de la notification `last` de cette boutique, None si inconnue (ou rien d'affiché)."""
+    try:
+        pk = int(last)
+    except (TypeError, ValueError):
+        return None
+    return (
+        VendorNotification.objects.filter(vendor_id=membership.vendor_id, pk=pk)
+        .values_list("created_at", flat=True).first()
+    )
 
 
 @api_view(["GET"])
@@ -75,8 +97,12 @@ def push_key(request):
 
 
 def _key(value, size, name):
+    text = str(value)
+    # Longueur de la clé encodée bornée avant tout décodage.
+    if len(text) > (size + 2) // 3 * 4:
+        raise ValidationError({name: "Clé invalide."})
     try:
-        decoded = base64.urlsafe_b64decode(str(value) + "=" * (-len(str(value)) % 4))
+        decoded = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
     except (binascii.Error, ValueError):
         decoded = b""
     if len(decoded) != size:
@@ -89,6 +115,8 @@ def _key(value, size, name):
 def push_subscribe(request):
     data = request.data or {}
     endpoint = str(data.get("endpoint") or "")
+    if len(endpoint) > PushSubscription._meta.get_field("endpoint").max_length:
+        raise ValidationError({"endpoint": "Adresse trop longue."})
     parts = urlsplit(endpoint)
     host = (parts.hostname or "").lower()
     if parts.scheme != "https" or not any(host == s or host.endswith(f".{s}") for s in PUSH_SERVICES):

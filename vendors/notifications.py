@@ -8,6 +8,8 @@ import logging
 import threading
 
 from django.db import IntegrityError, connection, transaction
+from django.db.models import Count, IntegerField, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 
 from . import webpush
 from .models import PushSubscription, VendorNotification, VendorStaff
@@ -36,8 +38,18 @@ def _deliveries(notification):
     """(abonnement, nombre de non-lues de son compte) pour chaque appareil des membres actifs."""
     if notification.vendor.subscription_status == SubscriptionStatus.PAST_DUE:
         return []  # espace verrouillé : rien à ouvrir
-    memberships = VendorStaff.objects.filter(vendor=notification.vendor, suspended_at__isnull=True)
-    unread = {m.user_id: unread_count(m) for m in memberships}
+    # Non-lues de chaque membre, comme unread_count, mais en une seule requête.
+    newer = (
+        VendorNotification.objects.filter(
+            vendor_id=OuterRef("vendor_id"),
+            created_at__gt=Coalesce(OuterRef("notifications_seen_at"), OuterRef("created_at")),
+        )
+        .order_by().values("vendor_id").annotate(n=Count("pk")).values("n")
+    )
+    memberships = VendorStaff.objects.filter(vendor=notification.vendor, suspended_at__isnull=True).annotate(
+        unread=Coalesce(Subquery(newer, output_field=IntegerField()), 0),
+    )
+    unread = dict(memberships.values_list("user_id", "unread"))
     subscriptions = PushSubscription.objects.filter(user_id__in=unread)
     return [(s, unread[s.user_id]) for s in subscriptions]
 

@@ -33,14 +33,21 @@ export function useVendorNotifications(vendorId: string | undefined) {
     { refreshInterval: POLL_INTERVAL_MS, shouldRetryOnError: false },
   );
 
-  /** Tout est vu : le nombre tombe à 0 ; les lignes gardent leur marque jusqu'au prochain passage. */
+  /**
+   * Tout ce qui est affiché est vu : le nombre tombe à 0 ; les lignes gardent
+   * leur marque jusqu'au prochain passage. Vu jusqu'à la dernière notification
+   * affichée (`last`) : une notification arrivée entre-temps reste non lue.
+   */
   const markSeen = async () => {
     if (!vendorId || !data?.unread) return;
     try {
       await mutate(
         async (current) => {
-          await apiClient.post('/vendors/notifications/seen/', { vendor: vendorId });
-          return current && { ...current, unread: 0 };
+          const result = await apiClient.post<{ unread: number }>('/vendors/notifications/seen/', {
+            vendor: vendorId,
+            last: data.items[0]?.id ?? null,
+          });
+          return current && { ...current, unread: result.unread };
         },
         { optimisticData: { ...data, unread: 0 }, revalidate: false },
       );

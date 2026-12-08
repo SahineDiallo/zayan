@@ -132,13 +132,24 @@ self.addEventListener('push', (event) => {
 });
 
 // Un clic ouvre la page de la notification, dans l'onglet de l'espace s'il y en a un.
+/**
+ * Fenêtre à réutiliser au clic sur une notification : une page de l'espace
+ * (dans la portée du service worker), celle déjà sur la bonne adresse
+ * d'abord ; jamais une autre page du même domaine (la marketplace quand
+ * l'espace est servi sous /vendeur). null : en ouvrir une nouvelle.
+ */
+function fenetrePourNotification(fenetres, url, portee) {
+  const espace = fenetres.filter((fenetre) => fenetre.url.startsWith(portee));
+  return espace.find((fenetre) => fenetre.url === url) || espace[0] || null;
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || self.registration.scope;
   event.waitUntil(
     (async () => {
       const fenetres = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const ouverte = fenetres.find((fenetre) => new URL(fenetre.url).origin === new URL(url).origin);
+      const ouverte = fenetrePourNotification(fenetres, url, self.registration.scope);
       if (ouverte) {
         await ouverte.focus();
         if ('navigate' in ouverte) await ouverte.navigate(url).catch(() => {});

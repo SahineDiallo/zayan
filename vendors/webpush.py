@@ -113,7 +113,10 @@ def send(subscription, payload: dict, *, urgency: str = "normal", ttl: int = 24 
                         subject=settings.VAPID_SUBJECT),
     }
     try:
-        response = requests.post(subscription.endpoint, data=body, headers=headers, timeout=TIMEOUT_SECONDS)
+        # Jamais de redirection : elle mènerait la requête hors des services push autorisés.
+        response = requests.post(
+            subscription.endpoint, data=body, headers=headers, timeout=TIMEOUT_SECONDS, allow_redirects=False,
+        )
     except requests.RequestException:
         logger.warning("Web Push : service injoignable (%s)", urlsplit(subscription.endpoint).netloc)
         return "failed"
