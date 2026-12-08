@@ -13,6 +13,7 @@ import { useHardwareScanner } from '@/src/hooks/useHardwareScanner';
 import { apiClient, ApiError } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { hasRealImage } from '@/src/lib/utils';
+import { orderReceipt, printReceipt } from '@/src/lib/receipt/print';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
@@ -42,9 +43,6 @@ type Step = 'building' | 'payment' | 'success';
 const QUICK_CASH = [500, 1000, 5000, 10000];
 
 const formatFCFA = (n: number) => `${n.toLocaleString('fr-FR')} FCFA`;
-
-const escapeHtml = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const PAYMENT_METHOD_OPTIONS: { value: PosPaymentMethod; label: string }[] = [
   { value: 'CASH', label: 'Espèces' },
@@ -374,71 +372,11 @@ const CaissePage = () => {
     }
   };
 
-  // A global `@media print` rule hiding everything but the receipt turned
-  // out not to survive this project's CSS build pipeline (verified: the
-  // rule never made it into the compiled stylesheet at all), so instead of
-  // fighting that, the receipt is printed from its own isolated window —
-  // nothing else on the page exists there to accidentally print.
+  // Le reçu s'imprime dans sa propre fenêtre (lib/receipt/print.ts) : rien
+  // d'autre de la page ne peut s'y retrouver imprimé.
   const handlePrintReceipt = () => {
     if (!lastOrder || !vendor) return;
-    const itemsHtml = lastOrder.items
-      .map(
-        (item) => `
-        <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #eee;font-size:12px;">
-          <span>${item.quantity} × ${escapeHtml(item.product_name)}${item.variant_details ? ` (${escapeHtml(item.variant_details)})` : ''}</span>
-          <span style="font-weight:600;white-space:nowrap;">${formatFCFA(Number(item.line_total))}</span>
-        </div>`
-      )
-      .join('');
-
-    const logoHtml = vendor.logo
-      ? `<img src="${escapeHtml(vendor.logo)}" alt="" style="display:block;width:56px;height:56px;border-radius:50%;object-fit:cover;margin:0 auto 8px;" />`
-      : '';
-    const shopDetailLines = [vendor.legal_address, vendor.phone ? `Tél : ${vendor.phone}` : '']
-      .filter(Boolean)
-      .map((line) => `<p class="shop-detail">${escapeHtml(line as string)}</p>`)
-      .join('');
-    const customerHtml = lastOrder.customer_name || lastOrder.customer_phone
-      ? `<p class="order-number">Client : ${escapeHtml([lastOrder.customer_name, lastOrder.customer_phone].filter(Boolean).join(' · '))}</p>`
-      : '';
-
-    const html = `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8" />
-<title>Reçu ${escapeHtml(lastOrder.order_number)}</title>
-<style>
-  @page { margin: 4mm; }
-  body { font-family: -apple-system, Helvetica, Arial, sans-serif; width: 76mm; margin: 0; padding: 4mm; color: #171717; }
-  h1 { font-size: 14px; text-align: center; margin: 0 0 2px; }
-  .shop-detail { text-align: center; font-size: 10px; color: #666; margin: 0; }
-  .meta { text-align: center; font-size: 10px; color: #666; margin: 10px 0 12px; border-top: 1px dashed #ccc; padding-top: 8px; }
-  .order-number { font-size: 11px; color: #666; margin: 0 0 8px; }
-  .total { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid #171717; font-weight: 700; font-size: 13px; margin-top: 8px; }
-  .thanks { text-align: center; font-size: 10px; color: #666; margin-top: 16px; }
-</style>
-</head>
-<body>
-  ${logoHtml}
-  <h1>${escapeHtml(vendor.name)}</h1>
-  ${shopDetailLines}
-  <p class="meta">${new Date(lastOrder.created_at).toLocaleString('fr-FR')}</p>
-  <p class="order-number">Commande ${escapeHtml(lastOrder.order_number)}</p>
-  ${customerHtml}
-  ${itemsHtml}
-  <div class="total"><span>Total</span><span>${formatFCFA(Number(lastOrder.vendor_total))}</span></div>
-  <p class="thanks">Merci de votre achat !</p>
-</body>
-</html>`;
-
-    const printWindow = window.open('', '_blank', 'width=380,height=600');
-    if (!printWindow) return;
-    printWindow.document.write(html);
-    printWindow.document.close();
-    printWindow.onload = () => {
-      printWindow.focus();
-      printWindow.print();
-    };
+    printReceipt(orderReceipt(lastOrder, vendor));
   };
 
   const handleSendReceiptWhatsApp = async () => {

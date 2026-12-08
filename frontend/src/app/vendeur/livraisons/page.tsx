@@ -6,6 +6,7 @@ import {
   ChevronRight, Loader2, MapPin, Pencil, Phone, Plus, Printer, Trash2, Truck, UserRound, X,
 } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
+import { deliveryReceipt, printReceipt, type ReceiptShop } from '@/src/lib/receipt/print';
 import {
   useDeliveries, useDrivers, useDriverStats, useQuartierDefaults,
   createDriver, updateDriver, deleteDriver,
@@ -432,7 +433,7 @@ function LivraisonsTab({ vendorId }: { vendorId: string }) {
           <DeliveryDrawer
             key={selected.pkId}
             delivery={selected}
-            vendorName={vendor?.name ?? ''}
+            shop={vendor}
             drivers={activeDrivers}
             onClose={() => setSelectedId(null)}
             onChanged={refresh}
@@ -558,59 +559,6 @@ function DeliveryCard({ d, drivers, onChanged, onOpen }: {
 
 /* ---------- order drawer ---------- */
 
-function printDeliveryReceipt(d: Delivery, vendorName: string) {
-  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string
-  ));
-  const fcfa = (n: string | number) => `${Math.round(Number(n)).toLocaleString('fr-FR')} FCFA`;
-  const driverId = d.driver ? d.driver.pkId.slice(0, 8).toUpperCase() : '—';
-  const rows = d.vendor_items.map((it) => `
-    <div class="row">
-      <span>${it.quantity} × ${esc(it.name)}${it.variant ? ` (${esc(it.variant)})` : ''}</span>
-      <span class="r">${fcfa(it.line_total)}</span>
-    </div>`).join('');
-
-  const html = `<!doctype html><html><head><meta charset="utf-8" />
-<title>Reçu ${esc(d.order.order_number)}</title>
-<style>
-  @page { margin: 4mm; }
-  body { font-family: -apple-system, Helvetica, Arial, sans-serif; width: 76mm; margin: 0; padding: 4mm; color: #171717; }
-  h1 { font-size: 14px; text-align: center; margin: 0 0 2px; }
-  .meta { text-align: center; font-size: 10px; color: #666; margin: 0 0 10px; }
-  .kv { font-size: 11px; margin: 1px 0; }
-  .kv b { display: inline-block; min-width: 62px; }
-  .sep { border-top: 1px dashed #999; margin: 8px 0; }
-  .row { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #eee; font-size: 12px; }
-  .row .r { font-weight: 600; white-space: nowrap; }
-  .tot { display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; margin-top: 8px; }
-  .cod { display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px; }
-  .thanks { text-align: center; font-size: 10px; color: #666; margin-top: 14px; }
-</style></head><body>
-  <h1>${esc(vendorName)}</h1>
-  <p class="meta">${new Date().toLocaleString('fr-FR')}</p>
-  <p class="kv"><b>Commande</b> ${esc(d.order.order_number)}</p>
-  <p class="kv"><b>Client</b> ${esc(d.order.customer_name)}</p>
-  <p class="kv"><b>Téléphone</b> ${esc(d.order.customer_phone)}</p>
-  <p class="kv"><b>Quartier</b> ${esc(d.quartier || d.order.shipping_quartier || '—')}</p>
-  <p class="kv"><b>Adresse</b> ${esc(d.order.shipping_address)}, ${esc(d.order.shipping_city)}</p>
-  <p class="kv"><b>Livreur</b> ${esc(d.driver?.name ?? '—')} &nbsp; ID&nbsp;#${driverId}</p>
-  <div class="sep"></div>
-  ${rows}
-  <div class="tot"><span>Produits</span><span>${d.order.payment_status === 'PAID' ? 'PAYÉ ✓' : fcfa(d.vendor_total)}</span></div>
-  <div class="cod"><span>À encaisser (livraison)</span><span>${fcfa(d.cod_amount)}</span></div>
-  ${d.order.payment_status === 'PAID'
-    ? '<p class="kv" style="color:#1baf7a;margin-top:6px;">Produits déjà réglés (Wave) — collecter uniquement la livraison.</p>'
-    : ''}
-  <p class="thanks">Reçu de livraison — Zayan</p>
-</body></html>`;
-
-  const w = window.open('', '_blank', 'width=380,height=640');
-  if (!w) return;
-  w.document.write(html);
-  w.document.close();
-  w.onload = () => { w.focus(); w.print(); };
-}
-
 const TIMELINE: { key: keyof Delivery; label: string }[] = [
   { key: 'assigned_at', label: 'Assignée' },
   { key: 'preparing_at', label: 'En préparation' },
@@ -620,8 +568,8 @@ const TIMELINE: { key: keyof Delivery; label: string }[] = [
   { key: 'failed_at', label: 'Échec' },
 ];
 
-function DeliveryDrawer({ delivery: d, vendorName, drivers, onClose, onChanged }: {
-  delivery: Delivery; vendorName: string; drivers: Driver[];
+function DeliveryDrawer({ delivery: d, shop, drivers, onClose, onChanged }: {
+  delivery: Delivery; shop: ReceiptShop | null; drivers: Driver[];
   onClose: () => void; onChanged: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -824,7 +772,8 @@ function DeliveryDrawer({ delivery: d, vendorName, drivers, onClose, onChanged }
                 <input value={failReason} onChange={(e) => setFailReason(e.target.value)} placeholder="Motif de l'échec (si échec)"
                   className="h-8 w-full rounded-md border border-cockpit-outline-variant/40 px-2.5 text-xs outline-none" />
               )}
-              <button type="button" onClick={() => printDeliveryReceipt(d, vendorName)}
+              <button type="button" onClick={() => shop && printReceipt(deliveryReceipt(d, shop))}
+                disabled={!shop}
                 className="flex w-full items-center justify-center gap-2 rounded-full border border-cockpit-outline-variant/40 px-4 py-2 text-xs font-semibold text-cockpit-on-surface hover:bg-cockpit-surface-low">
                 <Printer className="h-4 w-4" /> Imprimer le reçu
               </button>
