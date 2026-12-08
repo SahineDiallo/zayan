@@ -1,92 +1,79 @@
-// « Tout au même endroit » : les quatre piliers de Zayan, chacun avec une
-// mini-interface d'exemple.
+// « Tout au même endroit » : les quatre piliers de Zayan en phrases courtes,
+// à côté des vrais écrans d'une boutique de démonstration (tableau de bord,
+// caisse sur téléphone). Captures : zayan-notes/essais/captures_presentation.js.
 
-import { AlertTriangle, Globe, PackageCheck, Store, Users, Wallet } from 'lucide-react';
-import type { ReactNode } from 'react';
+import Image from 'next/image';
+import { Globe, PackageCheck, Users, Wallet } from 'lucide-react';
+import dashboard from '@/public/presentation/tableau-de-bord.png';
+import pos from '@/public/presentation/caisse.png';
 import { SECTION_IDS } from '@/src/lib/presentation';
 
-function Card({ icon, title, text, children }: { icon: ReactNode; title: string; text: string; children: ReactNode }) {
-  return (
-    <article className="flex flex-col overflow-hidden rounded-3xl bg-white ring-1 ring-neutral-200">
-      <div className="p-7 pb-0 md:p-8 md:pb-0">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-zayan/8 text-zayan">{icon}</span>
-        <h3 className="mt-5 text-xl font-bold tracking-tight text-neutral-950">{title}</h3>
-        <p className="mt-2 text-[15px] leading-relaxed text-neutral-600">{text}</p>
-      </div>
-      <div className="mt-auto px-7 pb-7 pt-6 md:px-8 md:pb-8" aria-hidden>
-        <div className="rounded-2xl bg-zayan-soft p-4 ring-1 ring-neutral-200/70">{children}</div>
-      </div>
-    </article>
-  );
-}
-
-const Row = ({ left, right, muted }: { left: ReactNode; right: ReactNode; muted?: string }) => (
-  <div className="flex items-center justify-between gap-3 rounded-xl bg-white px-3.5 py-2.5 text-[13px] ring-1 ring-neutral-200/70">
-    <span className="min-w-0">
-      <span className="block truncate font-medium text-neutral-900">{left}</span>
-      {muted && <span className="block text-xs text-neutral-500">{muted}</span>}
-    </span>
-    <span className="shrink-0 text-right">{right}</span>
-  </div>
-);
+const PILLARS = [
+  {
+    icon: Globe,
+    title: 'Vendre en ligne',
+    text: 'Votre site à votre nom et votre place sur la marketplace Zayan. Vos clientes paient avec Wave ou à la livraison.',
+  },
+  {
+    icon: Wallet,
+    title: 'Encaisser en boutique',
+    text: 'La caisse tient dans votre téléphone : espèces ou Wave. Ces ventes s’ajoutent à vos commandes en ligne.',
+  },
+  {
+    icon: PackageCheck,
+    title: 'Gérer sans tableur',
+    text: 'Stock sur plusieurs emplacements, alertes de stock bas, clients, dépenses et rapports de ventes.',
+  },
+  {
+    icon: Users,
+    title: 'L’équipe et les factures',
+    text: 'Un compte par employé, avec les seuls accès dont il a besoin. Factures, devis et avoirs.',
+  },
+];
 
 export default function Pillars() {
   return (
     <section id={SECTION_IDS.features} className="scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28">
-      <div className="mx-auto max-w-6xl">
-        <div className="max-w-2xl">
-          <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Tout votre commerce, au même endroit.</h2>
+      <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
+        <div>
+          <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">
+            Tout votre commerce, au même endroit.
+          </h2>
           <p className="mt-4 text-lg text-neutral-600">Une seule application pour vendre et gérer, en boutique comme en ligne.</p>
+          <ul className="mt-10 space-y-7">
+            {PILLARS.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex gap-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zayan/10 text-zayan">
+                  <Icon className="h-5 w-5" aria-hidden />
+                </span>
+                <div>
+                  <h3 className="text-lg font-bold tracking-tight text-neutral-950">{title}</h3>
+                  <p className="mt-1 text-[15px] leading-relaxed text-neutral-600">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
 
-        <div className="mt-12 grid gap-5 md:grid-cols-2">
-          <Card icon={<Globe className="h-5 w-5" />} title="Vendre en ligne" text="Votre site à votre nom et votre place sur la marketplace Zayan. Vos clientes paient avec Wave ou à la livraison.">
-            <div className="space-y-2">
-              <Row left="Nouvelle commande · Aïssatou D." muted="Payée avec Wave" right={<span className="font-semibold text-neutral-900">12 500 FCFA</span>} />
-              <Row left="Nouvelle commande · Mariama S." muted="Paiement à la livraison" right={<span className="font-semibold text-neutral-900">8 000 FCFA</span>} />
-            </div>
-          </Card>
-
-          <Card icon={<Wallet className="h-5 w-5" />} title="Vendre en boutique" text="Encaissez au comptoir et retrouvez ces ventes à côté de vos commandes en ligne.">
-            <div className="space-y-1.5 text-[13px]">
-              <p className="flex justify-between text-neutral-700"><span>2 × Sérum éclat</span><span>15 000</span></p>
-              <p className="flex justify-between text-neutral-700"><span>1 × Savon noir</span><span>2 500</span></p>
-              <p className="flex justify-between border-t border-neutral-200 pt-2 font-bold text-neutral-950"><span>Total</span><span>17 500 FCFA</span></p>
-              <span className="mt-2 flex h-9 items-center justify-center rounded-lg bg-zayan text-[13px] font-semibold text-white">Encaisser</span>
-            </div>
-          </Card>
-
-          <Card
-            icon={<PackageCheck className="h-5 w-5" />}
-            title="Gérer sans tableur"
-            text="Stock sur plusieurs emplacements, alertes de stock bas, clients, dépenses, rapports de ventes, factures, devis et avoirs."
-          >
-            <div className="space-y-2">
-              <Row left="Beurre de karité 250 g" muted="Boutique Sacré-Cœur" right={<span className="text-neutral-700">24 en stock</span>} />
-              <Row
-                left="Huile de baobab 100 ml"
-                muted="Dépôt Liberté 6"
-                right={<span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700"><AlertTriangle className="h-3 w-3" />2 restants</span>}
-              />
-            </div>
-          </Card>
-
-          <Card icon={<Users className="h-5 w-5" />} title="Votre équipe" text="Donnez à chaque employé son compte et les accès dont il a besoin.">
-            <div className="space-y-2">
-              {[
-                { name: 'Fatou', role: 'Caissière', access: ['Caisse'] },
-                { name: 'Moussa', role: 'Gestionnaire', access: ['Commandes', 'Inventaire'] },
-              ].map((person) => (
-                <Row
-                  key={person.name}
-                  left={<span className="flex items-center gap-2"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-zayan/10 text-[11px] font-bold text-zayan">{person.name[0]}</span>{person.name}</span>}
-                  muted={person.role}
-                  right={<span className="flex max-w-[9.5rem] flex-wrap justify-end gap-1">{person.access.map((a) => <span key={a} className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-700">{a}</span>)}</span>}
-                />
-              ))}
-              <p className="flex items-center gap-1.5 px-1 pt-1 text-xs text-neutral-500"><Store className="h-3.5 w-3.5" />Chacun se connecte avec ses identifiants.</p>
-            </div>
-          </Card>
+        <div className="relative pb-10 sm:pb-16 lg:pb-20">
+          <div className="overflow-hidden rounded-xl bg-white shadow-[0_40px_90px_-40px_rgba(36,6,26,0.45)] ring-1 ring-neutral-200">
+            <Image
+              src={dashboard}
+              alt="Tableau de bord d’une boutique de démonstration : ventes de la semaine, commandes et stock"
+              placeholder="blur"
+              sizes="(min-width: 1024px) 40rem, 100vw"
+              className="h-auto w-full"
+            />
+          </div>
+          <div className="absolute -bottom-2 right-3 w-[30%] max-w-[11.5rem] rounded-[1.6rem] bg-neutral-950 p-1.5 shadow-[0_30px_60px_-25px_rgba(36,6,26,0.6)] sm:right-6 lg:-left-10 lg:right-auto">
+            <Image
+              src={pos}
+              alt="Caisse d’une boutique de démonstration sur téléphone"
+              placeholder="blur"
+              sizes="(min-width: 1024px) 12rem, 30vw"
+              className="h-auto w-full rounded-[1.25rem]"
+            />
+          </div>
         </div>
       </div>
     </section>

@@ -25,7 +25,7 @@ export default function AssistantSection() {
   return (
     <section
       id={SECTION_IDS.assistant}
-      className="scroll-mt-16 overflow-hidden bg-gradient-to-br from-zayan-night via-zayan-dark to-zayan px-5 py-20 text-white md:py-28"
+      className="scroll-mt-16 overflow-hidden bg-zayan-night bg-[radial-gradient(56rem_36rem_at_88%_18%,rgba(155,7,98,0.55),transparent)] px-5 py-20 text-white md:py-28"
     >
       <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.1fr_1fr]">
         <div>

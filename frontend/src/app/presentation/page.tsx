@@ -5,6 +5,7 @@
 
 import type { Metadata } from 'next';
 import AssistantSection from '@/src/components/presentation/AssistantSection';
+import Curve, { Wave } from '@/src/components/presentation/Curve';
 import Faq from '@/src/components/presentation/Faq';
 import Hero from '@/src/components/presentation/Hero';
 import Pillars from '@/src/components/presentation/Pillars';
@@ -63,10 +64,15 @@ export default async function PresentationPage() {
       <main id="contenu">
         <Hero />
         <Pillars />
+        <Wave from="soft" to="dark" />
         <AssistantSection />
+        <Wave from="dark" to="white" />
         <ShopSiteSection />
+        <Curve from="white" to="soft" />
         <Steps />
+        <Curve from="soft" to="white" />
         <Pricing plans={plans} />
+        <Curve from="white" to="soft" />
         <Faq plans={plans} />
       </main>
       <PresentationFooter />

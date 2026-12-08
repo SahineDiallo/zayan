@@ -82,7 +82,7 @@ export default function Pricing({ plans }: { plans: Plan[] | null }) {
   const entryPlan = plans?.find((p) => p.code === 'LINGUERE');
   const breakEven = plans ? breakEvenFcfa(plans) : null;
   return (
-    <section id={SECTION_IDS.pricing} className="scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28">
+    <section id={SECTION_IDS.pricing} className="scroll-mt-16 bg-white px-5 py-20 md:py-28">
       <div className="mx-auto max-w-6xl">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Une offre pour chaque étape de votre boutique.</h2>
