@@ -6,6 +6,8 @@
     move the shop to the free plan instead of hiding it (it stays online)
   - shops still PAST_DUE from before this rule (lapsed subscriptions, unpaid
     Jànq-bi signups): move them to the free plan
+  - subscription payments left PENDING after their Wave checkout expired
+    (vendor abandoned the Wave page): checked with Wave, then closed
 
 The actual renewal invoice is created on demand when the vendor taps
 "Renouveler" in /vendeur/abonnement — nothing is pre-invoiced here (a Wave
@@ -23,7 +25,7 @@ from catalog.services.whatsapp import whatsapp_service
 from vendors.models import Vendor, VendorStaffRole
 from vendors.plans import FREE_PLAN, SubscriptionStatus
 from vendors.services.plan_limits import apply_plan_limits
-from vendors.services.subscription import move_to_free_plan
+from vendors.services.subscription import expire_stale_subscription_payments, move_to_free_plan
 
 TRIAL_REMINDER_DAYS = (7, 1)
 
@@ -125,6 +127,10 @@ class Command(BaseCommand):
             over += apply_plan_limits(vendor)["suspended"]
         if over:
             self.stdout.write(self.style.WARNING(f"  SEATS  {over} employé(s) suspendu(s), places dépassées"))
+
+        expired = 0 if dry else expire_stale_subscription_payments(now)
+        if expired:
+            self.stdout.write(f"  PAY    {expired} paiement(s) d'abonnement abandonné(s) clôturé(s)")
 
         self.stdout.write(
             f"reminders: {reminded} · grâce: {grace} · lapses: {lapsed} · essais terminés: {trials_ended}"

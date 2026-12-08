@@ -12,6 +12,7 @@ import math
 from datetime import timedelta
 from fractions import Fraction
 
+from django.db.models import Q
 from django.utils import timezone
 
 from catalog.services import wave
@@ -282,6 +283,11 @@ def apply_subscription_result(payment, session, *, source):
             else SubscriptionPaymentStatus.FAILED
         )
         payment.save(update_fields=["status", "updated_at"])
+    elif session.get("checkout_status") == "expired":
+        # Session Wave expirée sans paiement (le vendeur a quitté la page
+        # Wave) : elle ne peut plus être payée, on la clôt.
+        payment.status = SubscriptionPaymentStatus.CANCELLED
+        payment.save(update_fields=["status", "updated_at"])
     return payment
 
 
@@ -373,6 +379,38 @@ def reconcile_subscription(payment):
         logger.warning("subscription reconcile %s: %s", payment.id, e)
         return payment
     return apply_subscription_result(payment, session, source="reconcile")
+
+
+# Délai au-delà duquel un paiement sans date d'expiration Wave connue est
+# considéré comme abandonné (une session Wave ne vit que 30 min).
+STALE_PENDING_AFTER = timedelta(hours=2)
+
+
+def expire_stale_subscription_payments(now=None):
+    """Clôt les paiements d'abonnement restés PENDING alors que leur session
+    Wave a expiré. Chaque paiement est d'abord vérifié auprès de Wave, pour
+    ne jamais annuler un paiement réussi dont le webhook se serait perdu.
+    Renvoie le nombre de paiements clôturés."""
+    now = now or timezone.now()
+    stale = SubscriptionPayment.objects.filter(status=SubscriptionPaymentStatus.PENDING).filter(
+        Q(wave_checkout_expires_at__lt=now)
+        | Q(wave_checkout_expires_at__isnull=True, created_at__lt=now - STALE_PENDING_AFTER)
+    )
+    closed = 0
+    for payment in stale:
+        if payment.wave_checkout_session_id:
+            # Wave tranche : payé → COMPLETED, expiré/annulé → CANCELLED.
+            # S'il reste PENDING (Wave injoignable), on retentera au
+            # prochain passage.
+            payment = reconcile_subscription(payment)
+            if payment.status in (SubscriptionPaymentStatus.CANCELLED, SubscriptionPaymentStatus.FAILED):
+                closed += 1
+            continue
+        # Aucune session Wave n'a jamais été créée : rien ne peut être payé.
+        payment.status = SubscriptionPaymentStatus.CANCELLED
+        payment.save(update_fields=["status", "updated_at"])
+        closed += 1
+    return closed
 
 
 def handle_subscription_ref(client_reference, session):

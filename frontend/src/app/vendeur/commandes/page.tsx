@@ -16,6 +16,7 @@ import { Skeleton, SkeletonTableRows } from '@/src/components/ui/skeleton';
 import OrderStatusBadge from '@/src/components/vendeur/OrderStatusBadge';
 import PaymentStatusBadge from '@/src/components/vendeur/PaymentStatusBadge';
 import ChannelBadge from '@/src/components/vendeur/ChannelBadge';
+import { paymentMethodLabel, shippingLabel } from '@/src/lib/orderDisplay';
 import OrderDetailSheet from '@/src/components/vendeur/OrderDetailSheet';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import type { VendorOrder, OrderStatus, OrderChannel } from '@/src/lib/api';
@@ -382,7 +383,7 @@ const CommandesPage = () => {
                     <div className="flex items-center justify-between text-xs text-cockpit-on-surface-variant pt-2 mt-2 border-t border-cockpit-outline-variant/20">
                       <span>{formatDate(order.created_at)} • {order.items.length} article{order.items.length > 1 ? 's' : ''}</span>
                       <span className="truncate max-w-[45%] text-right">
-                        {order.shipping_quartier ? `${order.shipping_quartier}, ` : ''}{order.shipping_city}
+                        {shippingLabel(order)}
                       </span>
                     </div>
                   </button>
@@ -435,14 +436,14 @@ const CommandesPage = () => {
                     </td>
                     <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">{formatDate(order.created_at)}</td>
                     <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
-                      {order.shipping_quartier ? `${order.shipping_quartier}, ` : ''}{order.shipping_city}
+                      {shippingLabel(order)}
                     </td>
                     <td className="px-3 py-3 text-cockpit-on-surface-variant whitespace-nowrap">
                       {order.items.length} article{order.items.length > 1 ? 's' : ''}
                     </td>
                     <td className="px-3 py-3">
                       <PaymentStatusBadge status={order.payment_status} label={order.payment_status_display} />
-                      <p className="text-xs text-cockpit-on-surface-variant mt-1 whitespace-nowrap">{order.payment_method_display}</p>
+                      <p className="text-xs text-cockpit-on-surface-variant mt-1 whitespace-nowrap">{paymentMethodLabel(order)}</p>
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-1.5 flex-wrap">
