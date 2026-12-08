@@ -8,6 +8,7 @@ import { extractErrorMessage } from '@/src/lib/errors';
 import { vendorRejectOrder } from '@/src/hooks/useClaims';
 import PaymentStatusBadge from '@/src/components/vendeur/PaymentStatusBadge';
 import type { VendorOrder, OrderStatus } from '@/src/lib/api';
+import { paymentMethodLabel, shippingFullAddress } from '@/src/lib/orderDisplay';
 
 const EARLY_STATUSES = new Set(['PENDING', 'CONFIRMED', 'PROCESSING']);
 
@@ -92,8 +93,7 @@ const OrderDetailSheet = ({ order, open, onOpenChange, onChange }: OrderDetailSh
             <p className="text-sm text-cockpit-on-surface font-medium">{order.customer_name}</p>
             <p className="text-sm text-cockpit-on-surface-variant">{order.customer_phone}</p>
             <p className="text-sm text-cockpit-on-surface-variant">
-              {order.shipping_quartier && `${order.shipping_quartier}, `}
-              {order.shipping_address}, {order.shipping_city}
+              {shippingFullAddress(order)}
             </p>
           </div>
 
@@ -106,7 +106,7 @@ const OrderDetailSheet = ({ order, open, onOpenChange, onChange }: OrderDetailSh
             <h3 className="text-xs font-bold uppercase tracking-wide text-cockpit-on-surface-variant mb-2">Paiement</h3>
             <div className="flex items-center gap-2">
               <PaymentStatusBadge status={order.payment_status} label={order.payment_status_display} />
-              <span className="text-sm text-cockpit-on-surface-variant">{order.payment_method_display}</span>
+              <span className="text-sm text-cockpit-on-surface-variant">{paymentMethodLabel(order)}</span>
             </div>
           </div>
 

@@ -50,6 +50,18 @@ interface StatCardProps {
   compact?: boolean;
 }
 
+// Un montant ne se coupe jamais au milieu (« 20 / 0 / FC / FA ») : le
+// nombre reste d'un bloc et l'unité passe en plus petit, sur la même ligne.
+const ValueText = ({ value }: { value: string }) => {
+  if (!value.endsWith(' FCFA')) return <>{value}</>;
+  return (
+    <>
+      {value.slice(0, -5)}
+      <span className="ml-1 text-[0.7em] font-semibold text-cockpit-on-surface-variant">FCFA</span>
+    </>
+  );
+};
+
 const StatCard = ({ icon: Icon, label, value, changePct, goodWhenUp, isLoading, compact }: StatCardProps) => (
   <div className={`border border-cockpit-outline-variant/40 bg-cockpit-surface-lowest rounded-xl flex items-center gap-3 ${compact ? 'p-4' : 'p-5'}`}>
     <Icon className={`${compact ? 'w-6 h-6' : 'w-7 h-7'} text-cockpit-primary-container shrink-0`} strokeWidth={1.5} />
@@ -57,8 +69,8 @@ const StatCard = ({ icon: Icon, label, value, changePct, goodWhenUp, isLoading, 
       {isLoading ? (
         <Skeleton className={compact ? 'h-4 w-16 mb-1.5' : 'h-5 w-20 mb-1.5'} />
       ) : (
-        <p className={`${compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'} font-cockpit-display font-bold text-cockpit-on-surface leading-tight break-words`}>
-          {value}
+        <p className={`${compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'} font-cockpit-display font-bold text-cockpit-on-surface leading-tight whitespace-nowrap`}>
+          <ValueText value={value} />
         </p>
       )}
       <div className="flex items-center gap-1.5 flex-wrap">
@@ -100,10 +112,12 @@ const VendorStatsCards = ({ stats, isLoading }: VendorStatsCardsProps) => {
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-      {primaryTiles.map((tile) => (
-        <StatCard key={tile.label} {...tile} isLoading={isLoading} />
-      ))}
+    <div className="@container">
+      <div className="grid grid-cols-2 @3xl:grid-cols-4 gap-4">
+        {primaryTiles.map((tile) => (
+          <StatCard key={tile.label} {...tile} isLoading={isLoading} />
+        ))}
+      </div>
     </div>
   );
 };
@@ -146,10 +160,12 @@ export const VendorSecondaryStatsCards = ({ stats, isLoading }: VendorStatsCards
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-      {secondaryTiles.map((tile) => (
-        <StatCard key={tile.label} {...tile} isLoading={isLoading} compact />
-      ))}
+    <div className="@container">
+      <div className="grid grid-cols-2 @3xl:grid-cols-4 gap-3">
+        {secondaryTiles.map((tile) => (
+          <StatCard key={tile.label} {...tile} isLoading={isLoading} compact />
+        ))}
+      </div>
     </div>
   );
 };
