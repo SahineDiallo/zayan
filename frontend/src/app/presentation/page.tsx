@@ -19,7 +19,7 @@ import { loadPlans } from '@/src/lib/presentation';
 import { HOME_URL, MARKETPLACE_SUBDOMAIN_ENABLED } from '@/src/lib/shopUrl';
 
 const DESCRIPTION =
-  'Site, caisse, stock et commandes au même endroit. Et un assistant WhatsApp qui comprend le français comme le wolof.';
+  'Site, caisse, stock et commandes au même endroit, pour les boutiques de beauté, de mode et de bijoux au Sénégal.';
 
 /** Adresse de la racine, pour les liens absolus des métadonnées (image d'aperçu, adresse de référence). */
 const SITE_URL = HOME_URL ?? process.env.NEXT_PUBLIC_URL;
@@ -74,6 +74,7 @@ export default async function PresentationPage() {
         <Pricing plans={plans} />
         <Curve from="white" to="soft" />
         <Faq plans={plans} />
+        <Wave from="soft" to="dark" />
       </main>
       <PresentationFooter />
       {plans && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: softwareJsonLd(plans) }} />}

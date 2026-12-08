@@ -35,7 +35,7 @@ export default function WhatsAppChat({ messages, animated = true, className = ''
   return (
     <figure
       className={`w-full max-w-[340px] overflow-hidden rounded-[22px] border border-black/5 bg-[#efe7de] shadow-[0_24px_60px_-20px_rgba(36,6,26,0.45)] ${className}`}
-      aria-label="Exemple de conversation avec l'assistant WhatsApp de Zayan"
+      aria-label="Exemple de conversation avec l’assistant WhatsApp de Zayan"
     >
       <figcaption className="flex items-center gap-3 bg-[#075e54] px-4 py-3 text-white">
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-zayan text-sm font-extrabold">Z</span>
@@ -56,7 +56,7 @@ export default function WhatsAppChat({ messages, animated = true, className = ''
               }`}
               style={animated ? { animationDelay: `${0.3 + i * 0.7}s` } : undefined}
             >
-              <span className="sr-only">{mine ? 'La gérante : ' : 'L\'assistant : '}</span>
+              <span className="sr-only">{mine ? 'La gérante : ' : 'L’assistant : '}</span>
               {message.voice ? <VoiceNote seconds={message.voice.seconds} /> : message.text}
               {mine && (
                 <span className="ml-2 inline-flex translate-y-0.5 text-[#53bdeb]" aria-hidden>

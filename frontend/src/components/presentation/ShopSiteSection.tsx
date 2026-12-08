@@ -20,7 +20,7 @@ const SHOPS: { name: string; theme: ThemeId; sells: SellsKey[] }[] = [
 ];
 
 const FACTS: ReactNode[] = [
-  <>Votre adresse à vous : <strong className="font-semibold text-neutral-950">votreboutique.zayan-sn.com</strong></>,
+  <>Votre adresse à vous : <strong className="font-semibold text-neutral-950">votreboutique.zayan-sn.com</strong></>,
   <>Une page d’accueil que vous composez section par section, aux couleurs de votre marque</>,
   <>Paiement avec Wave ou à la livraison (Wave seul avec Jànq-bi)</>,
   <>
@@ -39,10 +39,11 @@ export default function ShopSiteSection() {
           Un vrai site pour votre boutique.
         </h2>
         <p className="mt-5 max-w-2xl text-lg leading-relaxed text-neutral-600">
-          Trois thèmes, pensés pour la beauté, la mode et les bijoux. Vous changez de thème quand vous voulez.
+          Trois thèmes, pensés pour la beauté, la mode et les bijoux. Pendant l’essai, vous avez les trois.
         </p>
 
-        <ul className="mt-12 grid gap-8 sm:grid-cols-3 sm:gap-6">
+        {/* Rendu différé hors de l'écran : les polices des thèmes ne se téléchargent qu'à l'approche de la section. */}
+        <ul className="mt-12 grid gap-8 [contain-intrinsic-size:auto_22rem] [content-visibility:auto] sm:grid-cols-3 sm:gap-6">
           {SHOPS.map((shop) => (
             <li key={shop.theme}>
               <SiteMiniature theme={shop.theme} name={shop.name} slug={slugFromName(shop.name)} text={sellsText(shop.sells)} />
@@ -57,7 +58,7 @@ export default function ShopSiteSection() {
           <div className="overflow-hidden rounded-xl bg-white shadow-[0_40px_90px_-40px_rgba(36,6,26,0.4)] ring-1 ring-neutral-200">
             <Image
               src={editor}
-              alt="Éditeur Mon site d’une boutique de démonstration : les sections de la page d’accueil et leur aperçu"
+              alt="Éditeur Mon site d’une boutique de démonstration : les sections de la page d’accueil et leur aperçu"
               placeholder="blur"
               sizes="(min-width: 1024px) 40rem, 100vw"
               className="h-auto w-full"

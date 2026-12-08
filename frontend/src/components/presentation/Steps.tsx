@@ -11,11 +11,11 @@ const STEPS = [
   { title: 'Créez votre compte', text: 'Avec Google ou votre adresse e-mail.' },
   {
     title: 'Répondez à quatre questions',
-    text: 'Le nom de votre boutique, ce que vous vendez, le thème et vos numéros : votre site est en ligne.',
+    text: 'Le nom de votre boutique, ce que vous vendez, le thème et vos numéros : votre site est en ligne.',
   },
   {
     title: 'Suivez vos premiers pas',
-    text: 'Sur votre tableau de bord, une carte vous guide : logo, premier produit, livraison, site et lien à partager.',
+    text: 'Sur votre tableau de bord, une carte vous guide : logo, premier produit, livraison, site et lien à partager.',
   },
 ];
 
@@ -47,7 +47,7 @@ export default function Steps() {
         <div className="overflow-hidden rounded-2xl bg-white shadow-[0_40px_90px_-45px_rgba(36,6,26,0.45)] ring-1 ring-neutral-200">
           <Image
             src={firstSteps}
-            alt="Carte des premiers pas d’une boutique de démonstration : trois étapes faites sur cinq"
+            alt="Carte des premiers pas d’une boutique de démonstration : trois étapes faites sur cinq"
             placeholder="blur"
             sizes="(min-width: 1024px) 36rem, 100vw"
             className="h-auto w-full"

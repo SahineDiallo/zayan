@@ -17,7 +17,7 @@ const PILLARS = [
   {
     icon: Wallet,
     title: 'Encaisser en boutique',
-    text: 'La caisse tient dans votre téléphone : espèces ou Wave. Ces ventes s’ajoutent à vos commandes en ligne.',
+    text: 'La caisse tient dans votre téléphone : espèces ou Wave. Ces ventes s’ajoutent à vos commandes en ligne.',
   },
   {
     icon: PackageCheck,
@@ -59,7 +59,7 @@ export default function Pillars() {
           <div className="overflow-hidden rounded-xl bg-white shadow-[0_40px_90px_-40px_rgba(36,6,26,0.45)] ring-1 ring-neutral-200">
             <Image
               src={dashboard}
-              alt="Tableau de bord d’une boutique de démonstration : ventes de la semaine, commandes et stock"
+              alt="Tableau de bord d’une boutique de démonstration : ventes de la semaine, commandes et stock"
               placeholder="blur"
               sizes="(min-width: 1024px) 40rem, 100vw"
               className="h-auto w-full"
