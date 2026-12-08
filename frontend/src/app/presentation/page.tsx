@@ -4,8 +4,8 @@
 // d'ici là, pas d'indexation (ni dans le plan du site).
 
 import type { Metadata } from 'next';
+import { Bricolage_Grotesque } from 'next/font/google';
 import AssistantSection from '@/src/components/presentation/AssistantSection';
-import Curve, { Wave } from '@/src/components/presentation/Curve';
 import Faq from '@/src/components/presentation/Faq';
 import Hero from '@/src/components/presentation/Hero';
 import Pillars from '@/src/components/presentation/Pillars';
@@ -50,31 +50,30 @@ function softwareJsonLd(plans: Plan[]): string {
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
+// Police des titres de cette page seulement (choix de Momar le 2026-12-08).
+// Une seule graisse (700, celle des titres) et le jeu latin, qui couvre le
+// français (é, à, ç, œ) : un fichier d'environ 25 Ko au lieu de 108.
+const display = Bricolage_Grotesque({ subsets: ['latin'], display: 'swap', weight: '700', variable: '--font-bricolage' });
+
 // Régénérée au plus toutes les 10 minutes (tarifs lus depuis l'API).
 export const revalidate = 600;
 
 export default async function PresentationPage() {
   const plans = await loadPlans();
   return (
-    <div id="haut" className="bg-white text-neutral-950">
+    <div id="haut" className={`${display.variable} bg-white text-zayan-night`}>
       <a href="#contenu" className="sr-only z-50 rounded-full bg-zayan px-4 py-2 font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-3">
         Aller au contenu
       </a>
       <PresentationNav />
-      <main id="contenu">
+      <main id="contenu" className="space-y-3 sm:space-y-4">
         <Hero />
         <Pillars />
-        <Wave from="soft" to="dark" />
         <AssistantSection />
-        <Wave from="dark" to="white" />
         <ShopSiteSection />
-        <Curve from="white" to="soft" />
         <Steps />
-        <Curve from="soft" to="white" />
         <Pricing plans={plans} />
-        <Curve from="white" to="soft" />
         <Faq plans={plans} />
-        <Wave from="soft" to="dark" />
       </main>
       <PresentationFooter />
       {plans && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: softwareJsonLd(plans) }} />}

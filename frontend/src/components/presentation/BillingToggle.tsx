@@ -26,7 +26,7 @@ export default function BillingToggle({ children }: { children: ReactNode }) {
               aria-pressed={billing === option.value}
               onClick={() => setBilling(option.value)}
               className={`min-h-10 rounded-full px-5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zayan ${
-                billing === option.value ? 'bg-zayan-night text-white' : 'text-neutral-600 hover:text-neutral-950'
+                billing === option.value ? 'bg-zayan-night text-white' : 'text-ink-soft hover:text-zayan-night'
               }`}
             >
               {option.label}

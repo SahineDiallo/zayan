@@ -13,7 +13,7 @@ const LINKS = [
   { label: 'Tarifs', href: `#${SECTION_IDS.pricing}` },
 ];
 
-const LINK = 'rounded-md text-[15px] font-medium text-neutral-600 transition-colors hover:text-neutral-950 focus-visible:outline-2 focus-visible:outline-zayan';
+const LINK = 'rounded-md text-[15px] font-medium text-ink-soft transition-colors hover:text-zayan-night focus-visible:outline-2 focus-visible:outline-zayan';
 
 export default function PresentationNav() {
   return (
@@ -46,7 +46,7 @@ export default function PresentationNav() {
             <SignupLink className="min-h-10 px-5 text-sm" />
           </span>
           <MobileMenu className="group relative lg:hidden">
-            <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-neutral-900 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-zayan [&::-webkit-details-marker]:hidden">
+            <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-zayan-night hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-zayan [&::-webkit-details-marker]:hidden">
               <Menu className="h-6 w-6 group-open:hidden" aria-hidden />
               <X className="hidden h-6 w-6 group-open:block" aria-hidden />
               <span className="sr-only group-open:hidden">Ouvrir le menu</span>

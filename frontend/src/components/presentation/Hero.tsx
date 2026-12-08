@@ -8,10 +8,10 @@ export default function Hero() {
   return (
     <section data-section="hero" className="relative isolate overflow-hidden bg-white">
       <LiveDemo>
-        <h1 className="text-balance text-[2.25rem] font-extrabold leading-[1.06] tracking-[-0.03em] text-neutral-950 sm:text-[2.875rem] xl:text-[3.25rem]">
+        <h1 className="font-display text-balance text-[2.25rem] font-bold leading-[1.06] tracking-[-0.02em] text-zayan-night sm:text-[2.875rem] xl:text-[3.25rem]">
           Zayan, le logiciel des boutiques de beauté, de mode et de bijoux.
         </h1>
-        <p className="mt-5 max-w-xl text-lg leading-relaxed text-neutral-600 md:text-xl">
+        <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-soft md:text-xl">
           Votre site, votre caisse, votre stock et vos commandes au même endroit, sur votre téléphone.
         </p>
       </LiveDemo>

@@ -4,6 +4,7 @@
 
 import { BellRing, MessageSquareText, PackagePlus, Receipt, ShieldCheck } from 'lucide-react';
 import WhatsAppChat, { type ChatMessage } from '@/src/components/presentation/WhatsAppChat';
+import { NIGHT_DOTS, VITRINE } from '@/src/components/presentation/vitrine';
 import { SECTION_IDS } from '@/src/lib/presentation';
 
 const CHAT: ChatMessage[] = [
@@ -25,11 +26,11 @@ export default function AssistantSection() {
   return (
     <section
       id={SECTION_IDS.assistant}
-      className="scroll-mt-16 overflow-hidden bg-zayan-night bg-[radial-gradient(56rem_36rem_at_88%_18%,rgba(155,7,98,0.55),transparent)] px-5 py-20 text-white md:py-28"
+      className={`scroll-mt-16 overflow-hidden px-5 py-20 md:py-28 ${VITRINE} ${NIGHT_DOTS}`}
     >
       <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.1fr_1fr]">
         <div>
-          <h2 className="text-balance text-3xl font-extrabold tracking-tight md:text-5xl">Gérez votre boutique depuis WhatsApp.</h2>
+          <h2 className="font-display text-balance text-3xl font-bold tracking-tight md:text-5xl">Gérez votre boutique depuis WhatsApp.</h2>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">
             Écrivez ou envoyez un vocal, en français ou en wolof, depuis votre téléphone. L’assistant vous répond en français.
           </p>

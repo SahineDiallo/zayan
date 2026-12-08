@@ -25,7 +25,7 @@ export function SignupLink({
   const colors = {
     light: 'bg-zayan text-white hover:bg-zayan-dark focus-visible:outline-zayan',
     dark: 'bg-white text-zayan-night hover:bg-zayan-soft focus-visible:outline-white',
-    outline: 'border border-neutral-300 text-neutral-950 hover:border-zayan hover:text-zayan focus-visible:outline-zayan',
+    outline: 'border border-neutral-300 text-zayan-night hover:border-zayan hover:text-zayan focus-visible:outline-zayan',
   }[tone];
   return (
     <a href={href} className={`${BASE} ${colors} ${className}`}>
@@ -37,7 +37,7 @@ export function SignupLink({
 export function WhatsAppLink({ tone = 'light', className = '' }: { tone?: Tone; className?: string }) {
   const colors =
     tone === 'light'
-      ? 'border border-neutral-300 text-neutral-900 hover:border-neutral-900 focus-visible:outline-neutral-900'
+      ? 'border border-neutral-300 text-zayan-night hover:border-neutral-900 focus-visible:outline-neutral-900'
       : 'border border-white/40 text-white hover:border-white focus-visible:outline-white';
   return (
     <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className={`${BASE} ${colors} ${className}`}>
