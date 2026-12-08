@@ -58,7 +58,7 @@ class EmailLoginTests(TestCase):
         self.make_user(email_verified=False)
         r = self.login()
         self.assertEqual((r.status_code, r.json()), (401, {"detail": WRONG}))
-        self.assertEqual(self.client.get(ME).status_code, 403)
+        self.assertEqual(self.client.get(ME).status_code, 401)
 
     def test_ancienne_connexion_username(self):
         User.objects.create_user(username="caissier", password=PASSWORD)
@@ -146,7 +146,7 @@ class EmailLoginTests(TestCase):
         self.make_user(email_verified=False)
         r = self.client.post(LOGIN, {"username": EMAIL, "password": PASSWORD}, format="json")
         self.assertEqual(r.status_code, 401)
-        self.assertEqual(self.client.get(ME).status_code, 403)
+        self.assertEqual(self.client.get(ME).status_code, 401)
 
     def test_limite_connexion_malgre_x_forwarded_for_change(self):
         # Derrière nginx, X-Forwarded-For vaut « ce que le client a envoyé, sa vraie adresse ».

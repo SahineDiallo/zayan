@@ -47,7 +47,8 @@ export default function ShopSiteSection() {
           {SHOPS.map((shop) => (
             <li key={shop.theme}>
               <SiteMiniature theme={shop.theme} name={shop.name} slug={slugFromName(shop.name)} text={sellsText(shop.sells)} />
-              <p className="mt-3 text-[15px] font-semibold text-zayan-night">
+              {/* Le résumé de la miniature dit déjà le nom et le thème aux lecteurs d'écran. */}
+              <p aria-hidden className="mt-3 text-[15px] font-semibold text-zayan-night">
                 {shop.name}, thème {THEME_META[shop.theme].name}
               </p>
             </li>

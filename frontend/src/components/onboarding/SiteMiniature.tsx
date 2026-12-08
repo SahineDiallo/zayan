@@ -74,7 +74,7 @@ function Hero({ theme, name, text }: { theme: ThemeId; name: string; text: strin
         <span className="block h-px w-[3em] bg-current opacity-40" />
         <p className="mt-[0.9em] font-heading text-[2em] leading-[1.05]">{name}</p>
         <p className="mt-[0.7em] max-w-[80%] text-[0.8em] text-[var(--ink-muted)]">{text}</p>
-        <span className={`${button} border border-current`}>Découvrir</span>
+        <span className={`${button} border border-current`}>Voir la boutique</span>
       </div>
     );
   }
