@@ -67,7 +67,16 @@ export default function PresentationFooter() {
             </ul>
           </div>
         </div>
-        <p className="mx-auto mt-10 max-w-6xl text-sm text-neutral-500">© {new Date().getFullYear()} Zayan</p>
+        <div className="mx-auto mt-10 flex max-w-6xl flex-col gap-2 text-sm text-neutral-500 sm:flex-row sm:justify-between">
+          <p>© {new Date().getFullYear()} Zayan</p>
+          {/* Licence gratuite de Freepik : citation obligatoire (captures de la boutique de démonstration). */}
+          <p>
+            Photos des boutiques de démonstration :{' '}
+            <a href="https://www.freepik.com" target="_blank" rel="noopener noreferrer" className={`${LINK_BASE} underline underline-offset-2 hover:text-neutral-950`}>Freepik</a>
+            {' '}et{' '}
+            <a href="https://unsplash.com" target="_blank" rel="noopener noreferrer" className={`${LINK_BASE} underline underline-offset-2 hover:text-neutral-950`}>Unsplash</a>
+          </p>
+        </div>
       </footer>
     </>
   );
