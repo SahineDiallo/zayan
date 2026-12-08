@@ -72,6 +72,7 @@ export default function LiveDemo({ children }: { children: ReactNode }) {
         {children}
 
         <form className="mt-8 max-w-xl" onSubmit={(event) => event.preventDefault()}>
+          <p className="mb-4 text-lg font-bold tracking-tight text-zayan">Essayez : tapez le nom de votre boutique.</p>
           <label htmlFor={nameId} className="block text-sm font-semibold text-neutral-900">
             Nom de votre boutique
           </label>

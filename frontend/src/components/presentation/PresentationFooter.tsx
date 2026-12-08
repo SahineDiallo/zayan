@@ -33,7 +33,7 @@ export default function PresentationFooter() {
         <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[1.4fr_1fr_1fr_1.4fr]">
           <div>
             <Image src="/ZAYAAN.png" alt="Zayan" width={112} height={29} className="h-6 w-auto" />
-            <p className="mt-4 max-w-xs text-neutral-600">Le logiciel des boutiques de beauté au Sénégal.</p>
+            <p className="mt-4 max-w-xs text-neutral-600">Le logiciel des boutiques de beauté, de mode et de bijoux au Sénégal.</p>
           </div>
           <div>
             <h2 className="text-balance text-sm font-semibold text-neutral-950">Produit</h2>

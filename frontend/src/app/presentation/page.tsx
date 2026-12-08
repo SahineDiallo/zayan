@@ -1,5 +1,5 @@
 // app/presentation/page.tsx : la page de présentation de Zayan, pour les
-// boutiques de beauté. Adresse interne : elle deviendra l'accueil de
+// boutiques de beauté, de mode et de bijoux. Adresse interne : elle deviendra l'accueil de
 // zayan-sn.com quand la marketplace passera sur marketplace.zayan-sn.com ;
 // d'ici là, pas d'indexation (ni dans le plan du site).
 
@@ -19,20 +19,20 @@ import { loadPlans } from '@/src/lib/presentation';
 import { HOME_URL, MARKETPLACE_SUBDOMAIN_ENABLED } from '@/src/lib/shopUrl';
 
 const DESCRIPTION =
-  'Site, caisse, stock et commandes au même endroit, pour les boutiques de beauté, de mode et de bijoux au Sénégal.';
+  'Zayan réunit le site, la caisse, le stock et les commandes des boutiques de beauté, de mode et de bijoux au Sénégal.';
 
 /** Adresse de la racine, pour les liens absolus des métadonnées (image d'aperçu, adresse de référence). */
 const SITE_URL = HOME_URL ?? process.env.NEXT_PUBLIC_URL;
 
 export const metadata: Metadata = {
   metadataBase: SITE_URL ? new URL(SITE_URL) : undefined,
-  title: { absolute: 'Zayan — le logiciel des boutiques de beauté au Sénégal' },
+  title: { absolute: 'Zayan — le logiciel des boutiques de beauté, de mode et de bijoux au Sénégal' },
   description: DESCRIPTION,
   // Indexée seulement quand elle est servie à la racine (marketplace sur son
   // sous-domaine, voir proxy.ts) ; sinon /presentation reste une page interne.
   robots: { index: MARKETPLACE_SUBDOMAIN_ENABLED, follow: true },
   alternates: MARKETPLACE_SUBDOMAIN_ENABLED ? { canonical: '/' } : undefined,
-  openGraph: { type: 'website', siteName: 'Zayan', locale: 'fr_SN', title: 'Zayan, le logiciel des boutiques de beauté', description: DESCRIPTION },
+  openGraph: { type: 'website', siteName: 'Zayan', locale: 'fr_SN', title: 'Zayan, le logiciel des boutiques de beauté, de mode et de bijoux', description: DESCRIPTION },
 };
 
 /** Fiche schema.org « SoftwareApplication » : Zayan et une offre par abonnement. */
