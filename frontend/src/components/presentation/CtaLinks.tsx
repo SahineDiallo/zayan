@@ -10,14 +10,25 @@ type Tone = 'light' | 'dark' | 'outline';
 const BASE =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2';
 
-export function SignupLink({ tone = 'light', label = 'Créer ma boutique', className = '' }: { tone?: Tone; label?: string; className?: string }) {
+export function SignupLink({
+  tone = 'light',
+  label = 'Créer ma boutique',
+  className = '',
+  href = SIGNUP_URL,
+}: {
+  tone?: Tone;
+  label?: string;
+  className?: string;
+  /** La démo y ajoute les réponses déjà données (lib/onboarding/demo). */
+  href?: string;
+}) {
   const colors = {
     light: 'bg-zayan text-white hover:bg-zayan-dark focus-visible:outline-zayan',
     dark: 'bg-white text-zayan-night hover:bg-zayan-soft focus-visible:outline-white',
     outline: 'border border-neutral-300 text-neutral-950 hover:border-zayan hover:text-zayan focus-visible:outline-zayan',
   }[tone];
   return (
-    <a href={SIGNUP_URL} className={`${BASE} ${colors} ${className}`}>
+    <a href={href} className={`${BASE} ${colors} ${className}`}>
       {label}
     </a>
   );
