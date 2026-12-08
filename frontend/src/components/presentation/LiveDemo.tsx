@@ -59,10 +59,15 @@ export default function LiveDemo({ children }: { children: ReactNode }) {
   };
 
   const actions = (tone: 'light' | 'dark') => (
-    <div className="flex flex-col gap-3 sm:flex-row">
-      <SignupLink tone={tone} href={href} />
-      <WhatsAppLink tone={tone} />
-    </div>
+    <>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <SignupLink tone={tone} href={href} />
+        <WhatsAppLink tone={tone} />
+      </div>
+      <p className={`mt-3 text-sm ${tone === 'light' ? 'text-ink-muted' : 'text-white/75'}`}>
+        Gratuit pour commencer, rien à payer à l’inscription.
+      </p>
+    </>
   );
 
   return (

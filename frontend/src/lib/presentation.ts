@@ -7,7 +7,7 @@
 import type { Plan } from '@/src/hooks/usePlans';
 import { API_URL } from '@/src/lib/api';
 import { whatsappUrl } from '@/src/lib/phone';
-import { appUrl, mainSiteUrl } from '@/src/lib/shopUrl';
+import { MARKETPLACE_SUBDOMAIN_ENABLED, appUrl, mainSiteUrl } from '@/src/lib/shopUrl';
 
 export const SIGNUP_URL = appUrl('/devenir-vendeur');
 export const LOGIN_URL = appUrl('/connexion');
@@ -26,6 +26,17 @@ export const WHATSAPP_URL =
 export const SUPPORT_PHONE_LABEL = '78 821 02 21';
 export const SUPPORT_TEL = 'tel:+221788210221';
 export const CONTACT_EMAIL = 'contact@zayan-sn.com';
+
+/**
+ * Accueil de la présentation : la racine quand la marketplace est sur son
+ * sous-domaine (proxy.ts), /presentation sinon.
+ */
+export const PRESENTATION_HOME = MARKETPLACE_SUBDOMAIN_ENABLED ? '/' : '/presentation';
+
+/** Page d'un module (lib/presentationModules.ts), sous la même règle que l'accueil. */
+export function featurePath(slug: string): string {
+  return `${MARKETPLACE_SUBDOMAIN_ENABLED ? '' : '/presentation'}/fonctionnalites/${slug}`;
+}
 
 /** Ancres des sections, partagées par la navigation et les sections. */
 export const SECTION_IDS = {

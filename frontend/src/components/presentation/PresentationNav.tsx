@@ -8,25 +8,29 @@ import MobileMenu from '@/src/components/presentation/MobileMenu';
 import { LOGIN_URL, MARKETPLACE_URL, SECTION_IDS } from '@/src/lib/presentation';
 
 const LINKS = [
-  { label: 'Fonctionnalités', href: `#${SECTION_IDS.features}` },
-  { label: 'Assistant', href: `#${SECTION_IDS.assistant}` },
-  { label: 'Tarifs', href: `#${SECTION_IDS.pricing}` },
+  { label: 'Fonctionnalités', id: SECTION_IDS.features },
+  { label: 'Assistant', id: SECTION_IDS.assistant },
+  { label: 'Tarifs', id: SECTION_IDS.pricing },
 ];
 
 const LINK = 'rounded-md text-[15px] font-medium text-ink-soft transition-colors hover:text-zayan-night focus-visible:outline-2 focus-visible:outline-zayan';
 
-export default function PresentationNav() {
+/**
+ * `home` : vide sur l'accueil (ancres de la page) ; sur une page de module,
+ * l'adresse de l'accueil (PRESENTATION_HOME), que les ancres suivent.
+ */
+export default function PresentationNav({ home = '' }: { home?: string }) {
   return (
     <header className="sticky top-0 z-40 border-b border-neutral-200/70 bg-white/85 backdrop-blur-md">
       <nav aria-label="Navigation principale" className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-5">
-        <a href="#haut" className="shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zayan" aria-label="Zayan, haut de page">
+        <a href={home || '#haut'} className="shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zayan" aria-label={home ? 'Zayan, accueil' : 'Zayan, haut de page'}>
           <Image src="/ZAYAAN.png" alt="Zayan" width={112} height={29} priority className="h-6 w-auto" />
         </a>
 
         <ul className="hidden items-center gap-7 lg:flex">
           {LINKS.map((link) => (
             <li key={link.label}>
-              <a href={link.href} className={LINK}>{link.label}</a>
+              <a href={`${home}#${link.id}`} className={LINK}>{link.label}</a>
             </li>
           ))}
         </ul>
@@ -56,7 +60,7 @@ export default function PresentationNav() {
               <ul className="flex flex-col">
                 {LINKS.map((link) => (
                   <li key={link.label}>
-                    <a href={link.href} className={`${LINK} flex min-h-11 items-center px-3`}>{link.label}</a>
+                    <a href={`${home}#${link.id}`} className={`${LINK} flex min-h-11 items-center px-3`}>{link.label}</a>
                   </li>
                 ))}
                 <li className="md:hidden">
