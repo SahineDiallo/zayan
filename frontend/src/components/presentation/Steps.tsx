@@ -1,31 +1,57 @@
-// Lancez-vous en 3 étapes (l'inscription, /devenir-vendeur, compte trois
-// écrans : identité, visuels, paiement).
+// Lancez-vous : le compte (Google ou e-mail), les quatre questions de
+// l'assistant /devenir-vendeur (nom, offres, thème, numéros), puis la carte
+// des premiers pas (capture d'une boutique de démonstration).
 
+import Image from 'next/image';
+import firstSteps from '@/public/presentation/premiers-pas.png';
 import { SignupLink } from '@/src/components/presentation/CtaLinks';
 import { SECTION_IDS } from '@/src/lib/presentation';
 
 const STEPS = [
-  { title: 'Créez votre boutique', text: "Nom, visuels et paiement : l'inscription tient en trois écrans." },
-  { title: 'Ajoutez vos produits', text: "Depuis votre espace, ou en un message à l'assistant WhatsApp." },
-  { title: 'Vendez en ligne et en caisse', text: 'Votre site est en ligne, votre caisse est prête.' },
+  { title: 'Créez votre compte', text: 'Avec Google ou votre adresse e-mail.' },
+  {
+    title: 'Répondez à quatre questions',
+    text: 'Le nom de votre boutique, ce que vous vendez, le thème et vos numéros : votre site est en ligne.',
+  },
+  {
+    title: 'Suivez vos premiers pas',
+    text: 'Sur votre tableau de bord, une carte vous guide : logo, premier produit, livraison, site et lien à partager.',
+  },
 ];
 
 export default function Steps() {
   return (
-    <section id={SECTION_IDS.steps} className="scroll-mt-16 border-t border-neutral-200 px-5 py-20 md:py-28">
-      <div className="mx-auto max-w-6xl text-center">
-        <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Lancez-vous en 3 étapes.</h2>
-        <ol className="mt-14 grid gap-10 text-left md:grid-cols-3 md:gap-8">
-          {STEPS.map((step, i) => (
-            <li key={step.title} className="relative">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-zayan text-lg font-extrabold text-white">{i + 1}</span>
-              <h3 className="mt-5 text-xl font-bold tracking-tight text-neutral-950">{step.title}</h3>
-              <p className="mt-2 text-[16px] leading-relaxed text-neutral-600">{step.text}</p>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-14">
-          <SignupLink />
+    <section id={SECTION_IDS.steps} className="scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28">
+      <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-2">
+        <div>
+          <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">
+            Lancez-vous en trois étapes.
+          </h2>
+          <ol className="mt-10 space-y-8">
+            {STEPS.map((step, i) => (
+              <li key={step.title} className="flex gap-5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-zayan text-lg font-extrabold text-white">
+                  {i + 1}
+                </span>
+                <div>
+                  <h3 className="text-xl font-bold tracking-tight text-neutral-950">{step.title}</h3>
+                  <p className="mt-1.5 text-[16px] leading-relaxed text-neutral-600">{step.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-11">
+            <SignupLink />
+          </div>
+        </div>
+        <div className="overflow-hidden rounded-2xl bg-white shadow-[0_40px_90px_-45px_rgba(36,6,26,0.45)] ring-1 ring-neutral-200">
+          <Image
+            src={firstSteps}
+            alt="Carte des premiers pas d’une boutique de démonstration : trois étapes faites sur cinq"
+            placeholder="blur"
+            sizes="(min-width: 1024px) 36rem, 100vw"
+            className="h-auto w-full"
+          />
         </div>
       </div>
     </section>

@@ -1,7 +1,8 @@
-// Fin de la page de présentation : le dernier appel (section sombre) et le
-// pied de page avec les contacts.
+// Fin de la page de présentation : le dernier appel (section sombre, grande
+// spirale immobile) et le pied de page avec les contacts.
 
 import Image from 'next/image';
+import Spiral from '@/src/components/onboarding/Spiral';
 import { SignupLink, WhatsAppLink } from '@/src/components/presentation/CtaLinks';
 import {
   CONTACT_EMAIL, LEGAL_URL, MARKETPLACE_URL, SECTION_IDS, SUPPORT_PHONE_LABEL, SUPPORT_TEL, WHATSAPP_URL, ZAYAN_WHATSAPP_LABEL,
@@ -13,10 +14,14 @@ const FOOTER_LINK = `${LINK_BASE} text-neutral-600 hover:text-neutral-950`;
 export default function PresentationFooter() {
   return (
     <>
-      <section className="bg-gradient-to-br from-zayan-night via-zayan-dark to-zayan px-5 py-20 text-center text-white md:py-28">
-        <h2 className="text-balance mx-auto max-w-2xl text-3xl font-extrabold tracking-tight md:text-5xl">Prête à lancer votre boutique ?</h2>
+      <section data-section="appel" className="relative isolate overflow-hidden bg-zayan-night bg-[radial-gradient(48rem_30rem_at_50%_110%,rgba(155,7,98,0.6),transparent)] px-5 pb-24 pt-16 text-center text-white md:pb-32 md:pt-20">
+        <Spiral
+          animate={false}
+          className="absolute -right-40 -top-40 -z-10 h-[32rem] w-[32rem] text-white/10 md:-right-24 md:-top-48 md:h-[44rem] md:w-[44rem]"
+        />
+        <h2 className="text-balance mx-auto max-w-2xl text-3xl font-extrabold tracking-tight md:text-5xl">Prête à lancer votre boutique ?</h2>
         <p className="mx-auto mt-4 max-w-xl text-base text-white/80 md:text-lg">
-          Créez-la en quelques minutes, ou posez-nous vos questions sur WhatsApp.
+          Répondez à quatre questions et votre site est en ligne. Une question avant ? Écrivez-nous sur WhatsApp.
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <SignupLink tone="dark" />
@@ -49,20 +54,29 @@ export default function PresentationFooter() {
             <h2 className="text-balance text-sm font-semibold text-neutral-950">Contact</h2>
             <ul className="mt-3 space-y-2">
               <li>
-                WhatsApp :{' '}
+                WhatsApp :{' '}
                 <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className={`${LINK_BASE} font-medium text-zayan hover:text-zayan-dark`}>
                   {ZAYAN_WHATSAPP_LABEL}
                 </a>
               </li>
               <li><a href={`mailto:${CONTACT_EMAIL}`} className={FOOTER_LINK}>{CONTACT_EMAIL}</a></li>
               <li className="text-neutral-600">
-                Une panne ou une question technique ?{' '}
-                <a href={SUPPORT_TEL} className={`${LINK_BASE} font-medium text-neutral-950 hover:text-zayan`}>{SUPPORT_PHONE_LABEL}</a>
+                Une panne ou une question technique ?{' '}
+                <a href={SUPPORT_TEL} className={`${LINK_BASE} whitespace-nowrap font-medium text-neutral-950 hover:text-zayan`}>{SUPPORT_PHONE_LABEL}</a>
               </li>
             </ul>
           </div>
         </div>
-        <p className="mx-auto mt-10 max-w-6xl text-sm text-neutral-500">© {new Date().getFullYear()} Zayan</p>
+        <div className="mx-auto mt-10 flex max-w-6xl flex-col gap-2 text-sm text-neutral-500 sm:flex-row sm:justify-between">
+          <p>© {new Date().getFullYear()} Zayan</p>
+          {/* Licence gratuite de Freepik : citation obligatoire (captures de la boutique de démonstration). */}
+          <p>
+            Photos des boutiques de démonstration :{' '}
+            <a href="https://www.freepik.com" target="_blank" rel="noopener noreferrer" className={`${LINK_BASE} underline underline-offset-2 hover:text-neutral-950`}>Freepik</a>
+            {' '}et{' '}
+            <a href="https://unsplash.com" target="_blank" rel="noopener noreferrer" className={`${LINK_BASE} underline underline-offset-2 hover:text-neutral-950`}>Unsplash</a>
+          </p>
+        </div>
       </footer>
     </>
   );

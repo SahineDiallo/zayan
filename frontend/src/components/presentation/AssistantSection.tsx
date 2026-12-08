@@ -10,28 +10,28 @@ const CHAT: ChatMessage[] = [
   { from: 'merchant', voice: { seconds: 9 } },
   { from: 'assistant', text: 'Il vous reste 4 Beurre de karité 250 g et 2 Huile de baobab 100 ml.' },
   { from: 'merchant', text: 'Ajoute le savon noir à 2 500, 20 pièces' },
-  { from: 'assistant', text: 'Je crée « Savon noir », 2 500 FCFA, 20 en stock ? Répondez oui ou non.' },
+  { from: 'assistant', text: 'Je crée « Savon noir », 2 500 FCFA, 20 en stock ? Répondez oui ou non.' },
   { from: 'merchant', text: 'oui' },
-  { from: 'assistant', text: "C'est fait : Savon noir est en vente." },
+  { from: 'assistant', text: 'C’est fait : Savon noir est en vente.' },
 ];
 
 const CAPABILITIES = [
   { icon: MessageSquareText, text: 'Demandez votre stock, vos ventes du jour ou les commandes à livrer.' },
   { icon: Receipt, text: 'Enregistrez une vente en une phrase.' },
-  { icon: PackagePlus, text: "Ajoutez un produit sans ouvrir l'application." },
+  { icon: PackagePlus, text: "Ajoutez un produit sans ouvrir l’application." },
 ];
 
 export default function AssistantSection() {
   return (
     <section
       id={SECTION_IDS.assistant}
-      className="scroll-mt-16 overflow-hidden bg-gradient-to-br from-zayan-night via-zayan-dark to-zayan px-5 py-20 text-white md:py-28"
+      className="scroll-mt-16 overflow-hidden bg-zayan-night bg-[radial-gradient(56rem_36rem_at_88%_18%,rgba(155,7,98,0.55),transparent)] px-5 py-20 text-white md:py-28"
     >
       <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.1fr_1fr]">
         <div>
           <h2 className="text-balance text-3xl font-extrabold tracking-tight md:text-5xl">Gérez votre boutique depuis WhatsApp.</h2>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">
-            Écrivez ou envoyez un vocal, en français ou en wolof, depuis votre téléphone. L&apos;assistant vous répond tout de suite, en français.
+            Écrivez ou envoyez un vocal, en français ou en wolof, depuis votre téléphone. L’assistant vous répond en français.
           </p>
 
           <ul className="mt-8 space-y-4">
@@ -48,8 +48,8 @@ export default function AssistantSection() {
           <div className="mt-9 flex items-start gap-3.5 rounded-2xl bg-white/10 p-5 ring-1 ring-white/15">
             <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0 text-white" aria-hidden />
             <div>
-              <p className="font-bold">Rien n&apos;est enregistré sans votre oui.</p>
-              <p className="mt-1 text-[15px] text-white/75">L&apos;assistant vous montre ce qu&apos;il va faire et attend votre confirmation.</p>
+              <p className="font-bold">Rien n’est enregistré sans votre oui.</p>
+              <p className="mt-1 text-[15px] text-white/75">L’assistant vous montre ce qu’il va faire et attend votre confirmation.</p>
             </div>
           </div>
           <p className="mt-5 flex items-center gap-2 text-[15px] text-white/80">

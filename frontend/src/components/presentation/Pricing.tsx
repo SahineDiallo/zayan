@@ -26,7 +26,7 @@ function PlanPrice({ plan }: { plan: Plan }) {
     return (
       <div>
         <p className="text-[1.75rem] font-extrabold tracking-tight text-neutral-950">Gratuit</p>
-        <p className="mt-1 text-sm text-neutral-500">{plan.commission_rate} % des ventes en ligne</p>
+        <p className="mt-1 text-sm text-neutral-500">{plan.commission_rate} % des ventes en ligne</p>
       </div>
     );
   }
@@ -82,13 +82,13 @@ export default function Pricing({ plans }: { plans: Plan[] | null }) {
   const entryPlan = plans?.find((p) => p.code === 'LINGUERE');
   const breakEven = plans ? breakEvenFcfa(plans) : null;
   return (
-    <section id={SECTION_IDS.pricing} className="scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28">
+    <section id={SECTION_IDS.pricing} className="scroll-mt-16 bg-white px-5 py-20 md:py-28">
       <div className="mx-auto max-w-6xl">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-balance text-3xl font-extrabold tracking-tight text-neutral-950 md:text-5xl">Une offre pour chaque étape de votre boutique.</h2>
           <p className="mt-4 text-pretty text-lg text-neutral-600">
             {trialPlan && freePlan
-              ? `${trialPlan.trial_days} jours de ${trialPlan.name} offerts à l'inscription. Ensuite, vous choisissez votre offre, ou vous restez sur ${freePlan.name}, gratuite.`
+              ? `${trialPlan.trial_days} jours de ${trialPlan.name} offerts à l’inscription. Ensuite, vous choisissez votre offre, ou vous restez sur ${freePlan.name}, gratuite.`
               : 'Payez avec Wave. Passez à l\'offre supérieure quand votre boutique grandit.'}
           </p>
         </div>
@@ -110,7 +110,7 @@ export default function Pricing({ plans }: { plans: Plan[] | null }) {
           </div>
         ) : (
           <div className="mt-10 text-center">
-            <p className="text-lg text-neutral-700">Découvrez nos abonnements à l&apos;inscription.</p>
+            <p className="text-lg text-neutral-700">Découvrez nos abonnements à l’inscription.</p>
             <SignupLink className="mt-6" />
           </div>
         )}

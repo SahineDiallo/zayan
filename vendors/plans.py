@@ -74,13 +74,13 @@ PLANS = {
             "30 produits",
             "Site de boutique et marketplace",
             "Paiement Wave",
-            "Assistant WhatsApp : 50 messages par mois",
+            "Assistant WhatsApp : 50 messages par mois",
         ],
     },
     VendorPlan.LINGUERE: {
         "code": VendorPlan.LINGUERE,
         "name": "Lingeer",
-        "audience": "J'ai une boutique",
+        "audience": "J’ai une boutique",
         "tagline": "Pour vendre en ligne et en boutique.",
         "billing": "RECURRING",
         "price_month": 7500,
@@ -115,7 +115,7 @@ PLANS = {
             "150 produits",
             "Clients, factures et devis",
             "1 employé",
-            "Assistant WhatsApp : 300 messages par mois",
+            "Assistant WhatsApp : 300 messages par mois",
         ],
     },
     VendorPlan.DALINCOR: {
@@ -162,7 +162,7 @@ PLANS = {
     VendorPlan.WURUS: {
         "code": VendorPlan.WURUS,
         "name": "Wurus",
-        "audience": "J'ai plusieurs points de vente",
+        "audience": "J’ai plusieurs points de vente",
         "tagline": "Pour les commerces à plusieurs points de vente.",
         "billing": "RECURRING",
         "price_month": 17500,
@@ -229,7 +229,7 @@ def plan_comparison(cfg: dict) -> list[dict]:
     rows = [
         ("Pour qui", cfg["audience"]),
         ("Prix", "Gratuit" if cfg["billing"] == "FREE" else f"{_fcfa(cfg['price_month'])} / mois"),
-        ("À l'année", f"{_fcfa(cfg['price_year'])} (2 mois offerts)" if cfg["price_year"] else "—"),
+        ("À l’année", f"{_fcfa(cfg['price_year'])} (2 mois offerts)" if cfg["price_year"] else "—"),
         ("Commission", f"{cfg['commission_rate']} % des ventes en ligne" if cfg["commission_rate"] else "Aucune"),
         ("Produits", _count(limits["products"], "", "", "Illimités")),
         ("Site de boutique", _count(themes, "thème", "thèmes", "")),

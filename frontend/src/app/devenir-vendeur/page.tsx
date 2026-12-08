@@ -3,8 +3,8 @@
 // Assistant de création d'une boutique (spec D2 §3) : quatre étapes courtes,
 // la miniature du site en direct, et le site en ligne dès la fin.
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { mutate as revalidate } from 'swr';
 import { Loader2 } from 'lucide-react';
 import { useSession } from '@/src/hooks/useSession';
@@ -13,6 +13,7 @@ import { useWizardAnswers } from '@/src/hooks/useWizardAnswers';
 import { ApiError, apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { appUrl } from '@/src/lib/shopUrl';
+import { parseSeed } from '@/src/lib/onboarding/demo';
 import { recommendTheme, sellsText, slugFromName, type SellsKey } from '@/src/lib/onboarding/sells';
 import type { ThemeId } from '@/src/lib/storefront/tokens';
 import { CockpitButton } from '@/src/components/cockpit/Button';
@@ -196,6 +197,21 @@ function Wizard({ firstName, onCreated }: { firstName: string; onCreated: (creat
   );
 }
 
+// Réponses de la démo (page de présentation) passées dans l'adresse : gardées
+// dans l'onglet dès l'arrivée, avant toute redirection (la connexion d'abord,
+// si besoin), puis retirées de l'adresse.
+function SeedFromUrl() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const { seed } = useWizardAnswers();
+  useEffect(() => {
+    if (!['nom', 'vend', 'theme'].some((key) => params.has(key))) return;
+    seed(parseSeed(params));
+    router.replace('/devenir-vendeur');
+  }, [params, router, seed]);
+  return null;
+}
+
 const DevenirVendeurPage = () => {
   const router = useRouter();
   const { isLoading: sessionLoading, isAuthenticated, user } = useSession();
@@ -219,17 +235,30 @@ const DevenirVendeurPage = () => {
     }
   }, [created, sessionLoading, vendorLoading, isAuthenticated, vendor, router]);
 
+  // useSearchParams demande un Suspense pour le rendu statique (next build).
+  const seedFromUrl = (
+    <Suspense fallback={null}>
+      <SeedFromUrl />
+    </Suspense>
+  );
+
   if (created) return <Done {...created} />;
 
   if (sessionLoading || !isAuthenticated || vendorLoading || vendor) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-cockpit-surface">
+        {seedFromUrl}
         <Loader2 aria-label="Chargement" className="h-6 w-6 text-cockpit-on-surface-variant motion-safe:animate-spin" />
       </div>
     );
   }
 
-  return <Wizard firstName={user?.first_name ?? ''} onCreated={setCreated} />;
+  return (
+    <>
+      {seedFromUrl}
+      <Wizard firstName={user?.first_name ?? ''} onCreated={setCreated} />
+    </>
+  );
 };
 
 export default DevenirVendeurPage;

@@ -94,5 +94,16 @@ export function useWizardAnswers() {
     store(JSON.stringify({ ...parse(snapshot()), ...patch }));
   }, []);
   const clear = useCallback(() => store(null), []);
-  return { answers, update, clear };
+  // Réponses venues de la démo : seulement si rien n'est encore commencé.
+  const seed = useCallback((values: { name?: string; sells?: SellsKey[]; theme?: ThemeId }) => {
+    const current = parse(snapshot());
+    if (current.name.trim() || current.sells.length > 0) return;
+    store(JSON.stringify({
+      ...current,
+      ...(values.name ? { name: values.name } : {}),
+      ...(values.sells ? { sells: values.sells } : {}),
+      ...(values.theme ? { theme: values.theme, themeTouched: true } : {}),
+    }));
+  }, []);
+  return { answers, update, clear, seed };
 }
