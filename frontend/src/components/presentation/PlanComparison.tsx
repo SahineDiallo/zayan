@@ -25,6 +25,61 @@ function Cell({ value }: { value: string }) {
   return <>{value}</>;
 }
 
+/**
+ * Le tableau seul : toutes les lignes du comparatif, ou celles de `rows`
+ * (page d'un module), dans cet ordre. Un libellé absent de l'API est sauté.
+ */
+export function ComparisonTable({
+  plans,
+  rows,
+  caption = 'Ce que contient chaque offre Zayan',
+  className = 'min-w-[46rem]',
+}: {
+  plans: Plan[];
+  rows?: string[];
+  caption?: string;
+  className?: string;
+}) {
+  const labels = plans[0]?.comparison.map((row) => row.label) ?? [];
+  const shown = (rows ?? labels).map((label) => [label, labels.indexOf(label)] as const).filter(([, i]) => i >= 0);
+  if (shown.length === 0) return null;
+  return (
+    <table className={`w-full border-collapse text-left text-[15px] ${className}`}>
+      <caption className="sr-only">{caption}</caption>
+      <thead>
+        <tr className="border-b border-neutral-200">
+          <th scope="col" className="sticky left-0 z-10 w-36 bg-white px-4 py-3 font-semibold text-ink-muted">
+            Inclus
+          </th>
+          {plans.map((plan) => (
+            <th
+              key={plan.code}
+              scope="col"
+              className={`px-4 py-3 font-bold ${plan.recommended ? 'text-zayan' : 'text-zayan-night'}`}
+            >
+              {plan.name}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-neutral-100">
+        {shown.map(([label, i]) => (
+          <tr key={label}>
+            <th scope="row" className="sticky left-0 z-10 bg-white px-4 py-3 font-medium text-ink-soft">
+              {label}
+            </th>
+            {plans.map((plan) => (
+              <td key={plan.code} className="px-4 py-3 text-ink-soft">
+                <Cell value={plan.comparison[i]?.value ?? '—'} />
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export default function PlanComparison({ plans }: { plans: Plan[] }) {
   const labels = plans[0]?.comparison.map((row) => row.label) ?? [];
   if (labels.length === 0) return null;
@@ -35,39 +90,7 @@ export default function PlanComparison({ plans }: { plans: Plan[] }) {
         <Plus className="h-5 w-5 shrink-0 text-zayan transition-transform group-open:rotate-45 motion-reduce:transition-none" aria-hidden />
       </summary>
       <div className="relative overflow-x-auto rounded-b-3xl border-t border-neutral-200">
-        <table className="w-full min-w-[46rem] border-collapse text-left text-[15px]">
-          <caption className="sr-only">Ce que contient chaque offre Zayan</caption>
-          <thead>
-            <tr className="border-b border-neutral-200">
-              <th scope="col" className="sticky left-0 z-10 w-36 bg-white px-4 py-3 font-semibold text-ink-muted">
-                Inclus
-              </th>
-              {plans.map((plan) => (
-                <th
-                  key={plan.code}
-                  scope="col"
-                  className={`px-4 py-3 font-bold ${plan.recommended ? 'text-zayan' : 'text-zayan-night'}`}
-                >
-                  {plan.name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-100">
-            {labels.map((label, i) => (
-              <tr key={label}>
-                <th scope="row" className="sticky left-0 z-10 bg-white px-4 py-3 font-medium text-ink-soft">
-                  {label}
-                </th>
-                {plans.map((plan) => (
-                  <td key={plan.code} className="px-4 py-3 text-ink-soft">
-                    <Cell value={plan.comparison[i]?.value ?? '—'} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ComparisonTable plans={plans} />
       </div>
     </details>
   );

@@ -19,6 +19,7 @@
 import type { MetadataRoute } from 'next';
 import { headers } from 'next/headers';
 import { getPublicProductSitemap, getPublicVendorSlugs, type SitemapProduct } from '@/src/lib/api';
+import { MODULES } from '@/src/lib/presentationModules';
 import {
   absoluteShopUrl, APP_SUBDOMAIN_ENABLED, classifyHost, HOME_URL, isAppEntryPath, mainSiteUrl, MAIN_SITE_URL, SHOP_PAGES,
 } from '@/src/lib/shopUrl';
@@ -58,7 +59,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Espace des établissements, sous-domaine inconnu : rien à indexer.
   if (target.kind === 'unknown' || target.kind === 'app') return [];
   // La racine, quand elle ne sert que la présentation.
-  if (target.kind === 'home') return [{ url: `${HOME_URL}/`, changeFrequency: 'weekly', priority: 1 }];
+  // Avec les pages des modules (app/presentation/fonctionnalites).
+  if (target.kind === 'home') {
+    return [
+      { url: `${HOME_URL}/`, changeFrequency: 'weekly', priority: 1 },
+      ...MODULES.map(({ slug }) => ({ url: `${HOME_URL}/fonctionnalites/${slug}`, changeFrequency: 'monthly' as const, priority: 0.7 })),
+    ];
+  }
   // Liste injoignable (API en panne) : le plan garde au moins les pages fixes.
   if (target.kind === 'shop') {
     const products = await getPublicProductSitemap(target.slug).catch(() => []);

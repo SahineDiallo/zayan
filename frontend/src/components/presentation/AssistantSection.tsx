@@ -7,7 +7,8 @@ import WhatsAppChat, { type ChatMessage } from '@/src/components/presentation/Wh
 import { NIGHT_DOTS, VITRINE } from '@/src/components/presentation/vitrine';
 import { SECTION_IDS } from '@/src/lib/presentation';
 
-const CHAT: ChatMessage[] = [
+/** La conversation d'exemple, reprise sur la page du module (app/presentation/fonctionnalites). */
+export const ASSISTANT_CHAT: ChatMessage[] = [
   { from: 'merchant', voice: { seconds: 9 } },
   { from: 'assistant', text: 'Il vous reste 4 Beurre de karité 250 g et 2 Huile de baobab 100 ml.' },
   { from: 'merchant', text: 'Ajoute le savon noir à 2 500, 20 pièces' },
@@ -60,7 +61,7 @@ export default function AssistantSection() {
         </div>
 
         <div className="flex justify-center lg:justify-end">
-          <WhatsAppChat messages={CHAT} animated={false} className="max-w-[380px]" />
+          <WhatsAppChat messages={ASSISTANT_CHAT} animated={false} className="max-w-[380px]" />
         </div>
       </div>
     </section>

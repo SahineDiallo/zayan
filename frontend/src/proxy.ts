@@ -38,11 +38,16 @@
 //   zayan-sn.com/                    → la page de présentation (app/presentation,
 //                                      adresse inchangée ; aussi www.)
 //   zayan-sn.com/presentation        → zayan-sn.com/ (308)
+//   zayan-sn.com/fonctionnalites/x   → la page du module x (app/presentation/
+//                                      fonctionnalites/[module], adresse inchangée)
+//   zayan-sn.com/presentation/fonctionnalites/x → zayan-sn.com/fonctionnalites/x (308)
 //   zayan-sn.com/produits/x?y=1      → marketplace.zayan-sn.com/produits/x?y=1
 //                                      (308, permanente : le référencement suit ;
 //                                      toute page hors présentation et espace)
 //   marketplace.zayan-sn.com/…       → ce que servait zayan-sn.com/… avant
 //   marketplace.zayan-sn.com/presentation → zayan-sn.com/ (308)
+//   marketplace.zayan-sn.com/fonctionnalites/x et /presentation/fonctionnalites/x
+//                                    → zayan-sn.com/fonctionnalites/x (308)
 //
 // Interrupteur coupé, marketplace.zayan-sn.com/x renvoie vers zayan-sn.com/x
 // (307) : les redirections permanentes gardées par les navigateurs mènent
@@ -74,6 +79,15 @@ const TO_MAIN_SITE_ROUTE = '/vers-site-principal';
 
 /** Route de la page de présentation, servie à la racine quand la marketplace est sur son sous-domaine. */
 const PRESENTATION_ROUTE = '/presentation';
+const FEATURES_ROUTE = '/fonctionnalites';
+const PRESENTATION_FEATURES = `${PRESENTATION_ROUTE}${FEATURES_ROUTE}/`;
+
+/** Adresse publique d'une page de module (sans /presentation), null si ce n'en est pas une. */
+function featureAddress(pathname: string): string | null {
+  if (pathname.startsWith(`${FEATURES_ROUTE}/`)) return pathname;
+  if (pathname.startsWith(PRESENTATION_FEATURES)) return pathname.slice(PRESENTATION_ROUTE.length);
+  return null;
+}
 
 /**
  * Renvoie vers une page du site principal (sous-domaine qui ne peut pas être
@@ -134,6 +148,17 @@ export function proxy(request: NextRequest) {
       return NextResponse.rewrite(url, { request: { headers } });
     }
     if (pathname === PRESENTATION_ROUTE) return NextResponse.redirect(`${HOME_URL}/${search}`, 308);
+    // Pages des modules : /fonctionnalites/x sert /presentation/fonctionnalites/x,
+    // dont l'adresse mène à la première (une seule adresse par page).
+    if (pathname.startsWith(`${FEATURES_ROUTE}/`)) {
+      const url = request.nextUrl.clone();
+      url.pathname = `${PRESENTATION_ROUTE}${pathname}`;
+      return NextResponse.rewrite(url, { request: { headers } });
+    }
+    if (pathname.startsWith(PRESENTATION_FEATURES) && isReadRequest(request)) {
+      return NextResponse.redirect(`${HOME_URL}${featureAddress(pathname)}${search}`, 308);
+    }
+    if (pathname === FEATURES_ROUTE) return NextResponse.redirect(`${HOME_URL}/#fonctionnalites`, 308);
     // Image d'aperçu (/presentation/opengraph-image) et tout envoi (POST…) : servis ici.
     if (pathname.startsWith(`${PRESENTATION_ROUTE}/`) || !isReadRequest(request)) {
       return NextResponse.next({ request: { headers } });
@@ -153,6 +178,10 @@ export function proxy(request: NextRequest) {
   if (target.kind === 'main') {
     if (MARKETPLACE_SUBDOMAIN_ENABLED && pathname === PRESENTATION_ROUTE && isReadRequest(request)) {
       return redirectToHost(request, `${HOME_URL}/${search}`, 308);
+    }
+    const feature = featureAddress(pathname);
+    if (MARKETPLACE_SUBDOMAIN_ENABLED && feature && isReadRequest(request)) {
+      return redirectToHost(request, `${HOME_URL}${feature}${search}`, 308);
     }
     // L'espace des établissements et ses pages d'entrée sont sur
     // app.zayan-sn.com : même page, mêmes paramètres.

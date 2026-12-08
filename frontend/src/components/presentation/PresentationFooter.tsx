@@ -11,7 +11,8 @@ import {
 const LINK_BASE = 'rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-zayan';
 const FOOTER_LINK = `${LINK_BASE} text-ink-soft hover:text-zayan-night`;
 
-export default function PresentationFooter() {
+/** `home` : comme pour PresentationNav, l'accueil que suivent les ancres sur une page de module. */
+export default function PresentationFooter({ home = '' }: { home?: string }) {
   return (
     <>
       <section data-section="appel" className={`relative isolate mt-3 overflow-hidden px-5 pb-20 pt-16 text-center sm:mt-4 md:pb-28 md:pt-20 ${VITRINE} ${PRUNE_DOTS}`}>
@@ -34,9 +35,9 @@ export default function PresentationFooter() {
           <div>
             <h2 className="font-display text-balance text-sm font-semibold text-zayan-night">Produit</h2>
             <ul className="mt-3 space-y-2">
-              <li><a href={`#${SECTION_IDS.features}`} className={FOOTER_LINK}>Fonctionnalités</a></li>
-              <li><a href={`#${SECTION_IDS.assistant}`} className={FOOTER_LINK}>Assistant WhatsApp</a></li>
-              <li><a href={`#${SECTION_IDS.pricing}`} className={FOOTER_LINK}>Tarifs</a></li>
+              <li><a href={`${home}#${SECTION_IDS.features}`} className={FOOTER_LINK}>Fonctionnalités</a></li>
+              <li><a href={`${home}#${SECTION_IDS.assistant}`} className={FOOTER_LINK}>Assistant WhatsApp</a></li>
+              <li><a href={`${home}#${SECTION_IDS.pricing}`} className={FOOTER_LINK}>Tarifs</a></li>
             </ul>
           </div>
           <div>

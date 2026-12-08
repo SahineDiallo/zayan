@@ -4,9 +4,9 @@
 // d'ici là, pas d'indexation (ni dans le plan du site).
 
 import type { Metadata } from 'next';
-import { Bricolage_Grotesque } from 'next/font/google';
 import AssistantSection from '@/src/components/presentation/AssistantSection';
 import Faq from '@/src/components/presentation/Faq';
+import { display } from '@/src/components/presentation/fonts';
 import Hero from '@/src/components/presentation/Hero';
 import Pillars from '@/src/components/presentation/Pillars';
 import Pricing from '@/src/components/presentation/Pricing';
@@ -49,11 +49,6 @@ function softwareJsonLd(plans: Plan[]): string {
   // « < » échappé : un nom ne peut pas fermer la balise <script>.
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
-
-// Police des titres de cette page seulement (choix de Momar le 2026-12-08).
-// Une seule graisse (700, celle des titres) et le jeu latin, qui couvre le
-// français (é, à, ç, œ) : un fichier d'environ 25 Ko au lieu de 108.
-const display = Bricolage_Grotesque({ subsets: ['latin'], display: 'swap', weight: '700', variable: '--font-bricolage' });
 
 // Régénérée au plus toutes les 10 minutes (tarifs lus depuis l'API).
 export const revalidate = 600;
