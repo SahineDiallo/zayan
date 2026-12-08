@@ -32,6 +32,14 @@ const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
   // Aperçu de l'éditeur « Mon site », affiché dans un cadre de l'éditeur :
   // la page seule, sans le menu de l'espace ni l'alerte des commandes.
   const isPreview = pathname === PREVIEW_PATH;
+  // Sans session : directement sur la page de connexion (même hôte que
+  // l'espace), avec retour à la page demandée ; l'accueil de l'espace n'a pas
+  // besoin d'être rappelé.
+  const signInUrl = pathname === '/vendeur' ? '/connexion' : `/connexion?next=${encodeURIComponent(pathname)}`;
+  const mustSignIn = !sessionLoading && !isAuthenticated && !isPreview;
+  useEffect(() => {
+    if (mustSignIn) router.replace(signInUrl);
+  }, [mustSignIn, signInUrl, router]);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -109,25 +117,8 @@ const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
     );
   }
 
-  if (!isAuthenticated) {
-    return (
-      <div className="cockpit min-h-screen flex items-center justify-center px-4">
-        <div className="max-w-lg text-center">
-          <p className="text-cockpit-on-surface mb-6 font-cockpit-body">
-            Vous devez être connecté pour accéder à votre tableau de bord.
-          </p>
-          {/* Connexion sur le même hôte que l'espace (app. quand il y est),
-              puis retour à cette page. */}
-          <Link
-            href={`/connexion?next=${encodeURIComponent(pathname)}`}
-            className="inline-block bg-cockpit-primary-container hover:bg-cockpit-primary transition-colors text-cockpit-on-primary text-sm font-semibold px-7 py-2.5 rounded-lg"
-          >
-            Se connecter
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  // En route vers /connexion (voir signInUrl).
+  if (!isAuthenticated) return <div className="cockpit min-h-screen" aria-busy="true" />;
 
   // Employé dont la place est suspendue (offre de la boutique sans assez
   // de places) : /vendors/mine/ dit pourquoi, au lieu d'« aucune boutique ».

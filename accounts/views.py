@@ -151,8 +151,17 @@ def logout_view(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def me(request):
+    # Sans session, 401 et non le 403 que DRF renvoie avec SessionAuthentication
+    # (elle ne propose pas d'en-tête WWW-Authenticate) : la question « qui
+    # suis-je ? » appelle « personne n'est connecté », pas « accès refusé ».
+    if not request.user.is_authenticated:
+        return Response(
+            {"detail": "Personne n’est connecté."},
+            status=status.HTTP_401_UNAUTHORIZED,
+            headers={"WWW-Authenticate": 'Session realm="api"'},
+        )
     return Response(UserSerializer(request.user).data)
 
 

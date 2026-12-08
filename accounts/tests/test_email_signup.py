@@ -117,7 +117,7 @@ class EmailSignupTests(TestCase):
         r = self.verify(wrong)
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.json()["code"], "invalid_code")
-        self.assertEqual(self.client.get("/api/accounts/me/").status_code, 403)
+        self.assertEqual(self.client.get("/api/accounts/me/").status_code, 401)
 
     def test_code_expire(self):
         self.signup()
