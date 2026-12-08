@@ -199,16 +199,17 @@ function Wizard({ firstName, onCreated }: { firstName: string; onCreated: (creat
 
 // Réponses de la démo (page de présentation) passées dans l'adresse : gardées
 // dans l'onglet dès l'arrivée, avant toute redirection (la connexion d'abord,
-// si besoin), puis retirées de l'adresse.
+// si besoin), puis retirées de l'adresse. history.replaceState et non
+// router.replace : nettoyer l'adresse ne doit jamais annuler la redirection
+// vers /connexion décidée par la page (ce composant peut s'afficher après elle).
 function SeedFromUrl() {
   const params = useSearchParams();
-  const router = useRouter();
   const { seed } = useWizardAnswers();
   useEffect(() => {
     if (!['nom', 'vend', 'theme'].some((key) => params.has(key))) return;
     seed(parseSeed(params));
-    router.replace('/devenir-vendeur');
-  }, [params, router, seed]);
+    window.history.replaceState(null, '', '/devenir-vendeur');
+  }, [params, seed]);
   return null;
 }
 
