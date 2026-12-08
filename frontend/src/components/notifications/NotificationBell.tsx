@@ -8,7 +8,7 @@ import { useVendorNotifications, type VendorNotificationKind } from '@/src/hooks
 import { syncPushDevice } from '@/src/lib/pushDevice';
 import { vendorHref } from '@/src/lib/shopUrl';
 import PushToggle from './PushToggle';
-import { playChime, setSoundEnabled, soundEnabled } from './sound';
+import { nextChime, playChime, setSoundEnabled, soundEnabled, type ChimeState } from '@/src/lib/notifications/sound';
 
 const ICONS: Record<VendorNotificationKind, typeof Bell> = {
   ORDER_NEW: ShoppingBag,
@@ -45,7 +45,7 @@ export default function NotificationBell({ vendorId }: { vendorId: string }) {
   const storedSound = useSyncExternalStore(noSubscription, soundEnabled, () => true);
   const [soundOverride, setSoundOverride] = useState<boolean | null>(null);
   const sound = soundOverride ?? storedSound;
-  const previous = useRef<number | null>(null);
+  const previous = useRef<ChimeState>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -55,11 +55,10 @@ export default function NotificationBell({ vendorId }: { vendorId: string }) {
     if (badge.setAppBadge && badge.clearAppBadge) {
       void (unread > 0 ? badge.setAppBadge(unread) : badge.clearAppBadge()).catch(() => {});
     }
-    if (previous.current !== null && unread > previous.current && sound && document.visibilityState === 'visible') {
-      playChime();
-    }
-    previous.current = unread;
-  }, [unread, loaded, sound]);
+    const next = nextChime(previous.current, vendorId, unread);
+    if (next.ring && sound && document.visibilityState === 'visible') playChime();
+    previous.current = next.state;
+  }, [unread, loaded, sound, vendorId]);
 
   // Appareil abonné : rattaché au compte connecté dès l'ouverture de l'espace.
   useEffect(() => {

@@ -2,7 +2,9 @@
 from datetime import timedelta
 from unittest import mock
 
+from django.db import connection
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
@@ -58,6 +60,25 @@ class NotifyTests(APITestCase):
         self.assertEqual(payload["unread"], 1)
         self.assertEqual(send.call_args_list[0].kwargs["urgency"], "high")
 
+    def test_destinataires_en_nombre_de_requetes_fixe(self):
+        # Le nombre de non-lues de chaque membre : une requête pour tous, pas une par membre.
+        subscribe(self.owner)
+        notification = VendorNotification.objects.create(
+            vendor=self.vendor, kind=VendorNotificationKind.ORDER_NEW, title="x", body="", url="/vendeur")
+        with CaptureQueriesContext(connection) as few:
+            notifications._deliveries(notification)
+        for _ in range(4):
+            member = make_user()
+            VendorStaff.objects.create(vendor=self.vendor, user=member, role=VendorStaffRole.STAFF)
+            subscribe(member)
+        VendorStaff.objects.filter(user=self.employee).update(notifications_seen_at=timezone.now())
+        with CaptureQueriesContext(connection) as many:
+            deliveries = notifications._deliveries(notification)
+        self.assertEqual(len(many.captured_queries), len(few.captured_queries))
+        unread = {s.user_id: n for s, n in deliveries}
+        self.assertEqual(len(deliveries), 5)
+        self.assertEqual(unread[self.owner.pk], 1)
+
     def test_notify_dedup_key(self):
         first, _ = self.notify(dedup_key="order-new:1:1")
         again, send = self.notify(dedup_key="order-new:1:1")
@@ -110,6 +131,49 @@ class BellApiTests(APITestCase):
         self.assertEqual(r.json()["unread"], 0)
         self.assertFalse(any(i["unread"] for i in r.json()["items"]))
 
+    def test_vu_jusqu_a_la_derniere_affichee(self):
+        # Une notification enregistrée pendant le « vu » (transaction pas encore
+        # validée) ne doit pas passer pour lue : on marque jusqu'à la dernière affichée.
+        shown = VendorNotification.objects.order_by("-created_at").first()
+        r = self.client.post("/api/vendors/notifications/seen/", {"vendor": self.vendor.id, "last": shown.id},
+                             format="json")
+        self.assertEqual(r.json(), {"unread": 0})
+        late = VendorNotification.objects.create(vendor=self.vendor, kind=VendorNotificationKind.ORDER_NEW,
+                                                 title="En retard", body="", url="/vendeur/commandes")
+        VendorNotification.objects.filter(pk=late.pk).update(created_at=shown.created_at + timedelta(milliseconds=1))
+        r = self.client.get(f"/api/vendors/notifications/?vendor={self.vendor.id}")
+        self.assertEqual(r.json()["unread"], 1)
+
+    def test_vu_ne_recule_pas_et_ignore_une_autre_boutique(self):
+        oldest = VendorNotification.objects.order_by("created_at").first()
+        self.client.post("/api/vendors/notifications/seen/", {"vendor": self.vendor.id}, format="json")
+        self.client.post("/api/vendors/notifications/seen/", {"vendor": self.vendor.id, "last": oldest.id}, format="json")
+        other = VendorNotification.objects.create(vendor=make_vendor(), kind=VendorNotificationKind.ORDER_NEW,
+                                                  title="Ailleurs", body="", url="/vendeur")
+        r = self.client.post("/api/vendors/notifications/seen/", {"vendor": self.vendor.id, "last": other.id},
+                             format="json")
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post("/api/vendors/notifications/seen/", {"vendor": self.vendor.id, "last": None}, format="json")
+        self.assertEqual(r.json(), {"unread": 0})
+        self.assertEqual(self.client.get(f"/api/vendors/notifications/?vendor={self.vendor.id}").json()["unread"], 0)
+
+    def test_acces_sans_charger_toutes_les_boutiques(self):
+        # Compte de l'équipe Zayan membre d'une boutique : la vérification d'accès
+        # ne lit que cette boutique, pas la liste de toutes.
+        staff = make_user()
+        staff.is_staff = True
+        staff.save(update_fields=["is_staff"])
+        VendorStaff.objects.create(vendor=self.vendor, user=staff, role=VendorStaffRole.STAFF)
+        for _ in range(3):
+            make_vendor()
+        self.client.force_authenticate(staff)
+        with CaptureQueriesContext(connection) as ctx:
+            r = self.client.get(f"/api/vendors/notifications/?vendor={self.vendor.id}")
+        self.assertEqual(r.status_code, 200)
+        listed = [q["sql"] for q in ctx.captured_queries if 'FROM "vendors_vendor"' in q["sql"]]
+        self.assertTrue(listed)
+        self.assertTrue(all(str(self.vendor.id) in sql or self.vendor.id.hex in sql for sql in listed), listed)
+
     def test_nouveau_membre_ne_voit_pas_l_ancien_comme_non_lu(self):
         VendorNotification.objects.update(created_at=timezone.now() - timedelta(days=2))
         newcomer = make_user()
@@ -160,6 +224,14 @@ class PushApiTests(APITestCase):
                              endpoint)
         bad_keys = {**self.body, "keys": {"p256dh": "court", "auth": AUTH}}
         self.assertEqual(self.client.post("/api/vendors/push/subscriptions/", bad_keys, format="json").status_code, 400)
+        self.assertFalse(PushSubscription.objects.exists())
+
+    def test_tailles_bornees(self):
+        # Adresse plus longue que la colonne, clés démesurées : 400, jamais d'erreur 500.
+        long_endpoint = {**self.body, "endpoint": "https://fcm.googleapis.com/fcm/send/" + "a" * 600}
+        self.assertEqual(self.client.post("/api/vendors/push/subscriptions/", long_endpoint, format="json").status_code, 400)
+        huge_key = {**self.body, "keys": {"p256dh": "A" * 200_000, "auth": AUTH}}
+        self.assertEqual(self.client.post("/api/vendors/push/subscriptions/", huge_key, format="json").status_code, 400)
         self.assertFalse(PushSubscription.objects.exists())
 
     def test_desabonnement(self):

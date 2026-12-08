@@ -90,6 +90,12 @@ class SendTests(SimpleTestCase):
         self.assertLessEqual(kwargs["timeout"], 10)
         self.assertNotIn(b"Nouvelle commande", kwargs["data"])
 
+    def test_send_ne_suit_pas_les_redirections(self):
+        # Une redirection enverrait la requête hors des services push autorisés.
+        with mock.patch.object(webpush.requests, "post", return_value=SimpleNamespace(status_code=307)) as post:
+            self.assertEqual(webpush.send(SUBSCRIPTION, {"title": "x"}), "failed")
+        self.assertIs(post.call_args[1].get("allow_redirects"), False)
+
     def test_send_410_gone(self):
         for status in (404, 410):
             with mock.patch.object(webpush.requests, "post", return_value=SimpleNamespace(status_code=status)):
