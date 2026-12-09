@@ -3,7 +3,8 @@
 // En-tête du site d'une boutique : son logo et son nom, son menu (réglé dans
 // « Mon site », par défaut accueil, boutique, à propos, contact), son WhatsApp
 // et le panier, dans la variante de son thème : logo centré (Karité), barre à
-// la couleur de marque (Bissap), nom espacé et centré (Saloum). Sur téléphone, les
+// la couleur de marque (Bissap), nom espacé et centré (Saloum), ligne simple
+// avec recherche (Teranga, dont le panier passe dans la barre d'onglets). Sur téléphone, les
 // pages sont dans un menu plein écran : fermeture par le bouton, Échap ou le
 // choix d'une page ; le focus reste dans le menu tant qu'il est ouvert, puis
 // revient au bouton. Le menu est rendu dans la racine du thème ([data-theme]).
@@ -17,7 +18,7 @@ import Link from 'next/link';
 import { useSelectedLayoutSegment } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Menu, MessageCircle, Phone, ShoppingCart, X } from 'lucide-react';
+import { Menu, MessageCircle, Phone, Search, ShoppingCart, X } from 'lucide-react';
 import { useLinkHref, useShopHref } from './ShopSiteContext';
 import { useCart, useCartRestored } from '@/src/hooks/useCart';
 import { PAGE_SEGMENT } from '@/src/lib/storefront/links';
@@ -66,7 +67,7 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu }: ShopHead
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
   const bar = variant === 'bar';
-  const stacked = variant !== 'bar';
+  const stacked = variant === 'centered' || variant === 'spaced';
 
   const close = () => {
     setOpenOn(null);
@@ -196,6 +197,16 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu }: ShopHead
     </button>
   );
 
+  const searchLink = (
+    <Link
+      href={shopHref('/boutique?recherche=1')}
+      aria-label="Rechercher"
+      className="grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-[var(--surface-alt)] md:hidden"
+    >
+      <Search className="h-5 w-5" />
+    </Link>
+  );
+
   return (
     <header
       className={`sticky top-0 z-40 ${
@@ -214,6 +225,17 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu }: ShopHead
             {brand}
           </Link>
           <div className="flex justify-end">{cartLink}</div>
+        </div>
+      ) : variant === 'app' ? (
+        <div className="site-container flex h-14 items-center gap-2 px-4 md:h-20 md:gap-4">
+          <Link href={shopHref('/')} className="mr-auto flex min-w-0 items-center gap-3 md:mr-0">
+            {brand}
+          </Link>
+          {desktopNav}
+          {whatsappButton}
+          <div className="hidden md:block">{cartLink}</div>
+          {searchLink}
+          {menuButton}
         </div>
       ) : (
         <div className="site-container flex h-16 items-center gap-4 px-4 md:h-20">

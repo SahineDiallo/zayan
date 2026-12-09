@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import ShopFilterPanel from '@/src/components/shop/ShopFilterPanel';
 import MobileFilterDrawer from '@/src/components/shop/MobileFilterDrawer';
 import ProductGrid from '@/src/components/shop/ProductGrid';
@@ -15,6 +15,9 @@ interface VendorProductCatalogProps {
   // Première page du catalogue, chargée par le serveur avec les filtres de
   // départ (voir app/boutiques/[slug]/boutique/page.tsx).
   initialProducts?: ProductsResponse | null;
+  // Arrivée par le lien de recherche de l'en-tête (?recherche=1) : le champ
+  // prend le focus.
+  focusSearch?: boolean;
 }
 
 const DEFAULT_FILTERS: Filters = {
@@ -32,12 +35,13 @@ const DEFAULT_FILTERS: Filters = {
 // MobileFilterDrawer, ProductGrid), limités aux produits de la boutique. Les
 // filtres partent de l'adresse (catégories) puis restent propres à la page,
 // sans modifier l'adresse.
-const VendorProductCatalog = ({ vendorSlug, initialCategories = [], initialProducts }: VendorProductCatalogProps) => {
+const VendorProductCatalog = ({ vendorSlug, initialCategories = [], initialProducts, focusSearch = false }: VendorProductCatalogProps) => {
   const [initialFilters] = useState<Filters>(() =>
     initialCategories.length ? { ...DEFAULT_FILTERS, categories: initialCategories } : DEFAULT_FILTERS,
   );
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [search, setSearch] = useState('');
   const { availableCategories, isLoading: isLoadingCategories } = useVendorCategoriesTree(vendorSlug);
 
   // Tant que le visiteur n'a touché à aucun filtre, `filters` est encore
@@ -49,6 +53,17 @@ const VendorProductCatalog = ({ vendorSlug, initialCategories = [], initialProdu
   // avec des données de départ : sans cela, la grille afficherait son
   // squelette au lieu des produits déjà reçus du serveur.
   const showSkeleton = isLoading && !serverProducts;
+
+  // La recherche part 300 ms après la dernière frappe. Même texte : les
+  // filtres restent le même objet (produits du serveur gardés).
+  useEffect(() => {
+    const value = search.trim();
+    const timer = window.setTimeout(
+      () => setFilters((prev) => (prev.search === value ? prev : { ...prev, search: value, page: 1 })),
+      300,
+    );
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const updateFilters = (partial: Partial<Filters>) => {
     setFilters((prev) => ({ ...prev, ...partial, page: partial.page ?? 1 }));
@@ -66,6 +81,20 @@ const VendorProductCatalog = ({ vendorSlug, initialCategories = [], initialProdu
           <SlidersHorizontal className="w-4 h-4" />
           Filtres
         </button>
+      </div>
+
+      <div className="relative mb-6 md:ml-[calc(220px+2rem)] md:max-w-md">
+        <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted,#6b7280)]" />
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Rechercher un produit"
+          aria-label="Rechercher un produit"
+          enterKeyHint="search"
+          autoFocus={focusSearch}
+          className="h-11 w-full rounded-[var(--radius-button,5px)] border border-[var(--line,#e0e0e0)] bg-[var(--surface,#fff)] pl-10 pr-3 text-base text-[var(--ink,inherit)] placeholder:text-[var(--ink-muted,#6b7280)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--link,currentColor)]"
+        />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-8 items-start">
