@@ -79,6 +79,15 @@ class StorefrontApiTests(StorefrontTestCase):
         self.assertEqual(r.status_code, 403, r.content)
         self.assertEqual((r.json()["code"], r.json()["key"]), ("plan_limit", "storefront_themes"))
 
+    def test_put_theme_teranga_en_janq_bi_200(self):
+        self.vendor.plan = VendorPlan.DIANKH_BI
+        self.vendor.save()
+        body = self.get_draft()
+        body["document"]["theme"] = "TERANGA"
+        r = self.put(body["document"], body["version"])
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self.get_draft()["document"]["theme"], "TERANGA")
+
     def test_put_theme_hors_offre_garde_apres_descente_200(self):
         body = self.get_draft()
         body["document"]["theme"] = "SALOUM"

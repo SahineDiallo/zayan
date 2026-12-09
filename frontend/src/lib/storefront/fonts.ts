@@ -5,7 +5,7 @@
 
 import {
   Archivo_Black, Bodoni_Moda, Cormorant_Garamond, DM_Sans, Figtree, Fraunces, Hanken_Grotesk, Jost, Karla,
-  Lora, Manrope, Marcellus, Mulish, Nunito_Sans, Syne, Unbounded, Work_Sans, Young_Serif,
+  Inter, Lora, Manrope, Marcellus, Mulish, Nunito_Sans, Outfit, Plus_Jakarta_Sans, Syne, Unbounded, Work_Sans, Young_Serif,
 } from 'next/font/google';
 import type { FontIndex, ThemeId } from './types';
 
@@ -28,6 +28,9 @@ const cormorant = Cormorant_Garamond({ subsets: ['latin', 'latin-ext'], display:
 const mulish = Mulish({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-mulish' });
 const bodoniModa = Bodoni_Moda({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-bodoni-moda' });
 const hankenGrotesk = Hanken_Grotesk({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-hanken-grotesk' });
+const plusJakarta = Plus_Jakarta_Sans({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-plus-jakarta' });
+const inter = Inter({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-inter' });
+const outfit = Outfit({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-outfit' });
 
 type Font = { variable: string; style: { fontFamily: string } };
 type Pair = { label: string; heading: Font; body: Font };
@@ -47,6 +50,11 @@ export const FONT_PAIRS: Record<ThemeId, Record<FontIndex, Pair>> = {
     1: { label: 'Marcellus et Jost', heading: marcellus, body: jost },
     2: { label: 'Cormorant Garamond et Mulish', heading: cormorant, body: mulish },
     3: { label: 'Bodoni Moda et Hanken Grotesk', heading: bodoniModa, body: hankenGrotesk },
+  },
+  TERANGA: {
+    1: { label: 'Plus Jakarta Sans', heading: plusJakarta, body: plusJakarta },
+    2: { label: 'Inter', heading: inter, body: inter },
+    3: { label: 'Outfit et Inter', heading: outfit, body: inter },
   },
 };
 

@@ -8,12 +8,14 @@ const MEDIA = {
   KARITE: 'aspect-[4/5] [border-radius:var(--radius-media)]',
   BISSAP: 'aspect-square shadow-[14px_14px_0_var(--brand)]',
   SALOUM: 'aspect-[4/5]',
+  TERANGA: 'aspect-[4/3] [border-radius:var(--radius-media)]',
 } as const;
 
 const TITLE = {
   KARITE: 'text-3xl leading-tight md:text-4xl',
   BISSAP: 'text-4xl font-extrabold leading-[0.95] tracking-tight md:text-5xl',
   SALOUM: 'text-2xl tracking-wide md:text-[2.15rem]',
+  TERANGA: 'text-2xl font-bold leading-tight tracking-tight md:text-3xl',
 } as const;
 
 export default function ImageTextSection({ settings, theme, background, headingId }: SectionProps<ResolvedSettings['image_text']>) {

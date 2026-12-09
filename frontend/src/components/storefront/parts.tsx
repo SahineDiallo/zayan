@@ -24,7 +24,7 @@ export function SectionShell({
   return (
     <section
       aria-labelledby={labelledBy}
-      className={`relative overflow-hidden py-16 md:py-24 ${className}`}
+      className={`relative overflow-hidden py-16 md:py-24 in-data-[theme=TERANGA]:py-10 md:in-data-[theme=TERANGA]:py-16 ${className}`}
       style={{ background: BACKGROUND_VAR[background], color: TEXT_ON[background] }}
     >
       {children}
@@ -36,6 +36,7 @@ const HEADING: Record<ThemeId, string> = {
   KARITE: 'text-center text-3xl leading-tight md:text-4xl',
   BISSAP: 'text-left text-4xl font-extrabold leading-[0.95] tracking-tight md:text-6xl',
   SALOUM: 'text-center text-2xl tracking-wide md:text-[2.15rem]',
+  TERANGA: 'text-left text-2xl font-bold leading-tight tracking-tight md:text-3xl',
 };
 
 export function SectionHeading({
@@ -49,9 +50,9 @@ export function SectionHeading({
   children: ReactNode;
   action?: ReactNode;
 }) {
-  const centered = theme !== 'BISSAP';
+  const centered = theme === 'KARITE' || theme === 'SALOUM';
   return (
-    <div className={`mb-10 flex gap-4 md:mb-14 ${centered ? 'flex-col items-center' : 'flex-wrap items-end justify-between'}`}>
+    <div className={`flex gap-4 ${theme === 'TERANGA' ? 'mb-6 md:mb-8' : 'mb-10 md:mb-14'} ${centered ? 'flex-col items-center' : 'flex-wrap items-end justify-between'}`}>
       <div className={centered ? 'flex flex-col items-center' : ''}>
         <h2 id={id} className={`font-heading text-balance ${HEADING[theme]}`}>
           {children}
@@ -75,6 +76,10 @@ const BUTTON: Record<ThemeId, { solid: string; inverted: string }> = {
   SALOUM: {
     solid: 'border border-current px-8 py-3 text-sm tracking-[0.08em] hover:bg-[var(--ink)] hover:text-[var(--surface)]',
     inverted: 'border border-current px-8 py-3 text-sm tracking-[0.08em] hover:bg-[var(--on-brand)] hover:text-[var(--brand)]',
+  },
+  TERANGA: {
+    solid: 'rounded-[var(--radius-button)] bg-[var(--brand)] px-6 py-3 font-semibold text-[var(--on-brand)] hover:opacity-90',
+    inverted: 'rounded-[var(--radius-button)] bg-[var(--on-brand)] px-6 py-3 font-semibold text-[var(--brand)] hover:opacity-90',
   },
 };
 

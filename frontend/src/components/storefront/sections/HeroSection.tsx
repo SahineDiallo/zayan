@@ -47,7 +47,9 @@ function SlideBody({
           ? 'text-5xl font-extrabold leading-[0.92] tracking-tight md:text-7xl'
           : theme === 'SALOUM'
             ? 'text-4xl leading-tight tracking-wide md:text-[3.25rem]'
-            : 'text-4xl leading-[1.08] md:text-6xl xl:text-7xl'
+            : theme === 'TERANGA'
+              ? 'text-3xl font-bold leading-tight tracking-tight md:text-5xl'
+              : 'text-4xl leading-[1.08] md:text-6xl xl:text-7xl'
       }`}
     >
       {slide.title}
@@ -80,6 +82,19 @@ function SlideBody({
             {button}
           </div>
         )}
+      </div>
+    );
+  }
+
+  // Teranga : bannière en carte arrondie ; sur téléphone le texte passe sous
+  // l'image, sur ordinateur il est à gauche et l'image à droite.
+  if (theme === 'TERANGA') {
+    return (
+      <div className="site-container px-4">
+        <div className="grid overflow-hidden rounded-[var(--radius-media)] bg-[var(--surface-alt)] md:grid-cols-2">
+          <div className="aspect-[4/3] w-full overflow-hidden md:order-2 md:aspect-auto md:min-h-[24rem]">{media}</div>
+          {(title || text || button) && <div className="self-center p-6 md:order-1 md:p-12">{title}{text}{button}</div>}
+        </div>
       </div>
     );
   }
@@ -134,7 +149,7 @@ export default function HeroSection(props: SectionProps<ResolvedSettings['hero']
     <SectionShell
       background={background}
       labelledBy={slides[0]?.title ? headingId : undefined}
-      className={theme === 'SALOUM' ? '!pt-0' : ''}
+      className={theme === 'SALOUM' ? '!pt-0' : theme === 'TERANGA' ? '!pt-4 md:!pt-8' : ''}
     >
       {theme === 'BISSAP' && <Spiral className="-right-16 -top-20 hidden h-80 w-80 opacity-25 md:block" />}
       <div
