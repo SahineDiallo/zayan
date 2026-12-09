@@ -1,4 +1,4 @@
-// Étape 3 : le thème du site (spec D2 §3.2). Les trois thèmes en vignettes,
+// Étape 3 : le thème du site (spec D2 §3.2). Les thèmes en vignettes,
 // boutons radio ; le thème conseillé d'après les réponses porte une étiquette.
 'use client';
 
@@ -18,7 +18,7 @@ type Props = {
 export default function StepTheme({ theme, recommended, name, slug, text, onChange }: Props) {
   return (
     <div>
-      <div role="radiogroup" aria-label="Thème du site" className="grid grid-cols-3 gap-2.5 sm:gap-3">
+      <div role="radiogroup" aria-label="Thème du site" className="grid grid-cols-2 gap-2.5 sm:gap-3">
         {THEMES.map((id) => {
           const meta = THEME_META[id];
           return (

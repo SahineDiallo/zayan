@@ -31,6 +31,14 @@ const NAV = (
 );
 
 function Header({ theme, name }: { theme: ThemeId; name: string }) {
+  if (theme === 'TERANGA') {
+    return (
+      <div className="flex items-center justify-between border-b border-[var(--line)] px-[1.4em] py-[0.8em] text-[var(--ink)]">
+        <span className="font-heading text-[1.15em] font-bold">{name}</span>
+        {NAV}
+      </div>
+    );
+  }
   if (theme === 'BISSAP') {
     return (
       <div className="flex items-center justify-between bg-[var(--brand)] px-[1.4em] py-[0.9em] text-[var(--on-brand)]">
@@ -65,6 +73,20 @@ function Hero({ theme, name, text }: { theme: ThemeId; name: string; text: strin
         <p className="relative max-w-[70%] font-heading text-[2.3em] font-extrabold uppercase leading-[0.95]">{name}</p>
         <p className="relative mt-[0.8em] max-w-[60%] text-[0.8em] opacity-90">{text}</p>
         <span className={`${button} relative bg-[var(--surface)] text-[var(--ink)]`}>Voir la boutique</span>
+      </div>
+    );
+  }
+  if (theme === 'TERANGA') {
+    return (
+      <div className="px-[1.4em] pb-[1.2em] pt-[1em] text-[var(--ink)]">
+        <div className="grid grid-cols-[1.2fr_1fr] overflow-hidden rounded-[1.2em] bg-[var(--surface-alt)]">
+          <div className="p-[1.2em]">
+            <p className="font-heading text-[1.7em] font-bold leading-[1.05]">{name}</p>
+            <p className="mt-[0.6em] text-[0.8em] text-[var(--ink-muted)]">{text}</p>
+            <span className={`${button} rounded-[0.6em] bg-[var(--brand)] text-[var(--on-brand)]`}>Voir la boutique</span>
+          </div>
+          <div style={{ background: 'linear-gradient(160deg, var(--surface-alt), color-mix(in srgb, var(--brand) 30%, var(--surface-alt)))' }} />
+        </div>
       </div>
     );
   }
