@@ -9,18 +9,35 @@ from .models import (
 from vendors.serializers import VendorPublicSerializer
 
 
+def _is_real_image(field):
+    """Faux pour un champ vide ou resté sur l'image par défaut du modèle
+    (« product-default.png ») : ce n'est pas une vraie photo du produit."""
+    return bool(field) and "product-default" not in str(field.name or "")
+
+
 def resolve_product_image(product, request):
-    """Shared fallback chain: the product's own image, then a variant's
-    image, then the category's image, then a default placeholder. Used by
-    both the full ProductSerializer and the lightweight suggestion one so
-    they never drift apart."""
-    if product.image:
-        return request.build_absolute_uri(product.image.url) if request else None
-    variant_with_image = product.variants.filter(image__isnull=False).first()
-    if variant_with_image and variant_with_image.image:
-        return request.build_absolute_uri(variant_with_image.image.url) if request else None
+    """Shared fallback chain: the product's own image, then the first photo of
+    its gallery, then a variant's image, then the category's image, then a
+    default placeholder. Used by both the full ProductSerializer and the
+    lightweight suggestion one so they never drift apart.
+
+    La galerie passe avant les variantes : la plupart des boutiques ajoutent
+    leurs photos dans la galerie et laissent l'image principale vide, ce qui
+    donnait une vignette vide dans le panier et sur les cartes produits."""
+    def url(f):
+        return request.build_absolute_uri(f.url) if request else None
+
+    if _is_real_image(product.image):
+        return url(product.image)
+    gallery = sorted(product.images.all(), key=lambda i: (i.position, i.created_at))
+    first = next((g for g in gallery if _is_real_image(g.image)), None)
+    if first:
+        return url(first.image)
+    for variant in product.variants.all():
+        if _is_real_image(variant.image):
+            return url(variant.image)
     if product.category and product.category.image:
-        return request.build_absolute_uri(product.category.image.url) if request else None
+        return url(product.category.image)
     if request:
         return request.build_absolute_uri('/images/default-product.png')
     return None

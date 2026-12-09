@@ -1,21 +1,18 @@
 import { Banknote, Smartphone } from 'lucide-react';
 
-// The template shows Visa/Mastercard/PayPal/Apple Pay icons here, but this
-// site doesn't process card payments at all — only these four methods are
-// ever actually accepted (see catalog/views.py's valid_methods). Showing
-// card logos nobody can use would be misleading, so this badge row lists
-// the real options instead of porting the template's icons literally.
+// Seuls les moyens réellement proposés à la commande (voir
+// app/commander/page.tsx) : Wave en ligne, ou espèces à la livraison. Orange
+// Money et Free Money n'y sont pas : les afficher ici promettait un paiement
+// impossible au moment de commander.
 const PAYMENT_METHODS = [
-  { label: 'Cash à la livraison', icon: Banknote },
-  { label: 'Orange Money', icon: Smartphone },
   { label: 'Wave', icon: Smartphone },
-  { label: 'Free Money', icon: Smartphone },
+  { label: 'Espèces à la livraison', icon: Banknote },
 ];
 
 const PaymentTrustBadges = () => (
   <fieldset className="border-t border-[var(--line,#eee)] pt-4 mt-4">
     <p className="text-xs font-semibold text-body uppercase tracking-wide mb-3 text-center">
-      Paiement sécurisé garanti
+      Moyens de paiement
     </p>
     <div className="flex flex-wrap items-center justify-center gap-2">
       {PAYMENT_METHODS.map(({ label, icon: Icon }) => (

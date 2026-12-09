@@ -162,9 +162,13 @@ function OrderSummary() {
           </span>
         </div>
         <div className="pt-3 border-t border-[var(--line,#e0e0e0)] flex justify-between items-baseline">
-          <span className="font-semibold">Total TTC</span>
+          <span className="font-semibold">{toBeDiscussed ? 'Total des produits' : 'Total'}</span>
           <span className="text-xl font-bold">{fmt(total)} FCFA</span>
         </div>
+        <p className="text-xs text-body leading-relaxed">
+          La livraison se règle en espèces au livreur. Payer les produits avec Wave
+          ajoute 1 % de frais, détaillés à l&apos;étape suivante.
+        </p>
       </div>
 
       <Link
