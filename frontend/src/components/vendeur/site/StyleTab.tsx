@@ -25,6 +25,27 @@ const HEX = /^#[0-9A-Fa-f]{6}$/;
 
 function ThemeThumb({ theme, color }: { theme: ThemeId; color: string }) {
   const tokens = themeTokens(theme, color);
+  if (theme === 'TERANGA') {
+    // Bannière en carte arrondie, sans décor, barre d'onglets en bas.
+    return (
+      <div className="flex aspect-[4/3] flex-col overflow-hidden" style={{ background: tokens.surface }} aria-hidden>
+        <div className="flex flex-1 items-center p-2">
+          <span className="flex flex-1 items-center gap-1.5 rounded-lg p-1.5" style={{ background: tokens.surfaceAlt }}>
+            <span className="flex flex-1 flex-col gap-1">
+              <span className="block h-1.5 w-10 rounded-full" style={{ background: tokens.ink }} />
+              <span className="block h-1 w-7 rounded-full opacity-60" style={{ background: tokens.ink }} />
+            </span>
+            <span className="h-7 w-7 shrink-0 rounded-md opacity-70" style={{ background: tokens.brand }} />
+          </span>
+        </div>
+        <div className="flex h-3 items-center justify-around border-t" style={{ borderColor: tokens.line }}>
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className="h-1 w-1 rounded-full" style={{ background: i === 0 ? tokens.link : tokens.line }} />
+          ))}
+        </div>
+      </div>
+    );
+  }
   const radius = theme === 'KARITE' ? '999px 999px 6px 6px' : '0';
   return (
     <div className="flex aspect-[4/3] flex-col overflow-hidden" style={{ background: theme === 'BISSAP' ? tokens.brand : tokens.surface }} aria-hidden>

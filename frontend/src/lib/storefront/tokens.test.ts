@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contrastRatio, mix, themeTokens, type ThemeId } from './tokens.js';
 
-const THEMES: ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM'];
-const COLORS = ['#2F5D50', '#B0174F', '#1E2A44', '#9B0762', '#FFFF00', '#F5F5DC', '#777777', '#000000', '#FFFFFF'];
+const THEMES: ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM', 'TERANGA'];
+const COLORS = ['#2F5D50', '#B0174F', '#1E2A44', '#9B0762', '#FFFF00', '#F5F5DC', '#777777', '#000000', '#FFFFFF', '#F4E04D', '#0B1F3A'];
 
 test('contraste du noir sur blanc', () => {
   assert.ok(Math.abs(contrastRatio('#000000', '#FFFFFF') - 21) < 0.01);
@@ -46,4 +46,15 @@ test('fond teinté pour Karité, blanc pour Bissap et Saloum', () => {
 
 test('couleur invalide : retombe sur la couleur de Zayan', () => {
   assert.equal(themeTokens('KARITE', 'rouge').brand.toUpperCase(), themeTokens('KARITE', '#9B0762').brand.toUpperCase());
+});
+
+test('Teranga : fond blanc, fond alterné gris neutre, boutons visibles', () => {
+  for (const color of COLORS) {
+    const t = themeTokens('TERANGA', color);
+    assert.equal(t.surface, '#FFFFFF');
+    const alt = [1, 3, 5].map((i) => parseInt(t.surfaceAlt.slice(i, i + 2), 16));
+    const grey = [0xf5, 0xf5, 0xf6];
+    assert.ok(alt.every((c, i) => Math.abs(c - grey[i]) <= 8), `fond alterné ${t.surfaceAlt} pour ${color}`);
+    assert.ok(contrastRatio(t.brand, t.surface) >= 1.25, `bouton visible pour ${color}`);
+  }
 });

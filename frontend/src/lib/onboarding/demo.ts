@@ -7,7 +7,8 @@ import { SELLS, recommendTheme, type SellsKey } from './sells';
 
 export const SHOP_NAME_MAX = 80;
 
-const THEMES: readonly ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM'];
+// Copie de THEMES (storefront/themes.ts), que les tests ne peuvent pas importer.
+const THEMES: readonly ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM', 'TERANGA'];
 
 function cleanName(value: string): string {
   return value.trim().replace(/\s+/g, ' ').slice(0, SHOP_NAME_MAX).trimEnd();

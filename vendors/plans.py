@@ -31,8 +31,8 @@ TRIAL_PLAN = VendorPlan.DALINCOR  # toute nouvelle boutique commence par cet ess
 TRIAL_DAYS = 30
 FREE_PLAN = VendorPlan.DIANKH_BI  # sans paiement : fin d'essai, abonnement non renouvelé
 
-ALL_THEMES = ["KARITE", "BISSAP", "SALOUM"]
-THEME_LABELS = {"KARITE": "Karité", "BISSAP": "Bissap", "SALOUM": "Saloum"}
+ALL_THEMES = ["KARITE", "BISSAP", "SALOUM", "TERANGA"]
+THEME_LABELS = {"KARITE": "Karité", "BISSAP": "Bissap", "SALOUM": "Saloum", "TERANGA": "Teranga"}
 
 # Ordered entry → recommended → top. The frontend selection screen renders
 # them in this order.
@@ -52,7 +52,7 @@ PLANS = {
         "limits": {
             "products": 30,
             "staff_seats": 0,
-            "storefront_themes": ["KARITE"],
+            "storefront_themes": ["KARITE", "TERANGA"],
             "banners": 1,
             "testimonials": 0,
             "featured_products": 0,
@@ -92,7 +92,7 @@ PLANS = {
         "limits": {
             "products": 150,
             "staff_seats": 1,
-            "storefront_themes": ["KARITE", "BISSAP"],
+            "storefront_themes": ["KARITE", "BISSAP", "TERANGA"],
             "banners": 2,
             "testimonials": 0,
             "featured_products": 3,
@@ -156,7 +156,7 @@ PLANS = {
             "500 produits",
             "3 emplacements de stock",
             "Dépenses et bénéfice",
-            "3 thèmes de site",
+            "4 thèmes de site",
         ],
     },
     VendorPlan.WURUS: {

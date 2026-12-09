@@ -13,6 +13,7 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import ShopFooter from '@/src/components/boutique/ShopFooter';
 import ShopHeader from '@/src/components/boutique/ShopHeader';
+import TabBar from '@/src/components/boutique/TabBar';
 import { ShopSiteProvider } from '@/src/components/boutique/ShopSiteContext';
 import AnnouncementBar from '@/src/components/storefront/AnnouncementBar';
 import ThemeRoot from '@/src/components/storefront/ThemeRoot';
@@ -68,6 +69,7 @@ export default async function ShopSiteLayout({ children, params }: LayoutProps) 
           {children}
         </main>
         <ShopFooter vendor={vendor} site={page.site} />
+        {THEME_META[page.theme].header === 'app' && <TabBar />}
       </ThemeRoot>
     </ShopSiteProvider>
   );

@@ -8,6 +8,7 @@ const TITLE = {
   KARITE: 'text-3xl leading-tight md:text-5xl',
   BISSAP: 'text-4xl font-extrabold uppercase leading-[0.9] tracking-tight md:text-7xl',
   SALOUM: 'text-3xl tracking-wide md:text-5xl',
+  TERANGA: 'text-3xl font-bold leading-tight tracking-tight md:text-4xl',
 } as const;
 
 export default function PromoSection({ settings, theme, background, headingId }: SectionProps<ResolvedSettings['promo']>) {

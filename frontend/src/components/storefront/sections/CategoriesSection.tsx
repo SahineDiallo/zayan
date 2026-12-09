@@ -1,6 +1,7 @@
 'use client';
 // Catégories en tuiles : rondes (Karité), carrées avec bandeau (Bissap),
-// hautes et sobres (Saloum). Chacune mène à la page Boutique filtrée.
+// hautes et sobres (Saloum), pastilles (Teranga). Chacune mène à la page
+// Boutique filtrée.
 
 import Image from 'next/image';
 import type { ReactNode } from 'react';
@@ -9,6 +10,38 @@ import Carousel from '@/src/components/ui/Carousel';
 import { hasRealImage } from '@/src/lib/utils';
 import { MediaImage, SectionHeading, SectionShell, type SectionProps } from '../parts';
 import type { ResolvedSettings } from '@/src/lib/storefront/types';
+
+type Item = ResolvedSettings['categories']['items'][number];
+
+function imageOf(item: Item): string | null {
+  if (item.image) return item.image.url;
+  return hasRealImage(item.category.image) ? item.category.image : null;
+}
+
+// Teranga : une rangée de pastilles qui défile de côté sur téléphone et passe
+// à la ligne sur ordinateur. L'image est décorative, le nom suit.
+function Chips({ items }: { items: Item[] }) {
+  return (
+    <ul className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
+      {items.map((item) => {
+        const src = imageOf(item);
+        return (
+          <li key={item.category.id} className="shrink-0 snap-start">
+            <ShopLink
+              href={`/boutique?categories=${encodeURIComponent(item.category.slug)}`}
+              className="flex min-h-11 items-center gap-2 rounded-full bg-[var(--surface-alt)] py-1 pl-1 pr-4 text-sm font-medium transition-colors hover:bg-[var(--line)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+            >
+              <span aria-hidden className="relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--surface)] font-semibold text-[var(--link)]">
+                {src ? <Image src={src} alt="" fill sizes="36px" className="object-cover" /> : item.label.charAt(0)}
+              </span>
+              <span className="max-w-[13rem] truncate">{item.label}</span>
+            </ShopLink>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 const TILE = {
   KARITE: { media: 'aspect-square rounded-full', label: 'mt-4 text-center font-semibold', grid: 'grid-cols-2 gap-x-6 gap-y-10', lonely: 'w-[calc(50%-0.75rem)]', wide: 'sm:grid-cols-4 sm:gap-x-6 sm:gap-y-10' },
@@ -26,6 +59,20 @@ function List({ few, className, wide, label, children }: { few: boolean; classNa
 }
 
 export default function CategoriesSection({ settings, theme, background, headingId }: SectionProps<ResolvedSettings['categories']>) {
+  if (theme === 'TERANGA') {
+    return (
+      <SectionShell background={background} labelledBy={settings.title ? headingId : undefined}>
+        <div className="site-container px-4">
+          {settings.title && (
+            <SectionHeading id={headingId} theme={theme}>
+              {settings.title}
+            </SectionHeading>
+          )}
+          <Chips items={settings.items} />
+        </div>
+      </SectionShell>
+    );
+  }
   const tile = TILE[theme];
   // Moins de quatre catégories : tuiles plus serrées, alignées comme le titre,
   // en grille aussi sur téléphone. Au-delà, carrousel sur téléphone.

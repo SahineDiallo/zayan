@@ -13,8 +13,9 @@ test('égalité : Karité, puis Bissap, puis Saloum', () => {
   assert.equal(recommendTheme(['soins', 'mode']), 'KARITE');
 });
 
-test('« Autre chose » seul mène à Karité', () => {
-  assert.equal(recommendTheme(['autre']), 'KARITE');
+test('« Autre chose » seul mène à Teranga, aucune réponse à Karité', () => {
+  assert.equal(recommendTheme(['autre']), 'TERANGA');
+  assert.equal(recommendTheme(['autre', 'soins']), 'KARITE');
   assert.equal(recommendTheme([]), 'KARITE');
 });
 

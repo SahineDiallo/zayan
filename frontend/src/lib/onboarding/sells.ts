@@ -17,13 +17,14 @@ export const SELLS: readonly { key: SellsKey; label: string; word: string | null
   { key: 'mode', label: 'Mode', word: 'mode', theme: 'BISSAP' },
   { key: 'parfums', label: 'Parfums', word: 'parfums', theme: 'SALOUM' },
   { key: 'bijoux', label: 'Bijoux et accessoires', word: 'bijoux', theme: 'SALOUM' },
-  { key: 'autre', label: 'Autre chose', word: null, theme: null },
+  { key: 'autre', label: 'Autre chose', word: null, theme: 'TERANGA' },
 ];
 
-// Ordre de départage : le thème inclus dans le plus d'offres d'abord.
-const THEME_ORDER: readonly ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM'];
+// Ordre de départage : Karité d'abord (thème de repli), Teranga en dernier,
+// choisi seulement quand « Autre chose » l'emporte seul.
+const THEME_ORDER: readonly ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM', 'TERANGA'];
 
-/** Le thème qui recueille le plus de réponses ; égalité : Karité, Bissap, Saloum. */
+/** Le thème qui recueille le plus de réponses ; égalité : Karité, Bissap, Saloum, Teranga. */
 export function recommendTheme(keys: readonly SellsKey[]): ThemeId {
   const counts = new Map<ThemeId, number>();
   for (const item of SELLS) {

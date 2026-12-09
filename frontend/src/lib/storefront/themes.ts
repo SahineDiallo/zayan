@@ -1,11 +1,11 @@
-// Ce qui distingue les trois thèmes au-delà des couleurs : fond de chaque
+// Ce qui distingue les thèmes au-delà des couleurs : fond de chaque
 // type de section, séparation, en-tête, arrondis (spec §3.1 et §3.4).
 
 import type { SectionType, ThemeId } from './types';
 
 export type Background = 'surface' | 'alt' | 'brand';
-export type SeparatorKind = 'wave' | 'slant' | 'curve';
-export type HeaderVariant = 'centered' | 'bar' | 'spaced';
+export type SeparatorKind = 'wave' | 'slant' | 'curve' | 'none';
+export type HeaderVariant = 'centered' | 'bar' | 'spaced' | 'app';
 
 export type ThemeMeta = {
   name: string;
@@ -18,7 +18,7 @@ export type ThemeMeta = {
   radii: { card: string; button: string; media: string };
 };
 
-export const THEMES: ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM'];
+export const THEMES: ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM', 'TERANGA'];
 
 export const THEME_META: Record<ThemeId, ThemeMeta> = {
   KARITE: {
@@ -56,6 +56,18 @@ export const THEME_META: Record<ThemeId, ThemeMeta> = {
       new_arrivals: 'surface', image_text: 'alt', promo: 'brand', features: 'surface', testimonials: 'alt', faq: 'surface',
     },
     radii: { card: '0', button: '0', media: '0' },
+  },
+  TERANGA: {
+    name: 'Teranga',
+    tagline: 'Net et pratique',
+    description: 'Pour toutes les boutiques. Simple et clair, pensé pour le téléphone comme une application.',
+    separator: 'none',
+    header: 'app',
+    backgrounds: {
+      hero: 'surface', categories: 'surface', gammes: 'surface', products: 'surface', category_products: 'surface',
+      new_arrivals: 'surface', image_text: 'alt', promo: 'brand', features: 'alt', testimonials: 'surface', faq: 'surface',
+    },
+    radii: { card: '1rem', button: '0.75rem', media: '1.25rem' },
   },
 };
 

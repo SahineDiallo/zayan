@@ -35,7 +35,7 @@ function questions(plans: Plan[] | null) {
     },
     {
       q: 'Quels thèmes pour mon site ?',
-      a: 'Trois thèmes : Karité, Bissap et Saloum. Pendant l’essai, vous avez les trois. Ensuite, Karité est inclus dans toutes les offres, Bissap à partir de Lingeer et Saloum à partir de Dalincor.',
+      a: 'Quatre thèmes : Karité, Bissap, Saloum et Teranga. Pendant l’essai, vous avez les quatre. Ensuite, Karité et Teranga sont inclus dans toutes les offres, Bissap à partir de Lingeer et Saloum à partir de Dalincor.',
     },
     {
       q: 'Comment mes clientes paient-elles ?',

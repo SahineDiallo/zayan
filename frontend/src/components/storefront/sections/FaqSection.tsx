@@ -15,7 +15,7 @@ export default function FaqSection({ settings, theme, background, headingId }: S
             {settings.title}
           </SectionHeading>
         )}
-        <div className={`mx-auto max-w-3xl divide-y divide-[var(--line)] border-y border-[var(--line)] ${theme === 'BISSAP' ? 'md:mx-0' : ''}`}>
+        <div className={`mx-auto max-w-3xl divide-y divide-[var(--line)] border-y border-[var(--line)] ${theme === 'BISSAP' || theme === 'TERANGA' ? 'md:mx-0' : ''}`}>
           {settings.items.map((item, index) => (
             <details key={index} className="group">
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-6 py-5 text-left font-semibold [&::-webkit-details-marker]:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">

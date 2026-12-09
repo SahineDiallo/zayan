@@ -61,6 +61,7 @@ export default async function ShopCatalogPage({ params, searchParams }: PageProp
       vendorSlug={vendor.slug}
       initialCategories={categories}
       initialProducts={initialProducts}
+      focusSearch={query.recherche === '1'}
     />
   );
 }

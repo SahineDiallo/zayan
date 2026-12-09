@@ -96,6 +96,12 @@ class EntitlementTests(APITestCase):
                          ("plan_limit", "storefront_themes", "Le thème Saloum est inclus dans Dalincor.", "DALINCOR"))
         check_theme(vendor, "BISSAP")
 
+    def test_check_theme_teranga_dans_toutes_les_offres(self):
+        for plan in (VendorPlan.DIANKH_BI, VendorPlan.LINGUERE):
+            check_theme(self.shop(plan), "TERANGA")
+        with self.assertRaises(PlanLimitReached):
+            check_theme(self.shop(VendorPlan.DIANKH_BI), "SALOUM")
+
     def test_effective_theme_apres_descente(self):
         self.assertEqual(effective_theme(self.shop(VendorPlan.DIANKH_BI), "SALOUM"), "KARITE")
         self.assertEqual(effective_theme(self.shop(VendorPlan.WURUS), "SALOUM"), "SALOUM")

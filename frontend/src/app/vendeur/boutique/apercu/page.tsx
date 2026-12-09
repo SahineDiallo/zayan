@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import ShopFooter from '@/src/components/boutique/ShopFooter';
 import ShopHeader from '@/src/components/boutique/ShopHeader';
+import TabBar from '@/src/components/boutique/TabBar';
 import { ShopSiteProvider } from '@/src/components/boutique/ShopSiteContext';
 import AnnouncementBar from '@/src/components/storefront/AnnouncementBar';
 import { ShopNameProvider } from '@/src/components/storefront/ShopName';
@@ -117,6 +118,7 @@ export default function StorefrontPreviewPage() {
           </main>
           <div onClickCapture={blockNavigation} className="contents">
             <ShopFooter vendor={vendor} site={page.site} />
+            {THEME_META[page.theme].header === 'app' && <TabBar />}
           </div>
         </ThemeRoot>
       </ShopNameProvider>

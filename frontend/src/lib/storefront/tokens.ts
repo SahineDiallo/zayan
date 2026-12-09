@@ -4,7 +4,7 @@
 //
 // Fonctions pures, sans import : testées par `npm run test:storefront`.
 
-export type ThemeId = 'KARITE' | 'BISSAP' | 'SALOUM';
+export type ThemeId = 'KARITE' | 'BISSAP' | 'SALOUM' | 'TERANGA';
 
 export type ThemeTokens = {
   /** Fond des boutons, de la barre d'annonce et des blocs pleins. */
@@ -29,6 +29,8 @@ export const DEFAULT_BRAND_COLOR = '#9B0762';
 const WHITE = '#FFFFFF';
 const BLACK = '#000000';
 const HEX = /^#[0-9A-Fa-f]{6}$/;
+const TERANGA_ALT = '#F5F5F6';
+const TERANGA_INK = '#18181B';
 
 function channels(hex: string): [number, number, number] {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
@@ -76,8 +78,11 @@ function bestTextOn(background: string, dark: string): string {
 export function themeTokens(theme: ThemeId, brandColor: string): ThemeTokens {
   const brandInput = HEX.test(brandColor) ? brandColor.toUpperCase() : DEFAULT_BRAND_COLOR;
   const surface = theme === 'KARITE' ? mix(brandInput, WHITE, 0.94) : WHITE;
-  const surfaceAlt = mix(brandInput, WHITE, 0.88);
-  const ink = darkenUntil(mix(brandInput, BLACK, 0.85), [surface, surfaceAlt], 7);
+  // Teranga : fonds neutres, à peine teintés ; la couleur de la marque ne
+  // sert qu'aux boutons, aux liens et à l'onglet actif.
+  const teranga = theme === 'TERANGA';
+  const surfaceAlt = teranga ? mix(TERANGA_ALT, brandInput, 0.03) : mix(brandInput, WHITE, 0.88);
+  const ink = darkenUntil(teranga ? TERANGA_INK : mix(brandInput, BLACK, 0.85), [surface, surfaceAlt], 7);
   const link = darkenUntil(brandInput, [surface, surfaceAlt], 4.5);
   // Une couleur presque identique au fond ferait des boutons invisibles : on
   // prend alors la version assombrie des liens.
