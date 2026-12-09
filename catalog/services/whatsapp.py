@@ -192,6 +192,10 @@ def _contact_line(order, vendor=None):
     return f"Une question ? Écrivez à Zayan : wa.me/221{ZAYAN_SUPPORT_PHONE}"
 
 
+# Ce que le journal des envois garde à la place d'un secret (mot de passe temporaire).
+SECRET_MASK = "•••••••• (masqué)"
+
+
 class SendmakoService:
     """Sends transactional WhatsApp messages via Sendmako
     (https://sendmako.com/api/send-message)."""
@@ -201,21 +205,28 @@ class SendmakoService:
         self.api_url = settings.SENDMAKO_API_URL
         self.session_id = settings.SENDMAKO_SESSION_ID
 
-    def _send(self, to_raw, text, logged_text=None):
+    def _send(self, to_raw, text, secret=None):
         return self._post(to_raw, {'type': 'text', 'text': text}, kind="text",
-                          logged_text=text if logged_text is None else logged_text)
+                          logged_text=text, secret=secret)
 
-    def _post(self, to_raw, body, *, kind, logged_text):
+    def _post(self, to_raw, body, *, kind, logged_text, secret=None):
         """Envoie à Sendmako et enregistre le résultat (WhatsAppOutboundMessage).
         Un 200 dont le corps signale un échec (« success: false », « error »)
         compte comme un échec : sinon un message refusé passait pour envoyé."""
+        def record(to, ok, status, error, raw):
+            fields = [logged_text, error, raw]
+            if secret:
+                # Le journal (lisible dans l'admin) ne garde jamais le secret,
+                # même quand Sendmako renvoie le message dans sa réponse.
+                fields = [f.replace(secret, SECRET_MASK) if f else f for f in fields]
+            text, error, raw = fields
+            return _record(to_raw, to, kind, text, ok, status, error, raw)
+
         to = normalize_senegal_phone(to_raw)
         if not self.api_key:
-            return _record(to_raw, to, kind, logged_text, False, None,
-                           "clé Sendmako absente (SENDMAKO_API_KEY)", "")
+            return record(to, False, None, "clé Sendmako absente (SENDMAKO_API_KEY)", "")
         if not to:
-            return _record(to_raw, None, kind, logged_text, False, None,
-                           f"numéro invalide « {to_raw} »", "")
+            return record(None, False, None, f"numéro invalide « {to_raw} »", "")
 
         payload = {'to': to, **body}
         if self.session_id:
@@ -228,7 +239,7 @@ class SendmakoService:
                 timeout=10,
             )
         except Exception as e:  # noqa: BLE001
-            return _record(to_raw, to, kind, logged_text, False, None, f"réseau : {e}", "")
+            return record(to, False, None, f"réseau : {e}", "")
         raw = getattr(response, "text", "")
         raw = raw[:1000] if isinstance(raw, str) else ""
         status = getattr(response, "status_code", None)
@@ -249,17 +260,17 @@ class SendmakoService:
             if isinstance(data, dict) and (data.get("success") is False or data.get("status") in ("error", "failed")
                                             or (data.get("error") and data.get("success") is not True)):
                 error = str(data.get("message") or data.get("error") or "refusé par Sendmako")[:300]
-        return _record(to_raw, to, kind, logged_text, not error, status, error, raw)
+        return record(to, not error, status, error, raw)
 
-    def send_text(self, to_raw, text, *, logged_text=None):
+    def send_text(self, to_raw, text, *, secret=None):
         """Public entry point for freeform replies (the WhatsApp assistant) —
         _send is otherwise only called internally by the templated notify_*
         methods below.
 
-        `logged_text` : version du message gardée dans le journal des envois
-        (WhatsAppOutboundMessage), quand le texte envoyé contient un secret,
-        comme un mot de passe temporaire."""
-        return self._send(to_raw, text, logged_text)
+        `secret` : partie du message, comme un mot de passe temporaire, que le
+        journal des envois (WhatsAppOutboundMessage) masque partout : texte,
+        réponse de Sendmako et erreur."""
+        return self._send(to_raw, text, secret)
 
     def send_image(self, to_raw, image_url, caption=""):
         # Flat camelCase fields, not a nested "image" object — matches
