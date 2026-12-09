@@ -11,9 +11,9 @@ import { MediaImage, SectionHeading, SectionShell, type SectionProps } from '../
 import type { ResolvedSettings } from '@/src/lib/storefront/types';
 
 const TILE = {
-  KARITE: { media: 'aspect-square rounded-full', label: 'mt-4 text-center font-semibold', grid: 'grid-cols-2 gap-x-6 gap-y-10', wide: 'sm:grid-cols-4 sm:gap-x-6 sm:gap-y-10' },
-  BISSAP: { media: 'aspect-square', label: 'bg-[var(--brand)] px-4 py-3 font-bold text-[var(--on-brand)]', grid: 'grid-cols-2 gap-4', wide: 'sm:grid-cols-4 sm:gap-4' },
-  SALOUM: { media: 'aspect-[3/4]', label: 'mt-4 text-center text-sm uppercase tracking-[0.16em]', grid: 'grid-cols-2 gap-6', wide: 'sm:grid-cols-4 sm:gap-6' },
+  KARITE: { media: 'aspect-square rounded-full', label: 'mt-4 text-center font-semibold', grid: 'grid-cols-2 gap-x-6 gap-y-10', lonely: 'w-[calc(50%-0.75rem)]', wide: 'sm:grid-cols-4 sm:gap-x-6 sm:gap-y-10' },
+  BISSAP: { media: 'aspect-square', label: 'bg-[var(--brand)] px-4 py-3 font-bold text-[var(--on-brand)]', grid: 'grid-cols-2 gap-4', lonely: 'w-[calc(50%-0.5rem)]', wide: 'sm:grid-cols-4 sm:gap-4' },
+  SALOUM: { media: 'aspect-[3/4]', label: 'mt-4 text-center text-sm uppercase tracking-[0.16em]', grid: 'grid-cols-2 gap-6', lonely: 'w-[calc(50%-0.75rem)]', wide: 'sm:grid-cols-4 sm:gap-6' },
 } as const;
 
 function List({ few, className, wide, label, children }: { few: boolean; className: string; wide: string; label: string; children: ReactNode }) {
@@ -39,10 +39,16 @@ export default function CategoriesSection({ settings, theme, background, heading
           </SectionHeading>
         )}
         <List few={few} className={`grid ${tile.grid} sm:max-w-3xl sm:grid-cols-3 ${theme !== 'BISSAP' ? 'sm:mx-auto' : ''}`} wide={tile.wide} label={settings.title || 'Catégories'}>
-          {settings.items.map((item) => {
+          {settings.items.map((item, index) => {
+            // Nombre impair de tuiles sur deux colonnes : la dernière, seule sur
+            // sa ligne, est centrée au lieu de rester à gauche.
+            const lonely = few && index === settings.items.length - 1 && settings.items.length % 2 === 1;
             const fallback = hasRealImage(item.category.image) ? item.category.image : null;
             return (
-              <li key={item.category.id}>
+              <li
+                key={item.category.id}
+                className={lonely ? `col-span-2 justify-self-center ${tile.lonely} sm:col-span-1 sm:w-auto sm:justify-self-auto` : undefined}
+              >
                 <ShopLink
                   href={`/boutique?categories=${encodeURIComponent(item.category.slug)}`}
                   className="group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current"

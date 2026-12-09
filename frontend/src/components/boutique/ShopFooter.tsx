@@ -52,10 +52,10 @@ const ShopFooter = ({ vendor, site }: { vendor: Vendor; site: ResolvedPage['site
 
         <nav aria-label="Pages de la boutique (pied de page)">
           <p className="text-sm font-bold uppercase tracking-wide text-foreground">Navigation</p>
-          <ul className="mt-4 space-y-2.5 text-sm">
+          <ul className="mt-3 space-y-0.5 text-sm">
             {site.menu.map((item) => (
               <li key={`${item.label}-${item.link.kind}-${item.link.value}`}>
-                <SiteLink link={item.link} className="text-body transition-colors hover:text-primary">
+                <SiteLink link={item.link} className="inline-flex min-h-8 items-center text-body transition-colors hover:text-primary">
                   {item.label}
                 </SiteLink>
               </li>
@@ -65,10 +65,10 @@ const ShopFooter = ({ vendor, site }: { vendor: Vendor; site: ResolvedPage['site
 
         <div>
           <p className="text-sm font-bold uppercase tracking-wide text-foreground">Nous contacter</p>
-          <ul className="mt-4 space-y-2.5 text-sm text-body">
+          <ul className="mt-3 space-y-0.5 text-sm text-body">
             {phone && (
               <li>
-                <a href={`tel:${phone}`} className="inline-flex items-center gap-2 transition-colors hover:text-primary">
+                <a href={`tel:${phone}`} className="inline-flex min-h-8 items-center gap-2 transition-colors hover:text-primary">
                   <Phone className="h-4 w-4 shrink-0" />
                   {displayPhone(vendor.phone)}
                 </a>
@@ -80,7 +80,7 @@ const ShopFooter = ({ vendor, site }: { vendor: Vendor; site: ResolvedPage['site
                   href={whatsapp}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 transition-colors hover:text-primary"
+                  className="inline-flex min-h-8 items-center gap-2 transition-colors hover:text-primary"
                 >
                   <MessageCircle className="h-4 w-4 shrink-0" />
                   WhatsApp
@@ -88,13 +88,13 @@ const ShopFooter = ({ vendor, site }: { vendor: Vendor; site: ResolvedPage['site
               </li>
             )}
             {zones.length > 0 && (
-              <li className="flex gap-2">
+              <li className="flex gap-2 py-1.5">
                 <Truck className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>Livraison : {zones.join(', ')}</span>
               </li>
             )}
             <li>
-              <ShopLink href="/contact" className="font-semibold text-foreground underline underline-offset-4 hover:text-primary">
+              <ShopLink href="/contact" className="inline-flex min-h-8 items-center font-semibold text-foreground underline underline-offset-4 hover:text-primary">
                 Toutes nos coordonnées
               </ShopLink>
             </li>
@@ -109,11 +109,11 @@ const ShopFooter = ({ vendor, site }: { vendor: Vendor; site: ResolvedPage['site
           </p>
           <p>
             Boutique propulsée par{' '}
-            <a href={mainSiteUrl('/')} className="font-semibold text-foreground hover:text-primary">
+            <a href={mainSiteUrl('/')} className="inline-flex min-h-6 items-center font-semibold text-foreground hover:text-primary">
               Zayan
             </a>
             {' · '}
-            <a href={mainSiteUrl('/mentions-legales')} className="hover:text-primary">
+            <a href={mainSiteUrl('/mentions-legales')} className="inline-flex min-h-6 items-center hover:text-primary">
               Mentions légales
             </a>
           </p>
