@@ -22,9 +22,9 @@ export const SELLS: readonly { key: SellsKey; label: string; word: string | null
 
 // Ordre de départage : Karité d'abord (thème de repli), Teranga en dernier,
 // choisi seulement quand « Autre chose » l'emporte seul.
-const THEME_ORDER: readonly ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM', 'TERANGA'];
+const THEME_ORDER: readonly ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM', 'THIOURAYE', 'TERANGA'];
 
-/** Le thème qui recueille le plus de réponses ; égalité : Karité, Bissap, Saloum, Teranga. */
+/** Le thème qui recueille le plus de réponses ; égalité : Karité, Bissap, Saloum, Thiouraye, Teranga. */
 export function recommendTheme(keys: readonly SellsKey[]): ThemeId {
   const counts = new Map<ThemeId, number>();
   for (const item of SELLS) {

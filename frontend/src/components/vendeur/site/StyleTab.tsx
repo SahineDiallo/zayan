@@ -25,6 +25,20 @@ const HEX = /^#[0-9A-Fa-f]{6}$/;
 
 function ThemeThumb({ theme, color }: { theme: ThemeId; color: string }) {
   const tokens = themeTokens(theme, color);
+  if (theme === 'THIOURAYE') {
+    // Fond sombre, image encadrée d'un filet, titre clair centré, fondu.
+    return (
+      <div
+        className="flex aspect-[4/3] flex-col items-center justify-center gap-1.5 overflow-hidden p-2"
+        style={{ background: `linear-gradient(${tokens.surface} 60%, ${tokens.surfaceAlt})` }}
+        aria-hidden
+      >
+        <span className="h-6 w-12 rounded-[2px] opacity-80 outline outline-1 outline-offset-2" style={{ background: tokens.brand, outlineColor: tokens.link }} />
+        <span className="mt-1 block h-1.5 w-12" style={{ background: tokens.ink }} />
+        <span className="block h-1 w-8 opacity-60" style={{ background: tokens.ink }} />
+      </div>
+    );
+  }
   if (theme === 'TERANGA') {
     // Bannière en carte arrondie, sans décor, barre d'onglets en bas.
     return (
@@ -175,7 +189,9 @@ export default function StyleTab({ document, onChange }: { document: StorefrontD
         </div>
         {tokens.linkAdjusted && (
           <p className="mt-3 rounded-lg bg-cockpit-surface-low px-3 py-2 text-xs leading-relaxed text-cockpit-on-surface-variant">
-            Votre couleur est claire : Zayan l’assombrit pour les liens, afin qu’ils restent lisibles.
+            {document.theme === 'THIOURAYE'
+              ? `Votre couleur est sombre : Zayan l’éclaircit pour les liens et les boutons, afin qu’ils restent lisibles sur le fond sombre.`
+              : `Votre couleur est claire : Zayan l’assombrit pour les liens, afin qu’ils restent lisibles.`}
           </p>
         )}
       </section>

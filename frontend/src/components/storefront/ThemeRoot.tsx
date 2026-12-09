@@ -24,6 +24,11 @@ export function themeStyle(page: Pick<ResolvedPage, 'theme' | 'brand_color' | 'f
     '--foreground': 'var(--ink)',
     '--color-body-text': 'var(--ink-muted)',
     '--background': 'var(--surface)',
+    // Boutons pleins des pages partagées (panier, commande, fiche produit) :
+    // couleur de la marque et son texte, comme les boutons de l'accueil.
+    '--action': 'var(--brand)',
+    '--action-dark': 'color-mix(in srgb, var(--brand) 90%, var(--ink))',
+    '--on-action': 'var(--on-brand)',
     '--font-geist-sans': 'var(--font-body)',
   } as CSSProperties;
   return { className: `shop-theme ${fonts.className}`, style };

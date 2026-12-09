@@ -13,7 +13,7 @@ const PAYMENT_METHODS = [
 ];
 
 const PaymentTrustBadges = () => (
-  <fieldset className="border-t border-[#eee] pt-4 mt-4">
+  <fieldset className="border-t border-[var(--line,#eee)] pt-4 mt-4">
     <p className="text-xs font-semibold text-body uppercase tracking-wide mb-3 text-center">
       Paiement sécurisé garanti
     </p>
@@ -21,7 +21,7 @@ const PaymentTrustBadges = () => (
       {PAYMENT_METHODS.map(({ label, icon: Icon }) => (
         <span
           key={label}
-          className="flex items-center gap-1.5 border border-[#e0e0e0] rounded-full px-3 py-1.5 text-xs font-medium text-body"
+          className="flex items-center gap-1.5 border border-[var(--line,#e0e0e0)] rounded-full px-3 py-1.5 text-xs font-medium text-body"
         >
           <Icon className="w-3.5 h-3.5" />
           {label}

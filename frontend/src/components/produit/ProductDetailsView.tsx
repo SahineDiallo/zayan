@@ -315,24 +315,24 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
               <div className="flex gap-4">
                 <div className="hidden lg:flex flex-col gap-3 w-20">
                   {[...Array(4)].map((_, i) => (
-                    <div key={i} className="aspect-square bg-[#f8f8f8] rounded-lg animate-pulse" />
+                    <div key={i} className="aspect-square bg-[var(--surface-alt,#f8f8f8)] rounded-lg animate-pulse" />
                   ))}
                 </div>
-                <div className="flex-1 aspect-square bg-[#f8f8f8] rounded-lg animate-pulse" />
+                <div className="flex-1 aspect-square bg-[var(--surface-alt,#f8f8f8)] rounded-lg animate-pulse" />
               </div>
             </div>
             <div className="space-y-6">
               <div className="space-y-3">
-                <div className="h-4 bg-[#f8f8f8] rounded w-1/4 animate-pulse" />
-                <div className="h-8 bg-[#f8f8f8] rounded w-3/4 animate-pulse" />
-                <div className="h-4 bg-[#f8f8f8] rounded w-1/3 animate-pulse" />
+                <div className="h-4 bg-[var(--surface-alt,#f8f8f8)] rounded w-1/4 animate-pulse" />
+                <div className="h-8 bg-[var(--surface-alt,#f8f8f8)] rounded w-3/4 animate-pulse" />
+                <div className="h-4 bg-[var(--surface-alt,#f8f8f8)] rounded w-1/3 animate-pulse" />
               </div>
-              <div className="h-12 bg-[#f8f8f8] rounded w-1/2 animate-pulse" />
+              <div className="h-12 bg-[var(--surface-alt,#f8f8f8)] rounded w-1/2 animate-pulse" />
               <div className="space-y-2">
                 {[...Array(3)].map((_, i) => (
                   <div
                     key={i}
-                    className="h-4 bg-[#f8f8f8] rounded animate-pulse"
+                    className="h-4 bg-[var(--surface-alt,#f8f8f8)] rounded animate-pulse"
                     style={{ width: `${90 - i * 15}%` }}
                   />
                 ))}
@@ -357,7 +357,7 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
           </p>
           <Link
             href={siteHref('/boutique')}
-            className="inline-block bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-5 py-2.5 rounded-md"
+            className="inline-block bg-action hover:bg-action-dark transition-colors text-on-action text-sm font-semibold px-5 py-2.5 rounded-md"
           >
             Retour à la boutique
           </Link>
@@ -385,7 +385,7 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
     <>
       <div className="min-h-screen bg-background">
         {/* Breadcrumb */}
-        <div className="bg-[#f8f8f8]">
+        <div className="bg-[var(--surface-alt,#f8f8f8)]">
           <div className="site-container px-4 py-4">
             <nav className="text-sm text-body flex items-center gap-1.5 flex-wrap">
               <Link href={siteHref('/')} className="hover:text-primary transition-colors">Accueil</Link>
@@ -423,10 +423,10 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
                         className={`aspect-square rounded-lg overflow-hidden border-2 transition-all shrink-0 ${
                           idx === selectedImage
                             ? 'border-foreground ring-2 ring-foreground/15'
-                            : 'border-[#e0e0e0] hover:border-foreground/40'
+                            : 'border-[var(--line,#e0e0e0)] hover:border-foreground/40'
                         }`}
                       >
-                        <div className="relative w-full h-full bg-[#f8f8f8]">
+                        <div className="relative w-full h-full bg-[var(--surface-alt,#f8f8f8)]">
                           <Image src={getValidImageUrl(img)} alt="" fill sizes="76px" unoptimized className="object-cover" />
                         </div>
                       </button>
@@ -435,9 +435,9 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
                 )}
 
                 <div className="flex-1 min-w-0">
-                  <div className="relative aspect-square bg-[#f8f8f8] rounded-xl overflow-hidden">
+                  <div className="relative aspect-square bg-[var(--surface-alt,#f8f8f8)] rounded-xl overflow-hidden">
                     {imageLoading && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-[#f8f8f8] z-10">
+                      <div className="absolute inset-0 flex items-center justify-center bg-[var(--surface-alt,#f8f8f8)] z-10">
                         <Loader2 className="w-8 h-8 animate-spin text-body/50" />
                       </div>
                     )}
@@ -467,7 +467,7 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
                             onError={() => { setImageError(true); setImageLoading(false); }}
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-[#f8f8f8]">
+                          <div className="w-full h-full flex items-center justify-center bg-[var(--surface-alt,#f8f8f8)]">
                             <span className="text-6xl">📦</span>
                           </div>
                         )}
@@ -573,7 +573,7 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
                 </h1>
                 <Link
                   href={siteHref(`/boutique?categories=${product.category.slug}`)}
-                  className="inline-flex items-center text-xs text-body hover:text-primary transition-colors border border-[#e0e0e0] rounded-full px-3 py-1"
+                  className="inline-flex items-center text-xs text-body hover:text-primary transition-colors border border-[var(--line,#e0e0e0)] rounded-full px-3 py-1"
                 >
                   {product.category.name}
                 </Link>
@@ -620,15 +620,15 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
                               disabled={!hasStock}
                               className={`px-3 py-1.5 text-xs font-medium rounded-full border transition-colors relative ${
                                 isSelected
-                                  ? 'bg-primary text-white border-primary'
+                                  ? 'bg-action text-on-action border-action'
                                   : hasStock
-                                  ? 'border-[#e0e0e0] text-body hover:border-primary'
-                                  : 'border-[#e0e0e0] text-body/40 line-through cursor-not-allowed'
+                                  ? 'border-[var(--line,#e0e0e0)] text-body hover:border-primary'
+                                  : 'border-[var(--line,#e0e0e0)] text-body/40 line-through cursor-not-allowed'
                               }`}
                             >
                               {value}
                               {inCart && !isSelected && (
-                                <span className="absolute -top-2 -right-2 w-5 h-5 bg-primary text-white text-[10px] rounded-full flex items-center justify-center">
+                                <span className="absolute -top-2 -right-2 w-5 h-5 bg-action text-on-action text-[10px] rounded-full flex items-center justify-center">
                                   {cartQty}
                                 </span>
                               )}
@@ -655,7 +655,7 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
                   type="button"
                   onClick={handleAddToCart}
                   disabled={!inStock || isAddingItem || isValidatingStock}
-                  className="h-12 sm:flex-1 rounded-md font-medium text-sm flex items-center justify-center gap-2 transition-all relative bg-primary hover:bg-primary-dark text-white disabled:opacity-60"
+                  className="h-12 sm:flex-1 rounded-md font-medium text-sm flex items-center justify-center gap-2 transition-all relative bg-action hover:bg-action-dark text-on-action disabled:opacity-60"
                 >
                   {isAddingItem ? (
                     <>
@@ -687,7 +687,7 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
                 type="button"
                 onClick={handleBuyNow}
                 disabled={!inStock || isAddingItem || isValidatingStock}
-                className="w-full h-12 rounded-md font-medium text-sm border border-primary text-primary hover:bg-primary hover:text-white transition-colors disabled:opacity-60"
+                className="w-full h-12 rounded-md font-medium text-sm border border-primary text-primary hover:bg-action hover:text-on-action transition-colors disabled:opacity-60"
               >
                 Acheter maintenant
               </button>
@@ -706,7 +706,7 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
                 ) : (
                   <>
                     <AlertCircle className="w-4 h-4 text-discount shrink-0" />
-                    <span className="text-discount font-medium">Rupture de stock</span>
+                    <span className="text-danger font-medium">Rupture de stock</span>
                   </>
                 )}
               </div>
@@ -714,14 +714,14 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
               {/* Aucune promesse sur la livraison, les retours ou le
                   support : chaque boutique fixe ses règles (frais de
                   livraison : catalog/services/shipping.py). */}
-              <p className="flex items-center gap-2 pt-4 border-t border-[#e0e0e0] text-xs text-body">
+              <p className="flex items-center gap-2 pt-4 border-t border-[var(--line,#e0e0e0)] text-xs text-body">
                 <Shield className="w-4 h-4 text-primary shrink-0" />
                 Paiement sécurisé : Wave ou à la livraison
               </p>
 
               {/* ── Tabs ── */}
-              <div className="pt-5 border-t border-[#e0e0e0]">
-                <div className="flex gap-6 border-b border-[#e0e0e0] mb-0">
+              <div className="pt-5 border-t border-[var(--line,#e0e0e0)]">
+                <div className="flex gap-6 border-b border-[var(--line,#e0e0e0)] mb-0">
                   {(['details', 'ingredients'] as const).map((tab) => (
                     <button
                       key={tab}
@@ -792,7 +792,7 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
 
         {/* ── Mobile sticky CTA ── */}
         {isMobile && (
-          <div className="fixed bottom-0 left-0 right-0 px-4 py-3 bg-background/95 backdrop-blur-sm border-t border-[#e0e0e0] z-40 shadow-lg">
+          <div className="fixed bottom-0 left-0 right-0 px-4 py-3 bg-background/95 backdrop-blur-sm border-t border-[var(--line,#e0e0e0)] z-40 shadow-lg">
             <div className="flex items-center gap-3 max-w-lg mx-auto">
               <div className="flex-1 min-w-0">
                 <p className="text-xs text-body truncate">
@@ -809,7 +809,7 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
                 type="button"
                 onClick={handleAddToCart}
                 disabled={!inStock || isAddingItem || isValidatingStock}
-                className="shrink-0 h-11 px-4 rounded-md bg-primary hover:bg-primary-dark text-white text-sm font-medium flex items-center gap-2 disabled:opacity-60"
+                className="shrink-0 h-11 px-4 rounded-md bg-action hover:bg-action-dark text-on-action text-sm font-medium flex items-center gap-2 disabled:opacity-60"
               >
                 {isAddingItem ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

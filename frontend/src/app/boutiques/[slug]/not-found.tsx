@@ -13,13 +13,13 @@ export default function ShopPageNotFound() {
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <ShopLink
           href="/"
-          className="rounded-md bg-primary px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-dark"
+          className="rounded-md bg-action px-6 py-2.5 text-sm font-semibold text-on-action transition-colors hover:bg-action-dark"
         >
           Accueil de la boutique
         </ShopLink>
         <ShopLink
           href="/boutique"
-          className="rounded-md border border-[#e0e0e0] px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-foreground"
+          className="rounded-md border border-[var(--line,#e0e0e0)] px-6 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-foreground"
         >
           Voir les produits
         </ShopLink>

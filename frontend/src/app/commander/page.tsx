@@ -81,13 +81,13 @@ function PaymentModal({
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.9, opacity: 0 }}
-          className="relative bg-white rounded-2xl max-w-md w-full p-6 shadow-xl"
+          className="relative bg-[var(--surface,#fff)] rounded-2xl max-w-md w-full p-6 shadow-xl"
         >
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold">Mode de paiement</h2>
             <button
               onClick={onClose}
-              className="p-2 hover:bg-[#f8f8f8] rounded-full transition-colors"
+              className="p-2 hover:bg-[var(--surface-alt,#f8f8f8)] rounded-full transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -105,10 +105,10 @@ function PaymentModal({
                   disabled={!method.available}
                   className={`w-full p-4 rounded-xl border-2 transition-all text-left ${
                     !method.available
-                      ? 'opacity-50 cursor-not-allowed bg-[#f8f8f8]'
+                      ? 'opacity-50 cursor-not-allowed bg-[var(--surface-alt,#f8f8f8)]'
                       : isSelected
                         ? 'border-primary bg-primary/5'
-                        : 'border-[#e0e0e0] hover:border-primary/50'
+                        : 'border-[var(--line,#e0e0e0)] hover:border-primary/50'
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -130,7 +130,7 @@ function PaymentModal({
             type="button"
             onClick={() => onSubmit(selectedMethod)}
             disabled={isSubmitting}
-            className="w-full h-12 flex items-center justify-center bg-primary hover:bg-primary-dark transition-colors text-white text-base font-semibold rounded-[5px] disabled:opacity-60"
+            className="w-full h-12 flex items-center justify-center bg-action hover:bg-action-dark transition-colors text-on-action text-base font-semibold rounded-[5px] disabled:opacity-60"
           >
             {isSubmitting ? (
               <>
@@ -157,16 +157,16 @@ function OrderReview({ quartier }: { quartier: string }) {
   );
 
   return (
-    <div className="border border-[#e0e0e0] rounded-[5px] p-5 md:p-6 space-y-5 lg:sticky lg:top-6">
+    <div className="border border-[var(--line,#e0e0e0)] rounded-[5px] p-5 md:p-6 space-y-5 lg:sticky lg:top-6">
       <h2 className="text-lg font-bold text-foreground">Votre commande</h2>
 
       {/* Line items */}
-      <ul className="divide-y divide-[#f0f0f0]">
+      <ul className="divide-y divide-[var(--line,#f0f0f0)]">
         {items.map((item) => {
           const image = getImg(item.image);
           return (
             <li key={`${item.product_id}-${item.variant_id}`} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-              <div className="relative w-12 h-12 shrink-0 rounded-[5px] overflow-hidden bg-[#f8f8f8] border border-[#e0e0e0]">
+              <div className="relative w-12 h-12 shrink-0 rounded-[5px] overflow-hidden bg-[var(--surface-alt,#f8f8f8)] border border-[var(--line,#e0e0e0)]">
                 {image ? (
                   <Image src={image} alt={item.name} fill sizes="48px" unoptimized className="object-cover" />
                 ) : (
@@ -192,7 +192,7 @@ function OrderReview({ quartier }: { quartier: string }) {
       </ul>
 
       {/* Totals — online payment covers the products; delivery is paid to the courier */}
-      <div className="space-y-2.5 pt-1 border-t border-[#e0e0e0]">
+      <div className="space-y-2.5 pt-1 border-t border-[var(--line,#e0e0e0)]">
         <div className="flex justify-between text-sm pt-3">
           <span className="text-body">Produits</span>
           <span className="font-medium">{fmt(subtotal)} FCFA</span>
@@ -201,7 +201,7 @@ function OrderReview({ quartier }: { quartier: string }) {
           <span className="text-body">
             Livraison <span className="text-xs">(à régler au livreur)</span>
           </span>
-          <span className={shipping === 0 && !toBeDiscussed ? 'text-[#2a7a25] font-medium' : 'font-medium'}>
+          <span className={shipping === 0 && !toBeDiscussed ? 'text-[#2a7a25] font-medium in-data-[theme=THIOURAYE]:text-green-400' : 'font-medium'}>
             {shippingLoading
               ? '…'
               : toBeDiscussed
@@ -209,7 +209,7 @@ function OrderReview({ quartier }: { quartier: string }) {
                 : shipping === 0 ? 'Gratuite' : `${fmt(shipping)} FCFA`}
           </span>
         </div>
-        <div className="pt-3 border-t border-[#e0e0e0] flex justify-between items-baseline">
+        <div className="pt-3 border-t border-[var(--line,#e0e0e0)] flex justify-between items-baseline">
           <span className="font-semibold">À payer maintenant</span>
           <span className="text-xl font-bold">{fmt(subtotal)} FCFA</span>
         </div>
@@ -362,9 +362,9 @@ export default function CheckoutPage() {
 
   return (
     <>
-      <div className="min-h-screen bg-white">
+      <div className="min-h-screen bg-[var(--surface,#fff)]">
         {/* Breadcrumb hero */}
-        <div className="bg-[#f8f8f8] border-b border-[#eee]">
+        <div className="bg-[var(--surface-alt,#f8f8f8)] border-b border-[var(--line,#eee)]">
           <div className="site-container px-4 py-6">
             <nav className="text-sm text-body flex items-center gap-2 mb-2">
               <Link href={siteHref('/')} className="hover:text-primary transition-colors">Accueil</Link>
@@ -386,7 +386,7 @@ export default function CheckoutPage() {
 
           {/* Error message */}
           {error && (
-            <div className="mb-6 px-4 py-3 bg-discount/10 text-discount rounded-xl
+            <div className="mb-6 px-4 py-3 bg-discount/10 text-danger rounded-xl
                           text-sm font-medium flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
@@ -402,7 +402,7 @@ export default function CheckoutPage() {
               {/* Name */}
               <div>
                 <label htmlFor="name" className="block text-sm font-medium mb-1.5">
-                  Nom complet <span className="text-discount">*</span>
+                  Nom complet <span className="text-danger">*</span>
                 </label>
                 <input
                   type="text"
@@ -413,21 +413,21 @@ export default function CheckoutPage() {
                     if (errors.name) setErrors({ ...errors, name: undefined });
                   }}
                   placeholder="Jean Dupont"
-                  className={`w-full px-4 py-3 bg-white border rounded-xl
+                  className={`w-full px-4 py-3 bg-[var(--surface,#fff)] border rounded-xl
                            focus:outline-none focus:ring-2 focus:ring-primary/20
                            transition-all ${
-                    errors.name ? 'border-discount' : 'border-[#e0e0e0]'
+                    errors.name ? 'border-discount' : 'border-[var(--line,#e0e0e0)]'
                   }`}
                 />
                 {errors.name && (
-                  <p className="text-xs text-discount mt-1.5">{errors.name}</p>
+                  <p className="text-xs text-danger mt-1.5">{errors.name}</p>
                 )}
               </div>
 
               {/* Phone */}
               <div>
                 <label htmlFor="phone" className="block text-sm font-medium mb-1.5">
-                  Téléphone <span className="text-discount">*</span>
+                  Téléphone <span className="text-danger">*</span>
                 </label>
                 <input
                   type="tel"
@@ -438,14 +438,14 @@ export default function CheckoutPage() {
                     if (errors.phone) setErrors({ ...errors, phone: undefined });
                   }}
                   placeholder="771234567"
-                  className={`w-full px-4 py-3 bg-white border rounded-xl
+                  className={`w-full px-4 py-3 bg-[var(--surface,#fff)] border rounded-xl
                            focus:outline-none focus:ring-2 focus:ring-primary/20
                            transition-all ${
-                    errors.phone ? 'border-discount' : 'border-[#e0e0e0]'
+                    errors.phone ? 'border-discount' : 'border-[var(--line,#e0e0e0)]'
                   }`}
                 />
                 {errors.phone && (
-                  <p className="text-xs text-discount mt-1.5">{errors.phone}</p>
+                  <p className="text-xs text-danger mt-1.5">{errors.phone}</p>
                 )}
                 <p className="text-xs text-body mt-1.5">
                   Format: 771234567 (77, 78, 76, 70, 75, 33)
@@ -455,7 +455,7 @@ export default function CheckoutPage() {
               {/* Quartier */}
               <div>
                 <label htmlFor="quartier" className="block text-sm font-medium mb-1.5">
-                  Quartier <span className="text-discount">*</span>
+                  Quartier <span className="text-danger">*</span>
                 </label>
                 <Select
                   id="quartier"
@@ -472,14 +472,14 @@ export default function CheckoutPage() {
                   ))}
                 </Select>
                 {errors.quartier && (
-                  <p className="text-xs text-discount mt-1.5">{errors.quartier}</p>
+                  <p className="text-xs text-danger mt-1.5">{errors.quartier}</p>
                 )}
               </div>
 
               {/* Address */}
               <div>
                 <label htmlFor="address" className="block text-sm font-medium mb-1.5">
-                  Adresse de livraison <span className="text-discount">*</span>
+                  Adresse de livraison <span className="text-danger">*</span>
                 </label>
                 <textarea
                   id="address"
@@ -490,14 +490,14 @@ export default function CheckoutPage() {
                   }}
                   placeholder="Rue, numéro de villa, point de repère..."
                   rows={3}
-                  className={`w-full px-4 py-3 bg-white border rounded-xl resize-none
+                  className={`w-full px-4 py-3 bg-[var(--surface,#fff)] border rounded-xl resize-none
                            focus:outline-none focus:ring-2 focus:ring-primary/20
                            transition-all ${
-                    errors.address ? 'border-discount' : 'border-[#e0e0e0]'
+                    errors.address ? 'border-discount' : 'border-[var(--line,#e0e0e0)]'
                   }`}
                 />
                 {errors.address && (
-                  <p className="text-xs text-discount mt-1.5">{errors.address}</p>
+                  <p className="text-xs text-danger mt-1.5">{errors.address}</p>
                 )}
                 <p className="text-xs text-body mt-1.5">
                   Soyez précis pour faciliter la livraison (quartier, points de repère...)
@@ -515,7 +515,7 @@ export default function CheckoutPage() {
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Notes concernant votre commande, ex : consignes spéciales pour la livraison."
                   rows={2}
-                  className="w-full px-4 py-3 bg-white border border-[#e0e0e0] rounded-xl resize-none
+                  className="w-full px-4 py-3 bg-[var(--surface,#fff)] border border-[var(--line,#e0e0e0)] rounded-xl resize-none
                            focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
                 />
               </div>
@@ -524,7 +524,7 @@ export default function CheckoutPage() {
               <button
                 type="button"
                 onClick={handleContinue}
-                className="w-full h-12 bg-primary hover:bg-primary-dark transition-colors text-white text-base font-semibold rounded-[5px] mt-4"
+                className="w-full h-12 bg-action hover:bg-action-dark transition-colors text-on-action text-base font-semibold rounded-[5px] mt-4"
               >
                 Continuer
               </button>

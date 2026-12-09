@@ -5,7 +5,8 @@
 
 import {
   Archivo_Black, Bodoni_Moda, Cormorant_Garamond, DM_Sans, Figtree, Fraunces, Hanken_Grotesk, Jost, Karla,
-  Inter, Lora, Manrope, Marcellus, Mulish, Nunito_Sans, Outfit, Plus_Jakarta_Sans, Syne, Unbounded, Work_Sans, Young_Serif,
+  Gilda_Display, Gloock, Inter, Instrument_Sans, Lora, Manrope, Marcellus, Mulish, Nunito_Sans, Outfit, Playfair_Display,
+  Plus_Jakarta_Sans, Source_Sans_3, Syne, Unbounded, Work_Sans, Young_Serif,
 } from 'next/font/google';
 import type { FontIndex, ThemeId } from './types';
 
@@ -31,6 +32,11 @@ const hankenGrotesk = Hanken_Grotesk({ subsets: ['latin', 'latin-ext'], display:
 const plusJakarta = Plus_Jakarta_Sans({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-plus-jakarta' });
 const inter = Inter({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-inter' });
 const outfit = Outfit({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-outfit' });
+const gloock = Gloock({ weight: '400', subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-gloock' });
+const instrumentSans = Instrument_Sans({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-instrument-sans' });
+const playfair = Playfair_Display({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-playfair' });
+const sourceSans = Source_Sans_3({ subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-source-sans' });
+const gilda = Gilda_Display({ weight: '400', subsets: ['latin', 'latin-ext'], display: 'swap', preload: false, variable: '--sf-gilda' });
 
 type Font = { variable: string; style: { fontFamily: string } };
 type Pair = { label: string; heading: Font; body: Font };
@@ -55,6 +61,11 @@ export const FONT_PAIRS: Record<ThemeId, Record<FontIndex, Pair>> = {
     1: { label: 'Plus Jakarta Sans', heading: plusJakarta, body: plusJakarta },
     2: { label: 'Inter', heading: inter, body: inter },
     3: { label: 'Outfit et Inter', heading: outfit, body: inter },
+  },
+  THIOURAYE: {
+    1: { label: 'Gloock et Instrument Sans', heading: gloock, body: instrumentSans },
+    2: { label: 'Playfair Display et Source Sans 3', heading: playfair, body: sourceSans },
+    3: { label: 'Gilda Display et Figtree', heading: gilda, body: figtree },
   },
 };
 

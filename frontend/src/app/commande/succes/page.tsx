@@ -19,8 +19,8 @@ const OrderSuccessSkeleton = () => (
         <Skeleton className="h-7 w-64 mx-auto mb-3" />
         <Skeleton className="h-5 w-48 mx-auto" />
       </div>
-      <div className="bg-[#f8f8f8] rounded-2xl p-6 mb-6">
-        <div className="flex items-center gap-3 mb-4 pb-4 border-b border-[#e0e0e0]">
+      <div className="bg-[var(--surface-alt,#f8f8f8)] rounded-2xl p-6 mb-6">
+        <div className="flex items-center gap-3 mb-4 pb-4 border-b border-[var(--line,#e0e0e0)]">
           <Skeleton className="w-5 h-5 rounded-full shrink-0" />
           <div className="space-y-1.5">
             <Skeleton className="h-3 w-32" />

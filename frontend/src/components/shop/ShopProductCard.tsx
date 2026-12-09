@@ -76,7 +76,7 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
       // Sur le site d'une boutique, la carte prend les couleurs et les arrondis
       // du thème (variables posées par ThemeRoot) ; sur le marketplace, les
       // valeurs de repli gardent la carte d'origine.
-      className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-card,5px)] border border-[var(--line,#e0e0e0)] bg-[var(--surface,transparent)] transition-shadow in-data-[theme=BISSAP]:border-2 in-data-[theme=BISSAP]:border-[var(--ink)] in-data-[theme=BISSAP]:hover:shadow-[6px_6px_0_var(--brand)] in-data-[theme=SALOUM]:border-transparent in-data-[theme=TERANGA]:border-transparent in-data-[theme=TERANGA]:shadow-[0_1px_3px_rgba(0,0,0,0.08),0_4px_12px_rgba(0,0,0,0.04)] in-data-[theme=TERANGA]:hover:shadow-[0_2px_6px_rgba(0,0,0,0.1),0_10px_24px_rgba(0,0,0,0.06)]"
+      className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-card,5px)] border border-[var(--line,#e0e0e0)] bg-[var(--surface,transparent)] transition-shadow in-data-[theme=BISSAP]:border-2 in-data-[theme=BISSAP]:border-[var(--ink)] in-data-[theme=BISSAP]:hover:shadow-[6px_6px_0_var(--brand)] in-data-[theme=SALOUM]:border-transparent in-data-[theme=THIOURAYE]:hover:border-[var(--link)] in-data-[theme=TERANGA]:border-transparent in-data-[theme=TERANGA]:shadow-[0_1px_3px_rgba(0,0,0,0.08),0_4px_12px_rgba(0,0,0,0.04)] in-data-[theme=TERANGA]:hover:shadow-[0_2px_6px_rgba(0,0,0,0.1),0_10px_24px_rgba(0,0,0,0.06)]"
     >
       <div className="relative aspect-square bg-[var(--surface-alt,#f8f8f8)] overflow-hidden">
         {discountPct > 0 && (
@@ -89,7 +89,7 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
           onClick={toggleWishlist}
           aria-label="Ajouter aux favoris"
           aria-pressed={wishlisted}
-          className="absolute top-2 right-2 z-10 w-7 h-7 rounded-full bg-white shadow flex items-center justify-center hover:scale-105 transition-transform md:opacity-0 md:group-hover:opacity-100"
+          className="absolute top-2 right-2 z-10 w-7 h-7 rounded-full bg-[var(--surface,#fff)] shadow flex items-center justify-center hover:scale-105 transition-transform md:opacity-0 md:group-hover:opacity-100"
         >
           <Heart className={`w-3.5 h-3.5 ${wishlisted ? 'fill-discount text-discount' : 'text-foreground'}`} />
         </button>

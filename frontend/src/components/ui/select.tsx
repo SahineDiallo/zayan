@@ -51,7 +51,7 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
             ref={ref}
             id={id}
             className={cn(
-              'w-full h-9 pl-3.5 pr-9 text-sm border border-[#e0e0e0] rounded-[3px] outline-none focus:border-primary transition-colors bg-white cursor-pointer hover:border-primary/60 inline-flex items-center text-left disabled:cursor-not-allowed disabled:opacity-50',
+              'w-full h-9 pl-3.5 pr-9 text-sm border border-[var(--line,#e0e0e0)] rounded-[3px] outline-none focus:border-primary transition-colors bg-[var(--surface,#fff)] cursor-pointer hover:border-primary/60 inline-flex items-center text-left disabled:cursor-not-allowed disabled:opacity-50',
               className
             )}
           >
@@ -66,9 +66,9 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
             <SelectPrimitive.Content
               position="popper"
               sideOffset={4}
-              className="z-50 overflow-hidden bg-white border border-[#e0e0e0] rounded-[5px] shadow-lg w-[var(--radix-select-trigger-width)] max-h-[min(20rem,var(--radix-select-content-available-height))]"
+              className="z-50 overflow-hidden bg-[var(--surface,#fff)] border border-[var(--line,#e0e0e0)] rounded-[5px] shadow-lg w-[var(--radix-select-trigger-width)] max-h-[min(20rem,var(--radix-select-content-available-height))]"
             >
-              <SelectPrimitive.ScrollUpButton className="flex h-6 items-center justify-center bg-white text-body">
+              <SelectPrimitive.ScrollUpButton className="flex h-6 items-center justify-center bg-[var(--surface,#fff)] text-body">
                 <ChevronDown className="w-3.5 h-3.5 rotate-180" />
               </SelectPrimitive.ScrollUpButton>
               <SelectPrimitive.Viewport className="p-1 max-h-[inherit] overflow-y-auto">
@@ -86,7 +86,7 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
                   </SelectPrimitive.Item>
                 ))}
               </SelectPrimitive.Viewport>
-              <SelectPrimitive.ScrollDownButton className="flex h-6 items-center justify-center bg-white text-body">
+              <SelectPrimitive.ScrollDownButton className="flex h-6 items-center justify-center bg-[var(--surface,#fff)] text-body">
                 <ChevronDown className="w-3.5 h-3.5" />
               </SelectPrimitive.ScrollDownButton>
             </SelectPrimitive.Content>

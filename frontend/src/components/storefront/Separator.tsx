@@ -1,11 +1,11 @@
 // Séparation entre deux sections de fonds différents, dessinée par le thème
 // (spec §3.4) : vague (Karité), biais (Bissap), grande courbe (Saloum) ;
-// aucune en Teranga.
+// fondu (Thiouraye) ; aucune en Teranga.
 // SVG dans la page, décoratif.
 
 import { BACKGROUND_VAR, type Background, type SeparatorKind } from '@/src/lib/storefront/themes';
 
-const PATHS: Record<Exclude<SeparatorKind, 'none'>, string> = {
+const PATHS: Record<Exclude<SeparatorKind, 'none' | 'fade'>, string> = {
   wave: 'M0,36 C180,70 360,70 540,40 C720,10 900,6 1080,30 C1260,54 1350,52 1440,40 L1440,72 L0,72 Z',
   slant: 'M0,72 L1440,0 L1440,72 Z',
   curve: 'M0,72 Q720,-30 1440,72 Z',
@@ -24,6 +24,15 @@ export default function Separator({
   heightClass?: string;
 }) {
   if (kind === 'none') return null;
+  if (kind === 'fade') {
+    return (
+      <div
+        aria-hidden
+        className={`-my-px ${heightClass ?? 'h-12'}`}
+        style={{ background: `linear-gradient(${BACKGROUND_VAR[from]}, ${BACKGROUND_VAR[to]})` }}
+      />
+    );
+  }
   return (
     <div aria-hidden className="relative -my-px leading-[0]" style={{ background: BACKGROUND_VAR[from] }}>
       <svg

@@ -9,6 +9,7 @@ const TITLE = {
   BISSAP: 'text-4xl font-extrabold uppercase leading-[0.9] tracking-tight md:text-7xl',
   SALOUM: 'text-3xl tracking-wide md:text-5xl',
   TERANGA: 'text-3xl font-bold leading-tight tracking-tight md:text-4xl',
+  THIOURAYE: 'text-4xl leading-tight md:text-6xl',
 } as const;
 
 export default function PromoSection({ settings, theme, background, headingId }: SectionProps<ResolvedSettings['promo']>) {
@@ -32,7 +33,15 @@ export default function PromoSection({ settings, theme, background, headingId }:
         <span aria-hidden className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-current opacity-[0.07]" />
       )}
       <div className="site-container relative px-4">
-        <div className={theme === 'SALOUM' ? 'border border-current/30 px-6 py-12 md:px-12 md:py-16' : ''}>
+        <div
+          className={
+            theme === 'SALOUM'
+              ? 'border border-current/30 px-6 py-12 md:px-12 md:py-16'
+              : theme === 'THIOURAYE'
+                ? 'rounded-[var(--radius-card)] border border-[var(--link)]/50 px-6 py-12 md:px-12 md:py-16'
+                : ''
+          }
+        >
           {settings.image ? (
             <div className="grid items-center gap-10 md:grid-cols-2 md:gap-16">
               {body}

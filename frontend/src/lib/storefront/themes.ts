@@ -4,7 +4,7 @@
 import type { SectionType, ThemeId } from './types';
 
 export type Background = 'surface' | 'alt' | 'brand';
-export type SeparatorKind = 'wave' | 'slant' | 'curve' | 'none';
+export type SeparatorKind = 'wave' | 'slant' | 'curve' | 'fade' | 'none';
 export type HeaderVariant = 'centered' | 'bar' | 'spaced' | 'app';
 
 export type ThemeMeta = {
@@ -18,7 +18,7 @@ export type ThemeMeta = {
   radii: { card: string; button: string; media: string };
 };
 
-export const THEMES: ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM', 'TERANGA'];
+export const THEMES: ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM', 'TERANGA', 'THIOURAYE'];
 
 export const THEME_META: Record<ThemeId, ThemeMeta> = {
   KARITE: {
@@ -68,6 +68,18 @@ export const THEME_META: Record<ThemeId, ThemeMeta> = {
       new_arrivals: 'surface', image_text: 'alt', promo: 'brand', features: 'alt', testimonials: 'surface', faq: 'surface',
     },
     radii: { card: '1rem', button: '0.75rem', media: '1.25rem' },
+  },
+  THIOURAYE: {
+    name: 'Thiouraye',
+    tagline: 'Sombre et précieux',
+    description: 'Pour le parfum, l’encens, les bijoux, les tenues de soirée. Fond sombre, images encadrées, fondus.',
+    separator: 'fade',
+    header: 'centered',
+    backgrounds: {
+      hero: 'surface', categories: 'surface', gammes: 'alt', products: 'surface', category_products: 'alt',
+      new_arrivals: 'surface', image_text: 'alt', promo: 'alt', features: 'surface', testimonials: 'alt', faq: 'surface',
+    },
+    radii: { card: '2px', button: '2px', media: '2px' },
   },
 };
 

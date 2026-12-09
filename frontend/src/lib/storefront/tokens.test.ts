@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contrastRatio, mix, themeTokens, type ThemeId } from './tokens.js';
 
-const THEMES: ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM', 'TERANGA'];
-const COLORS = ['#2F5D50', '#B0174F', '#1E2A44', '#9B0762', '#FFFF00', '#F5F5DC', '#777777', '#000000', '#FFFFFF', '#F4E04D', '#0B1F3A'];
+const THEMES: ThemeId[] = ['KARITE', 'BISSAP', 'SALOUM', 'TERANGA', 'THIOURAYE'];
+const COLORS = ['#2F5D50', '#B0174F', '#1E2A44', '#9B0762', '#FFFF00', '#F5F5DC', '#777777', '#000000', '#FFFFFF', '#F4E04D', '#0B1F3A', '#E10600', '#708238'];
 
 test('contraste du noir sur blanc', () => {
   assert.ok(Math.abs(contrastRatio('#000000', '#FFFFFF') - 21) < 0.01);
@@ -29,6 +29,8 @@ for (const theme of THEMES) {
       assert.ok(contrastRatio(t.link, t.surface) >= 4.5, 'lien sur le fond');
       assert.ok(contrastRatio(t.link, t.surfaceAlt) >= 4.5, 'lien sur le fond alterné');
       assert.ok(contrastRatio(t.brand, t.surface) >= 1.25, 'bouton visible sur le fond');
+      assert.ok(contrastRatio(t.danger, t.surface) >= 4.5, `message d’erreur sur le fond ${t.danger}`);
+      assert.ok(contrastRatio(t.danger, t.surfaceAlt) >= 4.5, 'message d’erreur sur le fond alterné');
     });
   }
 }
@@ -56,5 +58,15 @@ test('Teranga : fond blanc, fond alterné gris neutre, boutons visibles', () => 
     const grey = [0xf5, 0xf5, 0xf6];
     assert.ok(alt.every((c, i) => Math.abs(c - grey[i]) <= 8), `fond alterné ${t.surfaceAlt} pour ${color}`);
     assert.ok(contrastRatio(t.brand, t.surface) >= 1.25, `bouton visible pour ${color}`);
+  }
+});
+
+test('Thiouraye : fond sombre teinté, texte clair, boutons nets sur le fond', () => {
+  for (const color of COLORS) {
+    const t = themeTokens('THIOURAYE', color);
+    assert.ok(contrastRatio(t.surface, '#000000') < 1.4, `fond sombre ${t.surface} pour ${color}`);
+    assert.ok(contrastRatio(t.surfaceAlt, '#000000') < 1.6, `fond alterné sombre ${t.surfaceAlt} pour ${color}`);
+    assert.ok(contrastRatio(t.ink, '#FFFFFF') < 1.3, `texte clair ${t.ink} pour ${color}`);
+    assert.ok(contrastRatio(t.brand, t.surface) >= 3, `bouton ${t.brand} sur ${t.surface} pour ${color}`);
   }
 });

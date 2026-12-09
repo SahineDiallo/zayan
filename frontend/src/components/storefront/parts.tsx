@@ -37,6 +37,7 @@ const HEADING: Record<ThemeId, string> = {
   BISSAP: 'text-left text-4xl font-extrabold leading-[0.95] tracking-tight md:text-6xl',
   SALOUM: 'text-center text-2xl tracking-wide md:text-[2.15rem]',
   TERANGA: 'text-left text-2xl font-bold leading-tight tracking-tight md:text-3xl',
+  THIOURAYE: 'text-center text-3xl font-normal leading-tight md:text-5xl',
 };
 
 export function SectionHeading({
@@ -50,7 +51,7 @@ export function SectionHeading({
   children: ReactNode;
   action?: ReactNode;
 }) {
-  const centered = theme === 'KARITE' || theme === 'SALOUM';
+  const centered = theme === 'KARITE' || theme === 'SALOUM' || theme === 'THIOURAYE';
   return (
     <div className={`flex gap-4 ${theme === 'TERANGA' ? 'mb-6 md:mb-8' : 'mb-10 md:mb-14'} ${centered ? 'flex-col items-center' : 'flex-wrap items-end justify-between'}`}>
       <div className={centered ? 'flex flex-col items-center' : ''}>
@@ -58,6 +59,7 @@ export function SectionHeading({
           {children}
         </h2>
         {theme === 'SALOUM' && <span aria-hidden className="mt-4 block h-px w-12 bg-current opacity-40" />}
+        {theme === 'THIOURAYE' && <span aria-hidden className="mt-5 block h-px w-10 bg-[var(--link)]" />}
       </div>
       {action}
     </div>
@@ -80,6 +82,10 @@ const BUTTON: Record<ThemeId, { solid: string; inverted: string }> = {
   TERANGA: {
     solid: 'rounded-[var(--radius-button)] bg-[var(--brand)] px-6 py-3 font-semibold text-[var(--on-brand)] hover:opacity-90',
     inverted: 'rounded-[var(--radius-button)] bg-[var(--on-brand)] px-6 py-3 font-semibold text-[var(--brand)] hover:opacity-90',
+  },
+  THIOURAYE: {
+    solid: 'rounded-[var(--radius-button)] bg-[var(--brand)] px-8 py-3 text-sm font-semibold tracking-[0.06em] text-[var(--on-brand)] hover:opacity-90',
+    inverted: 'rounded-[var(--radius-button)] bg-[var(--on-brand)] px-8 py-3 text-sm font-semibold tracking-[0.06em] text-[var(--brand)] hover:opacity-90',
   },
 };
 

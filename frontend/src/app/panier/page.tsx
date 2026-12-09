@@ -64,22 +64,22 @@ function CartItemRow({ item }: { item: CartItem }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -32, transition: { duration: 0.18 } }}
       transition={{ duration: 0.2 }}
-      className="flex items-start gap-3 md:gap-4 py-5 border-t border-[#e0e0e0] first:border-t-0"
+      className="flex items-start gap-3 md:gap-4 py-5 border-t border-[var(--line,#e0e0e0)] first:border-t-0"
     >
       {/* Circular remove button — first element, matching the template */}
       <button
         onClick={handleRemove}
         disabled={isRemoving}
         aria-label="Supprimer l'article"
-        className="shrink-0 mt-1 w-6 h-6 rounded-full border border-[#e0e0e0] flex items-center justify-center
-                   text-discount hover:bg-discount hover:text-white hover:border-discount transition-colors disabled:opacity-40"
+        className="shrink-0 mt-1 w-6 h-6 rounded-full border border-[var(--line,#e0e0e0)] flex items-center justify-center
+                   text-danger hover:bg-discount hover:text-white hover:border-discount transition-colors disabled:opacity-40"
       >
         {isRemoving ? <Loader2 className="w-3 h-3 animate-spin" /> : <X className="w-3.5 h-3.5" />}
       </button>
 
       {/* Thumbnail */}
       <Link href={siteHref(`/produits/${item.slug}`)} className="shrink-0">
-        <div className="relative w-20 h-20 md:w-24 md:h-24 rounded-lg overflow-hidden bg-[#f8f8f8] border border-[#e0e0e0]">
+        <div className="relative w-20 h-20 md:w-24 md:h-24 rounded-lg overflow-hidden bg-[var(--surface-alt,#f8f8f8)] border border-[var(--line,#e0e0e0)]">
           {image ? (
             <Image src={image} alt={item.name} fill sizes="96px" unoptimized className="object-cover" />
           ) : (
@@ -140,7 +140,7 @@ function OrderSummary() {
   const total = subtotal + (toBeDiscussed ? 0 : shipping);
 
   return (
-    <div className="border border-[#e0e0e0] rounded-[5px] p-5 md:p-6 space-y-5 lg:sticky lg:top-6">
+    <div className="border border-[var(--line,#e0e0e0)] rounded-[5px] p-5 md:p-6 space-y-5 lg:sticky lg:top-6">
       <h2 className="text-lg font-bold text-foreground">Totaux du panier</h2>
 
       {/* Lines */}
@@ -153,7 +153,7 @@ function OrderSummary() {
         </div>
         <div className="flex justify-between text-sm">
           <span className="text-body">Livraison</span>
-          <span className={shipping === 0 && !toBeDiscussed ? 'text-[#2a7a25] font-medium' : 'font-medium'}>
+          <span className={shipping === 0 && !toBeDiscussed ? 'text-[#2a7a25] font-medium in-data-[theme=THIOURAYE]:text-green-400' : 'font-medium'}>
             {shippingLoading
               ? '…'
               : toBeDiscussed
@@ -161,7 +161,7 @@ function OrderSummary() {
                 : shipping === 0 ? 'Gratuite' : `${fmt(shipping)} FCFA`}
           </span>
         </div>
-        <div className="pt-3 border-t border-[#e0e0e0] flex justify-between items-baseline">
+        <div className="pt-3 border-t border-[var(--line,#e0e0e0)] flex justify-between items-baseline">
           <span className="font-semibold">Total TTC</span>
           <span className="text-xl font-bold">{fmt(total)} FCFA</span>
         </div>
@@ -169,7 +169,7 @@ function OrderSummary() {
 
       <Link
         href={siteHref('/commander')}
-        className="flex items-center justify-center gap-2 w-full h-14 bg-primary hover:bg-primary-dark transition-colors text-white text-base font-semibold rounded-[5px]"
+        className="flex items-center justify-center gap-2 w-full h-14 bg-action hover:bg-action-dark transition-colors text-on-action text-base font-semibold rounded-[5px]"
       >
         Passer la commande
         <ChevronRight className="w-4 h-4" />
@@ -196,14 +196,14 @@ export default function CartPage() {
   // ── Empty cart ─────────────────────────────────────────────────────────────
   if (items.length === 0) {
     return (
-      <div className="min-h-screen bg-white">
+      <div className="min-h-screen bg-[var(--surface,#fff)]">
         <div className="site-container px-4 py-20 max-w-lg mx-auto text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             className="space-y-6"
           >
-            <div className="w-24 h-24 bg-[#f8f8f8] rounded-full flex items-center justify-center mx-auto">
+            <div className="w-24 h-24 bg-[var(--surface-alt,#f8f8f8)] rounded-full flex items-center justify-center mx-auto">
               <ShoppingBag className="w-10 h-10 text-body/40" />
             </div>
             <div>
@@ -216,7 +216,7 @@ export default function CartPage() {
             </div>
             <Link
               href={siteHref('/boutique')}
-              className="inline-flex items-center gap-2 bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-3 rounded-[5px]"
+              className="inline-flex items-center gap-2 bg-action hover:bg-action-dark transition-colors text-on-action text-sm font-semibold px-7 py-3 rounded-[5px]"
             >
               <ArrowLeft className="w-4 h-4" />
               Continuer mes achats
@@ -229,9 +229,9 @@ export default function CartPage() {
 
   // ── Filled cart ────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-[var(--surface,#fff)]">
       {/* Breadcrumb hero */}
-      <div className="bg-[#f8f8f8] border-b border-[#eee]">
+      <div className="bg-[var(--surface-alt,#f8f8f8)] border-b border-[var(--line,#eee)]">
         <div className="site-container px-4 py-6">
           <nav className="text-sm text-body flex items-center gap-2 mb-2">
             <Link href={siteHref('/')} className="hover:text-primary transition-colors">Accueil</Link>
@@ -261,14 +261,14 @@ export default function CartPage() {
             {!confirmClear ? (
               <button
                 onClick={() => setConfirmClear(true)}
-                className="text-xs text-body hover:text-discount transition-colors"
+                className="text-xs text-body hover:text-danger transition-colors"
               >
                 Vider le panier
               </button>
             ) : (
               <div className="flex items-center gap-2 text-xs border border-discount/30 rounded-[5px] px-3 py-1.5">
                 <span className="text-body">Confirmer ?</span>
-                <button onClick={handleClearCart} className="text-discount font-semibold hover:underline">
+                <button onClick={handleClearCart} className="text-danger font-semibold hover:underline">
                   Oui
                 </button>
                 <span className="text-body/40">·</span>
@@ -282,7 +282,7 @@ export default function CartPage() {
 
         {/* Error banner */}
         {error && (
-          <div className="mb-5 px-4 py-3 bg-discount/10 text-discount rounded-[5px] text-sm font-medium flex items-center gap-2">
+          <div className="mb-5 px-4 py-3 bg-discount/10 text-danger rounded-[5px] text-sm font-medium flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span className="flex-1">{error}</span>
           </div>
@@ -290,7 +290,7 @@ export default function CartPage() {
 
         {/* Stock validation in progress banner */}
         {isValidatingStock && (
-          <div className="mb-5 px-4 py-3 bg-[#f8f8f8] border border-[#e0e0e0] text-body rounded-[5px] text-sm font-medium flex items-center gap-2">
+          <div className="mb-5 px-4 py-3 bg-[var(--surface-alt,#f8f8f8)] border border-[var(--line,#e0e0e0)] text-body rounded-[5px] text-sm font-medium flex items-center gap-2">
             <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
             <span className="flex-1">Vérification des stocks en cours...</span>
           </div>
@@ -300,7 +300,7 @@ export default function CartPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Items */}
           <div className="lg:col-span-2">
-            <div className="border border-[#e0e0e0] rounded-[5px] px-4 md:px-6">
+            <div className="border border-[var(--line,#e0e0e0)] rounded-[5px] px-4 md:px-6">
               <AnimatePresence initial={false}>
                 {items.map((item) => (
                   <CartItemRow key={`${item.product_id}-${item.variant_id}`} item={item} />

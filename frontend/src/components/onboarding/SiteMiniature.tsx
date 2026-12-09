@@ -76,6 +76,21 @@ function Hero({ theme, name, text }: { theme: ThemeId; name: string; text: strin
       </div>
     );
   }
+  if (theme === 'THIOURAYE') {
+    return (
+      <div
+        className="px-[1.6em] pb-[1.4em] pt-[4.5em] text-center text-white"
+        style={{
+          background:
+            'linear-gradient(to top, rgba(0,0,0,0.8), rgba(0,0,0,0.15)), linear-gradient(160deg, color-mix(in srgb, var(--brand) 55%, var(--surface-alt)), var(--surface-alt))',
+        }}
+      >
+        <p className="font-heading text-[2em] leading-[1.05]">{name}</p>
+        <p className="mx-auto mt-[0.6em] max-w-[80%] text-[0.8em] opacity-85">{text}</p>
+        <span className={`${button} rounded-[2px] bg-[var(--brand)] text-[var(--on-brand)]`}>Voir la boutique</span>
+      </div>
+    );
+  }
   if (theme === 'TERANGA') {
     return (
       <div className="px-[1.4em] pb-[1.2em] pt-[1em] text-[var(--ink)]">

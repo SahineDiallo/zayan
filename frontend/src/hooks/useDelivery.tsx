@@ -199,7 +199,7 @@ export const STATUS_LABEL: Record<DeliveryStatus, string> = {
   PICKED_UP: 'Récupéré', OUT_FOR_DELIVERY: 'En livraison', DELIVERED: 'Livrée', FAILED: 'Échec',
 };
 export const STATUS_STYLE: Record<DeliveryStatus, string> = {
-  UNASSIGNED: 'bg-[#f0f0f0] text-body',
+  UNASSIGNED: 'bg-[var(--surface-alt,#f0f0f0)] text-body',
   ASSIGNED: 'bg-blue-50 text-blue-700',
   PREPARING: 'bg-orange-50 text-orange-700',
   PICKED_UP: 'bg-amber-50 text-amber-700',

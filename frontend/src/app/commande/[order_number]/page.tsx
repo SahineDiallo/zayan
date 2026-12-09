@@ -147,17 +147,17 @@ export default function OrderTrackingPage() {
       {msg && (
         <p className={`mb-5 rounded-lg border px-3 py-2 text-sm ${
           msg.kind === 'ok'
-            ? 'border-[#1baf7a]/30 bg-[#1baf7a]/10 text-[#127a55]'
-            : 'border-discount/30 bg-discount/10 text-discount'
+            ? 'border-[#1baf7a]/30 bg-[#1baf7a]/10 text-[#127a55] in-data-[theme=THIOURAYE]:text-green-300'
+            : 'border-discount/30 bg-discount/10 text-danger'
         }`}>
           {msg.text}
         </p>
       )}
 
       {/* Status */}
-      <div className="mb-6 rounded-2xl border border-[#eee] bg-white p-5">
+      <div className="mb-6 rounded-2xl border border-[var(--line,#eee)] bg-[var(--surface,#fff)] p-5">
         {cancelled ? (
-          <div className="flex items-center gap-3 text-discount">
+          <div className="flex items-center gap-3 text-danger">
             <XCircle className="h-6 w-6" />
             <p className="font-semibold">
               {order.status === 'REFUNDED' ? 'Commande remboursée' : 'Commande annulée'}
@@ -171,7 +171,7 @@ export default function OrderTrackingPage() {
               return (
                 <div key={s.key} className="flex flex-1 flex-col items-center gap-1.5 text-center">
                   <span className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                    done ? 'bg-primary text-white' : 'bg-[#f0f0f0] text-body'
+                    done ? 'bg-action text-on-action' : 'bg-[var(--surface-alt,#f0f0f0)] text-body'
                   }`}>
                     <Icon className="h-4 w-4" />
                   </span>
@@ -187,7 +187,7 @@ export default function OrderTrackingPage() {
       </div>
 
       {/* Summary */}
-      <div className="mb-6 space-y-2.5 rounded-2xl bg-[#f8f8f8] p-5 text-sm">
+      <div className="mb-6 space-y-2.5 rounded-2xl bg-[var(--surface-alt,#f8f8f8)] p-5 text-sm">
         <Row label="Client" value={order.customer_name} />
         <Row label="Téléphone" value={order.customer_phone} />
         <Row
@@ -209,7 +209,7 @@ export default function OrderTrackingPage() {
           {claimState?.can_cancel && (
             <button
               type="button" onClick={doCancel} disabled={cancelling}
-              className="inline-flex items-center gap-2 rounded-full border border-discount/40 px-4 py-2.5 text-sm font-semibold text-discount transition-colors hover:bg-discount/5 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-full border border-discount/40 px-4 py-2.5 text-sm font-semibold text-danger transition-colors hover:bg-discount/5 disabled:opacity-60"
             >
               {cancelling && <Loader2 className="h-4 w-4 animate-spin" />}
               Annuler ma commande
@@ -231,23 +231,23 @@ export default function OrderTrackingPage() {
               Signaler un problème
             </button>
           ) : (
-            <div className="rounded-2xl border border-[#eee] bg-white p-4">
+            <div className="rounded-2xl border border-[var(--line,#eee)] bg-[var(--surface,#fff)] p-4">
               <p className="mb-2 text-sm font-semibold text-foreground">Signaler un problème</p>
               <select
                 value={claimReason} onChange={(e) => setClaimReason(e.target.value)}
-                className="mb-2 h-9 w-full rounded-md border border-[#e0e0e0] px-2.5 text-sm outline-none focus:border-primary"
+                className="mb-2 h-9 w-full rounded-md border border-[var(--line,#e0e0e0)] px-2.5 text-sm outline-none focus:border-primary"
               >
                 {CLAIM_REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
               </select>
               <textarea
                 value={claimDetail} onChange={(e) => setClaimDetail(e.target.value)} rows={3}
                 placeholder="Décrivez le problème…"
-                className="mb-2 w-full resize-none rounded-md border border-[#e0e0e0] px-3 py-2 text-sm outline-none focus:border-primary"
+                className="mb-2 w-full resize-none rounded-md border border-[var(--line,#e0e0e0)] px-3 py-2 text-sm outline-none focus:border-primary"
               />
               <div className="flex gap-2">
                 <button
                   type="button" onClick={submitClaim} disabled={claimBusy}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-action px-4 py-2 text-sm font-semibold text-on-action hover:bg-action-dark disabled:opacity-60"
                 >
                   {claimBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Envoyer
