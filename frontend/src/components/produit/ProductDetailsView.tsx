@@ -706,7 +706,7 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
                 ) : (
                   <>
                     <AlertCircle className="w-4 h-4 text-discount shrink-0" />
-                    <span className="text-discount font-medium">Rupture de stock</span>
+                    <span className="text-danger font-medium">Rupture de stock</span>
                   </>
                 )}
               </div>

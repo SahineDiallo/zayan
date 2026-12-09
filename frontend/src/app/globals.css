@@ -98,6 +98,8 @@
   --color-action: var(--action, var(--color-brand-primary));
   --color-action-dark: var(--action-dark, var(--color-brand-primary-dark));
   --color-on-action: var(--on-action, #fff);
+  /* Texte d'erreur : le rouge des promotions, ajusté au fond du thème. */
+  --color-danger: var(--danger, var(--color-discount));
   --color-body: var(--color-body-text);
   --color-star: var(--color-star);
   --color-discount: var(--color-discount);

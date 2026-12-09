@@ -72,7 +72,7 @@ function CartItemRow({ item }: { item: CartItem }) {
         disabled={isRemoving}
         aria-label="Supprimer l'article"
         className="shrink-0 mt-1 w-6 h-6 rounded-full border border-[var(--line,#e0e0e0)] flex items-center justify-center
-                   text-discount hover:bg-discount hover:text-white hover:border-discount transition-colors disabled:opacity-40"
+                   text-danger hover:bg-discount hover:text-white hover:border-discount transition-colors disabled:opacity-40"
       >
         {isRemoving ? <Loader2 className="w-3 h-3 animate-spin" /> : <X className="w-3.5 h-3.5" />}
       </button>
@@ -261,14 +261,14 @@ export default function CartPage() {
             {!confirmClear ? (
               <button
                 onClick={() => setConfirmClear(true)}
-                className="text-xs text-body hover:text-discount transition-colors"
+                className="text-xs text-body hover:text-danger transition-colors"
               >
                 Vider le panier
               </button>
             ) : (
               <div className="flex items-center gap-2 text-xs border border-discount/30 rounded-[5px] px-3 py-1.5">
                 <span className="text-body">Confirmer ?</span>
-                <button onClick={handleClearCart} className="text-discount font-semibold hover:underline">
+                <button onClick={handleClearCart} className="text-danger font-semibold hover:underline">
                   Oui
                 </button>
                 <span className="text-body/40">·</span>
@@ -282,7 +282,7 @@ export default function CartPage() {
 
         {/* Error banner */}
         {error && (
-          <div className="mb-5 px-4 py-3 bg-discount/10 text-discount rounded-[5px] text-sm font-medium flex items-center gap-2">
+          <div className="mb-5 px-4 py-3 bg-discount/10 text-danger rounded-[5px] text-sm font-medium flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span className="flex-1">{error}</span>
           </div>

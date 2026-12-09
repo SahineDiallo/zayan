@@ -386,7 +386,7 @@ export default function CheckoutPage() {
 
           {/* Error message */}
           {error && (
-            <div className="mb-6 px-4 py-3 bg-discount/10 text-discount rounded-xl
+            <div className="mb-6 px-4 py-3 bg-discount/10 text-danger rounded-xl
                           text-sm font-medium flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
@@ -402,7 +402,7 @@ export default function CheckoutPage() {
               {/* Name */}
               <div>
                 <label htmlFor="name" className="block text-sm font-medium mb-1.5">
-                  Nom complet <span className="text-discount">*</span>
+                  Nom complet <span className="text-danger">*</span>
                 </label>
                 <input
                   type="text"
@@ -420,14 +420,14 @@ export default function CheckoutPage() {
                   }`}
                 />
                 {errors.name && (
-                  <p className="text-xs text-discount mt-1.5">{errors.name}</p>
+                  <p className="text-xs text-danger mt-1.5">{errors.name}</p>
                 )}
               </div>
 
               {/* Phone */}
               <div>
                 <label htmlFor="phone" className="block text-sm font-medium mb-1.5">
-                  Téléphone <span className="text-discount">*</span>
+                  Téléphone <span className="text-danger">*</span>
                 </label>
                 <input
                   type="tel"
@@ -445,7 +445,7 @@ export default function CheckoutPage() {
                   }`}
                 />
                 {errors.phone && (
-                  <p className="text-xs text-discount mt-1.5">{errors.phone}</p>
+                  <p className="text-xs text-danger mt-1.5">{errors.phone}</p>
                 )}
                 <p className="text-xs text-body mt-1.5">
                   Format: 771234567 (77, 78, 76, 70, 75, 33)
@@ -455,7 +455,7 @@ export default function CheckoutPage() {
               {/* Quartier */}
               <div>
                 <label htmlFor="quartier" className="block text-sm font-medium mb-1.5">
-                  Quartier <span className="text-discount">*</span>
+                  Quartier <span className="text-danger">*</span>
                 </label>
                 <Select
                   id="quartier"
@@ -472,14 +472,14 @@ export default function CheckoutPage() {
                   ))}
                 </Select>
                 {errors.quartier && (
-                  <p className="text-xs text-discount mt-1.5">{errors.quartier}</p>
+                  <p className="text-xs text-danger mt-1.5">{errors.quartier}</p>
                 )}
               </div>
 
               {/* Address */}
               <div>
                 <label htmlFor="address" className="block text-sm font-medium mb-1.5">
-                  Adresse de livraison <span className="text-discount">*</span>
+                  Adresse de livraison <span className="text-danger">*</span>
                 </label>
                 <textarea
                   id="address"
@@ -497,7 +497,7 @@ export default function CheckoutPage() {
                   }`}
                 />
                 {errors.address && (
-                  <p className="text-xs text-discount mt-1.5">{errors.address}</p>
+                  <p className="text-xs text-danger mt-1.5">{errors.address}</p>
                 )}
                 <p className="text-xs text-body mt-1.5">
                   Soyez précis pour faciliter la livraison (quartier, points de repère...)

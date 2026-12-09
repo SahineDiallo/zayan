@@ -29,6 +29,8 @@ for (const theme of THEMES) {
       assert.ok(contrastRatio(t.link, t.surface) >= 4.5, 'lien sur le fond');
       assert.ok(contrastRatio(t.link, t.surfaceAlt) >= 4.5, 'lien sur le fond alterné');
       assert.ok(contrastRatio(t.brand, t.surface) >= 1.25, 'bouton visible sur le fond');
+      assert.ok(contrastRatio(t.danger, t.surface) >= 4.5, `message d’erreur sur le fond ${t.danger}`);
+      assert.ok(contrastRatio(t.danger, t.surfaceAlt) >= 4.5, 'message d’erreur sur le fond alterné');
     });
   }
 }

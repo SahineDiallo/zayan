@@ -21,6 +21,8 @@ export type ThemeTokens = {
   link: string;
   /** Filets et bordures, décoratifs. */
   line: string;
+  /** Texte d'erreur et d'alerte (le rouge des promotions, ajusté au fond). */
+  danger: string;
   /** Vrai quand la couleur a dû être ajustée pour les liens (assombrie, ou éclaircie en Thiouraye). */
   linkAdjusted: boolean;
 };
@@ -31,6 +33,8 @@ const BLACK = '#000000';
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const TERANGA_ALT = '#F5F5F6';
 const TERANGA_INK = '#18181B';
+/** Rouge des promotions (--color-discount de globals.css). */
+const DISCOUNT = '#DE1010';
 
 function channels(hex: string): [number, number, number] {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
@@ -89,6 +93,7 @@ function darkTokens(brandInput: string): ThemeTokens {
     muted: darkenUntil(mix(ink, surface, 0.35), backgrounds, 4.5, WHITE),
     link,
     line: mix(ink, surface, 0.8),
+    danger: darkenUntil(DISCOUNT, backgrounds, 4.5, WHITE),
     linkAdjusted: link !== brandInput,
   };
 }
@@ -123,6 +128,7 @@ export function themeTokens(theme: ThemeId, brandColor: string): ThemeTokens {
     muted,
     link,
     line: mix(ink, surface, 0.85),
+    danger: darkenUntil(DISCOUNT, [surface, surfaceAlt], 4.5),
     linkAdjusted: link !== brandInput,
   };
 }
@@ -138,5 +144,6 @@ export function tokensToStyle(tokens: ThemeTokens): Record<string, string> {
     '--ink-muted': tokens.muted,
     '--link': tokens.link,
     '--line': tokens.line,
+    '--danger': tokens.danger,
   };
 }

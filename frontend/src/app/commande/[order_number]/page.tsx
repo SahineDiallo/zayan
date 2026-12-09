@@ -148,7 +148,7 @@ export default function OrderTrackingPage() {
         <p className={`mb-5 rounded-lg border px-3 py-2 text-sm ${
           msg.kind === 'ok'
             ? 'border-[#1baf7a]/30 bg-[#1baf7a]/10 text-[#127a55] in-data-[theme=THIOURAYE]:text-green-300'
-            : 'border-discount/30 bg-discount/10 text-discount'
+            : 'border-discount/30 bg-discount/10 text-danger'
         }`}>
           {msg.text}
         </p>
@@ -157,7 +157,7 @@ export default function OrderTrackingPage() {
       {/* Status */}
       <div className="mb-6 rounded-2xl border border-[var(--line,#eee)] bg-[var(--surface,#fff)] p-5">
         {cancelled ? (
-          <div className="flex items-center gap-3 text-discount">
+          <div className="flex items-center gap-3 text-danger">
             <XCircle className="h-6 w-6" />
             <p className="font-semibold">
               {order.status === 'REFUNDED' ? 'Commande remboursée' : 'Commande annulée'}
@@ -209,7 +209,7 @@ export default function OrderTrackingPage() {
           {claimState?.can_cancel && (
             <button
               type="button" onClick={doCancel} disabled={cancelling}
-              className="inline-flex items-center gap-2 rounded-full border border-discount/40 px-4 py-2.5 text-sm font-semibold text-discount transition-colors hover:bg-discount/5 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-full border border-discount/40 px-4 py-2.5 text-sm font-semibold text-danger transition-colors hover:bg-discount/5 disabled:opacity-60"
             >
               {cancelling && <Loader2 className="h-4 w-4 animate-spin" />}
               Annuler ma commande
