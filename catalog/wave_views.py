@@ -203,13 +203,20 @@ def _apply_checkout_result(order, session, *, source):
                     logger.exception("ops alert failed for amount mismatch on %s", locked.order_number)
                 order.refresh_from_db()
                 return None
+            # Annulée pour abandon (reconcile_wave_orders) mais payée quand
+            # même : la cliente a payé, la commande reprend.
+            revived = locked.status == OrderStatus.CANCELLED and locked.payment_error_code == "abandoned"
             locked.payment_status = PaymentStatus.PAID
             locked.paid_at = timezone.now()
             locked.wave_transaction_id = session.get("transaction_id", "") or locked.wave_transaction_id
-            if locked.status == OrderStatus.PENDING:
+            if locked.status == OrderStatus.PENDING or revived:
                 locked.status = OrderStatus.CONFIRMED
+            if revived:
+                locked.payment_error_code = ""
+                locked.items.filter(status=OrderStatus.CANCELLED).update(status=OrderStatus.CONFIRMED)
+                logger.warning("Order %s paid after abandonment cancel: revived", locked.order_number)
             locked.save(update_fields=[
-                "payment_status", "paid_at", "wave_transaction_id", "status", "updated_at",
+                "payment_status", "paid_at", "wave_transaction_id", "status", "payment_error_code", "updated_at",
             ])
             logger.info("Order %s marked PAID via %s", locked.order_number, source)
             try:
