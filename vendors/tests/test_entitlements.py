@@ -102,6 +102,13 @@ class EntitlementTests(APITestCase):
         with self.assertRaises(PlanLimitReached):
             check_theme(self.shop(VendorPlan.DIANKH_BI), "SALOUM")
 
+    def test_check_theme_thiouraye_des_lingeer(self):
+        check_theme(self.shop(VendorPlan.LINGUERE), "THIOURAYE")
+        with self.assertRaises(PlanLimitReached) as ctx:
+            check_theme(self.shop(VendorPlan.DIANKH_BI), "THIOURAYE")
+        body = ctx.exception.detail
+        self.assertEqual((body["detail"], body["required_plan"]), ("Le thème Thiouraye est inclus dans Lingeer.", "LINGUERE"))
+
     def test_effective_theme_apres_descente(self):
         self.assertEqual(effective_theme(self.shop(VendorPlan.DIANKH_BI), "SALOUM"), "KARITE")
         self.assertEqual(effective_theme(self.shop(VendorPlan.WURUS), "SALOUM"), "SALOUM")

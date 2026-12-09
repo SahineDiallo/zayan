@@ -19,6 +19,7 @@ const SHOPS: { name: string; theme: ThemeId; sells: SellsKey[] }[] = [
   { name: 'Studio Awa', theme: 'BISSAP', sells: ['mode'] },
   { name: 'Maison Saly', theme: 'SALOUM', sells: ['bijoux'] },
   { name: 'Chez Khady', theme: 'TERANGA', sells: ['autre'] },
+  { name: 'Maison Ndeye', theme: 'THIOURAYE', sells: ['parfums'] },
 ];
 
 const FACTS: ReactNode[] = [
@@ -41,11 +42,11 @@ export default function ShopSiteSection() {
           Un vrai site pour votre boutique.
         </h2>
         <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-soft">
-          Quatre thèmes : Karité, Bissap, Saloum et Teranga, pour la beauté, la mode, les bijoux et toutes les autres boutiques. Pendant l’essai, vous avez les quatre.
+          Cinq thèmes : Karité, Bissap, Saloum, Teranga et Thiouraye, pour la beauté, la mode, les bijoux, le parfum et toutes les autres boutiques. Pendant l’essai, vous avez les cinq.
         </p>
 
         {/* Rendu différé hors de l'écran : les polices des thèmes ne se téléchargent qu'à l'approche de la section. */}
-        <Carousel label="Boutiques en exemple" from="sm" bleed="px-5" className="mt-12" listClassName="[contain-intrinsic-size:auto_22rem] [content-visibility:auto] sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+        <Carousel label="Boutiques en exemple" from="sm" bleed="px-5" className="mt-12" listClassName="[contain-intrinsic-size:auto_22rem] [content-visibility:auto] sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
           {SHOPS.map((shop) => (
             <li key={shop.theme}>
               <SiteMiniature theme={shop.theme} name={shop.name} slug={slugFromName(shop.name)} text={sellsText(shop.sells)} />

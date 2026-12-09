@@ -49,14 +49,22 @@ function SlideBody({
             ? 'text-4xl leading-tight tracking-wide md:text-[3.25rem]'
             : theme === 'TERANGA'
               ? 'text-3xl font-bold leading-tight tracking-tight md:text-5xl'
+              : theme === 'THIOURAYE'
+                ? 'text-4xl leading-[1.05] md:text-6xl lg:text-7xl'
               : 'text-4xl leading-[1.08] md:text-6xl xl:text-7xl'
       }`}
     >
       {slide.title}
     </Title>
   );
+  // Thiouraye : le texte est posé sur l'image, sous un voile sombre.
+  const overImage = theme === 'THIOURAYE';
   const text = slide.text && (
-    <p className={`mt-5 max-w-xl text-lg leading-relaxed ${onBrand ? 'opacity-90' : 'text-[var(--ink-muted)]'} ${theme === 'SALOUM' ? 'mx-auto' : ''}`}>
+    <p
+      className={`mt-5 max-w-xl text-lg leading-relaxed ${onBrand ? 'opacity-90' : overImage ? 'text-white/85' : 'text-[var(--ink-muted)]'} ${
+        theme === 'SALOUM' || overImage ? 'mx-auto' : ''
+      }`}
+    >
       {slide.text}
     </p>
   );
@@ -77,6 +85,22 @@ function SlideBody({
         <div className="aspect-[4/5] w-full overflow-hidden sm:aspect-[16/9] lg:aspect-[21/9]">{media}</div>
         {(title || text || button) && (
           <div className="site-container mx-auto max-w-3xl px-4 pt-12 text-center md:pt-16">
+            {title}
+            {text}
+            {button}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (theme === 'THIOURAYE') {
+    return (
+      <div className="relative isolate flex min-h-[78svh] items-end overflow-hidden md:min-h-[40rem]">
+        <div className="absolute inset-0 -z-20">{media}</div>
+        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/45 to-black/15" />
+        {(title || text || button) && (
+          <div className="site-container mx-auto w-full max-w-3xl px-4 pb-14 pt-32 text-center text-white md:pb-20">
             {title}
             {text}
             {button}
@@ -149,7 +173,7 @@ export default function HeroSection(props: SectionProps<ResolvedSettings['hero']
     <SectionShell
       background={background}
       labelledBy={slides[0]?.title ? headingId : undefined}
-      className={theme === 'SALOUM' ? '!pt-0' : theme === 'TERANGA' ? '!pt-4 md:!pt-8' : ''}
+      className={theme === 'SALOUM' || theme === 'THIOURAYE' ? '!pt-0' : theme === 'TERANGA' ? '!pt-4 md:!pt-8' : ''}
     >
       {theme === 'BISSAP' && <Spiral className="-right-16 -top-20 hidden h-80 w-80 opacity-25 md:block" />}
       <div
@@ -172,7 +196,7 @@ export default function HeroSection(props: SectionProps<ResolvedSettings['hero']
           </div>
         ))}
         {many && (
-          <div className={`site-container mt-10 flex items-center justify-center gap-3 px-4 ${theme === 'SALOUM' ? '' : 'md:justify-start'}`}>
+          <div className={`site-container mt-10 flex items-center justify-center gap-3 px-4 ${theme === 'SALOUM' || theme === 'THIOURAYE' ? '' : 'md:justify-start'}`}>
             <button
               type="button"
               onClick={() => go(-1)}

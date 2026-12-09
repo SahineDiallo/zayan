@@ -1,6 +1,6 @@
 'use client';
 // Catégories en tuiles : rondes (Karité), carrées avec bandeau (Bissap),
-// hautes et sobres (Saloum), pastilles (Teranga). Chacune mène à la page
+// hautes et sobres (Saloum), encadrées d'un filet (Thiouraye), pastilles (Teranga). Chacune mène à la page
 // Boutique filtrée.
 
 import Image from 'next/image';
@@ -47,6 +47,7 @@ const TILE = {
   KARITE: { media: 'aspect-square rounded-full', label: 'mt-4 text-center font-semibold', grid: 'grid-cols-2 gap-x-6 gap-y-10', lonely: 'w-[calc(50%-0.75rem)]', wide: 'sm:grid-cols-4 sm:gap-x-6 sm:gap-y-10' },
   BISSAP: { media: 'aspect-square', label: 'bg-[var(--brand)] px-4 py-3 font-bold text-[var(--on-brand)]', grid: 'grid-cols-2 gap-4', lonely: 'w-[calc(50%-0.5rem)]', wide: 'sm:grid-cols-4 sm:gap-4' },
   SALOUM: { media: 'aspect-[3/4]', label: 'mt-4 text-center text-sm uppercase tracking-[0.16em]', grid: 'grid-cols-2 gap-6', lonely: 'w-[calc(50%-0.75rem)]', wide: 'sm:grid-cols-4 sm:gap-6' },
+  THIOURAYE: { media: 'aspect-[3/4] [border-radius:var(--radius-media)] outline outline-1 -outline-offset-8 outline-[var(--link)]/70', label: 'mt-5 text-center font-heading text-lg', grid: 'grid-cols-2 gap-x-6 gap-y-10', lonely: 'w-[calc(50%-0.75rem)]', wide: 'sm:grid-cols-4 sm:gap-x-6 sm:gap-y-10' },
 } as const;
 
 function List({ few, className, wide, label, children }: { few: boolean; className: string; wide: string; label: string; children: ReactNode }) {

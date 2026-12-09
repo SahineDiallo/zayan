@@ -20,7 +20,7 @@ from vendors.plans import plan_config
 
 from .sections import PAGE_PATHS, SECTION_SERIALIZERS, SiteSerializer
 
-THEMES = ("KARITE", "BISSAP", "SALOUM", "TERANGA")
+THEMES = ("KARITE", "BISSAP", "SALOUM", "TERANGA", "THIOURAYE")
 SECTION_TYPES = tuple(SECTION_SERIALIZERS)
 MAX_SECTIONS = 20
 DEFAULT_BRAND_COLOR = "#9B0762"

@@ -12,6 +12,7 @@ const CARD = {
   BISSAP: 'border-2 border-[var(--ink)] bg-[var(--surface)] p-7 shadow-[6px_6px_0_var(--brand)]',
   SALOUM: 'border-t border-[var(--line)] pt-8',
   TERANGA: 'rounded-[var(--radius-card)] bg-[var(--surface)] p-6 shadow-[0_1px_3px_rgba(0,0,0,0.08)] ring-1 ring-[var(--line)]',
+  THIOURAYE: 'rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-7',
 } as const;
 
 /** Un seul avis : centré. Plusieurs : carrousel sur téléphone, grille ensuite. */

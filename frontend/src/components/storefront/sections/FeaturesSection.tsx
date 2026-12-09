@@ -10,12 +10,13 @@ const ICON = {
   BISSAP: 'h-14 w-14 bg-[var(--brand)] text-[var(--on-brand)] shadow-[4px_4px_0_var(--ink)]',
   SALOUM: 'h-12 w-12 text-[var(--link)]',
   TERANGA: 'h-12 w-12 rounded-[var(--radius-button)] bg-[var(--surface)] text-[var(--link)]',
+  THIOURAYE: 'h-12 w-12 rounded-full border border-[var(--link)]/60 text-[var(--link)]',
 } as const;
 
 const COLUMNS: Record<number, string> = { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-2 lg:grid-cols-4' };
 
 export default function FeaturesSection({ settings, theme, background, headingId }: SectionProps<ResolvedSettings['features']>) {
-  const centered = theme === 'KARITE' || theme === 'SALOUM';
+  const centered = theme === 'KARITE' || theme === 'SALOUM' || theme === 'THIOURAYE';
   return (
     <SectionShell background={background} labelledBy={settings.title ? headingId : undefined}>
       <div className="site-container px-4">

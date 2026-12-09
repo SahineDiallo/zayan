@@ -9,6 +9,7 @@ const MEDIA = {
   BISSAP: 'aspect-square shadow-[14px_14px_0_var(--brand)]',
   SALOUM: 'aspect-[4/5]',
   TERANGA: 'aspect-[4/3] [border-radius:var(--radius-media)]',
+  THIOURAYE: 'aspect-[4/5] [border-radius:var(--radius-media)] outline outline-1 outline-offset-8 outline-[var(--link)]/60',
 } as const;
 
 const TITLE = {
@@ -16,6 +17,7 @@ const TITLE = {
   BISSAP: 'text-4xl font-extrabold leading-[0.95] tracking-tight md:text-5xl',
   SALOUM: 'text-2xl tracking-wide md:text-[2.15rem]',
   TERANGA: 'text-2xl font-bold leading-tight tracking-tight md:text-3xl',
+  THIOURAYE: 'text-3xl leading-tight md:text-5xl',
 } as const;
 
 export default function ImageTextSection({ settings, theme, background, headingId }: SectionProps<ResolvedSettings['image_text']>) {
@@ -36,6 +38,7 @@ export default function ImageTextSection({ settings, theme, background, headingI
             </h2>
           )}
           {theme === 'SALOUM' && settings.title && <span aria-hidden className="mt-5 block h-px w-12 bg-current opacity-40" />}
+          {theme === 'THIOURAYE' && settings.title && <span aria-hidden className="mt-5 block h-px w-10 bg-[var(--link)]" />}
           {settings.text && (
             <p className="mt-6 max-w-[60ch] whitespace-pre-line text-base leading-relaxed text-[var(--ink-muted)] md:text-lg">
               {settings.text}

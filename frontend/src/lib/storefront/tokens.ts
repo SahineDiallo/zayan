@@ -4,7 +4,7 @@
 //
 // Fonctions pures, sans import : testées par `npm run test:storefront`.
 
-export type ThemeId = 'KARITE' | 'BISSAP' | 'SALOUM' | 'TERANGA';
+export type ThemeId = 'KARITE' | 'BISSAP' | 'SALOUM' | 'TERANGA' | 'THIOURAYE';
 
 export type ThemeTokens = {
   /** Fond des boutons, de la barre d'annonce et des blocs pleins. */
@@ -21,7 +21,7 @@ export type ThemeTokens = {
   link: string;
   /** Filets et bordures, décoratifs. */
   line: string;
-  /** Vrai quand la couleur a dû être assombrie pour les liens. */
+  /** Vrai quand la couleur a dû être ajustée pour les liens (assombrie, ou éclaircie en Thiouraye). */
   linkAdjusted: boolean;
 };
 
@@ -60,13 +60,37 @@ export function mix(a: string, b: string, t: number): string {
   return toHex(ca.map((c, i) => c + (cb[i] - c) * t));
 }
 
-/** Assombrit `color` par pas de 5 % jusqu'à atteindre `ratio` sur chaque fond. */
-function darkenUntil(color: string, backgrounds: string[], ratio: number): string {
+/** Assombrit `color` (ou l'éclaircit, vers `toward` blanc) par pas de 5 %
+ * jusqu'à atteindre `ratio` sur chaque fond. */
+function darkenUntil(color: string, backgrounds: string[], ratio: number, toward = BLACK): string {
   for (let t = 0; t <= 1.0001; t += 0.05) {
-    const candidate = mix(color, BLACK, t);
+    const candidate = mix(color, toward, t);
     if (backgrounds.every((bg) => contrastRatio(candidate, bg) >= ratio)) return candidate;
   }
-  return BLACK;
+  return toward;
+}
+
+/** Thiouraye : fonds sombres teintés de la couleur, texte et liens éclaircis. */
+function darkTokens(brandInput: string): ThemeTokens {
+  const surface = mix(brandInput, BLACK, 0.92);
+  const surfaceAlt = mix(brandInput, BLACK, 0.86);
+  const backgrounds = [surface, surfaceAlt];
+  const ink = darkenUntil(mix(brandInput, WHITE, 0.92), backgrounds, 7, WHITE);
+  const link = darkenUntil(brandInput, backgrounds, 4.5, WHITE);
+  // Bouton invisible sur le fond sombre : il prend la couleur des liens.
+  const brand = contrastRatio(brandInput, surface) >= 3 ? brandInput : link;
+  const onBrand = contrastRatio(WHITE, brand) >= contrastRatio(surface, brand) ? WHITE : surface;
+  return {
+    brand,
+    onBrand: contrastRatio(onBrand, brand) >= 4.5 ? onBrand : bestTextOn(brand, surface),
+    surface,
+    surfaceAlt,
+    ink,
+    muted: darkenUntil(mix(ink, surface, 0.35), backgrounds, 4.5, WHITE),
+    link,
+    line: mix(ink, surface, 0.8),
+    linkAdjusted: link !== brandInput,
+  };
 }
 
 function bestTextOn(background: string, dark: string): string {
@@ -77,6 +101,7 @@ function bestTextOn(background: string, dark: string): string {
 
 export function themeTokens(theme: ThemeId, brandColor: string): ThemeTokens {
   const brandInput = HEX.test(brandColor) ? brandColor.toUpperCase() : DEFAULT_BRAND_COLOR;
+  if (theme === 'THIOURAYE') return darkTokens(brandInput);
   const surface = theme === 'KARITE' ? mix(brandInput, WHITE, 0.94) : WHITE;
   // Teranga : fonds neutres, à peine teintés ; la couleur de la marque ne
   // sert qu'aux boutons, aux liens et à l'onglet actif.
