@@ -65,6 +65,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from catalog.services.whatsapp import whatsapp_service
 from catalog.services import inventory
+from catalog.services import wave as wave_svc
+from django.core.exceptions import ValidationError as DjangoValidationError
 from catalog.services.shipping import compute_shipping
 import logging
 
@@ -2364,37 +2366,49 @@ class OrderViewSet(viewsets.ModelViewSet):
         for item_data in items_data:
             product_id = item_data.get('product_id')
             variant_id = item_data.get('variant_id')
-            quantity = int(item_data.get('quantity', 1))
-            price = float(item_data.get('price', 0))
-            
+            # Le prix (et donc le total payé sur Wave et le reversement au
+            # vendeur) vient toujours de la base : le champ `price` envoyé par
+            # le navigateur est ignoré, sinon un acheteur pourrait payer
+            # 1 FCFA un produit à 15 000.
+            try:
+                quantity = int(item_data.get('quantity', 1))
+            except (TypeError, ValueError):
+                quantity = 0
+            if quantity < 1:
+                errors.append("Quantité invalide")
+                continue
+
             try:
                 # Get product with lock to prevent race conditions
                 product = Product.objects.select_for_update().get(
-                    id=product_id, 
-                    is_active=True
+                    id=product_id,
+                    is_active=True,
+                    is_archived=False,
                 )
-                
-                variant = None
+
+                active_variants = ProductVariant.objects.select_for_update().filter(
+                    product=product, is_active=True,
+                )
                 if variant_id:
-                    variant = ProductVariant.objects.select_for_update().get(
-                        id=variant_id, 
-                        is_active=True
-                    )
-                
+                    # La variante doit appartenir à CE produit.
+                    variant = active_variants.get(id=variant_id)
+                else:
+                    candidates = list(active_variants[:2])
+                    if len(candidates) != 1:
+                        errors.append(f"Choisissez une variante pour {product.name}")
+                        continue
+                    variant = candidates[0]
+                price = variant.selling_price
+
                 # Stock check only — NOT a decrement. Stock is committed later,
                 # once we know this order is actually going somewhere: on Wave
                 # payment confirmation, or once a cash order starts being
                 # prepared (see catalog.services.inventory). Committing here
                 # would silently eat stock for carts that are never paid or
                 # never fulfilled.
-                if variant:
-                    if variant.stock < quantity:
-                        errors.append(f"Stock insuffisant pour {product.name} (variante)")
-                        continue
-                else:
-                    if product.stock < quantity:
-                        errors.append(f"Stock insuffisant pour {product.name}")
-                        continue
+                if variant.stock < quantity:
+                    errors.append(f"Stock insuffisant pour {product.name}")
+                    continue
 
                 # Create order item
                 order_item = OrderItem.objects.create(
@@ -2811,18 +2825,27 @@ def shipping_estimate(request):
         except (Product.DoesNotExist, ValueError, TypeError):
             continue
         vendor_ids.add(product.vendor_id)
-        price = product.min_price
+        # Même règle de prix que la création de commande (OrderViewSet.create).
+        variants = ProductVariant.objects.filter(product=product, is_active=True)
+        variant = None
         if variant_id:
             try:
-                variant = ProductVariant.objects.get(id=variant_id, product=product)
-                price = variant.promo_price or variant.price
-            except (ProductVariant.DoesNotExist, ValueError, TypeError):
-                pass
-        subtotal += Decimal(str(price)) * quantity
+                variant = variants.get(id=variant_id)
+            except (ProductVariant.DoesNotExist, ValueError, TypeError, DjangoValidationError):
+                variant = None
+        else:
+            candidates = list(variants[:2])
+            variant = candidates[0] if len(candidates) == 1 else None
+        price = variant.selling_price if variant else product.min_price
+        subtotal += Decimal(str(price)) * max(quantity, 0)
 
     fee, to_be_discussed = compute_shipping(vendor_ids, quartier=quartier)
+    wave_fee, wave_total = wave_svc.checkout_amounts(subtotal)
     return Response({
         'fee': str(fee),
         'to_be_discussed': to_be_discussed,
         'subtotal': str(subtotal),
+        # Ce que Wave demandera vraiment : produits + frais de paiement.
+        'wave_fee': str(wave_fee),
+        'wave_total': str(wave_total),
     })

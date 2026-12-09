@@ -54,7 +54,7 @@ def cancel_eligibility(order):
 
     settled = order.settlements.filter(status=SettlementStatus.PAID).exists()
     if settled:
-        return False, False, "Le vendeur a déjà été réglé — ouvrez un litige."
+        return False, False, "Cette commande ne peut plus être annulée en ligne. Contactez la boutique ou signalez un problème ci-dessous."
 
     paid_online = (
         order.payment_status == PaymentStatus.PAID

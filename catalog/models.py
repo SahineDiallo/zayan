@@ -414,6 +414,15 @@ class ProductVariant(TimeStampedModel):
     def __str__(self):
         return f"{self.product.name} - {self.sku}"
 
+    @property
+    def selling_price(self):
+        """Prix réellement facturé : le prix promo s'il est inférieur au prix
+        normal, sinon le prix normal. Seule source de vérité pour une commande
+        en ligne — jamais le prix envoyé par le navigateur."""
+        if self.promo_price is not None and self.promo_price < self.price:
+            return self.promo_price
+        return self.price
+
     def attribute_summary(self):
         """Human-readable combination label, e.g. 'Couleur: Rouge, Taille: M'."""
         return ", ".join(f"{v.attribute.name}: {v.value}" for v in self.attribute_values.select_related("attribute"))

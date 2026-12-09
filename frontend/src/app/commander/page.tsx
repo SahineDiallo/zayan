@@ -13,7 +13,7 @@ import PaymentTrustBadges from '@/src/components/PaymentTrustBadges';
 import { apiClient, ApiError } from '@/src/lib/apiClient';
 import { useCart } from '@/src/hooks/useCart';
 import { useShopSite, useSiteHref } from '@/src/components/boutique/ShopSiteContext';
-import { useShippingEstimate } from '@/src/hooks/useShippingEstimate';
+import { useShippingEstimate, type ShippingEstimate } from '@/src/hooks/useShippingEstimate';
 import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -36,12 +36,16 @@ function PaymentModal({
   isOpen,
   onClose,
   onSubmit,
-  isSubmitting
+  isSubmitting,
+  waveTotal,
+  waveFee,
 }: {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (method: string) => void;
   isSubmitting: boolean;
+  waveTotal: number | null;
+  waveFee: number | null;
 }) {
   const [selectedMethod, setSelectedMethod] = useState<string>('WAVE');
 
@@ -51,7 +55,9 @@ function PaymentModal({
       name: 'Payer avec Wave',
       icon: Smartphone,
       available: true,
-      description: 'Paiement sécurisé — redirection vers Wave'
+      description: waveTotal !== null
+        ? `Vous payez ${fmt(waveTotal)} FCFA sur Wave${waveFee ? `, dont ${fmt(waveFee)} FCFA de frais de paiement` : ''}.`
+        : 'Paiement sécurisé — redirection vers Wave'
     },
     {
       id: 'CASH',
@@ -149,12 +155,11 @@ function PaymentModal({
 
 // ─── Order Review (right column) ───────────────────────────────────────────────
 
-function OrderReview({ quartier }: { quartier: string }) {
-  const { items, subtotal } = useCart();
-  const { fee: shipping, toBeDiscussed, loading: shippingLoading } = useShippingEstimate(
-    items.map((item) => ({ product_id: item.product_id, variant_id: item.variant_id, quantity: item.quantity })),
-    quartier,
-  );
+function OrderReview({ estimate }: { estimate: ShippingEstimate }) {
+  const { items, subtotal: cartSubtotal } = useCart();
+  const { fee: shipping, toBeDiscussed, loading: shippingLoading, waveFee, waveTotal } = estimate;
+  // Le prix qui compte est celui du serveur ; le panier local peut être périmé.
+  const subtotal = estimate.subtotal ?? cartSubtotal;
 
   return (
     <div className="border border-[var(--line,#e0e0e0)] rounded-[5px] p-5 md:p-6 space-y-5 lg:sticky lg:top-6">
@@ -209,10 +214,21 @@ function OrderReview({ quartier }: { quartier: string }) {
                 : shipping === 0 ? 'Gratuite' : `${fmt(shipping)} FCFA`}
           </span>
         </div>
+        {waveFee !== null && waveFee > 0 && (
+          <div className="flex justify-between text-sm">
+            <span className="text-body">
+              Frais de paiement Wave <span className="text-xs">(1 %)</span>
+            </span>
+            <span className="font-medium">{fmt(waveFee)} FCFA</span>
+          </div>
+        )}
         <div className="pt-3 border-t border-[var(--line,#e0e0e0)] flex justify-between items-baseline">
-          <span className="font-semibold">À payer maintenant</span>
-          <span className="text-xl font-bold">{fmt(subtotal)} FCFA</span>
+          <span className="font-semibold">À payer avec Wave</span>
+          <span className="text-xl font-bold">{fmt(waveTotal ?? subtotal)} FCFA</span>
         </div>
+        <p className="text-xs text-body">
+          Ou paiement à la livraison : {fmt(subtotal)} FCFA de produits, sans frais.
+        </p>
         {!shippingLoading && toBeDiscussed && (
           <p className="text-xs text-body">
             Le tarif de livraison n&rsquo;est pas encore fixé pour cette boutique — vous le convenez directement avec le livreur à la prise en charge.
@@ -244,6 +260,10 @@ export default function CheckoutPage() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [quartier, setQuartier] = useState('');
+  const estimate = useShippingEstimate(
+    items.map((item) => ({ product_id: item.product_id, variant_id: item.variant_id, quantity: item.quantity })),
+    quartier,
+  );
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<{ name?: string; phone?: string; quartier?: string; address?: string }>({});
@@ -531,7 +551,7 @@ export default function CheckoutPage() {
             </div>
 
             {/* Order review */}
-            <OrderReview quartier={quartier} />
+            <OrderReview estimate={estimate} />
           </div>
         </div>
       </div>
@@ -542,6 +562,8 @@ export default function CheckoutPage() {
         onClose={() => setIsModalOpen(false)}
         onSubmit={handleSubmitOrder}
         isSubmitting={isSubmitting}
+        waveTotal={estimate.waveTotal}
+        waveFee={estimate.waveFee}
       />
     </>
   );

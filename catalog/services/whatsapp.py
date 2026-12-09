@@ -100,6 +100,30 @@ def _format_items(items):
     return "\n".join(lines)
 
 
+def _paid_online(order):
+    from catalog.models import PaymentMethod, PaymentStatus
+    return order.payment_method == PaymentMethod.WAVE and order.payment_status == PaymentStatus.PAID
+
+
+def _cash_to_collect_line(order):
+    """Ce que la cliente remet au livreur, en une ligne : la livraison seule
+    si les produits sont payés sur Wave, produits + livraison sinon. Si la
+    livraison est « à discuter », on le dit au lieu d'écrire 0 FCFA."""
+    tbd = getattr(order, "shipping_cost_tbd", False)
+    shipping = order.shipping_cost or 0
+    products = 0 if _paid_online(order) else (order.subtotal or 0)
+    if tbd:
+        if products:
+            return f"{products:,.0f} FCFA pour les produits + les frais de livraison convenus avec le livreur"
+        return "les frais de livraison convenus avec le livreur"
+    total = products + shipping
+    if not total:
+        return ""
+    if products and shipping:
+        return f"{total:,.0f} FCFA ({products:,.0f} produits + {shipping:,.0f} livraison)"
+    return f"{total:,.0f} FCFA"
+
+
 class SendmakoService:
     """Sends transactional WhatsApp messages via Sendmako
     (https://sendmako.com/api/send-message)."""
@@ -185,6 +209,13 @@ class SendmakoService:
         if not items:
             return False
         vendor_total = sum((i.line_total for i in items), 0)
+        payment_line = (
+            "✅ Payé sur Wave — rien à encaisser sur les produits"
+            if _paid_online(order)
+            else f"💵 À encaisser à la livraison : {vendor_total:,.0f} FCFA de produits"
+        )
+        quartier = f"{order.shipping_quartier}, " if order.shipping_quartier else ""
+        note_line = f"\n📝 Note du client : {order.notes.strip()[:300]}\n" if (order.notes or "").strip() else ""
 
         message = f"""🎉 *NOUVELLE COMMANDE*
 
@@ -199,11 +230,12 @@ class SendmakoService:
 
 💰 *Montant*
 Total: {vendor_total:,.0f} FCFA
+{payment_line}
 
 📍 *Livraison*
-{order.shipping_address}
+{quartier}{order.shipping_address}
 {order.shipping_city}
-
+{note_line}
 ---
 Connectez-vous à votre espace vendeur pour traiter cette commande."""
         return self._send(vendor.whatsapp_number, message)
@@ -213,18 +245,27 @@ Connectez-vous à votre espace vendeur pour traiter cette commande."""
         if not order.customer_phone:
             return False
 
+        from catalog.services.wave import checkout_amounts
+
         item_count = order.items.count()
-        delivery_line = (
-            f"🚚 Livraison: {order.shipping_cost:,.0f} FCFA — à régler au livreur à la réception\n"
-            if order.shipping_cost and order.shipping_cost > 0 else ""
-        )
+        if order.shipping_cost_tbd:
+            delivery_line = "🚚 Livraison : frais à convenir avec le livreur\n"
+        elif order.shipping_cost and order.shipping_cost > 0:
+            delivery_line = f"🚚 Livraison : {order.shipping_cost:,.0f} FCFA — à régler au livreur à la réception\n"
+        else:
+            delivery_line = ""
+        if _paid_online(order):
+            _fee, paid = checkout_amounts(order.subtotal or 0)
+            amount_line = f"💰 Payé sur Wave : {paid:,.0f} FCFA ({order.subtotal:,.0f} produits + {_fee:,.0f} frais)"
+        else:
+            amount_line = f"💵 À payer à la livraison : {order.subtotal:,.0f} FCFA de produits"
         shop_links_line = self._shop_links_line(order)
         message = f"""✅ *Commande confirmée*
 
 Merci {order.customer_name}, votre commande #{order.order_number} a bien été reçue !
 
 🛍️ {item_count} article{'s' if item_count > 1 else ''}
-💰 Produits payés: {order.subtotal:,.0f} FCFA
+{amount_line}
 {delivery_line}
 📍 Livraison
 {order.shipping_address}
@@ -334,7 +375,7 @@ Commande #{order.order_number}
 Montant versé sur votre Wave : *{settlement.net_amount:,.0f} FCFA*
 {f"Réf. transaction : {settlement.wave_payout_id}" if settlement.wave_payout_id else ""}
 
-Zayan s'est chargé de la livraison. Merci !"""
+Pensez à préparer et livrer la commande si ce n'est pas encore fait. Merci !"""
         return self._send(vendor.whatsapp_number, message)
 
     def notify_order_cancelled(self, order, actor_role):
@@ -365,12 +406,32 @@ Une question ? Répondez à ce message."""
             return False
         driver = delivery.driver
         who = f"\n🛵 Livreur : {driver.name} ({driver.phone})" if driver else ""
+        cash = _cash_to_collect_line(order)
+        cash_line = f"\n\n💵 À remettre au livreur : {cash}" if cash else "\n\n✅ Rien à payer à la réception."
         message = f"""🚚 *Votre commande arrive*
 
-Commande #{order.order_number}{who}
-
-Pensez à préparer {order.shipping_cost:,.0f} FCFA en espèces pour la livraison."""
+Commande #{order.order_number}{who}{cash_line}"""
         return self._send(order.customer_phone, message)
+
+    def notify_driver_assigned(self, delivery):
+        """Prévient le livreur qu'une livraison lui est confiée (attribution
+        manuelle ou automatique par quartier)."""
+        driver = delivery.driver
+        if not driver or not driver.phone:
+            return False
+        order = delivery.order
+        cash = _cash_to_collect_line(order)
+        note = (order.notes or "").strip()
+        message = f"""🛵 *Nouvelle livraison*
+
+Boutique : {delivery.vendor.name if delivery.vendor_id else ""}
+Commande #{order.order_number}
+
+👤 {order.customer_name} — 📞 {order.customer_phone}
+📍 {order.shipping_quartier + ", " if order.shipping_quartier else ""}{order.shipping_address}, {order.shipping_city}
+{f"📝 {note[:300]}" if note else ""}
+💵 À encaisser : {cash or "rien, déjà payé"}"""
+        return self._send(driver.phone, message)
 
     def notify_delivery_completed(self, delivery):
         order = delivery.order

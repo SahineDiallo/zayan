@@ -10,6 +10,7 @@ import logging
 import threading
 
 from django.conf import settings
+from django.db import transaction
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -109,8 +110,7 @@ def create_wave_checkout(request):
     # vendor is owed or Zayan's own wallet. The vendor's payout itself stays
     # the FULL subtotal (settlement.py's net_amount is untouched) — this
     # buffer only changes what the customer is charged at checkout.
-    fee_buffer = round(order.subtotal * settings.WAVE_PAYOUT_FEE_RATE)
-    charge_amount = round(order.subtotal) + fee_buffer
+    _fee, charge_amount = wave.checkout_amounts(order.subtotal)
     try:
         session = wave.create_checkout_session(
             amount=charge_amount,
@@ -158,45 +158,82 @@ def wave_checkout_status(request, order_number):
     })
 
 
+def _paid_amount_ok(order, session):
+    """Le montant encaissé par Wave doit couvrir ce que la commande devait
+    coûter. Garde-fou si le montant de la commande et celui de la session
+    divergent (prix modifié, session réutilisée…)."""
+    raw = session.get("amount")
+    if raw in (None, ""):
+        return True  # charge utile partielle (anciens tests, réponses tronquées)
+    try:
+        paid = round(float(raw))
+    except (TypeError, ValueError):
+        return False
+    _fee, expected = wave.checkout_amounts(order.subtotal)
+    return paid >= expected
+
+
 def _apply_checkout_result(order, session, *, source):
     """Idempotently move an order forward from a Checkout Session payload
-    (from either the webhook or a reconcile GET)."""
+    (from either the webhook or a reconcile GET).
+
+    Le webhook et la vérification au retour de la cliente arrivent souvent en
+    même temps : la commande est verrouillée (select_for_update) pour que le
+    stock ne soit déduit qu'une fois et que les messages ne partent qu'une
+    fois. Les tâches de fond ne démarrent qu'après la validation en base."""
     payment_status = session.get("payment_status")
-    if payment_status == "succeeded" and order.payment_status != PaymentStatus.PAID:
-        order.payment_status = PaymentStatus.PAID
-        order.paid_at = timezone.now()
-        order.wave_transaction_id = session.get("transaction_id", "") or order.wave_transaction_id
-        if order.status == OrderStatus.PENDING:
-            order.status = OrderStatus.CONFIRMED
-        order.save(update_fields=[
-            "payment_status", "paid_at", "wave_transaction_id", "status", "updated_at",
-        ])
-        logger.info("Order %s marked PAID via %s", order.order_number, source)
-        try:
-            inventory.deduct_for_order(order)
-        except inventory.InsufficientStockError as e:
-            logger.error("Stock deduction failed for paid order %s: %s", order.order_number, e)
+    if payment_status == "succeeded":
+        with transaction.atomic():
+            locked = Order.objects.select_for_update().get(pk=order.pk)
+            if locked.payment_status == PaymentStatus.PAID:
+                order.refresh_from_db()
+                return None
+            if not _paid_amount_ok(locked, session):
+                locked.payment_error_code = "amount_mismatch"
+                locked.save(update_fields=["payment_error_code", "updated_at"])
+                logger.error("Order %s: Wave amount %s below expected", locked.order_number, session.get("amount"))
+                try:
+                    from catalog.services.ops_alerts import alert_ops
+                    alert_ops(
+                        f"Montant Wave incohérent · {locked.order_number}",
+                        f"Wave a encaissé {session.get('amount')} FCFA, montant attendu "
+                        f"{wave.checkout_amounts(locked.subtotal)[1]} FCFA. Commande non validée.",
+                    )
+                except Exception:  # noqa: BLE001
+                    logger.exception("ops alert failed for amount mismatch on %s", locked.order_number)
+                order.refresh_from_db()
+                return None
+            locked.payment_status = PaymentStatus.PAID
+            locked.paid_at = timezone.now()
+            locked.wave_transaction_id = session.get("transaction_id", "") or locked.wave_transaction_id
+            if locked.status == OrderStatus.PENDING:
+                locked.status = OrderStatus.CONFIRMED
+            locked.save(update_fields=[
+                "payment_status", "paid_at", "wave_transaction_id", "status", "updated_at",
+            ])
+            logger.info("Order %s marked PAID via %s", locked.order_number, source)
             try:
-                from catalog.services.ops_alerts import alert_ops
-                alert_ops(
-                    f"Stock insuffisant après paiement · {order.order_number}",
-                    f"{e} — vérifiez et ajustez l'inventaire manuellement.",
-                )
-            except Exception:  # noqa: BLE001
-                logger.exception("ops alert failed for stock shortfall on %s", order.order_number)
-        _fire_async(_notify_paid, order.id)
-        # Still open the delivery record — the vendor fulfils/ships
-        # regardless of when they were paid.
-        _fire_async(delivery.ensure_delivery_by_number, order.order_number)
-        # Vendor payout fires the moment payment clears, not on delivery —
-        # an online order can't be paid-and-delivered in the same instant
-        # the way a POS sale is, so gating purely on delivery status left
-        # legitimate paid orders waiting indefinitely on a vendor who hadn't
-        # yet worked through their delivery console. If an order is later
-        # cancelled/refunded after this fires, the vendor has already been
-        # paid — that's handled as a manual clawback via
-        # catalog.services.settlement.reverse_settlement, not reversed here.
-        _fire_async(settlement.settle_on_payment, order.id)
+                inventory.deduct_for_order(locked)
+            except inventory.InsufficientStockError as e:
+                logger.error("Stock deduction failed for paid order %s: %s", locked.order_number, e)
+                try:
+                    from catalog.services.ops_alerts import alert_ops
+                    alert_ops(
+                        f"Stock insuffisant après paiement · {locked.order_number}",
+                        f"{e} — vérifiez et ajustez l'inventaire manuellement.",
+                    )
+                except Exception:  # noqa: BLE001
+                    logger.exception("ops alert failed for stock shortfall on %s", locked.order_number)
+            order_id, order_number = locked.id, locked.order_number
+            transaction.on_commit(lambda: _fire_async(_notify_paid, order_id))
+            # Still open the delivery record — the vendor fulfils/ships
+            # regardless of when they were paid.
+            transaction.on_commit(lambda: _fire_async(delivery.ensure_delivery_by_number, order_number))
+            # Vendor payout fires the moment payment clears, not on delivery —
+            # see catalog.services.settlement (manual clawback via
+            # reverse_settlement if the order is later cancelled).
+            transaction.on_commit(lambda: _fire_async(settlement.settle_on_payment, order_id))
+        order.refresh_from_db()
         return "paid"
 
     if payment_status in ("cancelled", "failed", "processing"):

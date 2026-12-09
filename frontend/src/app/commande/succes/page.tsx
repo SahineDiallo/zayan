@@ -48,6 +48,9 @@ interface OrderDetails {
   shipping_city: string;
   shipping_quartier: string;
   subtotal: number;
+  /** Montant demandé par Wave (produits + frais), calculé par le serveur. */
+  wave_fee?: number;
+  wave_total?: number;
   shipping_cost: number;
   total: number;
   status: string;
@@ -156,7 +159,7 @@ function SuccessContent() {
           </h1>
           <p className="text-muted-foreground mb-1">
             Commande <span className="font-mono font-semibold">#{order.order_number}</span> ·{' '}
-            {parseFloat(String(order.subtotal ?? order.total)).toLocaleString('fr-FR')} FCFA à payer
+            {parseFloat(String(order.wave_total ?? order.subtotal ?? order.total)).toLocaleString('fr-FR')} FCFA à payer sur Wave
           </p>
           <p className="text-sm text-muted-foreground mb-8">
             {failed
@@ -252,11 +255,29 @@ function SuccessContent() {
             </div>
 
             <div className="flex justify-between pt-3 border-t border-border">
-              <span className="text-muted-foreground">Produits {paidWithWave ? '(payés)' : ''}</span>
+              <span className="text-muted-foreground">
+                Produits {paidWithWave ? '' : '(à payer à la livraison)'}
+              </span>
               <span className="font-medium">
                 {parseFloat(String(order.subtotal ?? order.total)).toLocaleString('fr-FR')} FCFA
               </span>
             </div>
+            {paidWithWave && Number(order.wave_fee) > 0 && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Frais de paiement Wave</span>
+                <span className="font-medium">
+                  {parseFloat(String(order.wave_fee)).toLocaleString('fr-FR')} FCFA
+                </span>
+              </div>
+            )}
+            {paidWithWave && (
+              <div className="flex justify-between font-semibold">
+                <span>Payé sur Wave</span>
+                <span>
+                  {parseFloat(String(order.wave_total ?? order.subtotal)).toLocaleString('fr-FR')} FCFA
+                </span>
+              </div>
+            )}
             {Number(order.shipping_cost) > 0 && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Livraison (à régler au livreur)</span>
@@ -273,23 +294,23 @@ function SuccessContent() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4 }}
-          className="bg-blue-50 dark:bg-blue-950/30 rounded-xl p-5 mb-8"
+          className="border border-border rounded-xl p-5 mb-8"
         >
-          <h3 className="font-semibold mb-2 text-blue-900 dark:text-blue-100">
+          <h3 className="font-semibold mb-2 text-foreground">
             Prochaines étapes
           </h3>
-          <ul className="space-y-2 text-sm text-blue-800 dark:text-blue-200">
+          <ul className="space-y-2 text-sm text-foreground">
             <li className="flex items-start gap-2">
-              <span className="text-blue-500 mt-0.5">•</span>
-              <span>Vous recevrez un appel de confirmation sous 24h</span>
+              <span className="text-primary mt-0.5">•</span>
+              <span>La boutique prépare votre commande.</span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="text-blue-500 mt-0.5">•</span>
-              <span>Livraison estimée : 2-5 jours ouvrables</span>
+              <span className="text-primary mt-0.5">•</span>
+              <span>Vous recevez un message WhatsApp quand elle part en livraison, avec le contact du livreur.</span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="text-blue-500 mt-0.5">•</span>
-              <span>Conservez votre numéro de commande pour le suivi</span>
+              <span className="text-primary mt-0.5">•</span>
+              <span>Conservez votre numéro de commande pour la suivre.</span>
             </li>
           </ul>
         </motion.div>
@@ -323,15 +344,31 @@ function SuccessContent() {
           transition={{ delay: 0.6 }}
           className="text-center mt-8 text-sm text-muted-foreground"
         >
-          <p>Une question ? Contactez-nous sur WhatsApp</p>
-          <a
-            href="https://wa.me/221781695704"
-            className="text-primary hover:underline font-medium"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            +221 78 169 57 04
-          </a>
+          {shopSite?.whatsappHref ? (
+            <>
+              <p>Une question sur votre commande ?</p>
+              <a
+                href={shopSite.whatsappHref}
+                className="text-primary hover:underline font-medium"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Écrire à la boutique sur WhatsApp
+              </a>
+            </>
+          ) : (
+            <>
+              <p>Une question ? Contactez-nous sur WhatsApp</p>
+              <a
+                href="https://wa.me/221781695704"
+                className="text-primary hover:underline font-medium"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                +221 78 169 57 04
+              </a>
+            </>
+          )}
         </motion.div>
       </div>
     </div>

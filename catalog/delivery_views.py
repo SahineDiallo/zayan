@@ -219,6 +219,7 @@ class DeliveryViewSet(viewsets.ReadOnlyModelViewSet):
             d = delivery_svc.assign_driver(d, driver)
         except delivery_svc.DeliveryError as e:
             return Response({"detail": str(e)}, status=http.HTTP_400_BAD_REQUEST)
+        _notify(whatsapp_service.notify_driver_assigned, d)
         _notify(whatsapp_service.notify_delivery_assigned, d)
         return Response(DeliverySerializer(d, context={"request": request}).data)
 
@@ -258,10 +259,12 @@ class DeliveryViewSet(viewsets.ReadOnlyModelViewSet):
             if not self._may_act(d):
                 continue
             try:
-                delivery_svc.assign_driver(d, driver)
+                d = delivery_svc.assign_driver(d, driver)
                 done += 1
             except delivery_svc.DeliveryError:
-                pass
+                continue
+            _notify(whatsapp_service.notify_driver_assigned, d)
+            _notify(whatsapp_service.notify_delivery_assigned, d)
         return Response({"assigned": done})
 
 

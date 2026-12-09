@@ -27,6 +27,18 @@ TIMEOUT = 15
 _WEBHOOK_MAX_SKEW = 300  # seconds
 
 
+def checkout_amounts(subtotal):
+    """(frais, total) facturés par Wave pour un sous-total produits.
+
+    La cliente paie le sous-total + WAVE_PAYOUT_FEE_RATE (1 % par défaut),
+    qui couvre les frais Wave du reversement au vendeur. Seule source de
+    vérité : utilisée pour créer la session Wave, pour l'afficher avant le
+    paiement (OrderSerializer) et pour contrôler le montant reçu.
+    """
+    fee = round(subtotal * settings.WAVE_PAYOUT_FEE_RATE)
+    return fee, round(subtotal) + fee
+
+
 class WaveError(Exception):
     """A Wave API call returned a top-level error ({code, message})."""
 

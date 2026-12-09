@@ -506,7 +506,21 @@ class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     payment_status_display = serializers.CharField(source='get_payment_status_display', read_only=True)
-    
+    # Montant réellement demandé par Wave (produits + frais de paiement), pour
+    # que la page de succès affiche ce que la cliente a vraiment payé.
+    wave_fee = serializers.SerializerMethodField()
+    wave_total = serializers.SerializerMethodField()
+
+    def _wave_amounts(self, obj):
+        from catalog.services.wave import checkout_amounts
+        return checkout_amounts(obj.subtotal or 0)
+
+    def get_wave_fee(self, obj):
+        return self._wave_amounts(obj)[0]
+
+    def get_wave_total(self, obj):
+        return self._wave_amounts(obj)[1]
+
     class Meta:
         model = Order
         fields = [
@@ -516,7 +530,7 @@ class OrderSerializer(serializers.ModelSerializer):
             'status', 'status_display', 'payment_status', 'payment_status_display',
             'payment_method', 'subtotal', 'shipping_cost', 'shipping_cost_tbd', 'tax',
             'discount', 'total', 'notes', 'tracking_number',
-            'items', 'created_at', 'updated_at'
+            'items', 'created_at', 'updated_at', 'wave_fee', 'wave_total',
         ]
         read_only_fields = ['order_number', 'subtotal', 'shipping_cost', 'shipping_cost_tbd', 'total']
 

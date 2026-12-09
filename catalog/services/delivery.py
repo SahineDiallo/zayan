@@ -126,6 +126,19 @@ def _apply_quartier_default(delivery):
     delivery.assigned_at = timezone.now()
     delivery.save(update_fields=["driver", "status", "assigned_at", "updated_at"])
     logger.info("Delivery %s auto-assigned to %s (quartier default)", delivery.pk, default.driver.name)
+    _notify_assignment(delivery)
+
+
+def _notify_assignment(delivery):
+    """Livreur et cliente sont prévenus à chaque attribution, y compris
+    automatique (avant, seule l'attribution manuelle envoyait un message, et
+    jamais au livreur). Un échec d'envoi ne bloque jamais la livraison."""
+    from catalog.services.whatsapp import whatsapp_service
+    for fn in (whatsapp_service.notify_driver_assigned, whatsapp_service.notify_delivery_assigned):
+        try:
+            fn(delivery)
+        except Exception:  # noqa: BLE001
+            logger.exception("assignment notification failed for delivery %s", delivery.pk)
 
 
 def backfill_deliveries(*, since_days=120):
