@@ -7,6 +7,7 @@ import type { Plan } from '@/src/hooks/usePlans';
 import BillingToggle from '@/src/components/presentation/BillingToggle';
 import { SignupLink } from '@/src/components/presentation/CtaLinks';
 import PlanComparison from '@/src/components/presentation/PlanComparison';
+import Carousel from '@/src/components/ui/Carousel';
 import { breakEvenFcfa } from '@/src/lib/offers';
 import { monthsOffered, SECTION_IDS } from '@/src/lib/presentation';
 import { formatFcfa } from '@/src/lib/shopSite';
@@ -96,9 +97,9 @@ export default function Pricing({ plans }: { plans: Plan[] | null }) {
         {plans && plans.length > 0 ? (
           <div className="mt-10">
             <BillingToggle>
-              <ul className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+              <Carousel label="Offres" from="md" bleed="px-5" className="mt-12" listClassName="md:grid-cols-2 md:gap-6 lg:grid-cols-4">
                 {plans.map((plan) => <PlanCard key={plan.code} plan={plan} />)}
-              </ul>
+              </Carousel>
             </BillingToggle>
             {breakEven != null && freePlan && entryPlan && (
               <p className="mx-auto mt-10 max-w-2xl text-pretty text-center text-[17px] text-ink-soft">

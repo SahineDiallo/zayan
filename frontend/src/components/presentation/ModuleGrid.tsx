@@ -1,17 +1,18 @@
 // Grille des modules de Zayan (lib/presentationModules.ts) : une carte par
 // module, qui mène à sa page. Sur l'accueil (Pillars) et en bas de chaque
 // page de module, sans le module de la page (`exclude`) et sur trois colonnes
-// (neuf cartes). « Voir le module » en bas de chaque carte dit qu'elle
+// (neuf cartes). Sur téléphone, les cartes défilent en carrousel. « Voir le module » en bas de chaque carte dit qu'elle
 // s'ouvre, aussi sur téléphone où rien ne réagit au survol.
 
 import { ArrowRight } from 'lucide-react';
+import Carousel from '@/src/components/ui/Carousel';
 import { featurePath } from '@/src/lib/presentation';
 import { MODULES } from '@/src/lib/presentationModules';
 
 export default function ModuleGrid({ exclude }: { exclude?: string }) {
   const columns = exclude ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-2 xl:grid-cols-5';
   return (
-    <ul className={`grid gap-3 ${columns}`}>
+    <Carousel label="Modules de Zayan" from="sm" bleed="px-5" listClassName={`sm:gap-3 ${columns}`}>
       {MODULES.filter((item) => item.slug !== exclude).map(({ slug, icon: Icon, name, summary }) => (
         <li key={slug}>
           <a
@@ -32,6 +33,6 @@ export default function ModuleGrid({ exclude }: { exclude?: string }) {
           </a>
         </li>
       ))}
-    </ul>
+    </Carousel>
   );
 }

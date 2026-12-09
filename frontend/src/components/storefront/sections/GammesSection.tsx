@@ -2,6 +2,7 @@
 // Gammes : les coffrets de la boutique, avec leur prix.
 
 import Image from 'next/image';
+import Carousel from '@/src/components/ui/Carousel';
 import SiteLink from '../SiteLink';
 import { SectionHeading, SectionShell, formatFcfa, type SectionProps } from '../parts';
 import { hasRealImage } from '@/src/lib/utils';
@@ -16,7 +17,7 @@ export default function GammesSection({ settings, theme, background, headingId }
             {settings.title}
           </SectionHeading>
         )}
-        <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <Carousel label={settings.title || 'Gammes'} from="sm" bleed="px-4" listClassName="sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
           {settings.gammes.map((gamme) => {
             const promo = gamme.promo_price != null && Number(gamme.promo_price) < Number(gamme.price);
             return (
@@ -41,7 +42,7 @@ export default function GammesSection({ settings, theme, background, headingId }
               </li>
             );
           })}
-        </ul>
+        </Carousel>
       </div>
     </SectionShell>
   );
