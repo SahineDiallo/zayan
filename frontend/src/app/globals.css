@@ -92,6 +92,12 @@
 
   --color-primary: var(--color-brand-primary);
   --color-primary-dark: var(--color-brand-primary-dark);
+  /* Boutons pleins : la marque sur le site d'une boutique (ThemeRoot), sinon
+     la couleur principale, texte blanc. Distincts de --color-primary, qui sert
+     aussi au texte (liens, prix) et ne peut pas porter du blanc en Thiouraye. */
+  --color-action: var(--action, var(--color-brand-primary));
+  --color-action-dark: var(--action-dark, var(--color-brand-primary-dark));
+  --color-on-action: var(--on-action, #fff);
   --color-body: var(--color-body-text);
   --color-star: var(--color-star);
   --color-discount: var(--color-discount);

@@ -26,8 +26,8 @@ const MobileFilterDrawer = ({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="bg-white w-full sm:max-w-sm flex flex-col p-0">
-        <SheetHeader className="p-5 border-b border-[#eee] text-left">
+      <SheetContent side="left" className="bg-[var(--surface,#fff)] w-full sm:max-w-sm flex flex-col p-0">
+        <SheetHeader className="p-5 border-b border-[var(--line,#eee)] text-left">
           <SheetTitle>Filtrer</SheetTitle>
         </SheetHeader>
 
@@ -40,18 +40,18 @@ const MobileFilterDrawer = ({
           />
         </div>
 
-        <div className="p-5 border-t border-[#eee] flex gap-3">
+        <div className="p-5 border-t border-[var(--line,#eee)] flex gap-3">
           <button
             type="button"
             onClick={clearFilters}
-            className="flex-1 text-center border border-[#e0e0e0] hover:border-primary transition-colors text-sm font-semibold py-2.5 rounded-[5px]"
+            className="flex-1 text-center border border-[var(--line,#e0e0e0)] hover:border-primary transition-colors text-sm font-semibold py-2.5 rounded-[5px]"
           >
             Effacer
           </button>
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="flex-1 text-center bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold py-2.5 rounded-[5px]"
+            className="flex-1 text-center bg-action hover:bg-action-dark transition-colors text-on-action text-sm font-semibold py-2.5 rounded-[5px]"
           >
             Appliquer
           </button>

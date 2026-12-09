@@ -76,7 +76,7 @@ const VendorProductCatalog = ({ vendorSlug, initialCategories = [], initialProdu
         <button
           type="button"
           onClick={() => setMobileFiltersOpen(true)}
-          className="md:hidden flex items-center gap-1.5 text-sm font-medium border border-[#e0e0e0] rounded-[5px] px-3 py-2"
+          className="md:hidden flex items-center gap-1.5 text-sm font-medium border border-[var(--line,#e0e0e0)] rounded-[5px] px-3 py-2"
         >
           <SlidersHorizontal className="w-4 h-4" />
           Filtres

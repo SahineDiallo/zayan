@@ -42,11 +42,11 @@ const CartCrossSell = ({ excludePkIds }: CartCrossSellProps) => {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-6">
           {[...Array(SKELETON_COUNT)].map((_, i) => (
             <div key={i} className="animate-pulse">
-              <div className="aspect-square bg-[#f8f8f8] rounded-lg" />
+              <div className="aspect-square bg-[var(--surface-alt,#f8f8f8)] rounded-lg" />
               <div className="mt-3 space-y-2">
-                <div className="h-3 bg-[#f8f8f8] rounded w-1/3" />
-                <div className="h-4 bg-[#f8f8f8] rounded w-3/4" />
-                <div className="h-3 bg-[#f8f8f8] rounded w-1/2" />
+                <div className="h-3 bg-[var(--surface-alt,#f8f8f8)] rounded w-1/3" />
+                <div className="h-4 bg-[var(--surface-alt,#f8f8f8)] rounded w-3/4" />
+                <div className="h-3 bg-[var(--surface-alt,#f8f8f8)] rounded w-1/2" />
               </div>
             </div>
           ))}

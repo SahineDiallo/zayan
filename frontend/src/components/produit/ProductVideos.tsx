@@ -22,7 +22,7 @@ const ProductVideos = ({ videos }: ProductVideosProps) => {
   if (withIds.length === 0) return null;
 
   return (
-    <section className="border-t border-[#eee] py-10 md:py-14">
+    <section className="border-t border-[var(--line,#eee)] py-10 md:py-14">
       <h2 className="site-container px-4 text-2xl md:text-3xl font-bold text-foreground mb-6">Vidéos</h2>
 
       {/* Desktop / tablet: restyled from the original site's "Résultats Réels"

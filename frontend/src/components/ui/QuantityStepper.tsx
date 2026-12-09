@@ -17,13 +17,13 @@ const QuantityStepper = ({ value, onChange, min = 1, max = 99, disabled, size = 
   const labelClass = size === 'lg' ? 'w-10' : 'w-9';
 
   return (
-    <div className="inline-flex items-center border border-[#e0e0e0] rounded-lg overflow-hidden shrink-0">
+    <div className="inline-flex items-center border border-[var(--line,#e0e0e0)] rounded-lg overflow-hidden shrink-0">
       <button
         type="button"
         onClick={() => onChange(Math.max(min, value - 1))}
         disabled={disabled || value <= min}
         aria-label="Diminuer la quantité"
-        className={`${buttonClass} flex items-center justify-center hover:bg-[#f8f8f8] transition-colors disabled:opacity-40 disabled:cursor-not-allowed`}
+        className={`${buttonClass} flex items-center justify-center hover:bg-[var(--surface-alt,#f8f8f8)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed`}
       >
         <Minus className={iconClass} />
       </button>
@@ -33,7 +33,7 @@ const QuantityStepper = ({ value, onChange, min = 1, max = 99, disabled, size = 
         onClick={() => onChange(Math.min(max, value + 1))}
         disabled={disabled || value >= max}
         aria-label="Augmenter la quantité"
-        className={`${buttonClass} flex items-center justify-center hover:bg-[#f8f8f8] transition-colors disabled:opacity-40 disabled:cursor-not-allowed`}
+        className={`${buttonClass} flex items-center justify-center hover:bg-[var(--surface-alt,#f8f8f8)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed`}
       >
         <Plus className={iconClass} />
       </button>

@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
 }
 
-const cardClass = 'flex flex-col rounded-[5px] border border-[#eee] p-6';
+const cardClass = 'flex flex-col rounded-[5px] border border-[var(--line,#eee)] p-6';
 const titleClass = 'flex items-center gap-2 text-lg font-bold text-foreground';
 const buttonClass =
   'mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-semibold transition-colors';
@@ -66,7 +66,7 @@ export default async function ShopContactPage({ params }: PageProps) {
                 href={whatsapp}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`${buttonClass} bg-primary text-white hover:bg-primary-dark`}
+                className={`${buttonClass} bg-action text-on-action hover:bg-action-dark`}
               >
                 Écrire sur WhatsApp
               </a>
@@ -79,7 +79,7 @@ export default async function ShopContactPage({ params }: PageProps) {
                 Téléphone
               </h2>
               <p className="mt-2 flex-1 text-sm text-body">{displayPhone(vendor.phone)}</p>
-              <a href={`tel:${phone}`} className={`${buttonClass} border border-[#e0e0e0] text-foreground hover:border-foreground`}>
+              <a href={`tel:${phone}`} className={`${buttonClass} border border-[var(--line,#e0e0e0)] text-foreground hover:border-foreground`}>
                 Appeler
               </a>
             </section>
@@ -102,7 +102,7 @@ export default async function ShopContactPage({ params }: PageProps) {
           )}
         </div>
       ) : (
-        <p className="mt-10 max-w-2xl rounded-[5px] bg-[#f8f8f8] p-6 text-sm text-body">
+        <p className="mt-10 max-w-2xl rounded-[5px] bg-[var(--surface-alt,#f8f8f8)] p-6 text-sm text-body">
           Cette boutique n&apos;a pas encore indiqué de coordonnées. Pour toute question,{' '}
           <a href={mainSiteUrl('/contact')} className="font-semibold text-foreground underline underline-offset-4">
             contactez Zayan

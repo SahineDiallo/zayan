@@ -125,7 +125,7 @@ const ProductGrid = ({
                       onClick={() => handlePageChange(pageNum)}
                       className={`min-w-2.5rem h-10 px-3 rounded-md text-sm font-medium transition-colors ${
                         currentPage === pageNum
-                          ? 'bg-primary text-primary-foreground shadow-sm'
+                          ? 'bg-action text-on-action shadow-sm'
                           : 'hover:bg-muted text-foreground'
                       }`}
                       aria-label={`Page ${pageNum}`}

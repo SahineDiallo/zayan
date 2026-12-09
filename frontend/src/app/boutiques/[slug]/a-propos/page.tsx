@@ -42,7 +42,7 @@ export default async function ShopAboutPage({ params }: PageProps) {
     <div className="site-container px-4 py-10 md:py-16">
       <header className="flex max-w-3xl items-start gap-5">
         {logo && (
-          <span className="relative mt-1 hidden h-16 w-16 shrink-0 overflow-hidden rounded-full border border-[#eee] bg-[#f8f8f8] sm:block">
+          <span className="relative mt-1 hidden h-16 w-16 shrink-0 overflow-hidden rounded-full border border-[var(--line,#eee)] bg-[var(--surface-alt,#f8f8f8)] sm:block">
             <Image src={logo} alt="" fill sizes="64px" className="object-cover" />
           </span>
         )}
@@ -54,7 +54,7 @@ export default async function ShopAboutPage({ params }: PageProps) {
       </header>
 
       {banner && (
-        <div className="relative mt-10 h-[220px] overflow-hidden rounded-[5px] bg-[#f8f8f8] md:h-[360px]">
+        <div className="relative mt-10 h-[220px] overflow-hidden rounded-[5px] bg-[var(--surface-alt,#f8f8f8)] md:h-[360px]">
           <Image src={banner} alt="" fill sizes="(max-width: 1430px) 100vw, 1430px" className="object-cover" priority />
         </div>
       )}
@@ -77,7 +77,7 @@ export default async function ShopAboutPage({ params }: PageProps) {
 
         <aside className="space-y-6">
           {vendor.delivery_zones.length > 0 && (
-            <div className="rounded-[5px] border border-[#eee] p-5">
+            <div className="rounded-[5px] border border-[var(--line,#eee)] p-5">
               <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
                 <Truck className="h-4 w-4" />
                 Livraison
@@ -92,12 +92,12 @@ export default async function ShopAboutPage({ params }: PageProps) {
               </ul>
             </div>
           )}
-          <div className="rounded-[5px] bg-[#f8f8f8] p-5">
+          <div className="rounded-[5px] bg-[var(--surface-alt,#f8f8f8)] p-5">
             <h2 className="text-base font-bold text-foreground">Une question ?</h2>
             <p className="mt-2 text-sm text-body">Contactez directement la boutique.</p>
             <ShopLink
               href="/contact"
-              className="mt-4 inline-block rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-dark"
+              className="mt-4 inline-block rounded-md bg-action px-5 py-2.5 text-sm font-semibold text-on-action transition-colors hover:bg-action-dark"
             >
               Nous contacter
             </ShopLink>
@@ -106,19 +106,19 @@ export default async function ShopAboutPage({ params }: PageProps) {
       </div>
 
       {vendor.testimonials.length > 0 && (
-        <section aria-labelledby="avis" className="mt-14 border-t border-[#eee] pt-10 md:mt-20 md:pt-14">
+        <section aria-labelledby="avis" className="mt-14 border-t border-[var(--line,#eee)] pt-10 md:mt-20 md:pt-14">
           <h2 id="avis" className="text-2xl font-bold text-foreground md:text-3xl">
             Avis de nos clientes
           </h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {vendor.testimonials.map((testimonial) => (
-              <figure key={testimonial.id} className="rounded-[5px] border border-[#eee] p-5">
+              <figure key={testimonial.id} className="rounded-[5px] border border-[var(--line,#eee)] p-5">
                 <div className="mb-3 flex gap-0.5" role="img" aria-label={`${testimonial.rating} sur 5`}>
                   {Array.from({ length: 5 }).map((_, i) => (
                     <Star
                       key={i}
                       aria-hidden
-                      className={`h-3.5 w-3.5 ${i < testimonial.rating ? 'fill-amber-400 text-amber-400' : 'text-[#e0e0e0]'}`}
+                      className={`h-3.5 w-3.5 ${i < testimonial.rating ? 'fill-amber-400 text-amber-400' : 'text-[var(--line,#e0e0e0)]'}`}
                     />
                   ))}
                 </div>
