@@ -591,15 +591,21 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
         # failed WhatsApp send must never block the invite itself.
         from catalog.services.whatsapp import whatsapp_service
         login_url = "https://zayan-sn.com/connexion-employe"
+        logged_text = None
         if temporary_password:
             data["temporary_password"] = temporary_password
-            text = (
-                f"Bonjour {first_name}, vous avez été ajouté(e) à l'équipe de {vendor.name} sur Zayan.\n\n"
-                f"Connectez-vous ici : {login_url}\n"
-                f"Numéro : {phone}\n"
-                f"Mot de passe temporaire : {temporary_password}\n\n"
-                f"Changez-le après votre première connexion."
-            )
+            def invite(password):
+                return (
+                    f"Bonjour {first_name}, vous avez été ajouté(e) à l'équipe de {vendor.name} sur Zayan.\n\n"
+                    f"Connectez-vous ici : {login_url}\n"
+                    f"Numéro : {phone}\n"
+                    f"Mot de passe temporaire : {password}\n\n"
+                    f"Changez-le après votre première connexion."
+                )
+            text = invite(temporary_password)
+            # Le journal des envois (lisible dans l'admin) ne garde jamais le
+            # mot de passe.
+            logged_text = invite("•••••••• (masqué)")
         else:
             # Numéro déjà inscrit sur Zayan : avant, il ne recevait rien.
             data["existing_account"] = True
@@ -609,7 +615,7 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
                 f"Connectez-vous ici avec votre numéro et votre mot de passe habituel : {login_url}"
             )
         try:
-            data["whatsapp_sent"] = whatsapp_service.send_text(phone, text)
+            data["whatsapp_sent"] = whatsapp_service.send_text(phone, text, logged_text=logged_text)
         except Exception:  # noqa: BLE001
             data["whatsapp_sent"] = False
         data["whatsapp_text"] = text

@@ -2,7 +2,7 @@
 (VendorStaffViewSet.create already generates a one-time temporary password),
 and that password must actually authenticate through the legacy phone+
 password endpoint the new /connexion-employe frontend page calls."""
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from rest_framework.test import APITestCase
 
@@ -44,6 +44,25 @@ class StaffInviteLoginTests(APITestCase):
         self.assertIn(self.vendor.name, sent_text)
         self.assertIn(r.data["temporary_password"], sent_text)
         self.assertIn("connexion-employe", sent_text)
+
+    @patch("catalog.services.whatsapp.requests.post")
+    def test_temporary_password_is_masked_in_the_whatsapp_log(self, post):
+        """Le mot de passe part bien à l'employé, mais le journal des envois
+        (lisible et cherchable dans l'admin) n'en garde qu'une version masquée."""
+        from catalog.models import WhatsAppOutboundMessage
+        from catalog.services.whatsapp import whatsapp_service
+
+        post.return_value = MagicMock(status_code=200, text='{"success": true}', **{"json.return_value": {"success": True}})
+        with patch.object(whatsapp_service, "api_key", "k"):
+            r = self.client.post("/api/vendors/staff/", {
+                "vendor": str(self.vendor.id), "phone": "770004455", "first_name": "Awa {Ba}",
+            }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        password = r.data["temporary_password"]
+        self.assertIn(password, post.call_args.kwargs["json"]["text"])
+        logged = WhatsAppOutboundMessage.objects.get(to__endswith="770004455").text
+        self.assertNotIn(password, logged)
+        self.assertIn("Mot de passe temporaire", logged)
 
     @patch("catalog.services.whatsapp.SendmakoService.send_text", return_value=False)
     def test_invite_still_succeeds_if_whatsapp_send_fails(self, mock_send):
