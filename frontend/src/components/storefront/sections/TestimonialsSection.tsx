@@ -1,7 +1,9 @@
 'use client';
 // Avis de clientes, saisis par le marchand : citation, prénom, note.
 
+import type { ReactNode } from 'react';
 import { Star } from 'lucide-react';
+import Carousel from '@/src/components/ui/Carousel';
 import type { ResolvedSettings } from '@/src/lib/storefront/types';
 import { SectionHeading, SectionShell, type SectionProps } from '../parts';
 
@@ -10,6 +12,16 @@ const CARD = {
   BISSAP: 'border-2 border-[var(--ink)] bg-[var(--surface)] p-7 shadow-[6px_6px_0_var(--brand)]',
   SALOUM: 'border-t border-[var(--line)] pt-8',
 } as const;
+
+/** Un seul avis : centré. Plusieurs : carrousel sur téléphone, grille ensuite. */
+function List({ single, label, children }: { single: boolean; label: string; children: ReactNode }) {
+  if (single) return <ul className="mx-auto max-w-2xl">{children}</ul>;
+  return (
+    <Carousel label={label} from="md" bleed="px-4" listClassName="md:grid-cols-2 md:gap-6 lg:grid-cols-3">
+      {children}
+    </Carousel>
+  );
+}
 
 function Rating({ value }: { value: number }) {
   return (
@@ -32,7 +44,7 @@ export default function TestimonialsSection({ settings, theme, background, headi
             {settings.title}
           </SectionHeading>
         )}
-        <ul className={single ? 'mx-auto max-w-2xl' : 'grid gap-6 md:grid-cols-2 lg:grid-cols-3'}>
+        <List single={single} label={settings.title || 'Avis des clientes'}>
           {settings.items.map((item, index) => (
             <li key={index} className={`${CARD[theme]} ${single ? 'text-center' : ''}`}>
               <figure className={`flex h-full flex-col gap-5 ${single ? 'items-center' : ''}`}>
@@ -44,7 +56,7 @@ export default function TestimonialsSection({ settings, theme, background, headi
               </figure>
             </li>
           ))}
-        </ul>
+        </List>
       </div>
     </SectionShell>
   );

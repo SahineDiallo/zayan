@@ -8,6 +8,7 @@ import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import editor from '@/public/presentation/mon-site.png';
 import SiteMiniature from '@/src/components/onboarding/SiteMiniature';
+import Carousel from '@/src/components/ui/Carousel';
 import { sellsText, slugFromName, type SellsKey } from '@/src/lib/onboarding/sells';
 import { MARKETPLACE_URL, SECTION_IDS } from '@/src/lib/presentation';
 import { THEME_META } from '@/src/lib/storefront/themes';
@@ -43,7 +44,7 @@ export default function ShopSiteSection() {
         </p>
 
         {/* Rendu différé hors de l'écran : les polices des thèmes ne se téléchargent qu'à l'approche de la section. */}
-        <ul className="mt-12 grid gap-8 [contain-intrinsic-size:auto_22rem] [content-visibility:auto] sm:grid-cols-3 sm:gap-6">
+        <Carousel label="Boutiques en exemple" from="sm" bleed="px-5" className="mt-12" listClassName="[contain-intrinsic-size:auto_22rem] [content-visibility:auto] sm:grid-cols-3 sm:gap-6">
           {SHOPS.map((shop) => (
             <li key={shop.theme}>
               <SiteMiniature theme={shop.theme} name={shop.name} slug={slugFromName(shop.name)} text={sellsText(shop.sells)} />
@@ -53,7 +54,7 @@ export default function ShopSiteSection() {
               </p>
             </li>
           ))}
-        </ul>
+        </Carousel>
 
         <div className="mt-20 grid items-center gap-12 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:gap-16">
           <div className="overflow-hidden rounded-xl bg-white shadow-[0_40px_90px_-40px_rgba(36,6,26,0.4)] ring-1 ring-neutral-200">
