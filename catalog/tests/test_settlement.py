@@ -150,3 +150,60 @@ class SettleOnPaymentTests(TestCase):
         rows = settlement.settle_on_payment(uuid.uuid4())
         self.assertEqual(rows, [])
         mock_payout.assert_not_called()
+
+
+class MultiVendorRetryTests(TestCase):
+    """Commande multi-boutiques : si le versement d'une boutique échoue alors
+    que l'autre est payée, il doit être relancé (avant, il ne l'était jamais)."""
+
+    def setUp(self):
+        self.ok = make_vendor("Shop Ok", wave_number="771112233")
+        self.ko = make_vendor("Shop Ko", wave_number="772223344")
+        self.p_ok = make_product(self.ok, price="1000")
+        self.p_ko = make_product(self.ko, price="2000")
+        self.order = make_order(
+            vendors_products=[(self.p_ok, 1), (self.p_ko, 1)],
+            payment_status=PaymentStatus.PAID, payment_method=PaymentMethod.WAVE,
+            status=OrderStatus.CONFIRMED,
+        )
+
+    def _first_run_one_fails(self):
+        from catalog.services import wave
+
+        def payout(**kw):
+            if kw["mobile"].endswith("772223344"):
+                raise wave.WaveError("internal-server-error", "Wave indisponible", http_status=503)
+            return {"id": "pt-ok", "status": "succeeded", "fee": "10"}
+
+        with patch("catalog.services.wave.create_payout", side_effect=payout):
+            settlement.settle_on_payment(self.order.id)
+        statuses = dict(VendorSettlement.objects.filter(order=self.order).values_list("vendor__slug", "status"))
+        self.assertEqual(statuses[self.ok.slug], SettlementStatus.PAID)
+        self.assertNotEqual(statuses[self.ko.slug], SettlementStatus.PAID)
+
+    @patch("catalog.services.wave.create_payout")
+    def test_failed_vendor_is_retried_and_paid_vendor_is_not(self, mock_payout):
+        self._first_run_one_fails()
+        mock_payout.return_value = {"id": "pt-ko", "status": "succeeded", "fee": "20"}
+        settlement.settle_on_payment(self.order.id)
+        mock_payout.assert_called_once()
+        self.assertTrue(mock_payout.call_args.kwargs["mobile"].endswith("772223344"))
+        self.assertFalse(VendorSettlement.objects.filter(order=self.order).exclude(status=SettlementStatus.PAID).exists())
+
+    @patch("catalog.services.wave.create_payout")
+    def test_cron_sweep_picks_up_partially_paid_order(self, mock_payout):
+        from io import StringIO
+        from django.core.management import call_command
+        self._first_run_one_fails()
+        mock_payout.return_value = {"id": "pt-ko", "status": "succeeded", "fee": "20"}
+        call_command("auto_settle_orders", stdout=StringIO())
+        mock_payout.assert_called_once()
+
+    @patch("catalog.services.wave.create_payout")
+    def test_reversed_settlement_is_never_paid_again(self, mock_payout):
+        mock_payout.return_value = {"id": "pt", "status": "succeeded", "fee": "10"}
+        settlement.settle_on_payment(self.order.id)
+        VendorSettlement.objects.filter(order=self.order, vendor=self.ko).update(status=SettlementStatus.REVERSED)
+        mock_payout.reset_mock()
+        settlement.settle_on_payment(self.order.id)
+        mock_payout.assert_not_called()

@@ -17,6 +17,7 @@ batch.
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand
+from django.db.models import Q
 from django.utils import timezone
 
 from catalog.models import Order, PaymentMethod, PaymentStatus, SettlementStatus
@@ -37,7 +38,15 @@ class Command(BaseCommand):
                 payment_status=PaymentStatus.PAID,
                 paid_at__gte=cutoff,
             )
-            .exclude(settlements__status=SettlementStatus.PAID)
+            # Pas encore de versement, ou au moins un versement d'une boutique
+            # pas encore payé (une commande multi-boutiques dont une seule
+            # boutique a été payée doit être relancée pour les autres).
+            .filter(
+                Q(settlements__isnull=True)
+                | Q(settlements__status__in=[
+                    SettlementStatus.PENDING, SettlementStatus.PROCESSING, SettlementStatus.FAILED,
+                ])
+            )
             .distinct()
         )
         done = skipped = 0

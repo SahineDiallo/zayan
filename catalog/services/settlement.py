@@ -92,7 +92,9 @@ def execute_settlement(settlement):
     """Fire (or re-fire) the Wave payout for one settlement row. Safe to call
     repeatedly — the idempotency key guarantees a single transfer."""
     s = settlement
-    if s.status == SettlementStatus.PAID:
+    # Déjà payé, ou repris manuellement (reverse_settlement) : jamais de
+    # nouveau virement depuis ici.
+    if s.status in (SettlementStatus.PAID, SettlementStatus.REVERSED):
         return s
 
     vendor = s.vendor
@@ -213,8 +215,9 @@ def settle_on_payment(order_id):
         return []
     if order.payment_status != PaymentStatus.PAID or order.payment_method != PaymentMethod.WAVE:
         return []
-    if order.settlements.filter(status=SettlementStatus.PAID).exists():
-        return list(order.settlements.all())
+    # Pas de raccourci « une boutique payée = commande réglée » : sur une
+    # commande multi-boutiques, chaque versement est relancé tant qu'il n'est
+    # pas payé (execute_settlement ignore ceux qui le sont déjà).
     return settle_order(order.order_number, require_delivered=False)
 
 
@@ -225,8 +228,6 @@ def settle_on_delivery(order):
     if order.payment_status != PaymentStatus.PAID or order.payment_method != PaymentMethod.WAVE:
         logger.info("Order %s delivered but not paid online — no automatic payout.", order.order_number)
         return []
-    if order.settlements.filter(status=SettlementStatus.PAID).exists():
-        return list(order.settlements.all())
     return settle_order(order.order_number, require_delivered=True)
 
 
