@@ -22,7 +22,7 @@ export default function ProductsSection({ settings, theme, background, headingId
   const seeAll = href && (
     <ShopLink
       href={href}
-      className="text-sm font-semibold text-[var(--link)] underline decoration-1 underline-offset-[6px] hover:decoration-2"
+      className="inline-flex min-h-8 items-center text-sm font-semibold text-[var(--link)] underline decoration-1 underline-offset-[6px] hover:decoration-2"
     >
       {'category' in settings ? `Tout voir dans ${settings.category.name}` : 'Voir toute la boutique'}
     </ShopLink>

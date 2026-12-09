@@ -47,7 +47,7 @@ function SlideBody({
           ? 'text-5xl font-extrabold leading-[0.92] tracking-tight md:text-7xl'
           : theme === 'SALOUM'
             ? 'text-4xl leading-tight tracking-wide md:text-[3.25rem]'
-            : 'text-4xl leading-[1.08] md:text-6xl'
+            : 'text-4xl leading-[1.08] md:text-6xl xl:text-7xl'
       }`}
     >
       {slide.title}
@@ -157,7 +157,7 @@ export default function HeroSection(props: SectionProps<ResolvedSettings['hero']
           </div>
         ))}
         {many && (
-          <div className="site-container mt-10 flex items-center justify-center gap-3 px-4">
+          <div className={`site-container mt-10 flex items-center justify-center gap-3 px-4 ${theme === 'SALOUM' ? '' : 'md:justify-start'}`}>
             <button
               type="button"
               onClick={() => go(-1)}

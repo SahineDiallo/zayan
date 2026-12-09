@@ -70,10 +70,17 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
   };
 
   return (
-    <Link href={siteHref(`/produits/${product.slug}`)} className="group block overflow-hidden border border-[#e0e0e0] rounded-[5px]">
-      <div className="relative aspect-square bg-[#f8f8f8] overflow-hidden">
+    <Link
+      href={siteHref(`/produits/${product.slug}`)}
+      data-product-card
+      // Sur le site d'une boutique, la carte prend les couleurs et les arrondis
+      // du thème (variables posées par ThemeRoot) ; sur le marketplace, les
+      // valeurs de repli gardent la carte d'origine.
+      className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-card,5px)] border border-[var(--line,#e0e0e0)] bg-[var(--surface,transparent)] transition-shadow in-data-[theme=BISSAP]:border-2 in-data-[theme=BISSAP]:border-[var(--ink)] in-data-[theme=BISSAP]:hover:shadow-[6px_6px_0_var(--brand)] in-data-[theme=SALOUM]:border-transparent"
+    >
+      <div className="relative aspect-square bg-[var(--surface-alt,#f8f8f8)] overflow-hidden">
         {discountPct > 0 && (
-          <span className="absolute top-2 left-2 z-10 bg-discount text-white text-xs font-semibold px-2 py-1 rounded">
+          <span className="absolute top-2 left-2 z-10 rounded-[var(--radius-button,0.25rem)] bg-discount px-2 py-1 text-xs font-semibold text-white">
             -{discountPct}%
           </span>
         )}
@@ -105,7 +112,7 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
           />
         )}
       </div>
-      <div className="relative p-3 pb-14 overflow-hidden">
+      <div className="flex flex-1 flex-col p-3">
         {product.vendor && !inShopSite && (
           <button
             type="button"
@@ -122,30 +129,35 @@ const ShopProductCard = ({ product }: ShopProductCardProps) => {
         <h3 className="text-sm font-medium text-foreground line-clamp-2 min-h-10 group-hover:text-primary transition-colors">
           {product.name}
         </h3>
-        <div className="mt-2">
+        {/* Chaque prix reste sur une ligne : « 3 900 » et « FCFA » ne se séparent pas. */}
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
           {promoPrice != null ? (
             <>
-              <span className="text-body text-sm line-through mr-2">{price.toLocaleString('fr-FR')} FCFA</span>
-              <span className="text-foreground text-base font-semibold">{promoPrice.toLocaleString('fr-FR')} FCFA</span>
+              <span className="whitespace-nowrap text-sm text-body line-through">{price.toLocaleString('fr-FR')} FCFA</span>
+              <span className="whitespace-nowrap text-base font-semibold text-foreground">{promoPrice.toLocaleString('fr-FR')} FCFA</span>
             </>
           ) : (
-            <span className="text-foreground text-base font-semibold">{price.toLocaleString('fr-FR')} FCFA</span>
+            <span className="whitespace-nowrap text-base font-semibold text-foreground">{price.toLocaleString('fr-FR')} FCFA</span>
           )}
         </div>
-        {isMultiVariant ? (
-          <span className="absolute left-3 right-3 bottom-3 block text-center bg-primary group-hover:bg-primary-dark transition-all duration-300 ease-out text-white text-sm font-semibold py-2.5 rounded-md md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0">
-            Voir les options
-          </span>
-        ) : (
-          <button
-            type="button"
-            onClick={handleAddToCart}
-            disabled={adding || isAddingItem || !inStock}
-            className="absolute left-3 right-3 bottom-3 block text-center bg-primary group-hover:bg-primary-dark transition-all duration-300 ease-out text-white text-sm font-semibold py-2.5 rounded-md md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0 disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {!inStock ? 'Rupture de stock' : adding ? 'Ajout...' : 'Ajouter au panier'}
-          </button>
-        )}
+        {/* Bouton toujours visible, en bas de la carte : les boutons d'une
+            même rangée restent alignés, sans vide sous le prix. */}
+        <div className="mt-auto pt-3">
+          {isMultiVariant ? (
+            <span className="block w-full rounded-[var(--radius-button,0.375rem)] bg-[var(--brand,var(--color-primary))] py-2.5 text-center text-sm font-semibold text-[var(--on-brand,#fff)] transition-opacity hover:opacity-90 in-data-[theme=BISSAP]:font-bold in-data-[theme=SALOUM]:border in-data-[theme=SALOUM]:border-[var(--ink)] in-data-[theme=SALOUM]:bg-transparent in-data-[theme=SALOUM]:font-medium in-data-[theme=SALOUM]:tracking-[0.06em] in-data-[theme=SALOUM]:text-[var(--ink)]">
+              Voir les options
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={adding || isAddingItem || !inStock}
+              className="block w-full rounded-[var(--radius-button,0.375rem)] bg-[var(--brand,var(--color-primary))] py-2.5 text-center text-sm font-semibold text-[var(--on-brand,#fff)] transition-opacity hover:opacity-90 in-data-[theme=BISSAP]:font-bold in-data-[theme=SALOUM]:border in-data-[theme=SALOUM]:border-[var(--ink)] in-data-[theme=SALOUM]:bg-transparent in-data-[theme=SALOUM]:font-medium in-data-[theme=SALOUM]:tracking-[0.06em] in-data-[theme=SALOUM]:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {!inStock ? 'Rupture de stock' : adding ? 'Ajout...' : 'Ajouter au panier'}
+            </button>
+          )}
+        </div>
       </div>
     </Link>
   );
