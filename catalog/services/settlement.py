@@ -157,16 +157,24 @@ def _apply_payout_result(s, result):
     s.wave_fee = str(result.get("fee", "") or "")
     status = result.get("status")
     if status == "succeeded":
-        s.status = SettlementStatus.PAID
-        s.paid_at = timezone.now()
-        s.error_code = ""
-        s.error_message = ""
-        s.save(update_fields=["status", "paid_at", "wave_payout_id", "wave_fee",
-                              "error_code", "error_message", "updated_at"])
-        try:
-            whatsapp_service.notify_vendor_paid(s)
-        except Exception:  # noqa: BLE001
-            logger.exception("vendor-paid WhatsApp failed for %s", s)
+        # Passage à PAID conditionnel : si deux appels concurrents (webhook,
+        # tâche de relance, suivi) voient tous deux « succeeded », un seul
+        # fait la transition, donc boutique et cliente ne sont prévenues
+        # qu'une fois.
+        now = timezone.now()
+        changed = (
+            VendorSettlement.objects.filter(pk=s.pk)
+            .exclude(status=SettlementStatus.PAID)
+            .update(status=SettlementStatus.PAID, paid_at=now, wave_payout_id=s.wave_payout_id,
+                    wave_fee=s.wave_fee, error_code="", error_message="", updated_at=now)
+        )
+        s.refresh_from_db()
+        if changed:
+            for notify in (whatsapp_service.notify_vendor_paid, whatsapp_service.notify_customer_shop_paid):
+                try:
+                    notify(s)
+                except Exception:  # noqa: BLE001
+                    logger.exception("%s failed for %s", notify.__name__, s)
     elif status == "processing":
         s.status = SettlementStatus.PROCESSING
         s.save(update_fields=["status", "wave_payout_id", "wave_fee", "updated_at"])

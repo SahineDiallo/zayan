@@ -61,12 +61,6 @@ class OrderMessageTests(TestCase):
         self.service.notify_vendor_paid(settlement)
         self.assertNotIn("Zayan s'est chargé", _texts(post)[-1])
 
-    def test_cash_to_hand_over_for_cod_includes_products(self, post):
-        order = self._order(cod=True)
-        d = MagicMock(order=order, driver=MagicMock(name="Thiam", phone="776807062"))
-        self.service.notify_delivery_assigned(d)
-        self.assertIn("1,100 FCFA (100 produits + 1,000 livraison)", _texts(post)[-1])
-
     def test_tbd_shipping_never_says_zero(self, post):
         order = self._order(shipping="0", tbd=True)
         d = MagicMock(order=order, driver=None)

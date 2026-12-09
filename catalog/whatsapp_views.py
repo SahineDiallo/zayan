@@ -38,6 +38,31 @@ def _resolve_vendor(local_phone):
         Vendor.objects.filter(phone=local_phone).first()
 
 
+def _recent_customer_order(local_phone):
+    from datetime import timedelta
+    from catalog.models import Order
+    since = timezone.now() - timedelta(days=60)
+    return (Order.objects.filter(customer_phone__endswith=local_phone, created_at__gte=since)
+            .order_by("-created_at").first())
+
+
+def _replied_recently(from_raw, current_pk):
+    from datetime import timedelta
+    since = timezone.now() - timedelta(hours=6)
+    return (WhatsAppInboundEvent.objects.filter(from_number=from_raw, received_at__gte=since, processed_at__isnull=False)
+            .exclude(pk=current_pk).exists())
+
+
+def _reply_to_customer(order_id, phone):
+    from catalog.models import Order
+    order = Order.objects.get(id=order_id)
+    whatsapp.whatsapp_service.send_text(
+        phone,
+        f"Bonjour, ce numéro envoie les messages automatiques de Zayan et n'est pas lu.\n\n"
+        f"Pour votre commande #{order.order_number} :\n{whatsapp._contact_line(order)}",
+    )
+
+
 def _process_text_message(vendor_id, phone, body):
     from vendors.models import Vendor as VendorModel
     from catalog.services.assistant import handle_message
@@ -139,7 +164,14 @@ def sendmako_webhook(request):
     local_phone = whatsapp.local_from_sendmako(from_raw)
     vendor = _resolve_vendor(local_phone) if local_phone else None
     if not vendor:
-        logger.info("Sendmako message from unknown number %s — ignored", from_raw)
+        # Une cliente qui répond à un message de commande : personne ne lit ce
+        # numéro pour elle, on lui indique qui contacter (une fois toutes les
+        # 6 h au plus, pour ne pas répondre à chacun de ses messages).
+        order = _recent_customer_order(local_phone) if local_phone else None
+        if order and not _replied_recently(from_raw, log.pk):
+            _fire_async(_reply_to_customer, order.id, local_phone)
+        else:
+            logger.info("Sendmako message from unknown number %s — ignored", from_raw)
         log.processed_at = timezone.now()
         log.save(update_fields=["processed_at", "from_number", "payload"])
         return JsonResponse({"received": True})
