@@ -67,7 +67,7 @@ from catalog.services.whatsapp import whatsapp_service
 from catalog.services import inventory
 from catalog.services import wave as wave_svc
 from django.core.exceptions import ValidationError as DjangoValidationError
-from catalog.services.shipping import compute_shipping
+from catalog.services.shipping import available_zones, compute_shipping, zone_is_served
 import logging
 
 logger = logging.getLogger(__name__)
@@ -2342,6 +2342,28 @@ class OrderViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
+        # 3b. Zone de livraison : si la boutique a choisi ses zones, la
+        # commande doit en viser une (la page de commande n'affiche qu'elles,
+        # mais le serveur le vérifie aussi).
+        try:
+            cart_vendor_ids = set(
+                Product.objects.filter(id__in=[i.get('product_id') for i in items_data if i.get('product_id')])
+                .values_list('vendor_id', flat=True)
+            )
+        except (ValueError, TypeError, DjangoValidationError):
+            cart_vendor_ids = set()
+        zone_ok, zones = zone_is_served(cart_vendor_ids, request.data.get('shipping_quartier', ''))
+        if not zone_ok:
+            if zones:
+                names = ", ".join(z['name'] for z in zones[:15])
+                msg = (f"La boutique ne livre pas à « {request.data.get('shipping_quartier', '')} ». "
+                       f"Zones desservies : {names}.")
+            else:
+                msg = ("Ces boutiques ne livrent pas dans une même zone : "
+                       "passez une commande séparée par boutique.")
+            return Response({'error': msg, 'zones': [z['name'] for z in zones or []]},
+                            status=status.HTTP_400_BAD_REQUEST)
+
         # 4. Create Order Object (without user if not authenticated)
         # subtotal/shipping_cost/total are never taken from the client — see
         # step 7, which recomputes them from the real items and each
@@ -2841,7 +2863,12 @@ def shipping_estimate(request):
 
     fee, to_be_discussed = compute_shipping(vendor_ids, quartier=quartier)
     wave_fee, wave_total = wave_svc.checkout_amounts(subtotal)
+    zones = available_zones(vendor_ids)
     return Response({
+        # Zones choisies par la boutique (null : pas de restriction).
+        'zones': None if zones is None else [
+            {'name': z['name'], 'fee': None if z['fee'] is None else str(z['fee'])} for z in zones
+        ],
         'fee': str(fee),
         'to_be_discussed': to_be_discussed,
         'subtotal': str(subtotal),

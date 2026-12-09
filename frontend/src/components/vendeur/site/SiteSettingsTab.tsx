@@ -92,14 +92,14 @@ export default function SiteSettingsTab({
           error={error('footer.text')}
           onChange={(text) => set({ footer: { ...footer, text } })}
         />
-        {(['instagram', 'tiktok', 'facebook'] as const).map((network) => (
+        {(['instagram', 'tiktok', 'facebook', 'snapchat'] as const).map((network) => (
           <TextField
             key={network}
-            label={{ instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' }[network]}
+            label={{ instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', snapchat: 'Snapchat' }[network]}
             optional
-            value={footer[network]}
+            value={footer[network] ?? ''}
             max={300}
-            placeholder={`https://www.${network}.com/…`}
+            placeholder={network === 'snapchat' ? 'https://www.snapchat.com/add/…' : `https://www.${network}.com/…`}
             error={error(`footer.${network}`)}
             onChange={(value) => set({ footer: { ...footer, [network]: value.trim() } })}
           />

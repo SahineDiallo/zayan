@@ -49,3 +49,45 @@ def compute_shipping(vendor_ids, quartier=""):
         return vendor.default_delivery_fee, False
 
     return Decimal('0'), True
+
+
+def _norm(name):
+    return " ".join((name or "").split()).casefold()
+
+
+def available_zones(vendor_ids):
+    """Zones où la commande peut être livrée, choisies par la (les) boutique(s).
+
+    Renvoie None quand aucune boutique du panier n'a défini de zone : aucune
+    restriction, la cliente choisit dans la liste générale. Sinon une liste
+    [{"name", "fee"}] :
+      - une boutique : ses zones, avec son prix pour chacune ;
+      - plusieurs boutiques : les zones desservies par toutes celles qui en
+        ont défini (fee=None : prix à discuter, comme compute_shipping).
+    La liste peut être vide (boutiques sans zone commune)."""
+    from vendors.models import VendorDeliveryZone
+
+    ids = {v for v in vendor_ids if v}
+    if not ids:
+        return None
+    by_vendor = {}
+    for z in VendorDeliveryZone.objects.filter(vendor_id__in=ids).order_by("zone_name"):
+        by_vendor.setdefault(z.vendor_id, {})[_norm(z.zone_name)] = z
+    if not by_vendor:
+        return None
+    if len(ids) == 1:
+        zones = next(iter(by_vendor.values())).values()
+        return [{"name": z.zone_name, "fee": z.fee} for z in zones]
+    common = set.intersection(*(set(z) for z in by_vendor.values()))
+    first = next(iter(by_vendor.values()))
+    return [{"name": first[k].zone_name, "fee": None} for k in sorted(common)]
+
+
+def zone_is_served(vendor_ids, quartier):
+    """(ok, zones) : ok=False si des zones sont définies et que `quartier`
+    n'en fait pas partie."""
+    zones = available_zones(vendor_ids)
+    if zones is None:
+        return True, None
+    wanted = _norm(quartier)
+    return any(_norm(z["name"]) == wanted for z in zones) and bool(wanted), zones

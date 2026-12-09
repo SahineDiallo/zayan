@@ -145,6 +145,28 @@ def _cash_to_collect_line(order, delivery=None):
     return f"{_fcfa(total)} FCFA"
 
 
+def _record(to_raw, to, kind, text, ok, status, error, response):
+    """Écrit le résultat d'un envoi dans les journaux et en base. Ne lève
+    jamais : un souci d'enregistrement ne doit pas bloquer une commande."""
+    if ok:
+        logger.info("WhatsApp %s sent to %s", kind, to)
+    else:
+        logger.warning("WhatsApp %s NOT sent to %s: %s %s", kind, to or to_raw, error, (response or "")[:200])
+    try:
+        from django.db import transaction
+        from catalog.models import WhatsAppOutboundMessage
+        # Point de sauvegarde : si l'écriture du journal échoue alors qu'on est
+        # dans la transaction d'une commande, seule cette écriture est annulée.
+        with transaction.atomic():
+            WhatsAppOutboundMessage.objects.create(
+                to=to or "", to_raw=str(to_raw or "")[:40], kind=kind, text=text or "",
+                ok=ok, http_status=status, error=(error or "")[:300], response=response or "",
+            )
+    except Exception:  # noqa: BLE001
+        logger.exception("could not record WhatsApp send")
+    return ok
+
+
 ZAYAN_SUPPORT_PHONE = "781695704"
 WAVE_MERCHANT_NAME = "ELJ Global Services"
 
@@ -180,19 +202,23 @@ class SendmakoService:
         self.session_id = settings.SENDMAKO_SESSION_ID
 
     def _send(self, to_raw, text):
-        if not self.api_key:
-            logger.warning("Sendmako API key not configured, skipping WhatsApp send")
-            return False
+        return self._post(to_raw, {'type': 'text', 'text': text}, kind="text", logged_text=text)
 
+    def _post(self, to_raw, body, *, kind, logged_text):
+        """Envoie à Sendmako et enregistre le résultat (WhatsAppOutboundMessage).
+        Un 200 dont le corps signale un échec (« success: false », « error »)
+        compte comme un échec : sinon un message refusé passait pour envoyé."""
         to = normalize_senegal_phone(to_raw)
+        if not self.api_key:
+            return _record(to_raw, to, kind, logged_text, False, None,
+                           "clé Sendmako absente (SENDMAKO_API_KEY)", "")
         if not to:
-            logger.warning(f"Cannot send WhatsApp message: invalid phone number '{to_raw}'")
-            return False
+            return _record(to_raw, None, kind, logged_text, False, None,
+                           f"numéro invalide « {to_raw} »", "")
 
-        payload = {'to': to, 'type': 'text', 'text': text}
+        payload = {'to': to, **body}
         if self.session_id:
             payload['session_id'] = self.session_id
-
         try:
             response = requests.post(
                 self.api_url,
@@ -200,12 +226,29 @@ class SendmakoService:
                 headers={'Authorization': f'Bearer {self.api_key}'},
                 timeout=10,
             )
+        except Exception as e:  # noqa: BLE001
+            return _record(to_raw, to, kind, logged_text, False, None, f"réseau : {e}", "")
+        raw = getattr(response, "text", "")
+        raw = raw[:1000] if isinstance(raw, str) else ""
+        status = getattr(response, "status_code", None)
+        if not isinstance(status, int):
+            status = 200
+        error = ""
+        try:
             response.raise_for_status()
-            logger.info(f"WhatsApp message sent to {to}")
-            return True
-        except Exception as e:
-            logger.error(f"Failed to send WhatsApp message to {to}: {e}")
-            return False
+        except Exception as e:  # noqa: BLE001
+            error = f"HTTP {status} {e}"[:300]
+        if status >= 400 and not error:
+            error = f"HTTP {status}"
+        if not error:
+            try:
+                data = response.json()
+            except Exception:  # noqa: BLE001
+                data = None
+            if isinstance(data, dict) and (data.get("success") is False or data.get("status") in ("error", "failed")
+                                            or (data.get("error") and data.get("success") is not True)):
+                error = str(data.get("message") or data.get("error") or "refusé par Sendmako")[:300]
+        return _record(to_raw, to, kind, logged_text, not error, status, error, raw)
 
     def send_text(self, to_raw, text):
         """Public entry point for freeform replies (the WhatsApp assistant) —
@@ -214,35 +257,11 @@ class SendmakoService:
         return self._send(to_raw, text)
 
     def send_image(self, to_raw, image_url, caption=""):
-        if not self.api_key:
-            logger.warning("Sendmako API key not configured, skipping WhatsApp image send")
-            return False
-
-        to = normalize_senegal_phone(to_raw)
-        if not to:
-            logger.warning(f"Cannot send WhatsApp image: invalid phone number '{to_raw}'")
-            return False
-
         # Flat camelCase fields, not a nested "image" object — matches
         # Sendmako's actual SendMessageSerializer (messaging/serializers.py),
         # which differs from the nested shape their own public docs show.
-        payload = {'to': to, 'type': 'image', 'imageUrl': image_url, 'caption': caption}
-        if self.session_id:
-            payload['session_id'] = self.session_id
-
-        try:
-            response = requests.post(
-                self.api_url,
-                json=payload,
-                headers={'Authorization': f'Bearer {self.api_key}'},
-                timeout=15,
-            )
-            response.raise_for_status()
-            logger.info(f"WhatsApp image sent to {to}")
-            return True
-        except Exception as e:
-            logger.error(f"Failed to send WhatsApp image to {to}: {e}")
-            return False
+        return self._post(to_raw, {'type': 'image', 'imageUrl': image_url, 'caption': caption},
+                          kind="image", logged_text=f"{caption}\n{image_url}".strip())
 
     def notify_new_order_vendor(self, order, vendor):
         """Notifies a vendor about their own slice of a new online order —

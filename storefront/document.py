@@ -151,7 +151,7 @@ def default_site():
             {"label": label, "link": {"kind": "page", "value": path}}
             for label, path in zip(("Accueil", "Boutique", "À propos", "Contact"), PAGE_PATHS)
         ],
-        "footer": {"text": "", "instagram": "", "tiktok": "", "facebook": ""},
+        "footer": {"text": "", "instagram": "", "tiktok": "", "facebook": "", "snapchat": ""},
     }
 
 

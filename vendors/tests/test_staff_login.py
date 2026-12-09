@@ -55,7 +55,8 @@ class StaffInviteLoginTests(APITestCase):
         self.assertTrue(r.data["temporary_password"])
 
     @patch("catalog.services.whatsapp.SendmakoService.send_text", return_value=True)
-    def test_no_whatsapp_sent_when_reusing_an_existing_account(self, mock_send):
+    def test_existing_account_is_told_it_was_added_without_new_password(self, mock_send):
+        # Avant, un numéro déjà inscrit sur Zayan ne recevait aucun message.
         from django.contrib.auth import get_user_model
         User = get_user_model()
         User.objects.create(username="existing-staffer-2", phone="770007766")
@@ -64,8 +65,13 @@ class StaffInviteLoginTests(APITestCase):
             "vendor": str(self.vendor.id), "phone": "770007766",
         }, format="json")
         self.assertEqual(r.status_code, 201, r.content)
-        self.assertNotIn("whatsapp_sent", r.data)
-        mock_send.assert_not_called()
+        self.assertTrue(r.data["whatsapp_sent"])
+        self.assertTrue(r.data["existing_account"])
+        self.assertNotIn("temporary_password", r.data)
+        mock_send.assert_called_once()
+        text = mock_send.call_args.args[1]
+        self.assertIn("connexion-employe", text)
+        self.assertNotIn("Mot de passe temporaire", text)
 
     @patch("catalog.services.whatsapp.SendmakoService.send_text", return_value=True)
     def test_invited_staff_has_no_permissions_until_owner_grants_them(self, mock_send):

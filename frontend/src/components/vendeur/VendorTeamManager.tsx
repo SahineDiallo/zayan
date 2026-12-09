@@ -39,6 +39,14 @@ const PERMISSION_FIELDS: { key: 'can_manage_products' | 'can_manage_orders' | 'c
   { key: 'can_manage_expenses', label: 'Dépenses' },
 ];
 
+/** Lien WhatsApp pré-rempli, envoyé depuis le téléphone de la propriétaire :
+ * marche même quand l'envoi automatique échoue. */
+function waLink(phone: string, text: string) {
+  const digits = phone.replace(/\D/g, '');
+  const to = digits.length === 9 ? `221${digits}` : digits;
+  return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
+}
+
 const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps) => {
   const { user } = useSession();
   const { vendor, refresh: refreshVendor } = useVendor();
@@ -50,7 +58,8 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
   const [inviting, setInviting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [tempPassword, setTempPassword] = useState<{ phone: string; password: string; whatsappSent: boolean } | null>(null);
+  const [tempPassword, setTempPassword] = useState<{ phone: string; password: string; whatsappSent: boolean; text: string } | null>(null);
+  const [addedNotice, setAddedNotice] = useState<{ phone: string; whatsappSent: boolean; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const ownerRow = staff.find((s) => s.role === 'OWNER');
@@ -88,12 +97,20 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
     setError(null);
     setInviting(true);
     try {
-      const result = await apiClient.post<VendorStaffMember & { temporary_password?: string; whatsapp_sent?: boolean }>(
-        '/vendors/staff/',
-        { vendor: vendorId, phone, first_name: firstName, last_name: lastName }
-      );
+      const result = await apiClient.post<
+        VendorStaffMember & { temporary_password?: string; whatsapp_sent?: boolean; whatsapp_text?: string }
+      >('/vendors/staff/', { vendor: vendorId, phone, first_name: firstName, last_name: lastName });
+      setAddedNotice(null);
+      setTempPassword(null);
       if (result.temporary_password) {
-        setTempPassword({ phone, password: result.temporary_password, whatsappSent: Boolean(result.whatsapp_sent) });
+        setTempPassword({
+          phone,
+          password: result.temporary_password,
+          whatsappSent: Boolean(result.whatsapp_sent),
+          text: result.whatsapp_text ?? '',
+        });
+      } else {
+        setAddedNotice({ phone, whatsappSent: Boolean(result.whatsapp_sent), text: result.whatsapp_text ?? '' });
       }
       setPhone('');
       setFirstName('');
@@ -181,6 +198,16 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
               {copied ? 'Copié' : 'Copier'}
             </button>
           </div>
+          {tempPassword.text && (
+            <a
+              href={waLink(tempPassword.phone, tempPassword.text)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-cockpit-primary-container hover:underline"
+            >
+              Lui envoyer depuis mon WhatsApp
+            </a>
+          )}
           <button
             type="button"
             onClick={() => setTempPassword(null)}
@@ -188,6 +215,33 @@ const VendorTeamManager = ({ vendorId, staff, onChange }: VendorTeamManagerProps
           >
             Fermer
           </button>
+        </div>
+      )}
+
+      {addedNotice && (
+        <div className="mb-3 border border-cockpit-primary-container/30 bg-cockpit-primary-fixed/30 rounded-lg px-3 py-3 text-sm text-cockpit-on-surface">
+          <p>
+            <strong>{addedNotice.phone}</strong> avait déjà un compte Zayan : il/elle se connecte sur{' '}
+            <strong>{EMPLOYEE_LOGIN}</strong> avec son mot de passe habituel.{' '}
+            {addedNotice.whatsappSent
+              ? 'Un message WhatsApp le/la prévient.'
+              : "L'envoi WhatsApp automatique a échoué : prévenez-le/la vous-même."}
+          </p>
+          <div className="mt-2 flex gap-4">
+            {addedNotice.text && (
+              <a
+                href={waLink(addedNotice.phone, addedNotice.text)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-cockpit-primary-container hover:underline"
+              >
+                Lui envoyer depuis mon WhatsApp
+              </a>
+            )}
+            <button type="button" onClick={() => setAddedNotice(null)} className="text-xs text-cockpit-on-surface-variant">
+              Fermer
+            </button>
+          </div>
         </div>
       )}
 

@@ -4,7 +4,7 @@
 // serveur ; les liens vers les pages de la boutique passent par <ShopLink>,
 // qui connaît l'adresse du site (sous-domaine ou /boutiques/{slug}).
 
-import { Facebook, Instagram, MessageCircle, Music2, Phone, Truck } from 'lucide-react';
+import { Facebook, Ghost, Instagram, MessageCircle, Music2, Phone, Truck } from 'lucide-react';
 import SiteLink from '@/src/components/storefront/SiteLink';
 import { ShopLink } from './ShopSiteContext';
 import type { Vendor } from '@/src/hooks/useVendor';
@@ -16,6 +16,7 @@ const SOCIALS = [
   { key: 'instagram', label: 'Instagram', Icon: Instagram },
   { key: 'tiktok', label: 'TikTok', Icon: Music2 },
   { key: 'facebook', label: 'Facebook', Icon: Facebook },
+  { key: 'snapchat', label: 'Snapchat', Icon: Ghost },
 ] as const;
 
 const ShopFooter = ({ vendor, site }: { vendor: Vendor; site: ResolvedPage['site'] }) => {

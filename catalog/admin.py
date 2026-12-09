@@ -14,7 +14,7 @@ from .models import (
     Cart,
     Order, OrderItem,
     Unit, ProductAttribute, ProductAttributeValue, ProductImage,
-    WaveWebhookEvent, VendorSettlement, WhatsAppInboundEvent, WhatsAppConversation,
+    WaveWebhookEvent, VendorSettlement, WhatsAppInboundEvent, WhatsAppConversation, WhatsAppOutboundMessage,
     OrderStatus, PaymentStatus,
     Driver, Delivery, DeliveryStatus, Refund, Claim, VendorQuartierDefault,
     CommissionEntry, CommissionPayment,
@@ -831,6 +831,23 @@ class WaveWebhookEventAdmin(admin.ModelAdmin):
     list_filter = ["event_type", "received_at"]
     search_fields = ["event_id"]
     readonly_fields = ["event_id", "event_type", "payload", "received_at", "processed_at", "process_error"]
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(WhatsAppOutboundMessage)
+class WhatsAppOutboundMessageAdmin(admin.ModelAdmin):
+    """Chaque WhatsApp envoyé par Zayan, réussi ou non, avec la réponse de
+    Sendmako : le premier endroit où regarder quand « un message n'arrive pas »."""
+    list_display = ("created_at", "ok", "to", "kind", "short_text", "error")
+    list_filter = ("ok", "kind")
+    search_fields = ("to", "to_raw", "text", "error")
+    readonly_fields = [f.name for f in WhatsAppOutboundMessage._meta.fields]
+
+    @admin.display(description="Message")
+    def short_text(self, obj):
+        return (obj.text or "").splitlines()[0][:60] if obj.text else ""
 
     def has_add_permission(self, request):
         return False

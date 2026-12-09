@@ -48,7 +48,7 @@ export type Section<T extends SectionType = SectionType> = {
 export type SiteSettings = {
   announcement: { enabled: boolean; text: string; link: SiteLink | null };
   menu: { label: string; link: SiteLink }[];
-  footer: { text: string; instagram: string; tiktok: string; facebook: string };
+  footer: { text: string; instagram: string; tiktok: string; facebook: string; snapchat?: string };
 };
 
 export type StorefrontDocument = {

@@ -9,10 +9,11 @@ import { useSession } from '@/src/hooks/useSession';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
-import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
+import { ALL_DELIVERY_PLACES } from '@/src/data/dakarQuartiers';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import QuartierMultiSelect from '@/src/components/vendeur/QuartierMultiSelect';
 import { mainSiteUrl } from '@/src/lib/shopUrl';
+import RevealPasswordInput from '@/src/components/ui/RevealPasswordInput';
 
 const VendeurParametresPage = () => {
   const { vendor, refresh } = useVendor();
@@ -121,7 +122,7 @@ const VendeurParametresPage = () => {
     e.preventDefault();
     setZoneError(null);
     if (selectedQuartiers.length === 0) {
-      setZoneError('Sélectionnez au moins un quartier.');
+      setZoneError('Choisissez au moins une zone.');
       return;
     }
     setAddingZone(true);
@@ -324,7 +325,7 @@ const VendeurParametresPage = () => {
 
       <div className="border border-cockpit-outline-variant/40 rounded-xl p-5">
         <h2 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface mb-1">Zones de livraison</h2>
-        <p className="text-sm text-cockpit-on-surface-variant mb-4">Définissez vos frais de livraison par zone. Sans zone spécifique, le tarif par défaut s&apos;applique.</p>
+        <p className="text-sm text-cockpit-on-surface-variant mb-4">Choisissez les zones où vous livrez, à Dakar ou ailleurs au Sénégal, avec le prix pour chacune. Dès qu&apos;une zone est ajoutée, vos clientes ne peuvent commander que vers vos zones. Sans aucune zone, toutes les zones sont proposées et le tarif par défaut s&apos;applique.</p>
 
         {zoneError && (
           <p className="mb-4 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">{zoneError}</p>
@@ -354,7 +355,7 @@ const VendeurParametresPage = () => {
         <form onSubmit={handleAddZone} className="flex flex-col sm:flex-row gap-3">
           <div className="sm:flex-1">
             <QuartierMultiSelect
-              options={DAKAR_QUARTIERS.filter((q) => !vendor.delivery_zones.some((z) => z.zone_name === q))}
+              options={ALL_DELIVERY_PLACES.filter((q) => !vendor.delivery_zones.some((z) => z.zone_name === q))}
               selected={selectedQuartiers}
               onChange={setSelectedQuartiers}
             />
@@ -392,22 +393,22 @@ const VendeurParametresPage = () => {
         )}
 
         <label htmlFor="current-password" className={cockpitLabelClass}>Mot de passe actuel</label>
-        <input
+        <RevealPasswordInput
           id="current-password"
-          type="password"
           required
+          autoComplete="current-password"
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
-          className={`${cockpitInputClass} mb-4`}
+          className={cockpitInputClass} wrapperClassName="mb-4"
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
           <div>
             <label htmlFor="new-password" className={cockpitLabelClass}>Nouveau mot de passe</label>
-            <input
+            <RevealPasswordInput
               id="new-password"
-              type="password"
               required
+              autoComplete="new-password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               className={cockpitInputClass}
@@ -415,10 +416,10 @@ const VendeurParametresPage = () => {
           </div>
           <div>
             <label htmlFor="confirm-password" className={cockpitLabelClass}>Confirmer le mot de passe</label>
-            <input
+            <RevealPasswordInput
               id="confirm-password"
-              type="password"
               required
+              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               className={cockpitInputClass}

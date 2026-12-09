@@ -943,12 +943,38 @@ class WaveWebhookEvent(models.Model):
         return f"{self.event_type} {self.event_id}"
 
 
+class WhatsAppOutboundMessage(models.Model):
+    """Journal de chaque WhatsApp envoyé (ou tenté) par Sendmako, avec la
+    réponse exacte du fournisseur : permet de voir dans l'admin quel message
+    est parti, lequel a échoué et pourquoi."""
+    to = models.CharField(max_length=20, blank=True)
+    to_raw = models.CharField(max_length=40, blank=True)
+    kind = models.CharField(max_length=10, default="text")
+    text = models.TextField(blank=True)
+    ok = models.BooleanField(default=False)
+    http_status = models.PositiveSmallIntegerField(null=True, blank=True)
+    error = models.CharField(max_length=300, blank=True)
+    response = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "WhatsApp envoyé"
+        verbose_name_plural = "WhatsApp envoyés"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{'✅' if self.ok else '❌'} {self.to or self.to_raw} · {self.created_at:%d/%m %H:%M}"
+
+
 class WhatsAppInboundEvent(models.Model):
     """One row per Sendmako message_id — same idempotency guard as
     WaveWebhookEvent, since Sendmako can redeliver the same message.received
     webhook."""
     message_id = models.CharField(max_length=64, unique=True)
-    from_number = models.CharField(max_length=20, blank=True)
+    # Sendmako envoie souvent l'expéditeur avec un suffixe WhatsApp
+    # (« 221770000000@s.whatsapp.net », 27 caractères) : 20 faisait planter
+    # la réception de ces messages sous PostgreSQL.
+    from_number = models.CharField(max_length=64, blank=True)
     payload = models.JSONField(default=dict)
     received_at = models.DateTimeField(auto_now_add=True)
     processed_at = models.DateTimeField(null=True, blank=True)

@@ -20,7 +20,7 @@ import {
 } from '@/src/components/delivery/deliveryUi';
 import Select from '@/src/components/ui/select';
 import { cockpitSelectClass } from '@/src/components/cockpit/Input';
-import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
+import { ALL_DELIVERY_PLACES } from '@/src/data/dakarQuartiers';
 import { Skeleton } from '@/src/components/ui/skeleton';
 import { extractErrorMessage } from '@/src/lib/errors';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
@@ -795,7 +795,7 @@ function QuartiersTab({ vendorId }: { vendorId: string }) {
   );
   // Prefer the quartiers the vendor actually serves; fall back to the full list.
   const zones = vendor?.delivery_zones?.map((z) => z.zone_name) ?? [];
-  const quartiers = zones.length ? zones : DAKAR_QUARTIERS;
+  const quartiers = zones.length ? zones : ALL_DELIVERY_PLACES;
 
   const [busy, setBusy] = useState<string | null>(null);
   const set = async (quartier: string, driver: string) => {

@@ -586,20 +586,33 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
             vendor=vendor, user=member_user, role=VendorStaffRole.STAFF, invited_by=request.user
         )
         data = VendorStaffSerializer(staff).data
+        # Best-effort: the owner still sees the password on screen (and can
+        # share it themselves) regardless of whether this send succeeds — a
+        # failed WhatsApp send must never block the invite itself.
+        from catalog.services.whatsapp import whatsapp_service
+        login_url = "https://zayan-sn.com/connexion-employe"
         if temporary_password:
             data["temporary_password"] = temporary_password
-            # Best-effort: the owner still sees the password on screen (and
-            # can share it themselves) regardless of whether this send
-            # succeeds — a failed WhatsApp send must never block the invite
-            # itself from completing.
-            from catalog.services.whatsapp import SendmakoService
-            data["whatsapp_sent"] = SendmakoService().send_text(
-                phone,
-                f"Vous avez été ajouté(e) à l'équipe de {vendor.name} sur Zayan.\n\n"
-                f"Connectez-vous sur zayan-sn.com/connexion-employe avec :\n"
+            text = (
+                f"Bonjour {first_name}, vous avez été ajouté(e) à l'équipe de {vendor.name} sur Zayan.\n\n"
+                f"Connectez-vous ici : {login_url}\n"
                 f"Numéro : {phone}\n"
-                f"Mot de passe temporaire : {temporary_password}",
+                f"Mot de passe temporaire : {temporary_password}\n\n"
+                f"Changez-le après votre première connexion."
             )
+        else:
+            # Numéro déjà inscrit sur Zayan : avant, il ne recevait rien.
+            data["existing_account"] = True
+            text = (
+                f"Bonjour {member_user.first_name or first_name}, vous avez été ajouté(e) à l'équipe de "
+                f"{vendor.name} sur Zayan.\n\n"
+                f"Connectez-vous ici avec votre numéro et votre mot de passe habituel : {login_url}"
+            )
+        try:
+            data["whatsapp_sent"] = whatsapp_service.send_text(phone, text)
+        except Exception:  # noqa: BLE001
+            data["whatsapp_sent"] = False
+        data["whatsapp_text"] = text
         return Response(data, status=201)
 
     def perform_destroy(self, instance):

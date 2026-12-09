@@ -19,6 +19,9 @@ export interface ShippingEstimate {
   /** Frais de paiement Wave et montant total que Wave demandera. */
   waveFee: number | null;
   waveTotal: number | null;
+  /** Zones choisies par la boutique, avec leur prix (null : pas de
+   * restriction, toutes les zones sont proposées). */
+  zones: { name: string; fee: number | null }[] | null;
 }
 
 /**
@@ -38,12 +41,13 @@ export function useShippingEstimate(items: EstimateItem[], quartier: string): Sh
     subtotal: null,
     waveFee: null,
     waveTotal: null,
+    zones: null,
   });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (items.length === 0) {
-      setEstimate({ fee: 0, toBeDiscussed: false, loading: false, subtotal: null, waveFee: null, waveTotal: null });
+      setEstimate({ fee: 0, toBeDiscussed: false, loading: false, subtotal: null, waveFee: null, waveTotal: null, zones: null });
       return;
     }
     setEstimate((prev) => ({ ...prev, loading: true }));
@@ -52,6 +56,7 @@ export function useShippingEstimate(items: EstimateItem[], quartier: string): Sh
       try {
         const res = await apiClient.post<{
           fee: string; to_be_discussed: boolean; subtotal: string; wave_fee?: string; wave_total?: string;
+          zones?: { name: string; fee: string | null }[] | null;
         }>('/products-check/shipping-estimate/', { items, quartier });
         const num = (v?: string) => (v === undefined || v === null ? null : parseFloat(v));
         setEstimate({
@@ -61,11 +66,12 @@ export function useShippingEstimate(items: EstimateItem[], quartier: string): Sh
           subtotal: num(res.subtotal),
           waveFee: num(res.wave_fee),
           waveTotal: num(res.wave_total),
+          zones: res.zones ? res.zones.map((z) => ({ name: z.name, fee: z.fee === null ? null : parseFloat(z.fee) })) : null,
         });
       } catch {
         // The order-creation response stays authoritative either way — a
         // failed preview just falls back to the honest "we don't know yet".
-        setEstimate({ fee: 0, toBeDiscussed: true, loading: false, subtotal: null, waveFee: null, waveTotal: null });
+        setEstimate((prev) => ({ ...prev, fee: 0, toBeDiscussed: true, loading: false, subtotal: null, waveFee: null, waveTotal: null }));
       }
     }, 300);
     return () => {

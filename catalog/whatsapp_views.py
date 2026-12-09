@@ -134,7 +134,7 @@ def sendmako_webhook(request):
     msg_type = data.get("type", "")
     has_content = (msg_type == "audioMessage" and bool(data.get("media"))) or bool(data.get("body"))
 
-    from_raw = data.get("from", "")
+    from_raw = str(data.get("from", ""))[:64]
     log, created = WhatsAppInboundEvent.objects.get_or_create(
         message_id=message_id,
         defaults={"from_number": from_raw, "payload": event},

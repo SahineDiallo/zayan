@@ -14,7 +14,7 @@ import { apiClient, ApiError } from '@/src/lib/apiClient';
 import { useCart } from '@/src/hooks/useCart';
 import { useShopSite, useSiteHref } from '@/src/components/boutique/ShopSiteContext';
 import { useShippingEstimate, type ShippingEstimate } from '@/src/hooks/useShippingEstimate';
-import { DAKAR_QUARTIERS } from '@/src/data/dakarQuartiers';
+import { ALL_DELIVERY_PLACES, cityForZone } from '@/src/data/dakarQuartiers';
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -264,6 +264,13 @@ export default function CheckoutPage() {
     items.map((item) => ({ product_id: item.product_id, variant_id: item.variant_id, quantity: item.quantity })),
     quartier,
   );
+  // Zones proposées : celles choisies par la boutique si elle en a, sinon
+  // toutes. Une zone choisie avant que la liste arrive est retirée si la
+  // boutique n'y livre pas.
+  const zoneOptions = estimate.zones;
+  useEffect(() => {
+    if (zoneOptions && quartier && !zoneOptions.some((z) => z.name === quartier)) setQuartier('');
+  }, [zoneOptions, quartier]);
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<{ name?: string; phone?: string; quartier?: string; address?: string }>({});
@@ -303,7 +310,7 @@ export default function CheckoutPage() {
     }
 
     if (!quartier) {
-      newErrors.quartier = 'Le quartier est requis';
+      newErrors.quartier = 'La zone de livraison est requise';
     }
 
     if (!address.trim()) {
@@ -338,7 +345,7 @@ export default function CheckoutPage() {
         total: total,
         shipping_address: address.trim(),
         shipping_quartier: quartier,
-        shipping_city: 'Dakar',
+        shipping_city: cityForZone(quartier),
         notes: notes.trim(),
       });
 
@@ -472,25 +479,41 @@ export default function CheckoutPage() {
                 </p>
               </div>
 
-              {/* Quartier */}
+              {/* Zone de livraison */}
               <div>
                 <label htmlFor="quartier" className="block text-sm font-medium mb-1.5">
-                  Quartier <span className="text-danger">*</span>
+                  Zone de livraison <span className="text-danger">*</span>
                 </label>
-                <Select
-                  id="quartier"
-                  value={quartier}
-                  onChange={(e) => {
-                    setQuartier(e.target.value);
-                    if (errors.quartier) setErrors({ ...errors, quartier: undefined });
-                  }}
-                  className={errors.quartier ? 'border-discount' : ''}
-                >
-                  <option value="">Sélectionner votre quartier...</option>
-                  {DAKAR_QUARTIERS.map((q) => (
-                    <option key={q} value={q}>{q}</option>
-                  ))}
-                </Select>
+                {zoneOptions && zoneOptions.length === 0 ? (
+                  <p className="text-sm text-danger">
+                    Les boutiques de votre panier ne livrent pas dans une même zone. Passez une commande
+                    séparée pour chaque boutique.
+                  </p>
+                ) : (
+                  <Select
+                    id="quartier"
+                    value={quartier}
+                    onChange={(e) => {
+                      setQuartier(e.target.value);
+                      if (errors.quartier) setErrors({ ...errors, quartier: undefined });
+                    }}
+                    className={errors.quartier ? 'border-discount' : ''}
+                  >
+                    <option value="">Sélectionner votre quartier ou votre ville...</option>
+                    {zoneOptions
+                      ? zoneOptions.map((z) => (
+                          <option key={z.name} value={z.name}>
+                            {z.fee === null ? z.name : `${z.name} — livraison ${z.fee.toLocaleString('fr-FR')} FCFA`}
+                          </option>
+                        ))
+                      : ALL_DELIVERY_PLACES.map((q) => (
+                          <option key={q} value={q}>{q}</option>
+                        ))}
+                  </Select>
+                )}
+                {zoneOptions && zoneOptions.length > 0 && (
+                  <p className="text-xs text-body mt-1.5">Seules les zones où la boutique livre sont proposées.</p>
+                )}
                 {errors.quartier && (
                   <p className="text-xs text-danger mt-1.5">{errors.quartier}</p>
                 )}

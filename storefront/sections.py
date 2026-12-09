@@ -27,6 +27,7 @@ SOCIAL_DOMAINS = {
     "instagram": ("instagram.com",),
     "tiktok": ("tiktok.com",),
     "facebook": ("facebook.com", "fb.com"),
+    "snapchat": ("snapchat.com",),
 }
 
 SECTION_TITLE = 60
@@ -307,6 +308,7 @@ class FooterSerializer(serializers.Serializer):
     instagram = serializers.CharField(max_length=300, allow_blank=True, required=False, default="")
     tiktok = serializers.CharField(max_length=300, allow_blank=True, required=False, default="")
     facebook = serializers.CharField(max_length=300, allow_blank=True, required=False, default="")
+    snapchat = serializers.CharField(max_length=300, allow_blank=True, required=False, default="")
 
     def validate(self, data):
         errors = {}

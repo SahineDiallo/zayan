@@ -11,7 +11,16 @@ interface QuartierMultiSelectProps {
 
 const QuartierMultiSelect = ({ options, selected, onChange }: QuartierMultiSelectProps) => {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
   const ref = useRef<HTMLDivElement>(null);
+  const needle = search.trim().toLocaleLowerCase('fr');
+  const shown = needle ? options.filter((o) => o.toLocaleLowerCase('fr').includes(needle)) : options;
+  // Une zone absente de la liste (village, autre ville...) peut être ajoutée telle quelle.
+  const custom = search.trim();
+  const canAddCustom =
+    custom.length > 1 &&
+    !options.some((o) => o.toLocaleLowerCase('fr') === needle) &&
+    !selected.some((o) => o.toLocaleLowerCase('fr') === needle);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -34,10 +43,10 @@ const QuartierMultiSelect = ({ options, selected, onChange }: QuartierMultiSelec
 
   const label =
     selected.length === 0
-      ? 'Sélectionner des quartiers...'
+      ? 'Choisir des quartiers ou des villes...'
       : selected.length === 1
         ? selected[0]
-        : `${selected.length} quartiers sélectionnés`;
+        : `${selected.length} zones sélectionnées`;
 
   return (
     <div ref={ref} className="relative font-cockpit-body">
@@ -51,11 +60,50 @@ const QuartierMultiSelect = ({ options, selected, onChange }: QuartierMultiSelec
       </button>
 
       {open && (
-        <div className="absolute z-20 mt-1 w-full max-h-64 overflow-y-auto bg-cockpit-surface-lowest border border-cockpit-outline-variant/40 rounded-xl shadow-lg py-1">
-          {options.length === 0 ? (
-            <p className="px-3 py-2 text-sm text-cockpit-on-surface-variant">Tous les quartiers ont déjà une zone.</p>
+        <div className="absolute z-20 mt-1 w-full max-h-72 overflow-y-auto bg-cockpit-surface-lowest border border-cockpit-outline-variant/40 rounded-xl shadow-lg py-1">
+          <div className="px-2 pb-1 sticky top-0 bg-cockpit-surface-lowest">
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (canAddCustom) {
+                    onChange([...selected, custom]);
+                    setSearch('');
+                  }
+                }
+              }}
+              placeholder="Rechercher ou saisir une zone..."
+              aria-label="Rechercher une zone"
+              className="w-full h-8 px-2.5 text-sm border border-cockpit-outline-variant/40 rounded-lg outline-none focus:border-cockpit-primary-container bg-cockpit-surface-lowest"
+            />
+          </div>
+          {canAddCustom && (
+            <button
+              type="button"
+              onClick={() => {
+                onChange([...selected, custom]);
+                setSearch('');
+              }}
+              className="w-full text-left px-3 py-2 text-sm text-cockpit-primary-container hover:bg-cockpit-surface-low"
+            >
+              + Ajouter « {custom} »
+            </button>
+          )}
+          {selected.filter((q) => !options.includes(q)).map((q) => (
+            <label key={q} className="flex items-center gap-2.5 px-3 py-2 text-sm text-cockpit-on-surface hover:bg-cockpit-surface-low cursor-pointer">
+              <input type="checkbox" checked onChange={() => toggle(q)} className="w-4 h-4 accent-cockpit-primary-container" />
+              {q}
+            </label>
+          ))}
+          {shown.length === 0 && !canAddCustom ? (
+            <p className="px-3 py-2 text-sm text-cockpit-on-surface-variant">
+              {options.length === 0 ? 'Toutes ces zones sont déjà ajoutées.' : 'Aucune zone trouvée.'}
+            </p>
           ) : (
-            options.map((quartier) => (
+            shown.map((quartier) => (
               <label
                 key={quartier}
                 className="flex items-center gap-2.5 px-3 py-2 text-sm text-cockpit-on-surface hover:bg-cockpit-surface-low cursor-pointer"

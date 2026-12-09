@@ -16,6 +16,7 @@ import { staffLandingPath } from '@/src/lib/vendorNav';
 import type { Vendor } from '@/src/hooks/useVendor';
 import { appUrl, isVendorPath } from '@/src/lib/shopUrl';
 import { safeNextPath } from '@/src/lib/safeNextPath';
+import RevealPasswordInput from '@/src/components/ui/RevealPasswordInput';
 
 // Separate from /connexion (Google-only, for shop owners) — an invited team
 // member (cashier, inventory clerk...) doesn't necessarily have a Google
@@ -107,9 +108,10 @@ const ConnexionEmployeContent = () => {
           <div>
             <label className={cockpitLabelClass}>Mot de passe</label>
             <div className="relative">
-              <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cockpit-on-surface-variant" />
-              <input
-                type="password" required
+              <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cockpit-on-surface-variant z-10" />
+              <RevealPasswordInput
+                required
+                autoComplete="current-password"
                 placeholder="••••••••"
                 className={`${cockpitInputClass} pl-9`}
                 value={password}
