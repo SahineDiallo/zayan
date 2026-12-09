@@ -201,8 +201,9 @@ class SendmakoService:
         self.api_url = settings.SENDMAKO_API_URL
         self.session_id = settings.SENDMAKO_SESSION_ID
 
-    def _send(self, to_raw, text):
-        return self._post(to_raw, {'type': 'text', 'text': text}, kind="text", logged_text=text)
+    def _send(self, to_raw, text, logged_text=None):
+        return self._post(to_raw, {'type': 'text', 'text': text}, kind="text",
+                          logged_text=text if logged_text is None else logged_text)
 
     def _post(self, to_raw, body, *, kind, logged_text):
         """Envoie à Sendmako et enregistre le résultat (WhatsAppOutboundMessage).
@@ -250,11 +251,15 @@ class SendmakoService:
                 error = str(data.get("message") or data.get("error") or "refusé par Sendmako")[:300]
         return _record(to_raw, to, kind, logged_text, not error, status, error, raw)
 
-    def send_text(self, to_raw, text):
+    def send_text(self, to_raw, text, *, logged_text=None):
         """Public entry point for freeform replies (the WhatsApp assistant) —
         _send is otherwise only called internally by the templated notify_*
-        methods below."""
-        return self._send(to_raw, text)
+        methods below.
+
+        `logged_text` : version du message gardée dans le journal des envois
+        (WhatsAppOutboundMessage), quand le texte envoyé contient un secret,
+        comme un mot de passe temporaire."""
+        return self._send(to_raw, text, logged_text)
 
     def send_image(self, to_raw, image_url, caption=""):
         # Flat camelCase fields, not a nested "image" object — matches
