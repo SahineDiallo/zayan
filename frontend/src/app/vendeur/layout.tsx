@@ -18,6 +18,8 @@ import PwaSetup from '@/src/components/pwa/PwaSetup';
 import InstallAppButton from '@/src/components/pwa/InstallAppButton';
 import NotificationBell from '@/src/components/notifications/NotificationBell';
 import { forgetPushDevice } from '@/src/lib/pushDevice';
+import { useToProcess } from '@/src/hooks/useToProcess';
+import CountBadge from '@/src/components/vendeur/CountBadge';
 
 const NAV_GROUPS_STORAGE_KEY = 'zayan-vendeur-nav-groups-open';
 
@@ -32,6 +34,9 @@ const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
   // Aperçu de l'éditeur « Mon site », affiché dans un cadre de l'éditeur :
   // la page seule, sans le menu de l'espace ni l'alerte des commandes.
   const isPreview = pathname === PREVIEW_PATH;
+  const toProcess = useToProcess(
+    isPreview || vendor?.subscription_status === 'PAST_DUE' ? undefined : vendor?.id, pathname,
+  );
   // Sans session : directement sur la page de connexion (même hôte que
   // l'espace), avec retour à la page demandée ; l'accueil de l'espace n'a pas
   // besoin d'être rappelé.
@@ -237,7 +242,7 @@ const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   {item.label}
-                  {locked && lockIcon}
+                  {locked ? lockIcon : item.count && <CountBadge n={toProcess[item.count]} />}
                 </Link>
               );
             };
@@ -416,7 +421,10 @@ const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
                 active ? 'text-cockpit-primary-container' : 'text-cockpit-on-surface-variant'
               }`}
             >
-              <Icon className="w-5 h-5" />
+              <span className="relative">
+                <Icon className="w-5 h-5" />
+                {item.count && <CountBadge n={toProcess[item.count]} corner />}
+              </span>
               <span className={`text-[10px] ${active ? 'font-bold' : 'font-medium'}`}>{item.label}</span>
             </Link>
           );
@@ -464,8 +472,10 @@ const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
                   >
                     <Icon className="w-5 h-5" />
                     <span className="text-xs font-medium leading-tight">{item.label}</span>
-                    {isItemLocked(item) && (
+                    {isItemLocked(item) ? (
                       <Lock className="absolute right-2 top-2 w-3 h-3 opacity-70" aria-label="Non inclus dans votre offre" />
+                    ) : item.count && (
+                      <span className="absolute right-2 top-2"><CountBadge n={toProcess[item.count]} /></span>
                     )}
                   </Link>
                 );
