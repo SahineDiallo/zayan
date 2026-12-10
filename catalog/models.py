@@ -1,7 +1,6 @@
 import uuid
 from django.db import models
 from django.utils.text import slugify
-from django.db.models import Min
 from django.core.cache import cache
 from django.conf import settings
 from django.utils import timezone
@@ -315,14 +314,13 @@ class Product(TimeStampedModel):
 
     @property
     def min_price(self):
-        promo = self.variants.filter(
-            is_active=True,
-            promo_price__isnull=False
-        ).aggregate(Min("promo_price"))["promo_price__min"]
-
-        normal = self.variants.filter(
-            is_active=True
-        ).aggregate(Min("price"))["price__min"]
+        # Calculé sur self.variants.all() : aucune requête quand les variantes
+        # sont préchargées (liste des produits), une seule sinon.
+        active = [v for v in self.variants.all() if v.is_active]
+        promos = [v.promo_price for v in active if v.promo_price is not None]
+        prices = [v.price for v in active if v.price is not None]
+        promo = min(promos) if promos else None
+        normal = min(prices) if prices else None
 
         # A promo must never *raise* the displayed price — take whichever is
         # lower. (Stale promo_price values higher than the base price were

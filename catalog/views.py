@@ -407,7 +407,6 @@ def category_tree_view(request):
     - If no slug: Returns all root categories
     """
     slug = request.GET.get('slug', None)
-    print("Requested category slug:", slug)
     if slug:
         try:
             # Get specific category
@@ -430,7 +429,6 @@ def category_tree_view(request):
     else:
         # Get all root categories
         root_categories = Category.objects.filter(parent=None, is_active=True)
-        print(f"Found {root_categories.count()} root categories")
         serializer = CategoryTreeSerializer(root_categories, many=True)
         return JsonResponse({'children': serializer.data})
 
@@ -566,7 +564,11 @@ class ProductViewSet(viewsets.ModelViewSet):
     queryset = Product.objects.all().select_related(
         'category', 'fournisseur', 'vendor', 'unit'
     ).prefetch_related(
-        'variants', 'images'
+        'variants__attribute_values__attribute', 'variants__location', 'images', 'videos',
+        # VendorPublicSerializer (boutique de chaque produit) : sans ces
+        # préchargements, chaque produit coûtait 8 requêtes de plus.
+        'vendor__delivery_zones', 'vendor__banners', 'vendor__testimonials',
+        'vendor__featured_products',
     ).order_by('-created_at')  # Add default ordering
 
     def get_queryset(self):
@@ -668,14 +670,11 @@ class ProductViewSet(viewsets.ModelViewSet):
                         descendant_ids = filter_category.get_all_descendant_ids(include_self=True)
 
                         all_filter_category_ids.update(descendant_ids)
-                        print(f"📊 Filter category '{filter_category.name}' adds {len(descendant_ids)} category IDs")
                         
                     except Category.DoesNotExist:
-                        print(f"⚠️ Filter category '{slug}' not found")
                         continue
                 
                 if all_filter_category_ids:
-                    print(f"📊 Filtering by {len(all_filter_category_ids)} additional category IDs")
                     # INTERSECTION: Products must be in BOTH base category AND filter categories
                     queryset = queryset.filter(category_id__in=all_filter_category_ids)
         
@@ -764,7 +763,6 @@ class ProductViewSet(viewsets.ModelViewSet):
             price_ordering = {'price': 'effective_min_price', '-price': '-effective_min_price'}
             queryset = queryset.order_by(price_ordering.get(ordering, ordering))
         
-        print(f"📊 Final queryset count: {queryset.count()}")
         return queryset
 
     def get_descendant_ids_for_category(self, category):
@@ -1626,26 +1624,17 @@ class CartViewSet(viewsets.ModelViewSet):
             return Cart.objects.filter(session_key=session_key)
         
     def get_cart(self):
-        print("🔑 Incoming Session Key:", self.request.session.session_key)
-        print("🔑 Session exists:", self.request.session.exists(self.request.session.session_key))
-        print("🔑 User authenticated:", self.request.user.is_authenticated)
         
-        # Log headers for debugging
-        print("🔑 Headers:", dict(self.request.headers))
         
         if self.request.user.is_authenticated:
             cart, created = Cart.objects.get_or_create(user=self.request.user)
-            print(f"🛒 User Cart: {'created' if created else 'retrieved'}")
         else:
             session_key = self.request.session.session_key
             if not session_key or not self.request.session.exists(session_key):
-                print("❌ No valid session found! Creating new session...")
                 self.request.session.create()
                 session_key = self.request.session.session_key
-                print(f"✅ New Session Key Created: {session_key}")
             
             cart, created = Cart.objects.get_or_create(session_key=session_key)
-            print(f"🛒 Session Cart: {'created' if created else 'retrieved'} ID: {cart.id}")
             
         return cart
     
