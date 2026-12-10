@@ -10,7 +10,7 @@ djangorestframework==3.16.1
 boto3==1.43.118
 idna==3.11
 openpyxl==3.1.5
-anthropic>=0.40
+anthropic>=2.17
 google-genai>=1.0
 sentry-sdk>=2.0
 paydunya==1.0.7

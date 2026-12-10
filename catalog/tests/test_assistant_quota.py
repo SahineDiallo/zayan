@@ -102,3 +102,21 @@ class AssistantQuotaTests(APITestCase):
         self.client.force_authenticate(make_vendor_owner(vendor))
         usage = self.client.get("/api/vendors/mine/").json()[0]["plan_usage"]
         self.assertEqual(usage["assistant_messages"], {"used": 12, "limit": 50})
+
+    def test_waiting_message_failure_releases_quota(self):
+        """Si WhatsApp refuse déjà le message d'attente, la réponse échouerait
+        aussi : on ne lance pas le modèle et le message n'est pas compté."""
+        vendor = self.shop(used=10)
+        with patch(HANDLE) as handle, patch(SEND, return_value=False):
+            whatsapp_views._process_text_message(vendor.id, PHONE, "Combien de savons en stock ?")
+        self.assertFalse(handle.called)
+        self.assertEqual(self.count(vendor), 10)
+
+    @patch("catalog.whatsapp_views.whatsapp.decrypt_media")
+    def test_voice_waiting_message_failure_releases_quota(self, decrypt):
+        vendor = self.shop(used=10)
+        with patch(HANDLE) as handle, patch(SEND, return_value=False):
+            whatsapp_views._process_voice_message(vendor.id, PHONE, {"mimetype": "audio/ogg"})
+        self.assertFalse(decrypt.called)
+        self.assertFalse(handle.called)
+        self.assertEqual(self.count(vendor), 10)

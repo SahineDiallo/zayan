@@ -10,9 +10,11 @@ from unittest.mock import MagicMock, patch
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from datetime import timedelta
+
 from catalog.models import (
     Category, GammeDeProduit, Order, OrderChannel, OrderStatus, PaymentMethod,
-    Product, WhatsAppConversation,
+    Product, ProductAttribute, ProductAttributeValue, ProductVariant, WhatsAppConversation,
 )
 from catalog.services import assistant
 from .factories import make_order, make_product, make_vendor
@@ -255,3 +257,221 @@ class SendProductImageResultReportingTests(TestCase):
         result_text = tool_result_messages[0]["content"]
         self.assertIn("Échec", result_text)
         self.assertNotIn("envoyée.", result_text)
+
+
+def _add_color_variants(product):
+    """Remplace la variante unique de make_product par deux couleurs."""
+    product.variants.all().delete()
+    color, _ = ProductAttribute.objects.get_or_create(name="Couleur")
+    variants = {}
+    for value, price, stock in (("Rouge", "4800", 5), ("Nude", "5000", 1)):
+        variant = ProductVariant.objects.create(
+            product=product, price=Decimal(price), stock=stock, is_active=True,
+        )
+        variant.attribute_values.add(ProductAttributeValue.objects.get_or_create(attribute=color, value=value)[0])
+        variants[value] = variant
+    return variants
+
+
+def _final_client(text="C'est noté."):
+    from catalog.services.llm_provider import TextBlock, TurnResult
+
+    client = MagicMock()
+    client.run_turn.return_value = TurnResult(stop_reason="end_turn", content=[TextBlock(text=text)])
+    return client
+
+
+class RegisterSaleVariantTests(TestCase):
+    def setUp(self):
+        self.vendor = make_vendor()
+        self.product = make_product(self.vendor, name="Rouge à lèvres")
+        self.variants = _add_color_variants(self.product)
+
+    def sale(self, **args):
+        return assistant._tool_register_sale(self.vendor, {
+            "product": "Rouge à lèvres", "quantity": 1, "payment_method": "CASH", **args,
+        })
+
+    def test_several_variants_asks_which_one(self):
+        result = self.sale()
+        self.assertIsInstance(result, str)
+        self.assertIn("Rouge", result)
+        self.assertIn("Nude", result)
+
+    def test_chosen_variant_goes_in_draft_with_its_price(self):
+        pending = self.sale(variant="nude")["_pending"]
+        self.assertEqual(pending["slots"]["variant_id"], str(self.variants["Nude"].id))
+        self.assertEqual(pending["slots"]["price"], "5000.00")
+        self.assertIn("Nude", pending["draft"])
+
+    def test_insufficient_stock_is_refused(self):
+        result = self.sale(variant="Nude", quantity=2)
+        self.assertIsInstance(result, str)
+        self.assertIn("Stock insuffisant", result)
+        self.assertIn("1", result)
+
+    def test_single_variant_product_checks_stock_too(self):
+        make_product(self.vendor, name="Savon noir", stock=3)
+        result = assistant._tool_register_sale(self.vendor, {
+            "product": "Savon noir", "quantity": 4, "payment_method": "CASH",
+        })
+        self.assertIsInstance(result, str)
+        self.assertIn("Stock insuffisant", result)
+
+
+class ConfirmVariantAndStockTests(TestCase):
+    def setUp(self):
+        self.vendor = make_vendor()
+        self.product = make_product(self.vendor, name="Rouge à lèvres")
+        self.variants = _add_color_variants(self.product)
+        self.phone = "770000001"
+
+    def pending(self, variant, quantity):
+        return WhatsAppConversation.objects.create(
+            vendor=self.vendor, phone=self.phone, pending_action="register_sale",
+            slots={
+                "product_id": str(self.product.id), "product_name": self.product.name,
+                "variant_id": str(variant.id), "quantity": quantity, "price": "4800",
+                "payment_method": "CASH",
+            },
+        )
+
+    def test_confirm_deducts_the_chosen_variant(self):
+        self.pending(self.variants["Rouge"], 2)
+        with patch("catalog.services.assistant.whatsapp_service.send_text"):
+            assistant.handle_message(self.vendor, self.phone, "oui")
+        self.variants["Rouge"].refresh_from_db()
+        self.variants["Nude"].refresh_from_db()
+        self.assertEqual(self.variants["Rouge"].stock, 3)
+        self.assertEqual(self.variants["Nude"].stock, 1)
+        order = Order.objects.get(channel=OrderChannel.POS)
+        self.assertEqual(order.items.get().variant, self.variants["Rouge"])
+
+    def test_confirm_rechecks_stock(self):
+        """Le stock a pu baisser entre le récapitulatif et le OUI."""
+        self.pending(self.variants["Nude"], 1)
+        ProductVariant.objects.filter(pk=self.variants["Nude"].pk).update(stock=0)
+        with patch("catalog.services.assistant.whatsapp_service.send_text") as send:
+            assistant.handle_message(self.vendor, self.phone, "oui")
+        self.assertFalse(Order.objects.filter(channel=OrderChannel.POS).exists())
+        self.assertIn("Stock insuffisant", send.call_args.args[1])
+
+
+class ConfirmationWordingTests(TestCase):
+    """Le vendeur ne répond pas toujours par un « oui » nu."""
+
+    def setUp(self):
+        self.vendor = make_vendor()
+        self.product = make_product(self.vendor, name="Fond de teint", price="6000", stock=10)
+        self.phone = "770000001"
+
+    def pending(self):
+        return WhatsAppConversation.objects.create(
+            vendor=self.vendor, phone=self.phone, pending_action="register_sale",
+            slots={"product_id": str(self.product.id), "quantity": 1, "price": "6000", "payment_method": "CASH"},
+        )
+
+    def reply(self, text):
+        with patch("catalog.services.assistant.whatsapp_service.send_text"):
+            assistant.handle_message(self.vendor, self.phone, text)
+
+    def test_confirm_phrases_commit(self):
+        for text in ("Oui.", "oui !", "Oui je confirme", "OK merci", "Waaw"):
+            with self.subTest(text=text):
+                convo = self.pending()
+                self.reply(text)
+                convo.refresh_from_db()
+                self.assertEqual(convo.pending_action, "")
+                convo.delete()
+        self.assertEqual(Order.objects.filter(channel=OrderChannel.POS).count(), 5)
+
+    def test_cancel_phrases_cancel(self):
+        for text in ("Non merci", "non.", "Annule stp"):
+            with self.subTest(text=text):
+                convo = self.pending()
+                self.reply(text)
+                convo.refresh_from_db()
+                self.assertEqual(convo.pending_action, "")
+                convo.delete()
+        self.assertFalse(Order.objects.filter(channel=OrderChannel.POS).exists())
+
+    def test_yes_with_a_change_does_not_commit(self):
+        convo = self.pending()
+        self.reply("oui mais 2")
+        convo.refresh_from_db()
+        self.assertEqual(convo.pending_action, "register_sale")
+        self.assertFalse(Order.objects.filter(channel=OrderChannel.POS).exists())
+
+
+class PendingExpiryTests(TestCase):
+    """Un récapitulatif oublié ne bloque pas l'assistant indéfiniment."""
+
+    def setUp(self):
+        self.vendor = make_vendor()
+        self.product = make_product(self.vendor, name="Fond de teint", price="6000", stock=10)
+        self.phone = "770000001"
+        self.convo = WhatsAppConversation.objects.create(
+            vendor=self.vendor, phone=self.phone, pending_action="register_sale",
+            slots={"product_id": str(self.product.id), "quantity": 1, "price": "6000", "payment_method": "CASH"},
+        )
+        WhatsAppConversation.objects.filter(pk=self.convo.pk).update(
+            updated_at=timezone.now() - timedelta(minutes=31),
+        )
+
+    def test_late_yes_does_not_commit(self):
+        with patch("catalog.services.assistant.whatsapp_service.send_text") as send:
+            assistant.handle_message(self.vendor, self.phone, "oui")
+        self.convo.refresh_from_db()
+        self.assertEqual(self.convo.pending_action, "")
+        self.assertFalse(Order.objects.filter(channel=OrderChannel.POS).exists())
+        self.assertIn("expiré", send.call_args.args[1])
+
+    def test_new_request_goes_to_the_model(self):
+        client = _final_client("Vous avez vendu 0 article aujourd'hui.")
+        with patch("catalog.services.assistant.whatsapp_service.send_text") as send, \
+             patch("catalog.services.llm_provider.get_client", return_value=client):
+            assistant.handle_message(self.vendor, self.phone, "Combien de ventes aujourd'hui ?")
+        self.convo.refresh_from_db()
+        self.assertEqual(self.convo.pending_action, "")
+        self.assertTrue(client.run_turn.called)
+        self.assertEqual(send.call_args.args[1], "Vous avez vendu 0 article aujourd'hui.")
+
+
+class EmptyAnswerTests(TestCase):
+    """Refus du modèle ou boucle d'outils épuisée : le vendeur reçoit
+    quand même une réponse au lieu du seul « Un instant »."""
+
+    def setUp(self):
+        self.vendor = make_vendor()
+        self.phone = "770000001"
+
+    def test_refusal_without_text_still_answers(self):
+        from catalog.services.llm_provider import TurnResult
+
+        client = MagicMock()
+        client.run_turn.return_value = TurnResult(stop_reason="refusal", content=[])
+        with patch("catalog.services.assistant.whatsapp_service.send_text") as send, \
+             patch("catalog.services.llm_provider.get_client", return_value=client):
+            assistant.handle_message(self.vendor, self.phone, "Bonjour")
+        self.assertTrue(send.called)
+        self.assertIn("reformuler", send.call_args.args[1])
+
+    def test_draft_is_sent_when_model_stays_silent(self):
+        """Un récapitulatif en attente doit être vu, sinon le OUI suivant
+        validerait une vente que le vendeur n'a jamais relue."""
+        from catalog.services.llm_provider import ToolUseBlock, TurnResult
+
+        make_product(self.vendor, name="Savon noir", price="1500", stock=10)
+        client = MagicMock()
+        client.run_turn.side_effect = [
+            TurnResult(stop_reason="tool_use", content=[ToolUseBlock(
+                id="1", name="register_sale",
+                input={"product": "Savon noir", "quantity": 2, "payment_method": "CASH"},
+            )]),
+            TurnResult(stop_reason="refusal", content=[]),
+        ]
+        client.assistant_message.side_effect = lambda content: {"role": "assistant", "content": content}
+        with patch("catalog.services.assistant.whatsapp_service.send_text") as send, \
+             patch("catalog.services.llm_provider.get_client", return_value=client):
+            assistant.handle_message(self.vendor, self.phone, "2 savons noirs en espèces")
+        self.assertIn("Récapitulatif de la vente", send.call_args.args[1])

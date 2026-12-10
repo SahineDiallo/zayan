@@ -50,9 +50,20 @@ class ProviderUnavailable(Exception):
 
 
 class ClaudeClient:
-    name = "claude"
+    """Claude via le SDK anthropic.
 
-    def __init__(self, model="claude-opus-5", max_tokens=1024):
+    - Claude Opus 5.5 réfléchit toujours (réflexion adaptative) ; l'effort
+      « medium » est sa valeur par défaut, écrite ici pour qu'on la voie.
+    - Les replis côté serveur (fallbacks « default ») renvoient la requête
+      vers un autre modèle si un filtre de sécurité refuse à tort : le
+      vendeur obtient une réponse au lieu d'un refus.
+    - max_tokens couvre la réflexion et la réponse : 1 024 coupait la
+      réflexion avant le moindre texte.
+    """
+    name = "claude"
+    FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+    def __init__(self, model="claude-opus-5-5", max_tokens=16000, effort="medium"):
         try:
             import anthropic
         except ImportError as e:
@@ -63,17 +74,37 @@ class ClaudeClient:
         self._client = anthropic.Anthropic(api_key=api_key)
         self._model = model
         self._max_tokens = max_tokens
+        self._effort = effort
+
+    @staticmethod
+    def _clean(messages):
+        """Retire les clés internes (« _tool_name », utile au seul convertisseur
+        Gemini) : l'API Claude refuse tout champ inconnu. Copie, sans toucher
+        à l'historique local ni aux blocs renvoyés par le SDK."""
+        cleaned = []
+        for message in messages:
+            content = message["content"]
+            if isinstance(content, list):
+                content = [
+                    {k: v for k, v in block.items() if not k.startswith("_")}
+                    if isinstance(block, dict) else block
+                    for block in content
+                ]
+            cleaned.append({**message, "content": content})
+        return cleaned
 
     def run_turn(self, *, system, tools, messages):
-        response = self._client.messages.create(
+        response = self._client.beta.messages.create(
             model=self._model, max_tokens=self._max_tokens, system=system,
-            tools=tools, messages=messages,
+            tools=tools, messages=self._clean(messages),
+            output_config={"effort": self._effort},
+            betas=[self.FALLBACK_BETA], fallbacks="default",
         )
         return TurnResult(stop_reason=response.stop_reason, content=response.content)
 
     def assistant_message(self, content):
         """content: whatever run_turn returned in .content — pass straight
-        through, Claude's own SDK objects are already what get appended."""
+        through (blocs de réflexion compris : Claude les exige inchangés)."""
         return {"role": "assistant", "content": content}
 
 
@@ -180,11 +211,11 @@ class GeminiClient:
 
 
 def get_client():
-    """Picks the configured provider. LLM_PROVIDER=claude|gemini in settings
+    """Picks the configured provider. LLM_PROVIDER=claude (ou anthropic)|gemini
     (defaults to gemini while there's no funded Anthropic key — see the
     module docstring)."""
-    provider = getattr(settings, "LLM_PROVIDER", "gemini")
-    if provider == "claude":
+    provider = (getattr(settings, "LLM_PROVIDER", "gemini") or "").strip().lower()
+    if provider in ("claude", "anthropic"):
         return ClaudeClient()
     if provider == "gemini":
         return GeminiClient()
