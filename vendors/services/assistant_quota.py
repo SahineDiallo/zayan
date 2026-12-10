@@ -69,3 +69,12 @@ def consume(vendor, phone):
     if notice:
         whatsapp_service.send_text(phone, notice)
     return allowed
+
+
+def release(vendor):
+    """Rend le message compté par consume() quand l'assistant n'a pas pu
+    répondre du tout (WhatsApp refuse déjà le message d'attente)."""
+    month = _month_start(timezone.now())
+    AssistantUsage.objects.filter(vendor=vendor, month=month, messages__gt=0).update(
+        messages=F("messages") - 1,
+    )

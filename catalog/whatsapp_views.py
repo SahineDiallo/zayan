@@ -63,6 +63,18 @@ def _reply_to_customer(order_id, phone):
     )
 
 
+def _send_waiting(vendor, phone, text):
+    """Envoie le message d'attente. S'il échoue, la réponse échouerait
+    aussi : on n'appelle pas le modèle et on rend le message au quota."""
+    from vendors.services.assistant_quota import release
+
+    if whatsapp.whatsapp_service.send_text(phone, text):
+        return True
+    logger.warning("Message d'attente refusé par WhatsApp pour %s, assistant non lancé", phone)
+    release(vendor)
+    return False
+
+
 def _process_text_message(vendor_id, phone, body):
     from vendors.models import Vendor as VendorModel
     from catalog.services.assistant import handle_message
@@ -72,7 +84,8 @@ def _process_text_message(vendor_id, phone, body):
     # Le quota passe avant tout : au-delà, ni message d'attente ni modèle.
     if not consume(vendor, phone):
         return
-    whatsapp.whatsapp_service.send_text(phone, "⏳ Un instant, je regarde ça...")
+    if not _send_waiting(vendor, phone, "⏳ Un instant, je regarde ça..."):
+        return
     handle_message(vendor, phone, body)
 
 
@@ -89,7 +102,8 @@ def _process_voice_message(vendor_id, phone, media):
     vendor = VendorModel.objects.get(id=vendor_id)
     if not consume(vendor, phone):
         return
-    whatsapp.whatsapp_service.send_text(phone, "⏳ Un instant, j'écoute votre message...")
+    if not _send_waiting(vendor, phone, "⏳ Un instant, j'écoute votre message..."):
+        return
     audio_bytes = whatsapp.decrypt_media(media)
     if not audio_bytes:
         whatsapp.whatsapp_service.send_text(

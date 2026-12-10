@@ -14,6 +14,8 @@ bad data — see the phase-1 discussion in the project chat.
 """
 
 import logging
+import re
+from datetime import timedelta
 
 from django.conf import settings
 from django.db.models import Q, Sum
@@ -53,8 +55,8 @@ _COMMITTED_SALE_Q = (
 # assistant never proposes a method the write path would reject.
 _POS_PAYMENT_METHODS = {PaymentMethod.CASH, PaymentMethod.ORANGE_MONEY, PaymentMethod.WAVE}
 
-_SYSTEM = """Tu es l'assistant WhatsApp d'un vendeur sur Zayan, une marketplace \
-sénégalaise de produits de beauté. Le vendeur t'écrit en français pour gérer sa \
+_SYSTEM = """Tu es l'assistant WhatsApp d'un vendeur sur Zayan, une plateforme \
+sénégalaise où les commerçants vendent en ligne et en boutique. Le vendeur t'écrit en français pour gérer sa \
 boutique : consulter son stock, ses ventes, ses commandes, ou enregistrer une \
 nouvelle vente/produit/gamme.
 
@@ -65,6 +67,9 @@ correspondant et réponds avec son résultat.
 - Pour une action d'écriture (nouvelle vente, nouveau produit, nouvelle gamme), \
 si des informations manquent (produit, quantité, prix, mode de paiement, catégorie...), \
 demande-les avant d'appeler l'outil — n'invente jamais une valeur non fournie.
+- Si le produit existe en plusieurs variantes (couleur, taille…), l'outil te \
+donne la liste : demande au vendeur laquelle, puis rappelle l'outil avec \
+« variant ».
 - Une fois toutes les informations réunies, appelle l'outil d'écriture : il ne \
 va PAS enregistrer directement, il va préparer un récapitulatif que le vendeur \
 doit confirmer. Présente ce récapitulatif et demande une confirmation claire \
@@ -192,6 +197,40 @@ def _product_limit_refusal(vendor):
     return _plan_refusal(lambda: check_limit(vendor, "products", used_count(vendor, "products")))
 
 
+def _variant_label(variant):
+    """« Rouge » ou « Rouge, M » : les valeurs d'attribut, sans leur nom."""
+    return ", ".join(v.value for v in variant.attribute_values.all()) or variant.sku or "standard"
+
+
+def _pick_variant(product, query):
+    """(variante, None) si une seule convient, sinon (None, question à poser).
+    (None, None) pour un vrai produit sans variante (stock sur le produit)."""
+    variants = list(product.variants.filter(is_active=True).prefetch_related("attribute_values"))
+    if not variants:
+        return None, None
+    if len(variants) == 1:
+        return variants[0], None
+    query = (query or "").strip().lower()
+    if query:
+        matches = [
+            v for v in variants
+            if query in _variant_label(v).lower() or (v.sku or "").lower() == query
+        ]
+        if len(matches) == 1:
+            return matches[0], None
+    choices = ", ".join(f"{_variant_label(v)} (stock {v.stock})" for v in variants)
+    return None, f"« {product.name} » existe en plusieurs variantes : {choices}. Laquelle ?"
+
+
+def _stock_refusal(product, variant, quantity):
+    """Même règle que la caisse (OrderViewSet.pos_sale) : pas de vente
+    au-delà du stock disponible."""
+    available = variant.stock if variant else product.stock
+    if available < quantity:
+        return f"Stock insuffisant pour « {product.name} » : disponible {available}."
+    return None
+
+
 def _tool_register_sale(vendor, args):
     refusal = _pos_refusal(vendor)
     if refusal:
@@ -205,21 +244,33 @@ def _tool_register_sale(vendor, args):
         return "Mode de paiement invalide. Précisez : espèces, Orange Money ou Wave."
     if not quantity or int(quantity) < 1:
         return "Quelle quantité souhaitez-vous enregistrer ?"
+    quantity = int(quantity)
+    variant, question = _pick_variant(product, args.get("variant"))
+    if question:
+        return question
+    refusal = _stock_refusal(product, variant, quantity)
+    if refusal:
+        return refusal
     price = args.get("price")
     if not price:
-        price = product.min_price
+        price = variant.selling_price if variant else product.min_price
         if not price:
             return f"Quel est le prix unitaire de « {product.name} » ?"
 
+    name = product.name
     slots = {
-        "product_id": str(product.id), "product_name": product.name,
-        "quantity": int(quantity), "price": str(price), "payment_method": payment_method,
+        "product_id": str(product.id), "product_name": name,
+        "quantity": quantity, "price": str(price), "payment_method": payment_method,
     }
+    if variant:
+        slots["variant_id"] = str(variant.id)
+        if product.variants.filter(is_active=True).count() > 1:
+            name = f"{product.name} ({_variant_label(variant)})"
     method_label = dict(PaymentMethod.choices).get(payment_method, payment_method)
-    total = int(quantity) * float(price)
+    total = quantity * float(price)
     draft = (
         f"Récapitulatif de la vente :\n"
-        f"- {product.name} x{quantity} à {float(price):,.0f} FCFA\n"
+        f"- {name} x{quantity} à {float(price):,.0f} FCFA\n"
         f"- Paiement : {method_label}\n"
         f"- Total : {total:,.0f} FCFA\n\n"
         f"Répondez OUI pour confirmer et imprimer le reçu."
@@ -304,7 +355,19 @@ def _commit_register_sale(vendor, slots):
     # the product has one (the normal case — make_product-style catalog
     # entries keep stock on the variant, not Product.stock), else fall back
     # to the product's own stock field for a true variant-less Simple Product.
-    variant = product.variants.filter(is_active=True).first()
+    # La variante vient du récapitulatif ; les anciens récapitulatifs (sans
+    # variant_id) prennent la première variante active.
+    variants = product.variants.filter(is_active=True)
+    variant = (
+        variants.filter(id=slots["variant_id"]).first() if slots.get("variant_id")
+        else variants.first()
+    )
+    if slots.get("variant_id") and not variant:
+        return "Cette variante n’existe plus, vente annulée."
+    # Le stock a pu bouger entre le récapitulatif et le OUI.
+    refusal = _stock_refusal(product, variant, slots["quantity"])
+    if refusal:
+        return f"{refusal} Vente annulée."
 
     order = Order.objects.create(
         channel=OrderChannel.POS,
@@ -403,6 +466,10 @@ _TOOLS = [
             "properties": {
                 "product": {"type": "string"},
                 "quantity": {"type": "integer"},
+                "variant": {
+                    "type": "string",
+                    "description": "Variante choisie (couleur, taille…), quand le produit en a plusieurs",
+                },
                 "payment_method": {"type": "string", "enum": ["CASH", "ORANGE_MONEY", "WAVE"]},
                 "price": {"type": "number", "description": "Prix unitaire, si différent du prix catalogue"},
             },
@@ -455,8 +522,25 @@ _TOOL_IMPL = {
     "add_gamme": _tool_add_gamme,
 }
 
-_CONFIRM_WORDS = {"oui", "confirme", "confirmer", "ok", "d'accord", "yes"}
-_CANCEL_WORDS = {"non", "annule", "annuler", "stop", "no"}
+_CONFIRM_WORDS = {"oui", "confirme", "confirmer", "confirmé", "ok", "okay", "d'accord", "yes", "valide", "waaw"}
+_CANCEL_WORDS = {"non", "annule", "annuler", "annulé", "stop", "no", "déedéet", "deedeet"}
+# Mots qui accompagnent un oui/non sans rien changer : « Oui je confirme »,
+# « Non merci ». Tout autre mot (« oui mais 2 ») rend la réponse ambiguë.
+_COURTESY_WORDS = {"je", "merci", "c'est", "bon", "bien", "svp", "stp", "parfait", "vas-y", "allez"}
+_PENDING_TTL = timedelta(minutes=30)
+_EMPTY_ANSWER = "Je n’ai pas pu traiter cette demande. Pouvez-vous la reformuler ?"
+
+
+def _decision(text):
+    """« confirm », « cancel » ou None (réponse ambiguë)."""
+    words = re.findall(r"[\w'-]+", text.lower().replace("’", "'"))
+    if not words or any(w not in _CONFIRM_WORDS | _CANCEL_WORDS | _COURTESY_WORDS for w in words):
+        return None
+    has_yes = any(w in _CONFIRM_WORDS for w in words)
+    has_no = any(w in _CANCEL_WORDS for w in words)
+    if has_yes == has_no:
+        return None
+    return "confirm" if has_yes else "cancel"
 
 
 def _reply(vendor, phone, text):
@@ -468,15 +552,22 @@ def handle_message(vendor, phone, text):
     (already transcribed, if it came in as voice — see whatsapp_views.py)."""
     convo, _ = WhatsAppConversation.objects.get_or_create(vendor=vendor, phone=phone)
 
-    normalized = text.strip().lower()
+    decision = _decision(text)
+    if convo.pending_action and timezone.now() - convo.updated_at > _PENDING_TTL:
+        # Récapitulatif oublié : un OUI tardif ne doit pas enregistrer une
+        # vente que le vendeur ne se rappelle plus avoir dictée.
+        convo.reset_pending()
+        if decision:
+            _reply(vendor, phone, "Ce récapitulatif a expiré (plus de 30 minutes). Renvoyez votre demande.")
+            return
     if convo.pending_action:
-        if normalized in _CONFIRM_WORDS:
+        if decision == "confirm":
             handler = _COMMIT_HANDLERS.get(convo.pending_action)
             result = handler(vendor, convo.slots) if handler else "Action inconnue, annulée."
             convo.reset_pending()
             _reply(vendor, phone, result)
             return
-        if normalized in _CANCEL_WORDS:
+        if decision == "cancel":
             convo.reset_pending()
             _reply(vendor, phone, "Action annulée.")
             return
@@ -500,6 +591,7 @@ def handle_message(vendor, phone, text):
 
     messages = list(history)
     turn = None
+    draft = None  # récapitulatif préparé pendant ce tour, à montrer quoi qu'il arrive
 
     try:
         for _ in range(4):  # bounded tool-use loop: read tools may chain, but never runaway
@@ -519,7 +611,7 @@ def handle_message(vendor, phone, text):
                     convo.pending_action = pending["action"]
                     convo.slots = pending["slots"]
                     convo.save(update_fields=["pending_action", "slots", "updated_at"])
-                    output = pending["draft"]
+                    output = draft = pending["draft"]
                 elif isinstance(output, dict) and "_send_image" in output:
                     img = output["_send_image"]
                     sent = whatsapp_service.send_image(phone, img["url"], img.get("caption", ""))
@@ -541,9 +633,16 @@ def handle_message(vendor, phone, text):
     final_text = "".join(
         getattr(b, "text", "") for b in turn.content if getattr(b, "type", None) == "text"
     ).strip()
-    if final_text:
-        _reply(vendor, phone, final_text)
-        history.append({"role": "assistant", "content": final_text})
+    if not final_text:
+        logger.warning(
+            "WhatsApp assistant: no text for vendor %s (stop_reason=%s)", vendor.id, turn.stop_reason,
+        )
+        if not draft:
+            _reply(vendor, phone, _EMPTY_ANSWER)
+            return
+        final_text = draft
+    _reply(vendor, phone, final_text)
+    history.append({"role": "assistant", "content": final_text})
 
     convo.history = history[-_MAX_HISTORY:]
     convo.save(update_fields=["history", "updated_at"])

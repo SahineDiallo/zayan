@@ -44,10 +44,11 @@ class ProcessVoiceMessageTests(TestCase):
         self.vendor.save()
         self.phone = "770000001"
 
+    @patch("catalog.services.whatsapp.whatsapp_service.send_text", return_value=True)
     @patch("catalog.services.assistant.handle_message")
     @patch("catalog.services.llm_provider.transcribe_audio")
     @patch("catalog.whatsapp_views.whatsapp.decrypt_media")
-    def test_transcribed_text_reaches_handle_message(self, mock_decrypt, mock_transcribe, mock_handle):
+    def test_transcribed_text_reaches_handle_message(self, mock_decrypt, mock_transcribe, mock_handle, _send):
         mock_decrypt.return_value = b"audio-bytes"
         mock_transcribe.return_value = "est ce que mon stock est faible"
 
