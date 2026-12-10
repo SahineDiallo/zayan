@@ -4,7 +4,7 @@ import useSWR from 'swr';
 import { apiClient } from '@/src/lib/apiClient';
 
 export type DeliveryStatus =
-  | 'UNASSIGNED' | 'ASSIGNED' | 'PREPARING' | 'PICKED_UP' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'FAILED';
+  | 'UNASSIGNED' | 'ASSIGNED' | 'PREPARING' | 'PICKED_UP' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'FAILED' | 'CANCELLED';
 
 export interface DeliveryItem {
   name: string;
@@ -197,6 +197,7 @@ export function setDeliveryStatus(
 export const STATUS_LABEL: Record<DeliveryStatus, string> = {
   UNASSIGNED: 'À assigner', ASSIGNED: 'Assignée', PREPARING: 'En préparation',
   PICKED_UP: 'Récupéré', OUT_FOR_DELIVERY: 'En livraison', DELIVERED: 'Livrée', FAILED: 'Échec',
+  CANCELLED: 'Annulée',
 };
 export const STATUS_STYLE: Record<DeliveryStatus, string> = {
   UNASSIGNED: 'bg-[var(--surface-alt,#f0f0f0)] text-body',
@@ -206,10 +207,12 @@ export const STATUS_STYLE: Record<DeliveryStatus, string> = {
   OUT_FOR_DELIVERY: 'bg-violet-50 text-violet-700',
   DELIVERED: 'bg-[#1baf7a]/10 text-[#1baf7a]',
   FAILED: 'bg-discount/10 text-discount',
+  CANCELLED: 'bg-[var(--surface-alt,#f0f0f0)] text-body opacity-70',
 };
 
 export function nextDeliveryStatus(current: DeliveryStatus): DeliveryStatus | null {
   const order: DeliveryStatus[] = ['ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+  if (current === 'CANCELLED') return null;
   if (current === 'UNASSIGNED') return 'ASSIGNED';
   if (current === 'PREPARING') return 'PICKED_UP';
   if (current === 'FAILED') return 'OUT_FOR_DELIVERY';
