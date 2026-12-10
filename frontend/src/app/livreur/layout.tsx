@@ -20,6 +20,9 @@ export default function DriverLayout({ children }: { children: React.ReactNode }
     <div className="min-h-screen bg-gray-50">
       <header className="sticky top-0 z-10 flex items-center justify-between border-b border-black/10 bg-white px-4 py-3">
         <Link href="/livreur" className="font-semibold text-gray-900">Espace livreur</Link>
+        <Link href="/livreur/releve" className="flex min-h-11 items-center text-sm text-gray-600 hover:text-gray-900">
+          Mon relevé
+        </Link>
         <button
           type="button"
           onClick={() => logout().then(() => router.replace('/connexion-employe'))}

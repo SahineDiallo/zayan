@@ -2,6 +2,7 @@
 
 import useSWR from 'swr';
 import { apiClient } from '@/src/lib/apiClient';
+import type { PayMode } from '@/src/lib/livreur/periods';
 
 export type DeliveryStatus =
   | 'UNASSIGNED' | 'ASSIGNED' | 'PREPARING' | 'PICKED_UP' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'FAILED' | 'CANCELLED';
@@ -39,7 +40,51 @@ export interface Driver {
   active_deliveries: number;
   /** Le livreur peut se connecter à son espace (/livreur). */
   has_access: boolean;
+  pay_mode: PayMode;
+  pay_mode_display: string;
+  /** Montant par jour, par mois ou par livraison selon pay_mode. */
+  pay_rate: string;
   created_at: string;
+}
+
+export const PAY_MODES: { value: PayMode; label: string; rateLabel: string }[] = [
+  { value: 'NONE', label: 'Non suivie', rateLabel: '' },
+  { value: 'DAILY', label: 'Par jour', rateLabel: 'Montant par jour travaillé' },
+  { value: 'MONTHLY', label: 'Par mois', rateLabel: 'Montant par mois' },
+  { value: 'PER_DELIVERY', label: 'Par livraison', rateLabel: 'Montant par livraison' },
+];
+
+/** Relevé d'un livreur sur une période (montants en francs, chaînes). */
+export interface DriverStatement {
+  driver: { id: string; name: string; vendor_id: string; vendor_name: string; pay_mode: PayMode; pay_mode_display: string; pay_rate: string };
+  start: string;
+  end: string;
+  delivered: number;
+  failed: number;
+  in_progress: number;
+  fees: string;
+  cash_collected: string;
+  cash_remitted: string;
+  cash_to_remit: string;
+  cash_to_remit_total: string;
+  worked_days: number;
+  pay_due: string;
+  pay_paid: string;
+  pay_remaining: string;
+  deliveries: { id: string; order_number: string; delivered_at: string; fee: string; cash: string; remitted: boolean }[];
+}
+
+export interface DeliveryAccounts {
+  start: string;
+  end: string;
+  fees: string;
+  drivers_cost: string;
+  result: string;
+  drivers: {
+    id: string; name: string; is_active: boolean; pay_mode: PayMode; pay_mode_display: string;
+    delivered: number; failed: number; fees: string; pay_due: string; pay_paid: string;
+    pay_remaining: string; cash_to_remit_total: string;
+  }[];
 }
 
 export interface DeliveryOrderMini {
@@ -153,6 +198,33 @@ export function useQuartierDefaults(vendor?: string) {
   const { data, error, isLoading, mutate } = useSWR<{ results?: QuartierDefault[] } | QuartierDefault[]>(key, get, { revalidateOnFocus: false });
   return { defaults: unwrap<QuartierDefault>(data), error, isLoading, refresh: () => mutate() };
 }
+
+export function useDriverStatement(pkId: string | undefined, start: string, end: string) {
+  const key = pkId ? `/delivery/drivers/${pkId}/releve/${listParams({ start, end })}` : null;
+  const { data, error, isLoading, mutate } = useSWR<DriverStatement>(key, get, { revalidateOnFocus: false });
+  return { statement: data, error, isLoading, refresh: () => mutate() };
+}
+
+export function useDeliveryAccounts(vendor: string, start: string, end: string) {
+  const key = `/delivery/comptes/${listParams({ vendor, start, end })}`;
+  const { data, error, isLoading } = useSWR<DeliveryAccounts>(key, get, { revalidateOnFocus: false });
+  return { accounts: data, error, isLoading };
+}
+
+/** Relevés du livreur connecté (un par boutique). */
+export function useMyStatements(start: string, end: string) {
+  const key = `/livreur/releve/${listParams({ start, end })}`;
+  const { data, error, isLoading } = useSWR<DriverStatement[]>(key, get, { revalidateOnFocus: false });
+  return { statements: data ?? [], error, isLoading };
+}
+
+export const payDriver = (pkId: string, body: {
+  amount: number; date: string; payment_method?: string; start: string; end: string;
+}) => apiClient.post<{ id: string; label: string }>(`/delivery/drivers/${pkId}/payer/`, body);
+
+/** La boutique note (true) ou annule (false) l'argent remis par le livreur. */
+export const remitCash = (deliveryIds: string[], remitted: boolean) =>
+  apiClient.post<{ updated: number }>('/delivery/deliveries/remit/', { delivery_ids: deliveryIds, remitted });
 
 export const createDriver = (body: {
   vendor_id: string; name: string; phone: string; full_name?: string; vehicle_type?: VehicleType; notes?: string;

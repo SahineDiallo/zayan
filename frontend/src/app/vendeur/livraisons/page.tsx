@@ -12,9 +12,11 @@ import {
   createDriver, updateDriver, deleteDriver, setDriverAccess,
   setQuartierDefault, removeQuartierDefault,
   assignDelivery, bulkAssignDeliveries, setDeliveryStatus, setDeliveryCod,
-  nextDeliveryStatus, STATUS_LABEL, VEHICLE_TYPES,
+  nextDeliveryStatus, STATUS_LABEL, VEHICLE_TYPES, PAY_MODES,
   type Delivery, type Driver, type VehicleType,
 } from '@/src/hooks/useDelivery';
+import type { PayMode } from '@/src/lib/livreur/periods';
+import ComptesTab from './ComptesTab';
 import {
   QuartierDot, QuartierTag, StatusPill, VehicleBadge, th, td,
 } from '@/src/components/delivery/deliveryUi';
@@ -26,7 +28,7 @@ import { extractErrorMessage } from '@/src/lib/errors';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 
 const F = (n: string | number) => Math.round(Number(n)).toLocaleString('fr-FR');
-const TABS = ['livraisons', 'livreurs', 'quartiers'] as const;
+const TABS = ['livraisons', 'livreurs', 'quartiers', 'comptes'] as const;
 type Tab = (typeof TABS)[number];
 
 /* ============================ LIVREURS ============================ */
@@ -119,9 +121,11 @@ function DriverModal({ vendorId, driver, onClose, onSaved }: {
   const [vehicle, setVehicle] = useState<VehicleType>(driver?.vehicle_type ?? 'MOTO');
   const [isActive, setIsActive] = useState(driver?.is_active ?? true);
   const [notes, setNotes] = useState(driver?.notes ?? '');
+  const [payMode, setPayMode] = useState<PayMode>(driver?.pay_mode ?? 'NONE');
+  const [payRate, setPayRate] = useState(driver ? String(Math.round(Number(driver.pay_rate))) : '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [fieldErr, setFieldErr] = useState<{ name?: string; phone?: string }>({});
+  const [fieldErr, setFieldErr] = useState<{ name?: string; phone?: string; payRate?: string }>({});
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -130,9 +134,10 @@ function DriverModal({ vendorId, driver, onClose, onSaved }: {
   }, [onClose]);
 
   const submit = async () => {
-    const fe: { name?: string; phone?: string } = {};
+    const fe: { name?: string; phone?: string; payRate?: string } = {};
     if (name.trim().length < 2) fe.name = 'Nom requis (2 caractères min.).';
     if (phone.trim().replace(/\D/g, '').length < 8) fe.phone = 'Téléphone invalide.';
+    if (payMode !== 'NONE' && !(Number(payRate) > 0)) fe.payRate = 'Indiquez un montant.';
     setFieldErr(fe);
     if (Object.keys(fe).length) return;
 
@@ -142,6 +147,7 @@ function DriverModal({ vendorId, driver, onClose, onSaved }: {
         name: name.trim(), full_name: fullName.trim(),
         phone: phone.trim(), vehicle_type: vehicle,
         is_active: isActive, notes: notes.trim(),
+        pay_mode: payMode, pay_rate: payMode === 'NONE' ? '0' : String(Math.round(Number(payRate))),
       };
       if (isEdit) await updateDriver(driver!.pkId, body);
       else await createDriver({ vendor_id: vendorId, ...body });
@@ -196,6 +202,17 @@ function DriverModal({ vendorId, driver, onClose, onSaved }: {
               {VEHICLE_TYPES.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
             </Select>
           </Field>
+          <Field label="Paie" hint="pour les comptes de la boutique">
+            <Select value={payMode} onChange={(e) => setPayMode(e.target.value as PayMode)} className={cockpitSelectClass}>
+              {PAY_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </Select>
+          </Field>
+          {payMode !== 'NONE' && (
+            <Field label={`${PAY_MODES.find((m) => m.value === payMode)?.rateLabel} (F)`} error={fieldErr.payRate}>
+              <input inputMode="numeric" value={payRate} onChange={(e) => setPayRate(e.target.value.replace(/\D/g, ''))}
+                className="h-9 w-full rounded-md border border-cockpit-outline-variant/40 px-3 text-sm outline-none focus:border-cockpit-primary-container" />
+            </Field>
+          )}
           <Field label="Notes" hint="facultatif">
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
               className="w-full resize-none rounded-md border border-cockpit-outline-variant/40 px-3 py-2 text-sm outline-none focus:border-cockpit-primary-container" />
@@ -891,6 +908,9 @@ const VendeurLivraisonsPage = () => {
       {tab === 'livraisons' && <LivraisonsTab vendorId={vendor.id} />}
       {tab === 'livreurs' && <LivreursTab vendorId={vendor.id} />}
       {tab === 'quartiers' && <QuartiersTab vendorId={vendor.id} />}
+      {tab === 'comptes' && (vendor.my_permissions?.expenses || vendor.my_permissions?.is_owner
+        ? <ComptesTab vendorId={vendor.id} />
+        : <p className="text-sm text-cockpit-on-surface-variant">Les comptes des livreurs demandent le droit Dépenses de la boutique.</p>)}
     </div>
   );
 };
