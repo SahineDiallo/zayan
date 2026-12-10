@@ -37,6 +37,8 @@ export interface Driver {
   is_active: boolean;
   notes: string;
   active_deliveries: number;
+  /** Le livreur peut se connecter à son espace (/livreur). */
+  has_access: boolean;
   created_at: string;
 }
 
@@ -160,6 +162,18 @@ export const updateDriver = (pkId: string, body: Partial<Driver>) =>
   apiClient.patch<Driver>(`/delivery/drivers/${pkId}/`, body);
 
 export const deleteDriver = (pkId: string) => apiClient.delete(`/delivery/drivers/${pkId}/`);
+
+export interface DriverAccessResult {
+  has_access: boolean;
+  temporary_password?: string;
+  whatsapp_sent?: boolean;
+}
+
+/** Donner (true) ou retirer (false) l'accès du livreur à son espace. */
+export const setDriverAccess = (pkId: string, give: boolean) =>
+  give
+    ? apiClient.post<DriverAccessResult>(`/delivery/drivers/${pkId}/access/`, {})
+    : apiClient.delete<DriverAccessResult>(`/delivery/drivers/${pkId}/access/`);
 
 export const setQuartierDefault = (quartier: string, driver: string) =>
   apiClient.post<QuartierDefault>('/delivery/quartier-defaults/', { quartier, driver });

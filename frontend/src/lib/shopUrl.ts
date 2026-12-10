@@ -229,9 +229,13 @@ export function isVendorPath(path: string): boolean {
  */
 const APP_ENTRY_PAGES = new Set(['/connexion', '/connexion-employe', '/devenir-vendeur']);
 
-/** Vrai pour une page d'entrée de l'espace : /connexion, /connexion?next=…, /devenir-vendeur… */
+// Espace livreur : servi sous son propre nom sur app., comme les pages d'entrée.
+const DRIVER_PATH = /^\/livreur(?:\/|$)/;
+
+/** Vrai pour une page d'entrée de l'espace (/connexion, /connexion?next=…, /devenir-vendeur…) ou de l'espace livreur. */
 export function isAppEntryPath(path: string): boolean {
-  return APP_ENTRY_PAGES.has(path.split(/[?#]/, 1)[0]);
+  const bare = path.split(/[?#]/, 1)[0];
+  return APP_ENTRY_PAGES.has(bare) || DRIVER_PATH.test(bare);
 }
 
 /** Vrai pour une page servie sur app. quand l'espace y est : l'espace lui-même et ses pages d'entrée. */

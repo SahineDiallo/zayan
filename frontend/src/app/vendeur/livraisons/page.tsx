@@ -3,13 +3,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ChevronRight, Loader2, MapPin, Pencil, Phone, Plus, Printer, Trash2, Truck, UserRound, X,
+  ChevronRight, KeyRound, Loader2, MapPin, Pencil, Phone, Plus, Printer, Trash2, Truck, UserRound, X,
 } from 'lucide-react';
 import { useVendor } from '@/src/hooks/useVendor';
 import { deliveryReceipt, printReceipt, type ReceiptShop } from '@/src/lib/receipt/print';
 import {
   useDeliveries, useDrivers, useDriverStats, useQuartierDefaults,
-  createDriver, updateDriver, deleteDriver,
+  createDriver, updateDriver, deleteDriver, setDriverAccess,
   setQuartierDefault, removeQuartierDefault,
   assignDelivery, bulkAssignDeliveries, setDeliveryStatus, setDeliveryCod,
   nextDeliveryStatus, STATUS_LABEL, VEHICLE_TYPES,
@@ -238,6 +238,19 @@ function Field({ label, hint, error, children }: {
   );
 }
 
+/** Donne ou retire l'accès à l'espace livreur ; le mot de passe temporaire n'est montré qu'une fois. */
+async function toggleAccess(d: Driver) {
+  if (d.has_access) {
+    if (confirm(`Retirer l'accès de ${d.name} à son espace livreur ?`)) await setDriverAccess(d.pkId, false);
+    return;
+  }
+  const r = await setDriverAccess(d.pkId, true);
+  const sent = r.whatsapp_sent ? 'Ces informations lui ont été envoyées par WhatsApp.' : 'Le message WhatsApp n’est pas parti : donnez-les-lui vous-même.';
+  alert(r.temporary_password
+    ? `Accès donné à ${d.name}.\n\nConnexion : zayan-sn.com/connexion-employe\nNuméro : ${d.phone}\nMot de passe temporaire : ${r.temporary_password}\n\n${sent}`
+    : `Accès donné à ${d.name} : il se connecte avec son compte Zayan habituel.`);
+}
+
 function DriverRow({ d, stat, onChanged, onEdit }: {
   d: Driver;
   stat: import('@/src/hooks/useDelivery').DriverStat | undefined;
@@ -279,6 +292,10 @@ function DriverRow({ d, stat, onChanged, onEdit }: {
       </td>
       <td className={`${td} text-right whitespace-nowrap`}>
         {busy && <Loader2 className="mr-1 inline h-4 w-4 animate-spin text-cockpit-on-surface-variant" />}
+        <button type="button" onClick={() => run(() => toggleAccess(d))}
+          title={d.has_access ? "Retirer l'accès à l'espace livreur" : "Donner l'accès à l'espace livreur"}
+          aria-label={d.has_access ? `Retirer l'accès de ${d.name}` : `Donner l'accès à ${d.name}`}
+          className={`rounded p-1.5 hover:text-cockpit-on-surface ${d.has_access ? 'text-cockpit-success' : 'text-cockpit-on-surface-variant'}`}><KeyRound className="h-4 w-4" /></button>
         <button type="button" onClick={onEdit} title="Modifier"
           className="rounded p-1.5 text-cockpit-on-surface-variant hover:text-cockpit-on-surface"><Pencil className="h-4 w-4" /></button>
         <button type="button" onClick={() => { if (confirm(`Supprimer ${d.name} ?`)) run(() => deleteDriver(d.pkId)); }}
