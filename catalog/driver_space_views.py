@@ -4,14 +4,15 @@ que pour la boutique : la livraison fait avancer la commande."""
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers, status as http, viewsets
-from rest_framework.decorators import action
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from catalog.delivery_views import _notify
+from catalog.delivery_views import _notify, _period
 from catalog.models import Delivery, DeliveryStatus, OrderStatus
 from catalog.services import delivery as delivery_svc
+from catalog.services import driver_accounts
 from catalog.services.whatsapp import whatsapp_service
 
 # Étapes que le livreur donne lui-même ; assigner, préparer et annuler restent
@@ -108,3 +109,15 @@ class DriverDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
         if d.status == DeliveryStatus.DELIVERED:
             _notify(whatsapp_service.notify_delivery_completed, d)
         return Response(self.get_serializer(d).data)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def driver_statement(request):
+    """Relevé du livreur connecté, en lecture seule : un par boutique pour
+    laquelle il livre."""
+    profiles = list(request.user.driver_profiles.select_related("vendor"))
+    if not profiles:
+        raise PermissionDenied("Cet espace est réservé aux livreurs.")
+    start, end = _period(request.query_params)
+    return Response([driver_accounts.as_json(driver_accounts.statement(p, start, end)) for p in profiles])

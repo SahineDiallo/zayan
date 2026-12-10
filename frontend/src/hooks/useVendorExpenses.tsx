@@ -1,7 +1,7 @@
 import useSWR from 'swr';
 import { apiClient } from '@/src/lib/apiClient';
 
-export type ExpenseCategory = 'RENT' | 'ELECTRICITY' | 'WATER' | 'SUPPLIES' | 'SALARY' | 'TRANSPORT' | 'OTHER';
+export type ExpenseCategory = 'RENT' | 'ELECTRICITY' | 'WATER' | 'SUPPLIES' | 'SALARY' | 'TRANSPORT' | 'DRIVERS' | 'OTHER';
 export type ExpenseRecurrence = 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
 export type ExpensePaymentMethod = 'WAVE' | 'ORANGE_MONEY' | 'CASH' | 'TRANSFER';
 
@@ -19,6 +19,7 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   SUPPLIES: 'Fournitures',
   SALARY: 'Salaire',
   TRANSPORT: 'Transport',
+  DRIVERS: 'Livreurs',
   OTHER: 'Autre',
 };
 

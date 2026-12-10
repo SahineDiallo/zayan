@@ -87,7 +87,7 @@ const VendorStatsCards = ({ stats, isLoading }: VendorStatsCardsProps) => {
   const primaryTiles = [
     {
       icon: CircleDollarSign,
-      label: "Chiffre d'affaires",
+      label: "Chiffre d'affaires (produits seulement)",
       value: stats ? fmtFCFA(stats.total_revenue) : '—',
       changePct: trends?.total_revenue.change_pct,
     },

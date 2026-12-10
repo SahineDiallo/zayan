@@ -23,10 +23,10 @@ from .views import (
 )
 from .wave_views import create_wave_checkout, wave_checkout_status, wave_webhook
 from .whatsapp_views import sendmako_webhook
-from .driver_space_views import DriverDeliveryViewSet
+from .driver_space_views import DriverDeliveryViewSet, driver_statement
 from .ai_views import generate_product_description
 from .delivery_views import (
-    DriverViewSet, DeliveryViewSet, QuartierDefaultViewSet, driver_stats,
+    DriverViewSet, DeliveryViewSet, QuartierDefaultViewSet, delivery_accounts, driver_stats,
 )
 from .refund_views import (
     ClaimViewSet, cancel_order_view, vendor_reject_view, order_claim_view,
@@ -65,6 +65,8 @@ urlpatterns = [
     path('products-check/shipping-estimate/', shipping_estimate, name='shipping-estimate'),
     path('ai/product-description/', generate_product_description, name='ai-product-description'),
     path('delivery/driver-stats/', driver_stats, name='driver-stats'),
+    path('delivery/comptes/', delivery_accounts, name='delivery-accounts'),
+    path('livreur/releve/', driver_statement, name='driver-statement'),
     path('orders/<str:order_number>/cancel/', cancel_order_view, name='order-cancel'),
     path('orders/<str:order_number>/vendor-reject/', vendor_reject_view, name='order-vendor-reject'),
     path('orders/<str:order_number>/claim/', order_claim_view, name='order-claim'),

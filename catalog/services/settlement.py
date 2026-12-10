@@ -8,8 +8,9 @@ a safety net for anything that slips past that (the payment-time call failed,
 or an order was paid before this change shipped) and as the CASH path, which
 never gets paid via Wave at all.
 
-Zayan keeps the delivery fee (Order.shipping_cost) and, later, a commission
-(0 for now). One VendorSettlement row per (order, vendor); its stored
+The vendor is paid the products only, minus a commission (0 for now). The
+delivery fee never goes through Zayan: online payment covers the products,
+and the customer pays the delivery in cash to the courier (see wave_views). One VendorSettlement row per (order, vendor); its stored
 idempotency_key is reused on every payout retry.
 """
 
