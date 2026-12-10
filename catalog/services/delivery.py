@@ -245,6 +245,21 @@ def set_status(delivery, new_status, *, recipient_name="", delivery_note="",
     return d
 
 
+# Statuts d'articles que seule la livraison donne : la page Commandes ne peut
+# plus les choisir quand la boutique a une livraison sur la commande.
+DELIVERY_DRIVEN_ITEM_STATUSES = frozenset({
+    OrderStatus.PROCESSING, OrderStatus.SHIPPED, OrderStatus.DELIVERED,
+})
+DELIVERY_DRIVEN_MESSAGE = "Cette commande a une livraison : faites-la avancer depuis la page Livraisons."
+
+
+def item_status_is_delivery_driven(item, new_status):
+    """Vrai quand ce statut doit venir de la livraison de la boutique de l'article."""
+    return new_status in DELIVERY_DRIVEN_ITEM_STATUSES and Delivery.objects.filter(
+        order_id=item.order_id, vendor_id=item.product.vendor_id,
+    ).exclude(status=DeliveryStatus.CANCELLED).exists()
+
+
 def _sync_items(delivery):
     """Met les articles actifs de la boutique au statut de l'étape, puis
     recalcule la commande (Livrée seulement quand toutes les boutiques le sont)."""
