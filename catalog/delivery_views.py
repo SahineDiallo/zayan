@@ -12,15 +12,25 @@ console. The backend scopes to the caller:
   POST                   /api/delivery/deliveries/<pk>/status/       {status, recipient_name?, ...}
   POST                   /api/delivery/deliveries/bulk-assign/       {delivery_ids: [], driver_id}
   GET                    /api/delivery/driver-stats/     ?vendor=
+  GET                    /api/delivery/drivers/<pk>/releve/          ?start=&end=
+  POST                   /api/delivery/drivers/<pk>/payer/           {amount, date, payment_method?, start, end}
+  POST                   /api/delivery/deliveries/remit/             {delivery_ids: [], remitted}
+  GET                    /api/delivery/comptes/          ?vendor=&start=&end=
+
+La comptabilité des livreurs (relevé, paie, argent remis, comptes) demande le
+droit Dépenses de la boutique.
 """
 
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q, Sum
 from django.utils import timezone
 from rest_framework import status as http, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -28,9 +38,12 @@ from vendors.access import VendorPermission, has_vendor_access, permitted_vendor
 from vendors.plans import SubscriptionStatus
 from vendors.models import Vendor, VendorStaffRole
 
-from .models import Delivery, DeliveryStatus, Driver, VendorQuartierDefault
+from .models import (
+    Delivery, DeliveryStatus, Driver, Expense, ExpenseCategory, ExpensePaymentMethod, VendorQuartierDefault,
+)
 from .ops_serializers import DeliverySerializer, DriverSerializer, QuartierDefaultSerializer
 from .services import delivery as delivery_svc
+from .services import driver_accounts
 from .services.whatsapp import whatsapp_service
 
 logger = logging.getLogger(__name__)
@@ -55,6 +68,26 @@ def _write_vendor_ids(user):
         .values_list("id", flat=True)
         .distinct()
     )
+
+
+def _period(params):
+    """(début, fin) depuis start/end (AAAA-MM-JJ) ; par défaut le mois en cours."""
+    today = timezone.localdate()
+    try:
+        start = date.fromisoformat(str(params.get("start") or today.replace(day=1)))
+        end = date.fromisoformat(str(params.get("end") or today))
+    except ValueError:
+        raise ValidationError({"detail": "Dates invalides (format AAAA-MM-JJ)."})
+    if start > end:
+        raise ValidationError({"detail": "La date de début est après la date de fin."})
+    if (end - start).days > 366:
+        raise ValidationError({"detail": "Choisissez une période d'un an au plus."})
+    return start, end
+
+
+def _require_expenses(user, vendor):
+    if not has_vendor_access(user, vendor, VendorPermission.EXPENSES):
+        raise PermissionDenied("Il faut le droit Dépenses de cette boutique.")
 
 
 class DriverViewSet(viewsets.ModelViewSet):
@@ -127,6 +160,39 @@ class DriverViewSet(viewsets.ModelViewSet):
         except Exception:  # noqa: BLE001
             data["whatsapp_sent"] = False
         return Response(data)
+
+    @action(detail=True, methods=["get"])
+    def releve(self, request, pk=None):
+        driver = self.get_object()
+        _require_expenses(request.user, driver.vendor)
+        start, end = _period(request.query_params)
+        return Response(driver_accounts.as_json(driver_accounts.statement(driver, start, end)))
+
+    @action(detail=True, methods=["post"])
+    def payer(self, request, pk=None):
+        """Enregistre la paie du livreur comme une dépense « Livreurs »."""
+        driver = self.get_object()
+        _require_expenses(request.user, driver.vendor)
+        start, end = _period(request.data)
+        try:
+            amount = Decimal(str(request.data.get("amount")))
+        except (InvalidOperation, TypeError):
+            raise ValidationError({"amount": "Montant invalide."})
+        if not amount.is_finite() or amount <= 0 or amount >= Decimal("100000000"):
+            raise ValidationError({"amount": "Le montant doit être positif."})
+        try:
+            day = date.fromisoformat(str(request.data.get("date") or timezone.localdate()))
+        except ValueError:
+            raise ValidationError({"date": "Date invalide (format AAAA-MM-JJ)."})
+        method = request.data.get("payment_method") or ""
+        if method and method not in ExpensePaymentMethod.values:
+            raise ValidationError({"payment_method": "Moyen de paiement inconnu."})
+        expense = Expense.objects.create(
+            vendor=driver.vendor, category=ExpenseCategory.DRIVERS, driver=driver,
+            amount=amount, date=day, payment_method=method,
+            label=f"Paie {driver.name}, du {start:%d/%m/%Y} au {end:%d/%m/%Y}"[:150],
+        )
+        return Response({"id": expense.pk, "label": expense.label}, status=http.HTTP_201_CREATED)
 
     def perform_update(self, serializer):
         self._guard_write(serializer.instance)
@@ -281,6 +347,28 @@ class DeliveryViewSet(viewsets.ReadOnlyModelViewSet):
             _notify(whatsapp_service.notify_delivery_completed, d)
         return Response(DeliverySerializer(d, context={"request": request}).data)
 
+    @action(detail=False, methods=["post"])
+    def remit(self, request):
+        """La boutique note l'argent des livraisons que le livreur lui a remis
+        (remitted=false annule la note)."""
+        ids = request.data.get("delivery_ids")
+        if not isinstance(ids, list) or not ids:
+            raise ValidationError({"delivery_ids": "Choisissez au moins une livraison."})
+        try:
+            rows = list(Delivery.objects.filter(pk__in=ids, status=DeliveryStatus.DELIVERED).select_related("vendor"))
+        except (ValueError, DjangoValidationError):
+            raise ValidationError({"delivery_ids": "Identifiants invalides."})
+        for d in rows:
+            _require_expenses(request.user, d.vendor)
+        qs = Delivery.objects.filter(pk__in=[d.pk for d in rows])
+        if request.data.get("remitted", True) in (False, "false", "0", 0):
+            updated = qs.update(cod_remitted_at=None, cod_remitted_by=None)
+        else:
+            updated = qs.filter(cod_remitted_at__isnull=True).update(
+                cod_remitted_at=timezone.now(), cod_remitted_by=request.user,
+            )
+        return Response({"updated": updated})
+
     @action(detail=False, methods=["post"], url_path="bulk-assign")
     def bulk_assign(self, request):
         driver = Driver.objects.filter(pk=request.data.get("driver_id"), is_active=True).first()
@@ -353,6 +441,21 @@ def driver_stats(request):
         })
     rows.sort(key=lambda r: (-r["active_load"], -r["delivered_7d"]))
     return Response({"drivers": rows})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def delivery_accounts(request):
+    """Comptes des livraisons d'une boutique sur la période."""
+    try:
+        vendor = Vendor.objects.filter(pk=request.query_params.get("vendor")).first()
+    except (ValueError, DjangoValidationError):
+        vendor = None
+    if vendor is None:
+        return Response({"detail": "Boutique introuvable."}, status=http.HTTP_404_NOT_FOUND)
+    _require_expenses(request.user, vendor)
+    start, end = _period(request.query_params)
+    return Response(driver_accounts.as_json(driver_accounts.accounts(vendor, start, end)))
 
 
 def _notify(fn, arg):

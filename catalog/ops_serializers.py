@@ -16,6 +16,7 @@ class DriverSerializer(serializers.ModelSerializer):
     vendor_id = serializers.UUIDField(source="vendor.id", read_only=True)
     vendor_name = serializers.CharField(source="vendor.name", read_only=True)
     vehicle_type_display = serializers.CharField(source="get_vehicle_type_display", read_only=True)
+    pay_mode_display = serializers.CharField(source="get_pay_mode_display", read_only=True)
     active_deliveries = serializers.SerializerMethodField()
     has_access = serializers.SerializerMethodField()
 
@@ -24,7 +25,7 @@ class DriverSerializer(serializers.ModelSerializer):
         fields = [
             "pkId", "vendor_id", "vendor_name", "name", "full_name", "phone",
             "vehicle_type", "vehicle_type_display", "is_active", "notes",
-            "active_deliveries", "has_access", "created_at",
+            "active_deliveries", "has_access", "pay_mode", "pay_mode_display", "pay_rate", "created_at",
         ]
 
     def get_active_deliveries(self, obj):

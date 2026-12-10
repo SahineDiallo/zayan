@@ -1244,9 +1244,16 @@ class VehicleType(models.TextChoices):
     ON_FOOT = "ON_FOOT", "À pied"
 
 
+class DriverPayMode(models.TextChoices):
+    NONE = "NONE", "Non suivi"
+    DAILY = "DAILY", "Par jour"
+    MONTHLY = "MONTHLY", "Par mois"
+    PER_DELIVERY = "PER_DELIVERY", "Par livraison"
+
+
 class Driver(TimeStampedModel):
-    """A livreur owned by one vendor. No login / user account. The vendor adds
-    and manages their own; Zayan staff can view every vendor's roster."""
+    """A livreur owned by one vendor. The vendor adds and manages their own;
+    Zayan staff can view every vendor's roster."""
     vendor = models.ForeignKey(
         "vendors.Vendor", on_delete=models.CASCADE, related_name="drivers"
     )
@@ -1263,6 +1270,12 @@ class Driver(TimeStampedModel):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="driver_profiles",
+    )
+    # Paie suivie par la boutique (voir catalog.services.driver_accounts).
+    pay_mode = models.CharField(max_length=12, choices=DriverPayMode.choices, default=DriverPayMode.NONE)
+    pay_rate = models.DecimalField(
+        max_digits=10, decimal_places=2, default=0,
+        help_text="Montant par jour, par mois ou par livraison selon le mode de paie",
     )
 
     class Meta:
@@ -1324,6 +1337,11 @@ class Delivery(TimeStampedModel):
     # online). Informational; reconciled by the vendor / staff.
     cod_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     cod_collected = models.BooleanField(default=False)
+    # La boutique a reçu du livreur l'argent encaissé à la porte.
+    cod_remitted_at = models.DateTimeField(null=True, blank=True)
+    cod_remitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
 
     class Meta:
         verbose_name = "Livraison"
@@ -1454,6 +1472,7 @@ class ExpenseCategory(models.TextChoices):
     SUPPLIES = "SUPPLIES", "Fournitures"
     SALARY = "SALARY", "Salaire"
     TRANSPORT = "TRANSPORT", "Transport"
+    DRIVERS = "DRIVERS", "Livreurs"
     OTHER = "OTHER", "Autre"
 
 
@@ -1513,6 +1532,10 @@ class Expense(TimeStampedModel):
     # who a salary payment was for without duplicating a payroll system.
     staff_member = models.ForeignKey(
         "vendors.VendorStaff", on_delete=models.SET_NULL, null=True, blank=True, related_name="salary_expenses"
+    )
+    # Paie d'un livreur (category=DRIVERS), créée depuis son relevé.
+    driver = models.ForeignKey(
+        Driver, on_delete=models.SET_NULL, null=True, blank=True, related_name="pay_expenses"
     )
 
     # Recurrence: NONE means this row IS the one-off spend. Any other value
