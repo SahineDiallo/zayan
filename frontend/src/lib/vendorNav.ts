@@ -4,12 +4,15 @@ import {
 } from 'lucide-react';
 import type { Vendor } from '@/src/hooks/useVendor';
 import type { PlanFeatureKey } from '@/src/lib/planLimits';
+import type { ToProcessKey } from '@/src/lib/nav/countBadge';
 
 export type NavPermission = 'products' | 'orders' | 'settings' | 'storefront' | 'pos' | 'owner' | 'expenses' | null;
 
 export interface NavItem {
   href: string;
   label: string;
+  /** Pastille « à traiter » de la rubrique (GET /api/vendors/a-traiter/). */
+  count?: ToProcessKey;
   icon: typeof LayoutDashboard;
   exact: boolean;
   permission: NavPermission;
@@ -39,15 +42,15 @@ export const navGroups: NavGroup[] = [
     items: [
       { href: '/vendeur/produits', label: 'Produits', icon: Package, exact: false, permission: 'products' },
       { href: '/vendeur/gammes', label: 'Gammes', icon: Layers, exact: false, permission: 'products', hideOnPosOnly: true },
-      { href: '/vendeur/inventaire', label: 'Inventaire', icon: Boxes, exact: false, permission: 'products', hideOnPosOnly: true },
+      { href: '/vendeur/inventaire', label: 'Inventaire', icon: Boxes, exact: false, permission: 'products', hideOnPosOnly: true, count: 'inventaire' },
       { href: '/vendeur/emplacements', label: 'Entrepôt', icon: MapPin, exact: false, permission: 'products', hideOnPosOnly: true },
     ],
   },
   {
     label: 'Ventes',
     items: [
-      { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag, exact: false, permission: 'orders' },
-      { href: '/vendeur/livraisons', label: 'Livraisons', icon: Truck, exact: false, permission: 'orders' },
+      { href: '/vendeur/commandes', label: 'Commandes', icon: ShoppingBag, exact: false, permission: 'orders', count: 'commandes' },
+      { href: '/vendeur/livraisons', label: 'Livraisons', icon: Truck, exact: false, permission: 'orders', count: 'livraisons' },
       { href: '/vendeur/ventes', label: 'Ventes', icon: Receipt, exact: false, permission: 'orders' },
       { href: '/vendeur/clients', label: 'Clients', icon: Contact, exact: false, permission: 'orders', planFeature: 'clients_page' },
       { href: '/vendeur/caisse', label: 'Caisse', icon: Wallet, exact: false, permission: 'pos', planFeature: 'pos' },

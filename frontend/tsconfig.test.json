@@ -16,6 +16,7 @@
     "src/lib/onboarding/*.test.ts",
     "src/lib/notifications/*.test.ts",
     "src/lib/receipt/*.test.ts",
-    "src/lib/livreur/*.test.ts"
+    "src/lib/livreur/*.test.ts",
+    "src/lib/nav/*.test.ts"
   ]
 }
