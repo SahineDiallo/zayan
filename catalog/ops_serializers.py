@@ -17,17 +17,21 @@ class DriverSerializer(serializers.ModelSerializer):
     vendor_name = serializers.CharField(source="vendor.name", read_only=True)
     vehicle_type_display = serializers.CharField(source="get_vehicle_type_display", read_only=True)
     active_deliveries = serializers.SerializerMethodField()
+    has_access = serializers.SerializerMethodField()
 
     class Meta:
         model = Driver
         fields = [
             "pkId", "vendor_id", "vendor_name", "name", "full_name", "phone",
             "vehicle_type", "vehicle_type_display", "is_active", "notes",
-            "active_deliveries", "created_at",
+            "active_deliveries", "has_access", "created_at",
         ]
 
     def get_active_deliveries(self, obj):
-        return obj.deliveries.exclude(status__in=["DELIVERED", "FAILED"]).count()
+        return obj.deliveries.exclude(status__in=["DELIVERED", "FAILED", "CANCELLED"]).count()
+
+    def get_has_access(self, obj):
+        return obj.user_id is not None
 
 
 class OrderMiniSerializer(serializers.ModelSerializer):

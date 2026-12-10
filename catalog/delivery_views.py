@@ -95,6 +95,39 @@ class DriverViewSet(viewsets.ModelViewSet):
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("Vous ne gérez pas les livreurs de cette boutique.")
 
+    @action(detail=True, methods=["post", "delete"])
+    def access(self, request, pk=None):
+        """Donner (POST) ou retirer (DELETE) l'accès du livreur à son espace."""
+        from catalog.services import driver_access
+        driver = self.get_object()
+        self._guard_write(driver)
+        if request.method == "DELETE":
+            driver_access.revoke_access(driver)
+            return Response({"has_access": False})
+        try:
+            password = driver_access.grant_access(driver)
+        except driver_access.DriverAccessError as e:
+            return Response({"detail": str(e)}, status=http.HTTP_400_BAD_REQUEST)
+        login_url = "https://zayan-sn.com/connexion-employe"
+        intro = f"Bonjour {driver.name}, {driver.vendor.name} vous donne accès à votre espace livreur sur Zayan."
+        data = {"has_access": True}
+        if password:
+            data["temporary_password"] = password
+            text = (
+                f"{intro}\n\nConnectez-vous ici : {login_url}\n"
+                f"Numéro : {driver.user.phone}\n"
+                f"Mot de passe temporaire : {password}\n\n"
+                f"Changez-le après votre première connexion."
+            )
+        else:
+            text = f"{intro}\n\nConnectez-vous avec votre numéro et votre mot de passe habituel : {login_url}"
+        try:
+            # Le journal des envois masque le mot de passe.
+            data["whatsapp_sent"] = whatsapp_service.send_text(driver.user.phone, text, secret=password)
+        except Exception:  # noqa: BLE001
+            data["whatsapp_sent"] = False
+        return Response(data)
+
     def perform_update(self, serializer):
         self._guard_write(serializer.instance)
         serializer.save()

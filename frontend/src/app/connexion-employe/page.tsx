@@ -18,6 +18,11 @@ import { appUrl, isVendorPath } from '@/src/lib/shopUrl';
 import { safeNextPath } from '@/src/lib/safeNextPath';
 import RevealPasswordInput from '@/src/components/ui/RevealPasswordInput';
 
+/** Vrai si ce compte a une fiche livreur (son espace répond). */
+function isDriverAccount(): Promise<boolean> {
+  return apiClient.get('/livreur/livraisons/').then(() => true, () => false);
+}
+
 // Separate from /connexion (Google-only, for shop owners) — an invited team
 // member (cashier, inventory clerk...) doesn't necessarily have a Google
 // account the owner wants tied to the business. They get a phone number +
@@ -31,7 +36,7 @@ const ConnexionEmployeContent = () => {
   // l'espace, transmis par /connexion) ; une autre page n'est pas suivie.
   const next = safeNextPath(useSearchParams().get('next'));
   const wanted = next && isVendorPath(next) ? next : null;
-  const { isLoading, isAuthenticated, login } = useSession();
+  const { isLoading, isAuthenticated, login, user } = useSession();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -39,21 +44,30 @@ const ConnexionEmployeContent = () => {
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      router.replace(appUrl(wanted ?? '/vendeur'));
+      router.replace(appUrl(user?.role === 'DRIVER' ? '/livreur' : wanted ?? '/vendeur'));
     }
-  }, [isLoading, isAuthenticated, wanted, router]);
+  }, [isLoading, isAuthenticated, wanted, router, user?.role]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      await login(phone.trim(), password);
+      const me = await login(phone.trim(), password);
+      if (me.role === 'DRIVER') {
+        router.replace(appUrl('/livreur'));
+        return;
+      }
       // La page demandée si ce compte y a accès, sinon la première section
       // de son menu (voir staffLandingPath).
       try {
         const vendors = await apiClient.get<Vendor[]>('/vendors/mine/');
         const vendor = vendors[0];
+        // Compte déjà existant relié à une fiche livreur, sans boutique.
+        if (!vendor && (await isDriverAccount())) {
+          router.replace(appUrl('/livreur'));
+          return;
+        }
         router.replace(appUrl(vendor ? staffLandingPath(vendor, wanted) : '/vendeur'));
       } catch (mineError) {
         // Place suspendue : l'employé lit pourquoi ici, sans entrer dans l'espace.

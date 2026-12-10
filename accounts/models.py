@@ -8,6 +8,7 @@ class Role(models.TextChoices):
     CUSTOMER = "CUSTOMER", "Client"
     VENDOR = "VENDOR", "Vendeur"
     ADMIN = "ADMIN", "Administrateur"
+    DRIVER = "DRIVER", "Livreur"
 
 
 class User(AbstractUser):

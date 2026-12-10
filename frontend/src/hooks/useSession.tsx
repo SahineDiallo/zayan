@@ -2,7 +2,7 @@
 import useSWR from 'swr';
 import { apiClient, ApiError } from '@/src/lib/apiClient';
 
-export type UserRole = 'CUSTOMER' | 'VENDOR' | 'ADMIN';
+export type UserRole = 'CUSTOMER' | 'VENDOR' | 'ADMIN' | 'DRIVER';
 
 export interface SessionUser {
   id: number;
