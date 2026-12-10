@@ -27,6 +27,17 @@ _FLOW = {
     DeliveryStatus.OUT_FOR_DELIVERY: {DeliveryStatus.DELIVERED, DeliveryStatus.FAILED},
     DeliveryStatus.FAILED: {DeliveryStatus.OUT_FOR_DELIVERY, DeliveryStatus.DELIVERED},
     DeliveryStatus.DELIVERED: set(),
+    DeliveryStatus.CANCELLED: set(),
+}
+
+# Étape de livraison → statut des articles de la boutique : la livraison fait
+# avancer les articles, et la commande suit ses articles.
+_ITEM_STATUS_FOR = {
+    DeliveryStatus.PREPARING: OrderStatus.PROCESSING,
+    DeliveryStatus.PICKED_UP: OrderStatus.SHIPPED,
+    DeliveryStatus.OUT_FOR_DELIVERY: OrderStatus.SHIPPED,
+    DeliveryStatus.FAILED: OrderStatus.SHIPPED,
+    DeliveryStatus.DELIVERED: OrderStatus.DELIVERED,
 }
 
 _TS_FIELD = {
@@ -228,19 +239,42 @@ def set_status(delivery, new_status, *, recipient_name="", delivery_note="",
             except Exception:  # noqa: BLE001
                 logger.exception("ops alert failed for stock shortfall on delivery %s", d.pk)
 
+    _sync_items(d)
     if new_status == DeliveryStatus.DELIVERED:
         _on_delivered(d)
     return d
 
 
-def _on_delivered(delivery):
+# Statuts d'articles que seule la livraison donne : la page Commandes ne peut
+# plus les choisir quand la boutique a une livraison sur la commande.
+DELIVERY_DRIVEN_ITEM_STATUSES = frozenset({
+    OrderStatus.PROCESSING, OrderStatus.SHIPPED, OrderStatus.DELIVERED,
+})
+DELIVERY_DRIVEN_MESSAGE = "Cette commande a une livraison : faites-la avancer depuis la page Livraisons."
+
+
+def item_status_is_delivery_driven(item, new_status):
+    """Vrai quand ce statut doit venir de la livraison de la boutique de l'article."""
+    return new_status in DELIVERY_DRIVEN_ITEM_STATUSES and Delivery.objects.filter(
+        order_id=item.order_id, vendor_id=item.product.vendor_id,
+    ).exclude(status=DeliveryStatus.CANCELLED).exists()
+
+
+def _sync_items(delivery):
+    """Met les articles actifs de la boutique au statut de l'étape, puis
+    recalcule la commande (Livrée seulement quand toutes les boutiques le sont)."""
+    item_status = _ITEM_STATUS_FOR.get(delivery.status)
+    if item_status is None:
+        return
     order = delivery.order
     order.items.filter(product__vendor_id=delivery.vendor_id).exclude(
-        status=OrderStatus.CANCELLED
-    ).update(status=OrderStatus.DELIVERED, updated_at=timezone.now())
-    # Recompute the order-level status (DELIVERED only once every vendor's slice
-    # is delivered; SHIPPED while some are still out).
+        status__in=[OrderStatus.CANCELLED, OrderStatus.REFUNDED, item_status]
+    ).update(status=item_status, updated_at=timezone.now())
     order.sync_status_from_items()
+
+
+def _on_delivered(delivery):
+    order = delivery.order
 
     from catalog.services import settlement
 

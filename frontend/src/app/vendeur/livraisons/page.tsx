@@ -291,7 +291,7 @@ function DriverRow({ d, stat, onChanged, onEdit }: {
 /* ============================ LIVRAISONS ============================ */
 
 const STATUS_ORDER: Record<string, number> = {
-  UNASSIGNED: 0, PREPARING: 1, ASSIGNED: 2, PICKED_UP: 3, OUT_FOR_DELIVERY: 4, FAILED: 5, DELIVERED: 6,
+  UNASSIGNED: 0, PREPARING: 1, ASSIGNED: 2, PICKED_UP: 3, OUT_FOR_DELIVERY: 4, FAILED: 5, DELIVERED: 6, CANCELLED: 7,
 };
 
 function LivraisonsTab({ vendorId }: { vendorId: string }) {
@@ -335,7 +335,7 @@ function LivraisonsTab({ vendorId }: { vendorId: string }) {
       });
   }, [deliveries, quartier, search]);
 
-  const assignable = rows.filter((d) => d.status !== 'DELIVERED' && d.status !== 'FAILED');
+  const assignable = rows.filter((d) => d.status !== 'DELIVERED' && d.status !== 'FAILED' && d.status !== 'CANCELLED');
   const bulkAssign = async () => {
     if (!bulkDriver || assignable.length === 0) return;
     setBulkBusy(true);

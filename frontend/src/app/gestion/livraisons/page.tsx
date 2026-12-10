@@ -47,7 +47,7 @@ const LivraisonsPage = () => {
 
   const rows = useMemo(() => {
     const order: Record<string, number> = {
-      UNASSIGNED: 0, PREPARING: 1, ASSIGNED: 2, PICKED_UP: 3, OUT_FOR_DELIVERY: 4, FAILED: 5, DELIVERED: 6,
+      UNASSIGNED: 0, PREPARING: 1, ASSIGNED: 2, PICKED_UP: 3, OUT_FOR_DELIVERY: 4, FAILED: 5, DELIVERED: 6, CANCELLED: 7,
     };
     return deliveries
       .filter((d) => !quartier || (d.quartier || d.order.shipping_quartier) === quartier)
@@ -61,7 +61,7 @@ const LivraisonsPage = () => {
 
   const bulkTarget = drivers.find((d) => d.pkId === bulkDriver);
   const bulkAssignable = bulkTarget
-    ? rows.filter((d) => d.vendor_id === bulkTarget.vendor_id && d.status !== 'DELIVERED' && d.status !== 'FAILED')
+    ? rows.filter((d) => d.vendor_id === bulkTarget.vendor_id && d.status !== 'DELIVERED' && d.status !== 'FAILED' && d.status !== 'CANCELLED')
     : [];
   const bulkAssign = async () => {
     if (bulkAssignable.length === 0) return;

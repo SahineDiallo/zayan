@@ -88,9 +88,9 @@ def cancel_order(order_number, *, reason, actor_role, actor=None):
                               "cancelled_by_role", "updated_at"])
 
     Delivery.objects.filter(order=order).exclude(
-        status__in=[DeliveryStatus.DELIVERED, DeliveryStatus.FAILED]
-    ).update(status=DeliveryStatus.FAILED, failure_reason=f"Commande annulée ({actor_role})",
-             failed_at=timezone.now(), updated_at=timezone.now())
+        status__in=[DeliveryStatus.DELIVERED, DeliveryStatus.CANCELLED]
+    ).update(status=DeliveryStatus.CANCELLED, failure_reason=f"Commande annulée ({actor_role})",
+             updated_at=timezone.now())
 
     refund = None
     if auto_refund:

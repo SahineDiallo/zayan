@@ -123,9 +123,9 @@ def vendor_reject_view(request, order_number):
     # Kill this vendor's delivery for the order (the others stay).
     from .models import Delivery, DeliveryStatus
     Delivery.objects.filter(order=order, vendor_id__in=on_order).exclude(
-        status__in=[DeliveryStatus.DELIVERED, DeliveryStatus.FAILED]
-    ).update(status=DeliveryStatus.FAILED, failure_reason=f"Vendeur a refusé ({reason})",
-             failed_at=timezone.now(), updated_at=timezone.now())
+        status=DeliveryStatus.DELIVERED
+    ).update(status=DeliveryStatus.CANCELLED, failure_reason=f"Vendeur a refusé ({reason})",
+             updated_at=timezone.now())
     claim = Claim.objects.create(
         order=order, opened_by_role=ClaimRole.VENDOR, opened_by=request.user,
         reason=ClaimReason.VENDOR_REJECTED,

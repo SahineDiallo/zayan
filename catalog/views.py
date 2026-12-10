@@ -65,6 +65,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from catalog.services.whatsapp import whatsapp_service
 from catalog.services import inventory
+from catalog.services import delivery as delivery_svc
 from catalog.services import wave as wave_svc
 from django.core.exceptions import ValidationError as DjangoValidationError
 from catalog.services.shipping import available_zones, compute_shipping, zone_is_served
@@ -2679,6 +2680,9 @@ class OrderItemViewSet(mixins.RetrieveModelMixin, mixins.UpdateModelMixin, views
     def perform_update(self, serializer):
         item = serializer.instance
         old_status = item.status
+        wanted = serializer.validated_data.get('status', old_status)
+        if wanted != old_status and delivery_svc.item_status_is_delivery_driven(item, wanted):
+            raise ValidationError(delivery_svc.DELIVERY_DRIVEN_MESSAGE)
         instance = serializer.save()
         new_status = instance.status
         if new_status == OrderStatus.CANCELLED and old_status != OrderStatus.CANCELLED:
@@ -2716,6 +2720,8 @@ class OrderItemViewSet(mixins.RetrieveModelMixin, mixins.UpdateModelMixin, views
                 old_status = item.status
                 if old_status == new_status:
                     continue
+                if delivery_svc.item_status_is_delivery_driven(item, new_status):
+                    raise ValidationError(delivery_svc.DELIVERY_DRIVEN_MESSAGE)
                 item.status = new_status
                 item.save(update_fields=['status', 'updated_at'])
                 if new_status == OrderStatus.CANCELLED and old_status != OrderStatus.CANCELLED:
