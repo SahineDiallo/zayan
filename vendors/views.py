@@ -2,7 +2,6 @@ import secrets
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Count, Max, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -13,6 +12,7 @@ from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
 from accounts.models import Role
+from accounts.passwords import set_temporary_password
 from accounts.serializers import RegisterSerializer
 
 from .entitlements import check_limit, usage, used_count
@@ -569,17 +569,9 @@ class VendorStaffViewSet(viewsets.ModelViewSet):
             # Generated, not user-chosen — validate defensively and regenerate
             # on the rare rejection rather than trusting secrets.token_urlsafe
             # blindly against AUTH_PASSWORD_VALIDATORS.
-            for _ in range(5):
-                candidate = secrets.token_urlsafe(9)
-                try:
-                    validate_password(candidate, user=member_user)
-                except DjangoValidationError:
-                    continue
-                temporary_password = candidate
-                break
+            temporary_password = set_temporary_password(member_user)
             if temporary_password is None:
                 raise ValidationError("Impossible de générer un mot de passe temporaire, réessayez.")
-            member_user.set_password(temporary_password)
             member_user.save()
 
         staff = VendorStaff.objects.create(

@@ -23,6 +23,7 @@ from .views import (
 )
 from .wave_views import create_wave_checkout, wave_checkout_status, wave_webhook
 from .whatsapp_views import sendmako_webhook
+from .driver_space_views import DriverDeliveryViewSet
 from .ai_views import generate_product_description
 from .delivery_views import (
     DriverViewSet, DeliveryViewSet, QuartierDefaultViewSet, driver_stats,
@@ -43,6 +44,7 @@ router.register(r'gammes', GammeViewSet, basename='gamme')
 router.register(r'cart', CartViewSet, basename='cart')
 router.register(r'orders', OrderViewSet, basename='order')
 router.register(r'order-items', OrderItemViewSet, basename='order-item')
+router.register(r'livreur/livraisons', DriverDeliveryViewSet, basename='driver-delivery')
 router.register(r'product-images', ProductImageViewSet, basename='product-image')
 router.register(r'product-videos', ProductVideoViewSet, basename='product-video')
 router.register(r'marketing-images', MarketingImageViewSet, basename='marketing-image')
