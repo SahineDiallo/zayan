@@ -99,3 +99,78 @@ class PerVendorDeliveryTests(TestCase):
         d = delivery_svc.assign_driver(d, self.d1)
         d = delivery_svc.set_status(d, DeliveryStatus.PICKED_UP)
         self.assertEqual(d.status, DeliveryStatus.PICKED_UP)
+
+
+class StatusSyncTests(TestCase):
+    """La livraison fait avancer les articles de sa boutique ; la commande suit
+    les articles ; une livraison sans article actif est annulée."""
+
+    def setUp(self):
+        self.v1 = make_vendor("Shop One", wave_number="770001122")
+        self.v2 = make_vendor("Shop Two", wave_number="770003344")
+        self.p1 = make_product(self.v1, price="4000")
+        self.p1b = make_product(self.v1, price="1000")
+        self.p2 = make_product(self.v2, price="2500")
+        self.driver = make_driver(self.v1)
+        self.order = make_order(
+            vendors_products=[(self.p1, 1), (self.p1b, 1), (self.p2, 1)], status=OrderStatus.CONFIRMED
+        )
+        delivery_svc.ensure_deliveries(self.order)
+        self.d1 = Delivery.objects.get(order=self.order, vendor=self.v1)
+        self.d2 = Delivery.objects.get(order=self.order, vendor=self.v2)
+
+    def advance(self, *steps):
+        delivery_svc.assign_driver(self.d1, self.driver)
+        for step in steps:
+            delivery_svc.set_status(self.d1, step)
+        self.order.refresh_from_db()
+
+    def status_of(self, product):
+        return self.order.items.get(product=product).status
+
+    def test_assigned_changes_nothing(self):
+        self.advance()
+        self.assertEqual(self.status_of(self.p1), OrderStatus.CONFIRMED)
+
+    def test_preparing_moves_the_shop_items_to_processing(self):
+        self.advance(DeliveryStatus.PREPARING)
+        self.assertEqual(self.status_of(self.p1), OrderStatus.PROCESSING)
+        self.assertEqual(self.status_of(self.p2), OrderStatus.CONFIRMED)
+        self.assertEqual(self.order.status, OrderStatus.PROCESSING)
+
+    def test_on_the_road_moves_items_and_order_to_shipped(self):
+        self.advance(DeliveryStatus.PICKED_UP, DeliveryStatus.OUT_FOR_DELIVERY)
+        self.assertEqual(self.status_of(self.p1), OrderStatus.SHIPPED)
+        self.assertEqual(self.order.status, OrderStatus.SHIPPED)
+
+    def test_failed_keeps_items_shipped(self):
+        self.advance(DeliveryStatus.PICKED_UP, DeliveryStatus.OUT_FOR_DELIVERY, DeliveryStatus.FAILED)
+        self.assertEqual(self.status_of(self.p1), OrderStatus.SHIPPED)
+
+    def test_cancelled_items_are_never_touched(self):
+        self.order.items.filter(product=self.p1b).update(status=OrderStatus.CANCELLED)
+        self.advance(DeliveryStatus.PICKED_UP, DeliveryStatus.OUT_FOR_DELIVERY, DeliveryStatus.DELIVERED)
+        self.assertEqual(self.status_of(self.p1), OrderStatus.DELIVERED)
+        self.assertEqual(self.status_of(self.p1b), OrderStatus.CANCELLED)
+
+    def test_cancelling_every_item_of_a_shop_cancels_only_its_delivery(self):
+        self.order.items.filter(product__vendor=self.v1).update(status=OrderStatus.CANCELLED)
+        self.order.sync_status_from_items()
+        self.d1.refresh_from_db()
+        self.d2.refresh_from_db()
+        self.assertEqual(self.d1.status, DeliveryStatus.CANCELLED)
+        self.assertEqual(self.d2.status, DeliveryStatus.UNASSIGNED)
+
+    def test_full_cancellation_cancels_every_open_delivery(self):
+        from catalog.services import refund
+        with patch.object(refund, "cancel_eligibility", return_value=(True, False, "")):
+            refund.cancel_order(self.order.order_number, reason="test", actor_role="VENDOR")
+        self.assertEqual(
+            set(Delivery.objects.filter(order=self.order).values_list("status", flat=True)),
+            {DeliveryStatus.CANCELLED},
+        )
+
+    def test_cancelled_is_never_a_manual_step(self):
+        delivery_svc.assign_driver(self.d1, self.driver)
+        with self.assertRaises(delivery_svc.DeliveryError):
+            delivery_svc.set_status(self.d1, "CANCELLED")

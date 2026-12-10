@@ -772,6 +772,18 @@ class Order(TimeStampedModel):
     def __str__(self):
         return f"{self.order_number} - {self.customer_name}"
 
+    def _cancel_emptied_deliveries(self):
+        """Une livraison dont la boutique n'a plus d'article actif est annulée."""
+        active_vendor_ids = set(
+            self.items.exclude(status__in=[OrderStatus.CANCELLED, OrderStatus.REFUNDED])
+            .values_list('product__vendor_id', flat=True)
+        )
+        self.deliveries.exclude(
+            status__in=[DeliveryStatus.DELIVERED, DeliveryStatus.CANCELLED]
+        ).exclude(vendor_id__in=active_vendor_ids).update(
+            status=DeliveryStatus.CANCELLED, updated_at=timezone.now()
+        )
+
     def sync_status_from_items(self):
         """Recompute the aggregate order status from its items' statuses.
         An order isn't Delivered/Shipped until ALL non-cancelled items reach
@@ -780,6 +792,7 @@ class Order(TimeStampedModel):
         statuses = list(self.items.values_list('status', flat=True))
         if not statuses:
             return
+        self._cancel_emptied_deliveries()
         active = [s for s in statuses if s != OrderStatus.CANCELLED]
         if not active:
             new_status = OrderStatus.CANCELLED
@@ -1262,6 +1275,9 @@ class DeliveryStatus(models.TextChoices):
     OUT_FOR_DELIVERY = "OUT_FOR_DELIVERY", "En livraison"
     DELIVERED = "DELIVERED", "Livrée"
     FAILED = "FAILED", "Échec"
+    # Tous les articles de la boutique ont été annulés : jamais une étape
+    # choisie à la main (voir Order.sync_status_from_items).
+    CANCELLED = "CANCELLED", "Annulée"
 
 
 class Delivery(TimeStampedModel):

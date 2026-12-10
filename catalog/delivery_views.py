@@ -160,7 +160,8 @@ class DeliveryViewSet(viewsets.ReadOnlyModelViewSet):
         p = self.request.query_params
         s = p.get("status")
         if s == "open":
-            qs = qs.exclude(status__in=[DeliveryStatus.DELIVERED, DeliveryStatus.FAILED])
+            qs = qs.exclude(status__in=[DeliveryStatus.DELIVERED, DeliveryStatus.FAILED,
+                                        DeliveryStatus.CANCELLED])
         elif s:
             qs = qs.filter(status=s)
         if p.get("driver"):
@@ -302,7 +303,8 @@ def driver_stats(request):
             "vehicle_type_display": drv.get_vehicle_type_display(),
             "vendor_name": drv.vendor.name,
             "is_active": drv.is_active,
-            "active_load": dd.exclude(status__in=[DeliveryStatus.DELIVERED, DeliveryStatus.FAILED]).count(),
+            "active_load": dd.exclude(status__in=[DeliveryStatus.DELIVERED, DeliveryStatus.FAILED,
+                                                  DeliveryStatus.CANCELLED]).count(),
             "delivered_today": dd.filter(status=DeliveryStatus.DELIVERED, delivered_at__gte=d1).count(),
             "delivered_7d": dd.filter(status=DeliveryStatus.DELIVERED, delivered_at__gte=d7).count(),
             "delivered_30d": n_del30,
