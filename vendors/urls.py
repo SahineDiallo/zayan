@@ -5,6 +5,7 @@ from .notification_views import (
     notification_list, notification_seen, push_key, push_subscribe, push_unsubscribe,
 )
 from .todo_views import to_process
+from .whatsapp_link_views import whatsapp_link_view
 from .views import (
     VendorBannerViewSet, VendorDeliveryZoneViewSet, onboarding, onboarding_shared, VendorStaffViewSet, VendorTestimonialViewSet, VendorViewSet,
 )
@@ -20,6 +21,7 @@ router.register(r"", VendorViewSet, basename="vendor")
 # prendrait sinon « onboarding » pour l'adresse d'une boutique.
 urlpatterns = [
     path("a-traiter/", to_process, name="vendor-to-process"),
+    path("whatsapp-liaison/", whatsapp_link_view, name="vendor-whatsapp-link"),
     path("onboarding/", onboarding, name="vendor-onboarding"),
     path("onboarding/shared/", onboarding_shared, name="vendor-onboarding-shared"),
     path("notifications/", notification_list, name="vendor-notifications"),

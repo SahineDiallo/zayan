@@ -14,6 +14,7 @@ import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import QuartierMultiSelect from '@/src/components/vendeur/QuartierMultiSelect';
 import { mainSiteUrl } from '@/src/lib/shopUrl';
 import RevealPasswordInput from '@/src/components/ui/RevealPasswordInput';
+import WhatsAppLinkCard from '@/src/components/vendeur/WhatsAppLinkCard';
 
 const VendeurParametresPage = () => {
   const { vendor, refresh } = useVendor();
@@ -322,6 +323,10 @@ const VendeurParametresPage = () => {
           {saving ? 'Enregistrement...' : 'Enregistrer'}
         </button>
       </form>
+
+      {vendor.my_permissions?.is_owner && (
+        <WhatsAppLinkCard vendorId={vendor.id} shopNumber={vendor.whatsapp_number || vendor.phone} />
+      )}
 
       <div className="border border-cockpit-outline-variant/40 rounded-xl p-5">
         <h2 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface mb-1">Zones de livraison</h2>
