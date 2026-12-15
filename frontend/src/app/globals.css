@@ -358,6 +358,15 @@ body {
   .sf-fade { animation: none; }
 }
 
+/* Guirlande de Noël de l'accueil : les ampoules scintillent, fixes si l'appareil demande moins d'animations. */
+@media (prefers-reduced-motion: no-preference) {
+  .zayan-twinkle { animation: zayan-twinkle 2.8s ease-in-out infinite; }
+}
+@keyframes zayan-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
 /* Spirale de l'écran de connexion : tracée une fois, entière sans mouvement. */
 .zayan-spiral-draw {
   stroke-dasharray: 1;

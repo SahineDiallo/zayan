@@ -4,10 +4,11 @@
 
 import LiveDemo from '@/src/components/presentation/LiveDemo';
 
-export default function Hero() {
+/** `festive` : décoration de Noël (période des fêtes, lib/fetes/noel). */
+export default function Hero({ festive = false }: { festive?: boolean }) {
   return (
     <section data-section="hero" className="relative isolate overflow-hidden bg-white">
-      <LiveDemo>
+      <LiveDemo festive={festive}>
         <h1 className="font-display text-balance text-[2.25rem] font-bold leading-[1.06] tracking-[-0.02em] text-zayan-night sm:text-[2.875rem] xl:text-[3.25rem]">
           Zayan, le logiciel des boutiques de beauté, de mode et de bijoux.
         </h1>

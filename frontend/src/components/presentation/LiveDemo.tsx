@@ -8,6 +8,8 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import SiteMiniature from '@/src/components/onboarding/SiteMiniature';
+import FestiveGarland from '@/src/components/presentation/FestiveGarland';
+import MobileSignupBar from '@/src/components/presentation/MobileSignupBar';
 import { SignupLink, WhatsAppLink } from '@/src/components/presentation/CtaLinks';
 import { PRUNE_DOTS } from '@/src/components/presentation/vitrine';
 import { demoQuery, SHOP_NAME_MAX } from '@/src/lib/onboarding/demo';
@@ -19,8 +21,11 @@ import type { ThemeId } from '@/src/lib/storefront/types';
 
 const ANNOUNCE_DELAY_MS = 600;
 
-/** `children` : le titre et le sous-titre, rendus par le serveur (Hero). */
-export default function LiveDemo({ children }: { children: ReactNode }) {
+/**
+ * `children` : le titre et le sous-titre, rendus par le serveur (Hero).
+ * `festive` : guirlande de Noël sur la vitrine (période des fêtes).
+ */
+export default function LiveDemo({ children, festive = false }: { children: ReactNode; festive?: boolean }) {
   const nameId = useId();
   const [name, setName] = useState('');
   const [sells, setSells] = useState<SellsKey[]>([]);
@@ -126,7 +131,8 @@ export default function LiveDemo({ children }: { children: ReactNode }) {
         className={`relative mb-3 ms-3 me-3 overflow-hidden rounded-[2rem] sm:ms-4 sm:me-4 lg:my-4 lg:ms-0 lg:rounded-[2.5rem] ${PRUNE_DOTS}`}
       >
 
-        <div className="relative mx-auto w-full max-w-[34rem] px-5 pb-10 pt-10 sm:px-8 lg:px-12 lg:py-16">
+        {festive && <FestiveGarland />}
+        <div className={`relative mx-auto w-full max-w-[34rem] px-5 pb-10 sm:px-8 lg:px-12 lg:pb-16 ${festive ? 'pt-16 lg:pt-20' : 'pt-10 lg:pt-16'}`}>
           <div key={theme} className={fade ? 'sf-fade' : undefined}>
             <SiteMiniature theme={theme} name={shownName} slug={slug} text={sellsText(sells)} showAddress={false} />
           </div>
@@ -160,6 +166,7 @@ export default function LiveDemo({ children }: { children: ReactNode }) {
         </div>
       </div>
 
+      <MobileSignupBar href={href} />
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>

@@ -6,6 +6,7 @@
 import type { Metadata } from 'next';
 import AssistantSection from '@/src/components/presentation/AssistantSection';
 import Faq from '@/src/components/presentation/Faq';
+import FestiveBanner from '@/src/components/presentation/FestiveBanner';
 import { display } from '@/src/components/presentation/fonts';
 import Hero from '@/src/components/presentation/Hero';
 import Pillars from '@/src/components/presentation/Pillars';
@@ -15,6 +16,7 @@ import PresentationNav from '@/src/components/presentation/PresentationNav';
 import ShopSiteSection from '@/src/components/presentation/ShopSiteSection';
 import Steps from '@/src/components/presentation/Steps';
 import type { Plan } from '@/src/hooks/usePlans';
+import { isFestiveSeason } from '@/src/lib/fetes/noel';
 import { loadPlans } from '@/src/lib/presentation';
 import { HOME_URL, MARKETPLACE_SUBDOMAIN_ENABLED } from '@/src/lib/shopUrl';
 
@@ -55,14 +57,18 @@ export const revalidate = 600;
 
 export default async function PresentationPage() {
   const plans = await loadPlans();
+  // Décoration de Noël du 1er décembre au 6 janvier : la page est régénérée
+  // toutes les 10 minutes, elle apparaît et disparaît seule.
+  const festive = isFestiveSeason(new Date());
   return (
     <div id="haut" className={`${display.variable} bg-white text-zayan-night`}>
       <a href="#contenu" className="sr-only z-50 rounded-full bg-zayan px-4 py-2 font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-3">
         Aller au contenu
       </a>
+      {festive && <FestiveBanner />}
       <PresentationNav />
       <main id="contenu" className="space-y-3 sm:space-y-4">
-        <Hero />
+        <Hero festive={festive} />
         <Pillars />
         <AssistantSection />
         <ShopSiteSection />
@@ -70,7 +76,7 @@ export default async function PresentationPage() {
         <Pricing plans={plans} />
         <Faq plans={plans} />
       </main>
-      <PresentationFooter />
+      <PresentationFooter festive={festive} />
       {plans && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: softwareJsonLd(plans) }} />}
     </div>
   );
