@@ -1467,7 +1467,16 @@ class ProductVideoViewSet(viewsets.ModelViewSet):
         self._check_vendor_ownership(product.vendor)
         if product.videos.count() >= self.MAX_VIDEOS_PER_PRODUCT:
             raise ValidationError(f"Maximum {self.MAX_VIDEOS_PER_PRODUCT} vidéos par produit.")
-        serializer.save(product=product)
+        from catalog.services.tiktok import video_id
+
+        number = video_id(serializer.validated_data["tiktok_url"])
+        if number and product.videos.filter(tiktok_url__contains=f"/video/{number}").exists():
+            raise ValidationError({"tiktok_url": "Cette vidéo est déjà ajoutée à ce produit."})
+        # Toujours en dernier : la position envoyée par le navigateur
+        # (nombre de vidéos) créait des doublons après une suppression, et
+        # deux vidéos à la même position ne pouvaient plus être échangées.
+        last = product.videos.aggregate(last=Max("position"))["last"]
+        serializer.save(product=product, position=0 if last is None else last + 1)
 
     def perform_update(self, serializer):
         self._check_vendor_ownership(serializer.instance.product.vendor)

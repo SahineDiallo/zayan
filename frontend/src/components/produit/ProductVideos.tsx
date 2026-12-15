@@ -1,94 +1,94 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { Play } from 'lucide-react';
 import type { ProductVideo } from '@/src/lib/api';
+import { tiktokAccount, tiktokVideoId } from '@/src/lib/video/tiktok';
 
 interface ProductVideosProps {
   videos: ProductVideo[];
+  /** Photo du produit, affichée sur chaque carte avant la lecture. */
+  poster?: string;
+  productName: string;
 }
 
-function extractTikTokVideoId(url: string): string | undefined {
-  return url.match(/\/video\/(\d+)/)?.[1];
-}
-
-const ProductVideos = ({ videos }: ProductVideosProps) => {
-  const withIds = videos
-    .map((video) => ({ video, videoId: extractTikTokVideoId(video.tiktok_url) }))
+// Une rangée de cartes verticales, au format TikTok. Aucune vidéo n'est
+// chargée à l'ouverture de la page : chaque carte montre la photo du produit
+// et un bouton de lecture, et le lecteur TikTok ne se charge qu'au clic. La
+// page reste rapide, rien ne démarre tout seul, et une seule vidéo joue à la
+// fois. Sur téléphone, la rangée défile au doigt, sans piéger le défilement
+// de la page comme l'ancien bloc vertical.
+const ProductVideos = ({ videos, poster, productName }: ProductVideosProps) => {
+  const playable = [...videos]
+    .sort((a, b) => a.position - b.position)
+    .map((video) => ({ video, videoId: tiktokVideoId(video.tiktok_url) }))
     .filter((v): v is { video: ProductVideo; videoId: string } => Boolean(v.videoId));
 
-  const [activeId, setActiveId] = useState<string | null>(withIds[0]?.video.pkId ?? null);
+  const [activeId, setActiveId] = useState<string | null>(null);
 
-  if (withIds.length === 0) return null;
+  if (playable.length === 0) return null;
 
   return (
-    <section className="border-t border-[var(--line,#eee)] py-10 md:py-14">
-      <h2 className="site-container px-4 text-2xl md:text-3xl font-bold text-foreground mb-6">Vidéos</h2>
-
-      {/* Desktop / tablet: restyled from the original site's "Résultats Réels"
-          section — one active card, full-size and playing, the rest smaller
-          and dimmed; click one to make it active. Only the active card
-          autoplays (others load lazily, muted, no autoplay) — a wall of
-          simultaneously-streaming embeds is both bad UX and the likely
-          reason TikTok's embed endpoint throttled this site during testing. */}
-      <div className="hidden md:flex site-container px-4 items-center justify-center gap-4 overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {withIds.map(({ video, videoId }) => {
-          const isActive = activeId === video.pkId;
-          return (
-            <div
-              key={video.pkId}
-              className={`relative shrink-0 rounded-2xl overflow-hidden bg-foreground shadow-xl transition-all duration-500 ease-in-out aspect-[325/578] ${
-                isActive ? 'w-[300px] z-10' : 'w-[180px] opacity-60 grayscale hover:opacity-100'
-              }`}
-            >
-              <iframe
-                src={`https://www.tiktok.com/embed/v2/${videoId}?autoplay=${isActive ? 1 : 0}&muted=1`}
-                loading="lazy"
-                scrolling="no"
-                className={`w-full h-full border-0 ${isActive ? '' : 'pointer-events-none'}`}
-                allow="autoplay; encrypted-media; picture-in-picture"
-                allowFullScreen
-                title={`Vidéo TikTok ${video.position + 1}`}
-              />
-              {!isActive && (
-                <button
-                  type="button"
-                  onClick={() => setActiveId(video.pkId)}
-                  aria-label="Lire cette vidéo"
-                  className="absolute inset-0 flex items-center justify-center bg-black/10 hover:bg-black/5 transition-colors"
-                >
-                  <span className="w-12 h-12 rounded-full bg-white/90 flex items-center justify-center backdrop-blur-md">
-                    <Play className="w-5 h-5 text-foreground ml-0.5" />
-                  </span>
-                </button>
-              )}
-            </div>
-          );
-        })}
+    <section className="border-t border-[var(--line,#eee)] py-10 md:py-14" aria-labelledby="product-videos-title">
+      <div className="site-container px-4 mb-6">
+        <h2 id="product-videos-title" className="text-2xl md:text-3xl font-bold text-foreground">
+          {playable.length > 1 ? 'En vidéos' : 'En vidéo'}
+        </h2>
       </div>
 
-      {/* Mobile: TikTok-style vertical snap-scroll — one full-bleed video per
-          screen, swipe up/down between them, matching the native TikTok feed
-          interaction instead of a side-scrolling row. Autoplay stays here
-          since only one video is ever really in view at a time; loading="lazy"
-          still keeps videos further down the list from all fetching at once. */}
-      <div className="md:hidden h-[75vh] overflow-y-auto snap-y snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {withIds.map(({ video, videoId }) => (
-          <div
-            key={video.pkId}
-            className="h-full w-full flex items-center justify-center snap-start snap-always px-4"
-          >
-            <iframe
-              src={`https://www.tiktok.com/embed/v2/${videoId}?autoplay=1&muted=1`}
-              loading="lazy"
-              scrolling="no"
-              className="border-0 rounded-lg h-full w-auto aspect-[325/578] max-w-full"
-              allow="autoplay; encrypted-media; picture-in-picture"
-              allowFullScreen
-              title={`Vidéo TikTok ${video.position + 1}`}
-            />
-          </div>
-        ))}
+      <div className="overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ul className="flex gap-4 w-max mx-auto px-4 pb-2">
+          {playable.map(({ video, videoId }, index) => {
+            const isActive = activeId === video.pkId;
+            const account = tiktokAccount(video.tiktok_url);
+            const label = `Vidéo ${index + 1}${account ? ` de ${account}` : ''}`;
+            return (
+              <li
+                key={video.pkId}
+                className="relative shrink-0 snap-center w-[68vw] max-w-[300px] sm:w-[260px] aspect-[325/578] rounded-2xl overflow-hidden bg-foreground shadow-lg"
+              >
+                {isActive ? (
+                  <iframe
+                    src={`https://www.tiktok.com/embed/v2/${videoId}?autoplay=1&muted=1`}
+                    className="absolute inset-0 w-full h-full border-0"
+                    allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                    allowFullScreen
+                    title={`${label}, ${productName}`}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setActiveId(video.pkId)}
+                    aria-label={`Lire la ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
+                    className="group absolute inset-0 w-full h-full text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white/80"
+                  >
+                    {poster && (
+                      <Image
+                        src={poster}
+                        alt=""
+                        fill
+                        sizes="(min-width: 640px) 260px, 68vw"
+                        unoptimized
+                        className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                      />
+                    )}
+                    <span className="absolute inset-0 bg-linear-to-t from-black/75 via-black/20 to-black/10" aria-hidden="true" />
+                    <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                      <span className="w-16 h-16 rounded-full bg-white/95 shadow-xl flex items-center justify-center transition-transform group-hover:scale-110 motion-reduce:transition-none">
+                        <Play className="w-7 h-7 text-black ml-1" fill="currentColor" />
+                      </span>
+                    </span>
+                    <span className="absolute left-4 right-4 bottom-4 text-white" aria-hidden="true">
+                      <span className="block text-sm font-semibold truncate">{account ?? 'TikTok'}</span>
+                      <span className="block text-xs text-white/80">Vidéo {index + 1} sur {playable.length}</span>
+                    </span>
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </section>
   );

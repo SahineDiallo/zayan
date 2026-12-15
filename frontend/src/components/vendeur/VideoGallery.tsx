@@ -1,11 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronUp, ChevronDown, Loader2, Trash2, Plus, Music2 } from 'lucide-react';
+import { AlertTriangle, ChevronUp, ChevronDown, ExternalLink, Loader2, Trash2, Plus, Music2 } from 'lucide-react';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import type { ProductVideo } from '@/src/lib/api';
+import { reorderPatches, tiktokAccount, tiktokVideoId } from '@/src/lib/video/tiktok';
 
 interface VideoGalleryProps {
   productId: string;
@@ -26,11 +27,9 @@ const VideoGallery = ({ productId, videos, onChange }: VideoGalleryProps) => {
     setError(null);
     setAdding(true);
     try {
-      await apiClient.post('/product-videos/', {
-        product_pkId: productId,
-        tiktok_url: trimmed,
-        position: videos.length,
-      });
+      // Le serveur accepte aussi un lien court ou le texte de partage de
+      // l'application, et place la vidéo en dernier.
+      await apiClient.post('/product-videos/', { product_pkId: productId, tiktok_url: trimmed });
       setUrl('');
       onChange();
     } catch (err) {
@@ -51,16 +50,13 @@ const VideoGallery = ({ productId, videos, onChange }: VideoGalleryProps) => {
   };
 
   const handleReorder = async (index: number, direction: -1 | 1) => {
-    const targetIndex = index + direction;
-    if (targetIndex < 0 || targetIndex >= videos.length) return;
+    const patches = reorderPatches(videos, index, direction);
+    if (patches.length === 0) return;
     setError(null);
-    const a = videos[index];
-    const b = videos[targetIndex];
     try {
-      await Promise.all([
-        apiClient.patch(`/product-videos/${a.pkId}/`, { position: b.position }),
-        apiClient.patch(`/product-videos/${b.pkId}/`, { position: a.position }),
-      ]);
+      await Promise.all(
+        patches.map(({ pkId, position }) => apiClient.patch(`/product-videos/${pkId}/`, { position })),
+      );
       onChange();
     } catch (err) {
       setError(extractErrorMessage(err, 'Une erreur est survenue lors du réordonnancement.'));
@@ -71,7 +67,10 @@ const VideoGallery = ({ productId, videos, onChange }: VideoGalleryProps) => {
 
   return (
     <div className="font-cockpit-body">
-      <label className={cockpitLabelClass}>Vidéos TikTok ({videos.length}/{MAX_VIDEOS})</label>
+      <label className={cockpitLabelClass} htmlFor="tiktok-url">Vidéos TikTok ({videos.length}/{MAX_VIDEOS})</label>
+      <p className="mb-3 text-xs text-cockpit-on-surface-variant">
+        Dans TikTok, ouvrez la vidéo, touchez Partager puis Copier le lien, et collez-le ici. Elles s’affichent sur la fiche produit, dans cet ordre.
+      </p>
       {error && (
         <p className="mb-3 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">
           {error}
@@ -80,19 +79,33 @@ const VideoGallery = ({ productId, videos, onChange }: VideoGalleryProps) => {
 
       {videos.length > 0 && (
         <ul className="mb-3 divide-y divide-cockpit-outline-variant/20 border border-cockpit-outline-variant/40 rounded-xl">
-          {videos.map((v, index) => (
+          {videos.map((v, index) => {
+            const playable = Boolean(tiktokVideoId(v.tiktok_url));
+            return (
             <li key={v.pkId} className="flex items-center gap-3 px-3 py-2.5">
               <span className="w-8 h-8 rounded-lg bg-cockpit-surface-low flex items-center justify-center shrink-0 text-cockpit-on-surface-variant">
-                <Music2 className="w-4 h-4" />
+                {playable ? <Music2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4 text-cockpit-error" />}
               </span>
-              <a
-                href={v.tiktok_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 min-w-0 text-sm text-cockpit-on-surface hover:text-cockpit-primary-container transition-colors truncate"
-              >
-                {v.tiktok_url}
-              </a>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-cockpit-on-surface truncate">
+                  Vidéo {index + 1}
+                  {tiktokAccount(v.tiktok_url) && (
+                    <span className="font-normal text-cockpit-on-surface-variant"> · {tiktokAccount(v.tiktok_url)}</span>
+                  )}
+                </p>
+                {playable ? (
+                  <a
+                    href={v.tiktok_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs text-cockpit-on-surface-variant hover:text-cockpit-primary-container transition-colors"
+                  >
+                    Voir sur TikTok <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                ) : (
+                  <p className="text-xs text-cockpit-error">Lien incomplet : non affiché sur la fiche. Supprimez-le puis ajoutez-le de nouveau.</p>
+                )}
+              </div>
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
@@ -122,17 +135,24 @@ const VideoGallery = ({ productId, videos, onChange }: VideoGalleryProps) => {
                 </button>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 
       {!atLimit ? (
         <div className="flex gap-2">
           <input
-            type="url"
+            id="tiktok-url"
+            type="text"
+            inputMode="url"
+            autoComplete="off"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://www.tiktok.com/@boutique/video/..."
+            // Le formulaire du produit est autour : Entrée ajoute la vidéo
+            // au lieu d'enregistrer tout le produit.
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAdd(); } }}
+            placeholder="Lien de la vidéo TikTok"
             className={`${cockpitInputClass} flex-1`}
           />
           <button
