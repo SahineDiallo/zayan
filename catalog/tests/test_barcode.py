@@ -120,3 +120,57 @@ class VariantBarcodeSerializerTests(APITestCase):
         self.assertEqual(r.status_code, 200, r.content)
         self.variant.refresh_from_db()
         self.assertIsNone(self.variant.barcode)
+
+
+# « 2001234500009 » tapé à la douchette sur un clavier AZERTY.
+AZERTY_TYPED = 'éàà&é"\'(ààààç'
+
+
+class AzertyBarcodeTests(APITestCase):
+    """Une douchette réglée en QWERTY sur un ordinateur AZERTY tape « & » pour
+    « 1 », « é » pour « 2 »… Le serveur remet ces codes en chiffres."""
+
+    def setUp(self):
+        self.vendor = make_vendor()
+        self.owner = make_vendor_owner(self.vendor)
+        self.client.force_authenticate(self.owner)
+        self.product = make_product(self.vendor, price="5000")
+        self.variant = self.product.variants.first()
+
+    def test_normalize_barcode(self):
+        from catalog.models import normalize_barcode
+
+        self.assertEqual(normalize_barcode(AZERTY_TYPED), "2001234500009")
+        self.assertEqual(normalize_barcode(" 2001234500009 "), "2001234500009")
+        self.assertEqual(normalize_barcode("AB-1234"), "AB-1234")
+        self.assertEqual(normalize_barcode("12-34"), "12-34")
+
+    def test_lookup_accepts_azerty_typed_code(self):
+        self.variant.barcode = "2001234500009"
+        self.variant.save(update_fields=["barcode"])
+        r = self.client.get('/api/products/lookup_barcode/', {"barcode": AZERTY_TYPED})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.data['slug'], self.product.slug)
+
+    def test_azerty_typed_code_is_saved_as_digits(self):
+        r = self.client.patch(f'/api/variants/{self.variant.id}/', {"barcode": AZERTY_TYPED}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.barcode, "2001234500009")
+
+    def test_migration_repairs_stored_codes(self):
+        import importlib
+
+        from django.apps import apps
+
+        migration = importlib.import_module("catalog.migrations.0039_codes_barres_azerty")
+        ProductVariant.objects.filter(pk=self.variant.pk).update(barcode=AZERTY_TYPED)
+        taken = ProductVariant.objects.create(product=self.product, price="2000", stock=1, barcode="2009999999990")
+        clash = ProductVariant.objects.create(product=self.product, price="2000", stock=1, barcode='éààçççççççççà')
+        migration.repair_azerty_barcodes(apps, None)
+        self.variant.refresh_from_db()
+        clash.refresh_from_db()
+        taken.refresh_from_db()
+        self.assertEqual(self.variant.barcode, "2001234500009")
+        self.assertEqual(clash.barcode, 'éààçççççççççà')  # le code en chiffres existe déjà : on n'y touche pas
+        self.assertEqual(taken.barcode, "2009999999990")

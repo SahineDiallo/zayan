@@ -1,7 +1,7 @@
 from decimal import Decimal
 from rest_framework import serializers
 from .models import (
-    Category, Product, ProductVariant, Location,
+    Category, Product, ProductVariant, Location, normalize_barcode,
     Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderChannel, OrderItem,
     Unit, ProductAttribute, ProductAttributeValue, ProductImage, ProductVideo,
     Expense, MarketingImage,
@@ -297,7 +297,7 @@ class ProductVariantSerializer(serializers.ModelSerializer):
         # — the column is unique=True and Postgres treats "" as a real,
         # colliding value, unlike NULL. A cleared field should fall back to
         # auto-generation on the next save, same as never having set one.
-        value = (value or '').strip()
+        value = normalize_barcode(value)
         if not value:
             return None
         qs = ProductVariant.objects.filter(barcode=value)

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { scanCharFromKey } from '@/src/lib/barcode/scan';
 
 // A USB/Bluetooth barcode scanner behaves like a keyboard that types very
 // fast: every character of the code arrives as its own keydown event, each
@@ -53,8 +54,11 @@ export function useHardwareScanner(onScan: (code: string) => void, enabled: bool
 
       // Single printable character, no modifier held — anything else
       // (Tab, Shift, arrow keys, Ctrl+C...) is never part of a barcode.
-      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        bufferRef.current += e.key;
+      // Les chiffres sont lus sur la position de la touche : sur un clavier
+      // AZERTY, une douchette en QWERTY taperait « & » au lieu de « 1 ».
+      const char = scanCharFromKey(e);
+      if (char) {
+        bufferRef.current += char;
       }
     };
 

@@ -11,7 +11,7 @@ from django.http import JsonResponse
 from rest_framework import status
 from django.shortcuts import get_object_or_404
 from .models import (
-    Category, Product, ProductVariant, Location,
+    Category, Product, ProductVariant, Location, normalize_barcode,
     Fournisseur, GammeDeProduit, Cart, CartItem, Order, OrderItem, OrderStatus,
     OrderChannel, PaymentMethod, PaymentStatus,
     Unit, ProductAttribute, ProductAttributeValue, ProductImage, ProductVideo,
@@ -916,7 +916,7 @@ class ProductViewSet(viewsets.ModelViewSet):
         """Exact match for a scanned barcode (POS / product list) — unlike
         mine()'s fuzzy ?search=, this returns a single unambiguous product
         or 404, since a barcode scan should jump straight to one item."""
-        code = (request.query_params.get('barcode') or '').strip()
+        code = normalize_barcode(request.query_params.get('barcode'))
         if not code:
             raise ValidationError({"barcode": "Ce champ est requis."})
         product = Product.objects.filter(
