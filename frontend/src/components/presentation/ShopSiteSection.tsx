@@ -1,25 +1,28 @@
-// Le site de la boutique : trois boutiques de démonstration, une par thème
-// (les vraies miniatures de l'assistant /devenir-vendeur), puis l'éditeur
-// « Mon site » d'une boutique de démonstration, à côté de l'adresse, du
-// paiement et de la marketplace.
+// Le site de la boutique : la même boutique de démonstration dans chacun des
+// cinq thèmes (vraies captures sur téléphone, public/presentation/themes),
+// puis l'éditeur « Mon site » d'une boutique de démonstration, à côté de
+// l'adresse, du paiement et de la marketplace.
 
-import Image from 'next/image';
+import Image, { type StaticImageData } from 'next/image';
 import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import editor from '@/public/presentation/mon-site.png';
-import SiteMiniature from '@/src/components/onboarding/SiteMiniature';
+import bissap from '@/public/presentation/themes/bissap.png';
+import karite from '@/public/presentation/themes/karite.png';
+import saloum from '@/public/presentation/themes/saloum.png';
+import teranga from '@/public/presentation/themes/teranga.png';
+import thiouraye from '@/public/presentation/themes/thiouraye.png';
 import Carousel from '@/src/components/ui/Carousel';
-import { sellsText, slugFromName, type SellsKey } from '@/src/lib/onboarding/sells';
 import { MARKETPLACE_URL, SECTION_IDS } from '@/src/lib/presentation';
 import { THEME_META } from '@/src/lib/storefront/themes';
 import type { ThemeId } from '@/src/lib/storefront/types';
 
-const SHOPS: { name: string; theme: ThemeId; sells: SellsKey[] }[] = [
-  { name: 'Atelier Nafi', theme: 'KARITE', sells: ['soins'] },
-  { name: 'Studio Awa', theme: 'BISSAP', sells: ['mode'] },
-  { name: 'Maison Saly', theme: 'SALOUM', sells: ['bijoux'] },
-  { name: 'Chez Khady', theme: 'TERANGA', sells: ['autre'] },
-  { name: 'Maison Ndeye', theme: 'THIOURAYE', sells: ['parfums'] },
+const THEME_SHOTS: { theme: ThemeId; image: StaticImageData }[] = [
+  { theme: 'KARITE', image: karite },
+  { theme: 'BISSAP', image: bissap },
+  { theme: 'SALOUM', image: saloum },
+  { theme: 'TERANGA', image: teranga },
+  { theme: 'THIOURAYE', image: thiouraye },
 ];
 
 const FACTS: ReactNode[] = [
@@ -42,18 +45,29 @@ export default function ShopSiteSection() {
           Un vrai site pour votre boutique.
         </h2>
         <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-soft">
-          Cinq thèmes : Karité, Bissap, Saloum, Teranga et Thiouraye, pour la beauté, la mode, les bijoux, le parfum et toutes les autres boutiques. Pendant l’essai, vous avez les cinq.
+          Cinq thèmes : Karité, Bissap, Saloum, Teranga et Thiouraye, pour la beauté, la mode, les bijoux, le parfum et toutes les autres boutiques. Pendant l’essai, vous avez les cinq. Ci-dessous, la même boutique dans chacun d’eux.
         </p>
 
-        {/* Rendu différé hors de l'écran : les polices des thèmes ne se téléchargent qu'à l'approche de la section. */}
-        <Carousel label="Boutiques en exemple" from="sm" bleed="px-5" className="mt-12" listClassName="[contain-intrinsic-size:auto_22rem] [content-visibility:auto] sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-          {SHOPS.map((shop) => (
-            <li key={shop.theme}>
-              <SiteMiniature theme={shop.theme} name={shop.name} slug={slugFromName(shop.name)} text={sellsText(shop.sells)} />
-              {/* Le résumé de la miniature dit déjà le nom et le thème aux lecteurs d'écran. */}
-              <p aria-hidden className="mt-3 text-[15px] font-semibold text-zayan-night">
-                {shop.name}, thème {THEME_META[shop.theme].name}
-              </p>
+        {/* Cinq téléphones sur une rangée ; 3 + 2 centrés sur tablette (grille de 6, chaque téléphone sur 2) ;
+            deux à la fois dans le carrousel du téléphone. */}
+        <Carousel label="Les cinq thèmes" from="sm" bleed="px-5" size="half" className="mt-12" listClassName="sm:grid-cols-6 sm:gap-6 sm:[&>li]:col-span-2 sm:[&>li:nth-child(4)]:col-start-2 lg:grid-cols-5 lg:[&>li]:col-span-1 lg:[&>li:nth-child(4)]:col-start-auto">
+          {THEME_SHOTS.map(({ theme, image }) => (
+            <li key={theme}>
+              <figure>
+                <div className="rounded-[1.6rem] bg-neutral-950 p-1.5 shadow-[0_30px_60px_-30px_rgba(36,6,26,0.55)]">
+                  <Image
+                    src={image}
+                    alt={`Page d’accueil d’une boutique de démonstration sur téléphone, thème ${THEME_META[theme].name}`}
+                    placeholder="blur"
+                    sizes="(min-width: 1024px) 13rem, (min-width: 640px) 30vw, 44vw"
+                    className="h-auto w-full rounded-[1.25rem]"
+                  />
+                </div>
+                <figcaption className="mt-3">
+                  <span className="block text-[15px] font-semibold text-zayan-night">{THEME_META[theme].name}</span>
+                  <span className="block text-sm text-ink-soft">{THEME_META[theme].tagline}</span>
+                </figcaption>
+              </figure>
             </li>
           ))}
         </Carousel>

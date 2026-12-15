@@ -11,12 +11,15 @@ import {
 const LINK_BASE = 'rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-zayan';
 const FOOTER_LINK = `${LINK_BASE} text-ink-soft hover:text-zayan-night`;
 
-/** `home` : comme pour PresentationNav, l'accueil que suivent les ancres sur une page de module. */
-export default function PresentationFooter({ home = '' }: { home?: string }) {
+/**
+ * `home` : comme pour PresentationNav, l'accueil que suivent les ancres sur une page de module.
+ * `festive` : le dernier appel parle des fêtes (période : lib/fetes/noel).
+ */
+export default function PresentationFooter({ home = '', festive = false }: { home?: string; festive?: boolean }) {
   return (
     <>
       <section data-section="appel" className={`relative isolate mt-3 overflow-hidden px-5 pb-20 pt-16 text-center sm:mt-4 md:pb-28 md:pt-20 ${VITRINE} ${PRUNE_DOTS}`}>
-        <h2 className="font-display text-balance mx-auto max-w-2xl text-3xl font-bold tracking-tight md:text-5xl">Prête à lancer votre boutique ?</h2>
+        <h2 className="font-display text-balance mx-auto max-w-2xl text-3xl font-bold tracking-tight md:text-5xl">{festive ? 'Prête pour les fêtes ?' : 'Prête à lancer votre boutique ?'}</h2>
         <p className="mx-auto mt-4 max-w-xl text-base text-white/80 md:text-lg">
           Répondez à quatre questions et votre site est en ligne. Une question avant ? Écrivez-nous sur WhatsApp.
         </p>
