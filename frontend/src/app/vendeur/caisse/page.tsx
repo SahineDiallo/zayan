@@ -19,6 +19,7 @@ import { Skeleton } from '@/src/components/ui/skeleton';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import PlanLockedBanner from '@/src/components/vendeur/PlanLockedBanner';
 import BarcodeScannerModal from '@/src/components/vendeur/BarcodeScannerModal';
+import { normalizeBarcode } from '@/src/lib/barcode/scan';
 import ClientPicker from '@/src/components/vendeur/ClientPicker';
 import type { InvoiceClient } from '@/src/hooks/useInvoicing';
 import type { Product, ProductVariant, VendorOrder, PosPaymentMethod } from '@/src/lib/api';
@@ -244,7 +245,7 @@ const CaissePage = () => {
   const handleBarcodeScanned = async (rawCode: string) => {
     setScanningBarcode(false);
     setScanError(null);
-    const code = rawCode.trim();
+    const code = normalizeBarcode(rawCode);
     if (!code) {
       // A misread (camera decoded noise, or a non-product barcode like a
       // loyalty card) can come back empty or garbled — treat it the same as

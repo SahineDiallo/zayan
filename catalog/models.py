@@ -368,6 +368,25 @@ class Location(TimeStampedModel):
         return ids
 
 
+# Une douchette réglée en QWERTY (réglage d'usine) sur un ordinateur AZERTY
+# tape « & » pour « 1 », « é » pour « 2 »… Même table dans
+# frontend/src/lib/barcode/scan.ts et la migration 0039.
+_AZERTY_DIGITS = str.maketrans('&é"\'(-è_çà', "1234567890")
+_AZERTY_ONLY = set('&é"\'(è_çà')  # « - » seul ne prouve rien (codes internes)
+
+
+def normalize_barcode(value):
+    """Code saisi -> code à comparer : espaces retirés, et un code tapé en
+    AZERTY remis en chiffres. Un code qui contient autre chose (lettres)
+    n'est pas touché."""
+    code = (value or "").strip()
+    if not _AZERTY_ONLY & set(code):
+        return code
+    if not all(c.isdigit() or c in '&é"\'(-è_çà' for c in code):
+        return code
+    return code.translate(_AZERTY_DIGITS)
+
+
 def _ean13_check_digit(digits12):
     """Standard EAN-13 checksum: odd positions (1-indexed from the left) ×1,
     even positions ×3, sum mod 10, then 10-that (0 if already 0)."""

@@ -13,6 +13,7 @@ import { CockpitButton } from '@/src/components/cockpit/Button';
 import CategoryPicker from '@/src/components/vendeur/CategoryPicker';
 import DescriptionEditor from '@/src/components/vendeur/DescriptionEditor';
 import BarcodeScannerModal from '@/src/components/vendeur/BarcodeScannerModal';
+import { normalizeBarcode } from '@/src/lib/barcode/scan';
 import Select from '@/src/components/ui/select';
 import type { Product, ProductVariant } from '@/src/lib/api';
 import { vendorHref } from '@/src/lib/shopUrl';
@@ -45,15 +46,16 @@ const NouveauProduitPage = () => {
   const [restocking, setRestocking] = useState(false);
   const [restocked, setRestocked] = useState(false);
 
-  const checkBarcode = async (code: string) => {
-    if (!code.trim()) {
+  const checkBarcode = async (rawCode: string) => {
+    const code = normalizeBarcode(rawCode);
+    if (!code) {
       setExistingMatch(null);
       return;
     }
     setCheckingBarcode(true);
     try {
-      const product = await apiClient.get<Product>(`/products/lookup_barcode/?barcode=${encodeURIComponent(code.trim())}`);
-      const variant = product.variants.find((v) => v.barcode?.toLowerCase() === code.trim().toLowerCase()) ?? product.variants[0];
+      const product = await apiClient.get<Product>(`/products/lookup_barcode/?barcode=${encodeURIComponent(code)}`);
+      const variant = product.variants.find((v) => v.barcode?.toLowerCase() === code.toLowerCase()) ?? product.variants[0];
       setExistingMatch(variant ? { product, variant } : null);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
@@ -65,7 +67,8 @@ const NouveauProduitPage = () => {
   };
 
   const handleBarcodeChange = (value: string) => {
-    setBarcode(value);
+    // Douchette sur clavier AZERTY : « &é"'… » redevient « 123… ».
+    setBarcode(normalizeBarcode(value));
     setRestocked(false);
   };
 

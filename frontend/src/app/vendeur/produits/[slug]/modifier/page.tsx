@@ -14,6 +14,7 @@ import ImageGallery from '@/src/components/vendeur/ImageGallery';
 import VideoGallery from '@/src/components/vendeur/VideoGallery';
 import VariantAttributeBuilder from '@/src/components/vendeur/VariantAttributeBuilder';
 import BarcodeScannerModal from '@/src/components/vendeur/BarcodeScannerModal';
+import { normalizeBarcode } from '@/src/lib/barcode/scan';
 import LocationPicker from '@/src/components/vendeur/LocationPicker';
 import Select from '@/src/components/ui/select';
 import { Skeleton, SkeletonFormField } from '@/src/components/ui/skeleton';
@@ -342,6 +343,8 @@ const ModifierProduitPage = () => {
                   id="variant-barcode"
                   type="text"
                   defaultValue={defaultVariant.barcode ?? ''}
+                  // Douchette sur clavier AZERTY : « &é"'… » redevient « 123… ».
+                  onInput={(e) => { e.currentTarget.value = normalizeBarcode(e.currentTarget.value); }}
                   onBlur={(e) =>
                     e.target.value !== (defaultVariant.barcode ?? '') &&
                     patchVariant(defaultVariant.pkId, { barcode: e.target.value })

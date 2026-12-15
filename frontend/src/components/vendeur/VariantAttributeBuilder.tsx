@@ -10,6 +10,7 @@ import { useProductAttributes } from '@/src/hooks/useProductAttributes';
 import Select from '@/src/components/ui/select';
 import LocationPicker from '@/src/components/vendeur/LocationPicker';
 import BarcodeScannerModal from '@/src/components/vendeur/BarcodeScannerModal';
+import { normalizeBarcode } from '@/src/lib/barcode/scan';
 import { hasRealImage } from '@/src/lib/utils';
 import type { ProductVariant } from '@/src/lib/api';
 
@@ -327,6 +328,8 @@ const VariantAttributeBuilder = ({ productSlug, variants, onChange }: VariantAtt
                 <input
                   type="text"
                   defaultValue={variant.barcode ?? ''}
+                  // Douchette sur clavier AZERTY : « &é"'… » redevient « 123… ».
+                  onInput={(e) => { e.currentTarget.value = normalizeBarcode(e.currentTarget.value); }}
                   onBlur={(e) => e.target.value !== (variant.barcode ?? '') && updateVariantField(variant.pkId, 'barcode', e.target.value)}
                   // A USB/laser barcode scanner types the code then sends
                   // Enter, like a keyboard — Enter alone doesn't blur the
