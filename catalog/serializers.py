@@ -1,4 +1,5 @@
 from decimal import Decimal
+from django.db import transaction
 from rest_framework import serializers
 from .models import (
     Category, Product, ProductVariant, Location, normalize_barcode,
@@ -269,6 +270,41 @@ class LocationSerializer(serializers.ModelSerializer):
         return instance
 
 
+def clean_barcode(value, exclude_pk=None):
+    """Code-barres saisi ou scanné : normalisé (clavier AZERTY), vide → None,
+    refusé s'il appartient déjà à une autre variante.
+
+    Une chaîne vide (champ effacé) doit devenir None, pas "" : la colonne est
+    unique=True et Postgres traite "" comme une vraie valeur, qui entrerait en
+    collision, contrairement à NULL. Un champ effacé retombe sur la génération
+    automatique au prochain enregistrement."""
+    value = normalize_barcode(value)
+    if not value:
+        return None
+    qs = ProductVariant.objects.filter(barcode=value)
+    if exclude_pk is not None:
+        qs = qs.exclude(pk=exclude_pk)
+    if qs.exists():
+        raise serializers.ValidationError("Ce code-barres est déjà utilisé par un autre produit.")
+    return value
+
+
+class NewProductVariantSerializer(serializers.Serializer):
+    """Prix, stock et code-barres saisis avec un nouveau produit : ils sont
+    validés avec lui et créés dans la même transaction."""
+    price = serializers.DecimalField(max_digits=10, decimal_places=2)
+    stock = serializers.IntegerField(min_value=0, default=0)
+    barcode = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=13)
+
+    def validate_price(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Le prix doit être supérieur à 0.")
+        return value
+
+    def validate_barcode(self, value):
+        return clean_barcode(value)
+
+
 class ProductVariantSerializer(serializers.ModelSerializer):
     pkId = serializers.UUIDField(source='id', read_only=True)
     image = serializers.SerializerMethodField()
@@ -300,18 +336,11 @@ class ProductVariantSerializer(serializers.ModelSerializer):
         return None
 
     def validate_barcode(self, value):
-        # An empty string (vendor cleared the field) must become None, not ""
-        # — the column is unique=True and Postgres treats "" as a real,
-        # colliding value, unlike NULL. A cleared field should fall back to
-        # auto-generation on the next save, same as never having set one.
-        value = normalize_barcode(value)
-        if not value:
-            return None
-        qs = ProductVariant.objects.filter(barcode=value)
-        if self.instance:
-            qs = qs.exclude(pk=self.instance.pk)
-        if qs.exists():
-            raise serializers.ValidationError("Ce code-barres est déjà utilisé par un autre produit.")
+        return clean_barcode(value, exclude_pk=self.instance.pk if self.instance else None)
+
+    def validate_price(self, value):
+        if value is not None and value <= 0:
+            raise serializers.ValidationError("Le prix doit être supérieur à 0.")
         return value
 
     def _set_attribute_values(self, instance, value_ids):
@@ -382,6 +411,8 @@ class ProductSerializer(serializers.ModelSerializer):
     category_pkId = serializers.UUIDField(write_only=True)
     fournisseur_pkId = serializers.UUIDField(write_only=True, required=False)
     unit_pkId = serializers.UUIDField(write_only=True, required=False, allow_null=True)
+    # Prix, stock et code-barres d'un produit simple, créés avec lui (voir create).
+    default_variant = NewProductVariantSerializer(write_only=True, required=False)
 
     class Meta:
         model = Product
@@ -389,7 +420,7 @@ class ProductSerializer(serializers.ModelSerializer):
             'pkId', 'name', 'slug', 'description', 'ingredients', 'sku', 'product_type',
             'fournisseur', 'category', 'vendor', 'unit', 'images', 'videos', 'variants',
             'min_price', 'image', 'created_at',
-            'category_pkId', 'fournisseur_pkId', 'unit_pkId',
+            'category_pkId', 'fournisseur_pkId', 'unit_pkId', 'default_variant',
             'is_new', 'is_best_seller', 'is_gamme', 'is_active', 'is_archived', 'stock'
         ]
 
@@ -407,6 +438,16 @@ class ProductSerializer(serializers.ModelSerializer):
 
     # ✅ Handle the Create logic for Product
     def create(self, validated_data):
+        # Produit et variante dans la même transaction : si la variante
+        # échoue, aucun produit sans prix ne reste derrière.
+        default_variant = validated_data.pop('default_variant', None)
+        with transaction.atomic():
+            product = self._create_product(validated_data)
+            if default_variant:
+                ProductVariant.objects.create(product=product, **default_variant)
+        return product
+
+    def _create_product(self, validated_data):
         category_id = validated_data.pop('category_pkId')
         fournisseur_id = validated_data.pop('fournisseur_pkId', None)
         unit_id = validated_data.pop('unit_pkId', None)
@@ -435,6 +476,7 @@ class ProductSerializer(serializers.ModelSerializer):
         return Product.objects.create(category=category, fournisseur=fournisseur, unit=unit, **validated_data)
 
     def update(self, instance, validated_data):
+        validated_data.pop('default_variant', None)  # création seulement
         category_id = validated_data.pop('category_pkId', None)
         if category_id:
             try:

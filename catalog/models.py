@@ -216,7 +216,8 @@ class ProductAttributeValue(TimeStampedModel):
 class Product(TimeStampedModel):
     name = models.CharField(max_length=200)
     slug = models.SlugField(unique=True, blank=True, null=True)
-    description = models.TextField()
+    # Facultative à la création : la fiche du produit rappelle de la remplir.
+    description = models.TextField(blank=True)
     ingredients = models.TextField(blank=True, help_text="List of ingredients (INCI)")
     image = models.ImageField(upload_to="products/", default='/product-default.png', blank=True, null=True)
     sku = models.CharField(max_length=100, blank=True, help_text="Référence interne au vendeur (facultative)")

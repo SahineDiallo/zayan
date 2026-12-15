@@ -1,14 +1,14 @@
 """AI-assisted content generation for vendors.
 
 Currently: generate a product description from the product name plus a few
-optional details. Calls the Anthropic API (Claude); the key is read from
-``settings.ANTHROPIC_API_KEY``. Output is sanitized to the same allow-list the
-rich-text editor uses before it is returned.
+optional details. Uses the provider chosen by ``settings.LLM_PROVIDER`` (Claude
+or Gemini, see catalog.services.llm_provider), like the WhatsApp assistant.
+Output is sanitized to the same allow-list the rich-text editor uses before it
+is returned.
 """
 
 import logging
 
-from django.conf import settings
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -17,18 +17,17 @@ from rest_framework.response import Response
 from vendors.access import VendorPermission, permitted_vendor_ids
 
 from .sanitize import sanitize_rich_text, strip_code_fences
+from .services.llm_provider import ProviderUnavailable, get_client
 
 logger = logging.getLogger(__name__)
 
-_MODEL = "claude-opus-5"
-_MAX_TOKENS = 1200
 _MAX_NAME = 200
 _MAX_CATEGORY = 120
 _MAX_NOTES = 600
 
 _SYSTEM = (
-    "Tu es rédacteur produit pour Zayan, une marketplace sénégalaise de produits "
-    "de beauté et de soin. Tu écris des descriptions commerciales en français : "
+    "Tu es rédacteur produit pour Zayan, une plateforme sénégalaise où les "
+    "commerçants vendent en ligne et en boutique. Tu écris des descriptions commerciales en français : "
     "claires, concrètes, engageantes, sans exagération ni promesse médicale. "
     "Tu réponds UNIQUEMENT avec du HTML simple limité à ces balises : "
     "<p>, <strong>, <em>, <ul>, <li>. Pas de titre, pas de Markdown, "
@@ -57,13 +56,6 @@ def generate_product_description(request):
     if not permitted_vendor_ids(request.user, VendorPermission.PRODUCTS).exists():
         return Response({"detail": "Réservé aux vendeurs."}, status=status.HTTP_403_FORBIDDEN)
 
-    api_key = getattr(settings, "ANTHROPIC_API_KEY", None)
-    if not api_key:
-        return Response(
-            {"detail": "La génération IA n'est pas configurée sur ce serveur."},
-            status=status.HTTP_503_SERVICE_UNAVAILABLE,
-        )
-
     data = request.data or {}
     name = str(data.get("name") or "").strip()[:_MAX_NAME]
     category = str(data.get("category") or "").strip()[:_MAX_CATEGORY]
@@ -75,34 +67,25 @@ def generate_product_description(request):
         )
 
     try:
-        import anthropic
-    except ImportError:
-        logger.error("anthropic SDK not installed — cannot generate description")
+        client = get_client()
+    except ProviderUnavailable:
+        logger.warning("Description generation unavailable: no LLM provider configured")
         return Response(
-            {"detail": "La génération IA n'est pas disponible."},
+            {"detail": "La génération IA n'est pas configurée sur ce serveur."},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
     try:
-        client = anthropic.Anthropic(api_key=api_key)
-        message = client.messages.create(
-            model=_MODEL,
-            max_tokens=_MAX_TOKENS,
-            system=_SYSTEM,
-            messages=[{"role": "user", "content": _build_prompt(name=name, category=category, notes=notes)}],
-        )
+        raw = client.generate_text(
+            system=_SYSTEM, prompt=_build_prompt(name=name, category=category, notes=notes),
+        ).strip()
     except Exception:
-        logger.exception("Anthropic description generation failed")
+        logger.exception("Description generation failed (%s)", getattr(client, "name", "?"))
         return Response(
             {"detail": "La génération a échoué. Réessayez dans un instant."},
             status=status.HTTP_502_BAD_GATEWAY,
         )
 
-    raw = "".join(
-        getattr(block, "text", "")
-        for block in getattr(message, "content", [])
-        if getattr(block, "type", None) == "text"
-    ).strip()
     html = sanitize_rich_text(strip_code_fences(raw))
     if not html:
         return Response(
