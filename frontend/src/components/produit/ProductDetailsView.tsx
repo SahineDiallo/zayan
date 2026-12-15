@@ -786,7 +786,11 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
           </div>
         </div>
 
-        <ProductVideos videos={product.videos || []} />
+        <ProductVideos
+          videos={product.videos || []}
+          poster={allImages[0] ? getValidImageUrl(allImages[0]) : undefined}
+          productName={product.name}
+        />
 
         <SimilarProducts categorySlug={product.category.slug} excludePkId={product.pkId} />
 

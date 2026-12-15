@@ -174,14 +174,21 @@ class ProductVideoSerializer(serializers.ModelSerializer):
     pkId = serializers.UUIDField(source='id', read_only=True)
     product_pkId = serializers.UUIDField(write_only=True, required=False)
 
+    # Texte libre : le vendeur colle souvent le texte de partage de
+    # l'application, pas seulement l'URL. Le lien complet est extrait ici.
+    tiktok_url = serializers.CharField(max_length=1000)
+
     class Meta:
         model = ProductVideo
         fields = ['pkId', 'tiktok_url', 'position', 'product_pkId']
 
     def validate_tiktok_url(self, value):
-        if 'tiktok.com' not in value.lower():
-            raise serializers.ValidationError("Ce lien ne semble pas être une URL TikTok.")
-        return value
+        from catalog.services.tiktok import TikTokLinkError, normalize_tiktok_url
+
+        try:
+            return normalize_tiktok_url(value)
+        except TikTokLinkError as e:
+            raise serializers.ValidationError(str(e))
 
     def create(self, validated_data):
         product_id = validated_data.pop('product_pkId', None)
