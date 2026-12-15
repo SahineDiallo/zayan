@@ -105,9 +105,7 @@ const DescriptionEditor = ({ value, onChange, aiContext }: DescriptionEditorProp
   return (
     <div className="font-cockpit-body">
       <div className="flex items-center justify-between gap-2">
-        <label className={cockpitLabelClass}>
-          Description <span className="text-cockpit-error">*</span>
-        </label>
+        <label className={cockpitLabelClass}>Description</label>
         {aiName.length >= 2 && (
           <div className="relative">
             <button

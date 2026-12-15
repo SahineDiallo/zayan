@@ -19,6 +19,7 @@
     "src/lib/livreur/*.test.ts",
     "src/lib/nav/*.test.ts",
     "src/lib/barcode/*.test.ts",
-    "src/lib/video/*.test.ts"
+    "src/lib/video/*.test.ts",
+    "src/lib/produit/*.test.ts"
   ]
 }

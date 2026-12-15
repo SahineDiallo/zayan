@@ -107,6 +107,19 @@ class ClaudeClient:
         through (blocs de réflexion compris : Claude les exige inchangés)."""
         return {"role": "assistant", "content": content}
 
+    def generate_text(self, *, system, prompt):
+        """Une réponse texte, sans outils (description de produit)."""
+        response = self._client.beta.messages.create(
+            model=self._model, max_tokens=self._max_tokens, system=system,
+            messages=[{"role": "user", "content": prompt}],
+            output_config={"effort": self._effort},
+            betas=[self.FALLBACK_BETA], fallbacks="default",
+        )
+        return "".join(
+            getattr(block, "text", "") for block in response.content
+            if getattr(block, "type", None) == "text"
+        )
+
 
 class GeminiClient:
     """Google Gemini via the google-genai SDK. Free tier — see
@@ -208,6 +221,17 @@ class GeminiClient:
 
     def assistant_message(self, content):
         return {"role": "assistant", "content": content}
+
+    def generate_text(self, *, system, prompt):
+        """Une réponse texte, sans outils (description de produit)."""
+        from google.genai import types
+
+        response = self._client.models.generate_content(
+            model=self._model,
+            contents=prompt,
+            config=types.GenerateContentConfig(system_instruction=system),
+        )
+        return response.text or ""
 
 
 def get_client():
