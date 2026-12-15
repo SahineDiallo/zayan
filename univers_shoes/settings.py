@@ -532,6 +532,10 @@ SENDMAKO_WEBHOOK_SECRET = os.getenv("SENDMAKO_WEBHOOK_SECRET")
 SENDMAKO_DECRYPT_MEDIA_URL = os.getenv(
     "SENDMAKO_DECRYPT_MEDIA_URL", "https://sendmako.com/api/decrypt-media"
 )
+# Numéro WhatsApp de la session Sendmako (format local, 9 chiffres), auquel
+# les vendeurs écrivent à l'assistant. Affiché dans Paramètres pour relier
+# un WhatsApp ; vide, la page dit seulement « le numéro de l'assistant ».
+WHATSAPP_ASSISTANT_NUMBER = os.getenv("WHATSAPP_ASSISTANT_NUMBER", "")
 
 # Public URL of the Next.js frontend — used to build Wave success/error redirect
 # URLs (Wave requires https for those in production).

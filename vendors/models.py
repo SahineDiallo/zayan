@@ -70,6 +70,13 @@ class Vendor(TimeStampedModel):
         validators=[senegal_phone_validator],
         help_text="Reçoit les notifications de nouvelle commande",
     )
+    # WhatsApp envoie parfois un identifiant masqué (LID) au lieu du numéro de
+    # l'expéditeur. Le propriétaire le relie à sa boutique en envoyant un code
+    # (voir vendors/services/whatsapp_link.py) ; l'assistant le reconnaît alors.
+    whatsapp_lid = models.CharField(
+        max_length=64, blank=True, db_index=True,
+        help_text="Identifiant WhatsApp masqué relié à l'assistant",
+    )
 
     # Legal/tax identity — optional, filled in by the vendor in Paramètres.
     # Shown on generated invoices/proformas when present; the document is
@@ -357,6 +364,23 @@ class VendorReactivationCode(TimeStampedModel):
 
     def __str__(self):
         return f"{self.vendor.name} — code de réactivation"
+
+
+class WhatsAppLinkCode(TimeStampedModel):
+    """Code à 6 chiffres que le propriétaire envoie depuis son WhatsApp
+    (« ZAYAN 482913 ») pour relier cet expéditeur à l'assistant de sa
+    boutique. Un seul code actif par boutique, valable 15 minutes, à usage
+    unique."""
+    vendor = models.OneToOneField(Vendor, on_delete=models.CASCADE, related_name="whatsapp_link_code")
+    code = models.CharField(max_length=6, db_index=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "Code de liaison WhatsApp"
+        verbose_name_plural = "Codes de liaison WhatsApp"
+
+    def __str__(self):
+        return f"{self.vendor.name} — code de liaison WhatsApp"
 
 
 class AssistantUsage(TimeStampedModel):

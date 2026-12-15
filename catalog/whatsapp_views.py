@@ -18,6 +18,7 @@ from django.views.decorators.csrf import csrf_exempt
 from catalog.models import WhatsAppInboundEvent
 from catalog.services import whatsapp
 from vendors.models import Vendor
+from vendors.services import whatsapp_link
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +61,27 @@ def _reply_to_customer(order_id, phone):
         phone,
         f"Bonjour, ce numéro envoie les messages automatiques de Zayan et n'est pas lu.\n\n"
         f"Pour votre commande #{order.order_number} :\n{whatsapp._contact_line(order)}",
+    )
+
+
+def _link_sender(from_raw, sender, code, log):
+    """« ZAYAN 482913 » envoyé par un expéditeur inconnu : relie-le à la
+    boutique du code. Code faux ou expiré : rien, sans réponse (pas d'indice
+    pour qui chercherait à deviner)."""
+    if whatsapp_link.too_many_attempts(from_raw, exclude_pk=log.pk):
+        logger.warning("Liaison WhatsApp : trop d'essais pour %s, ignoré", from_raw)
+        return
+    vendor = whatsapp_link.link_sender(sender, code)
+    if vendor:
+        _fire_async(_confirm_link, vendor.id)
+
+
+def _confirm_link(vendor_id):
+    vendor = Vendor.objects.get(id=vendor_id)
+    whatsapp.whatsapp_service.send_text(
+        whatsapp_link.reply_number(vendor),
+        f"C’est fait : ce WhatsApp est relié à l’assistant de « {vendor.name} ». "
+        f"Écrivez-lui ici, par exemple « Combien de ventes aujourd’hui ? ».",
     )
 
 
@@ -177,6 +199,22 @@ def sendmako_webhook(request):
 
     local_phone = whatsapp.local_from_sendmako(from_raw)
     vendor = _resolve_vendor(local_phone) if local_phone else None
+    reply_phone = local_phone
+    if not vendor:
+        # Expéditeur masqué (LID) relié à une boutique par code : on répond
+        # au numéro de la boutique, le sien est inconnu.
+        sender = whatsapp_link.sender_id(from_raw)
+        linked = Vendor.objects.filter(whatsapp_lid=sender).first() if sender else None
+        if linked and (local_phone or whatsapp_link.reply_number(linked)):
+            vendor = linked
+            reply_phone = local_phone or whatsapp_link.reply_number(linked)
+        else:
+            code = whatsapp_link.parse_code(data.get("body")) if msg_type == "conversation" else None
+            if code:
+                _link_sender(from_raw, sender, code, log)
+                log.processed_at = timezone.now()
+                log.save(update_fields=["processed_at", "from_number", "payload"])
+                return JsonResponse({"received": True})
     if not vendor:
         # Une cliente qui répond à un message de commande : personne ne lit ce
         # numéro pour elle, on lui indique qui contacter (une fois toutes les
@@ -192,9 +230,9 @@ def sendmako_webhook(request):
 
     try:
         if msg_type == "audioMessage" and data.get("media"):
-            _fire_async(_process_voice_message, vendor.id, local_phone, data["media"])
+            _fire_async(_process_voice_message, vendor.id, reply_phone, data["media"])
         elif data.get("body"):
-            _fire_async(_process_text_message, vendor.id, local_phone, data["body"])
+            _fire_async(_process_text_message, vendor.id, reply_phone, data["body"])
         log.processed_at = timezone.now()
         log.save(update_fields=["processed_at", "from_number", "payload"])
     except Exception as e:  # noqa: BLE001
