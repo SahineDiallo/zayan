@@ -33,6 +33,16 @@ export function categoryPath(slug: string): string {
   return `/categorie/${encodeURIComponent(slug)}`;
 }
 
+/**
+ * Adresse d'une recherche dans le catalogue de la boutique : le texte tapé
+ * (?q=…), ou, sans texte, le catalogue avec son champ de recherche actif
+ * (?recherche=1, voir VendorProductCatalog).
+ */
+export function shopSearchPath(text: string): string {
+  const query = text.trim();
+  return query ? `/boutique?q=${encodeURIComponent(query)}` : '/boutique?recherche=1';
+}
+
 function total(node: CategoryNode): number {
   return node.children.reduce((sum, child) => sum + total(child), node.product_count);
 }

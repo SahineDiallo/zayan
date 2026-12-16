@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { categoryPath, findCategory, menuFamilies, type CategoryNode } from './shopCategories.js';
+import { categoryPath, findCategory, menuFamilies, shopSearchPath, type CategoryNode } from './shopCategories.js';
 
 const node = (name: string, slug: string, product_count: number, children: CategoryNode[] = []): CategoryNode => ({
   name,
@@ -77,4 +77,13 @@ test('une catégorie sans produit ou inconnue de la boutique est introuvable', (
   assert.equal(findCategory(TREE, 'coffrets-parfum'), null);
   assert.equal(findCategory(TREE, 'cheveux'), null);
   assert.equal(findCategory(TREE, 'robes'), null);
+});
+
+test('la recherche du menu mène au catalogue, avec le texte tapé', () => {
+  assert.equal(shopSearchPath('  huile de ricin '), '/boutique?q=huile%20de%20ricin');
+  assert.equal(shopSearchPath('savon & karité'), '/boutique?q=savon%20%26%20karit%C3%A9');
+});
+
+test('sans texte, la recherche ouvre le catalogue avec son champ de recherche actif', () => {
+  assert.equal(shopSearchPath('   '), '/boutique?recherche=1');
 });

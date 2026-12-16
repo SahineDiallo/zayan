@@ -44,6 +44,8 @@ export default async function ShopCatalogPage({ params, searchParams }: PageProp
   if (!vendor) notFound();
 
   const categories = requestedCategories(query.categories);
+  // Texte cherché depuis le menu (?q=…, voir shopSearchPath).
+  const search = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : '';
   // Même requête que le premier affichage du catalogue dans le navigateur
   // (useProducts : 24 produits par page).
   const initialProducts = (await getProducts(undefined, {
@@ -51,16 +53,18 @@ export default async function ShopCatalogPage({ params, searchParams }: PageProp
     page_size: 24,
     vendor: vendor.slug,
     categories,
+    ...(search ? { search } : {}),
   }).catch(() => null)) as ProductsResponse | null;
 
   // `key` : une autre catégorie dans l'adresse (lien de l'accueil, retour
   // arrière) repart de ses filtres, au lieu de garder ceux de la page d'avant.
   return (
     <VendorProductCatalog
-      key={categories.join(',')}
+      key={`${categories.join(',')}|${search}`}
       vendorSlug={vendor.slug}
       initialCategories={categories}
       initialProducts={initialProducts}
+      initialSearch={search}
       focusSearch={query.recherche === '1'}
     />
   );
