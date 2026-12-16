@@ -16,7 +16,7 @@ import PresentationNav from '@/src/components/presentation/PresentationNav';
 import ShopSiteSection from '@/src/components/presentation/ShopSiteSection';
 import Steps from '@/src/components/presentation/Steps';
 import type { Plan } from '@/src/hooks/usePlans';
-import { isFestiveSeason } from '@/src/lib/fetes/noel';
+import { festiveMoment } from '@/src/lib/fetes/noel';
 import { loadPlans } from '@/src/lib/presentation';
 import { HOME_URL, MARKETPLACE_SUBDOMAIN_ENABLED } from '@/src/lib/shopUrl';
 
@@ -57,18 +57,18 @@ export const revalidate = 600;
 
 export default async function PresentationPage() {
   const plans = await loadPlans();
-  // Décoration de Noël du 1er décembre au 6 janvier : la page est régénérée
-  // toutes les 10 minutes, elle apparaît et disparaît seule.
-  const festive = isFestiveSeason(new Date());
+  // Fêtes de fin d'année du 1er décembre au 6 janvier (Noël, puis le nouvel an
+  // dès le 26) : la page est régénérée toutes les 10 minutes, le décor change seul.
+  const fete = festiveMoment(new Date());
   return (
     <div id="haut" className={`${display.variable} ${text.className} bg-white text-zayan-night`}>
       <a href="#contenu" className="sr-only z-50 rounded-full bg-zayan px-4 py-2 font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-3">
         Aller au contenu
       </a>
-      {festive && <FestiveBanner />}
+      {fete && <FestiveBanner fete={fete} />}
       <PresentationNav />
       <main id="contenu" className="space-y-3 sm:space-y-4">
-        <Hero festive={festive} />
+        <Hero festive={fete !== null} />
         <Pillars />
         <AssistantSection />
         <ShopSiteSection />
@@ -76,7 +76,7 @@ export default async function PresentationPage() {
         <Pricing plans={plans} />
         <Faq plans={plans} />
       </main>
-      <PresentationFooter festive={festive} />
+      <PresentationFooter fete={fete} />
       {plans && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: softwareJsonLd(plans) }} />}
     </div>
   );

@@ -3,7 +3,9 @@
 
 import Image from 'next/image';
 import { SignupLink, WhatsAppLink } from '@/src/components/presentation/CtaLinks';
+import FestiveConfetti from '@/src/components/presentation/FestiveConfetti';
 import { PRUNE_DOTS, VITRINE } from '@/src/components/presentation/vitrine';
+import type { FestiveMoment } from '@/src/lib/fetes/noel';
 import {
   CONTACT_EMAIL, LEGAL_URL, MARKETPLACE_URL, SECTION_IDS, SUPPORT_PHONE_LABEL, SUPPORT_TEL, WHATSAPP_URL, ZAYAN_WHATSAPP_LABEL,
 } from '@/src/lib/presentation';
@@ -11,15 +13,23 @@ import {
 const LINK_BASE = 'rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-zayan';
 const FOOTER_LINK = `${LINK_BASE} text-ink-soft hover:text-zayan-night`;
 
+function appealTitle(fete: FestiveMoment | null): string {
+  if (fete?.phase === 'noel') return 'Et si vous lanciez votre boutique avant les fêtes ?';
+  if (fete?.phase === 'nouvel-an') return `Et si vous lanciez votre boutique en ${fete.year} ?`;
+  return 'Et si vous lanciez votre boutique ?';
+}
+
 /**
  * `home` : comme pour PresentationNav, l'accueil que suivent les ancres sur une page de module.
- * `festive` : le dernier appel parle des fêtes (période : lib/fetes/noel).
+ * `fete` : pendant les fêtes (lib/fetes/noel), le dernier appel en parle et des
+ * confettis y éclatent une fois.
  */
-export default function PresentationFooter({ home = '', festive = false }: { home?: string; festive?: boolean }) {
+export default function PresentationFooter({ home = '', fete = null }: { home?: string; fete?: FestiveMoment | null }) {
   return (
     <>
       <section data-section="appel" className={`relative isolate mt-3 overflow-hidden px-5 pb-20 pt-16 text-center sm:mt-4 md:pb-28 md:pt-20 ${VITRINE} ${PRUNE_DOTS}`}>
-        <h2 className="font-display text-balance mx-auto max-w-2xl text-[2.375rem] font-normal tracking-[-0.01em] md:text-[3.5rem] leading-[1.05]">{festive ? 'Et si vous lanciez votre boutique avant les fêtes ?' : 'Et si vous lanciez votre boutique ?'}</h2>
+        {fete && <FestiveConfetti />}
+        <h2 className="font-display text-balance mx-auto max-w-2xl text-[2.375rem] font-normal tracking-[-0.01em] md:text-[3.5rem] leading-[1.05]">{appealTitle(fete)}</h2>
         <p className="mx-auto mt-4 max-w-xl text-base text-white/80 md:text-lg">
           Répondez à quatre questions et votre site est en ligne. Une question avant ? Écrivez-nous sur WhatsApp.
         </p>
