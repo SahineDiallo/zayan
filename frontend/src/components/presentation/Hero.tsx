@@ -19,10 +19,10 @@ export default function Hero({ festive = false }: { festive?: boolean }) {
     <section data-section="hero" className="relative isolate overflow-hidden bg-white pb-3 sm:pb-4">
       <div className="mx-auto max-w-4xl px-5 pb-10 pt-12 text-center md:pb-12 md:pt-14 lg:pt-16">
         <h1 className="font-display text-balance text-[2.75rem] font-normal leading-[1.02] tracking-[-0.01em] text-zayan-night sm:text-[3.5rem] lg:text-[4.5rem]">
-          Le logiciel des boutiques de beauté, de mode et de bijoux.
+          Vendez plus. Gérez moins.
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-ink-soft md:text-xl">
-          Votre site, votre caisse, votre stock et vos commandes au même endroit, sur votre téléphone comme sur ordinateur.
+          Votre site, votre caisse, votre stock et vos commandes WhatsApp réunis dans Zayan. Vous vendez, Zayan s’occupe du reste.
         </p>
         <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
           <SignupLink />

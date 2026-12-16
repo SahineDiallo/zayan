@@ -15,9 +15,9 @@ export default function Pillars() {
       <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
         <div>
           <h2 className="font-display text-balance text-[2.375rem] font-normal tracking-[-0.01em] text-zayan-night md:text-[3.5rem] leading-[1.05]">
-            Tout votre commerce, au même endroit.
+            Fini le cahier, les calculs et les messages perdus.
           </h2>
-          <p className="mt-4 text-lg text-ink-soft">Une seule application pour vendre et gérer, en boutique comme en ligne.</p>
+          <p className="mt-4 text-lg text-ink-soft">Une seule application pour vendre en boutique et en ligne : chaque vente met votre stock et vos chiffres à jour.</p>
         </div>
 
         <div className="relative pb-10 sm:pb-16 lg:pb-20">

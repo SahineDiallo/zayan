@@ -26,7 +26,7 @@ export default function Steps() {
       <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-2">
         <div>
           <h2 className="font-display text-balance text-[2.375rem] font-normal tracking-[-0.01em] text-zayan-night md:text-[3.5rem] leading-[1.05]">
-            Lancez-vous en trois étapes.
+            En ligne aujourd’hui, en trois étapes.
           </h2>
           <ol className="mt-10 space-y-8">
             {STEPS.map((step, i) => (

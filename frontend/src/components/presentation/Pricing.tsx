@@ -86,7 +86,7 @@ export default function Pricing({ plans }: { plans: Plan[] | null }) {
     <section id={SECTION_IDS.pricing} className="scroll-mt-16 bg-white px-5 py-20 md:py-28">
       <div className="mx-auto max-w-6xl">
         <div className="mx-auto max-w-2xl text-center">
-          <h2 className="font-display text-balance text-[2.375rem] font-normal tracking-[-0.01em] text-zayan-night md:text-[3.5rem] leading-[1.05]">Une offre pour chaque étape de votre boutique.</h2>
+          <h2 className="font-display text-balance text-[2.375rem] font-normal tracking-[-0.01em] text-zayan-night md:text-[3.5rem] leading-[1.05]">Commencez petit. Grandissez avec Zayan.</h2>
           <p className="mt-4 text-pretty text-lg text-ink-soft">
             {trialPlan && freePlan
               ? `${trialPlan.trial_days} jours de ${trialPlan.name} offerts à l’inscription. Ensuite, vous choisissez votre offre, ou vous restez sur ${freePlan.name}, gratuite.`
