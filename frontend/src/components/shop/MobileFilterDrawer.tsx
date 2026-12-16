@@ -12,6 +12,7 @@ interface MobileFilterDrawerProps {
   onFilterChange: (filters: Partial<Filters>) => void;
   categories: Category[];
   isLoadingCategories: boolean;
+  showCategories?: boolean;
 }
 
 const MobileFilterDrawer = ({
@@ -21,6 +22,7 @@ const MobileFilterDrawer = ({
   onFilterChange,
   categories,
   isLoadingCategories,
+  showCategories = true,
 }: MobileFilterDrawerProps) => {
   const clearFilters = () => onFilterChange({ categories: [], minPrice: 0, maxPrice: 0 });
 
@@ -37,6 +39,7 @@ const MobileFilterDrawer = ({
             onFilterChange={onFilterChange}
             categories={categories}
             isLoadingCategories={isLoadingCategories}
+            showCategories={showCategories}
           />
         </div>
 

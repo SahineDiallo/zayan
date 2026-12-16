@@ -12,16 +12,23 @@
 // La page affichée est reconnue par le segment de la route sous
 // app/boutiques/[slug] (et non par l'adresse, qui diffère entre le
 // sous-domaine et le site principal).
+//
+// Le lien « Boutique » du menu porte les catégories où la boutique a des
+// produits : menu déroulant sur ordinateur (ShopCategoriesMenu), liste sous
+// « Boutique » dans le menu plein écran. Sans lien « Boutique » dans le menu
+// réglé par la boutique, un lien « Catégories » s'ajoute à la fin.
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useSelectedLayoutSegment } from 'next/navigation';
+import { usePathname, useSelectedLayoutSegments } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Menu, MessageCircle, Phone, Search, ShoppingCart, X } from 'lucide-react';
+import ShopCategoriesMenu from './ShopCategoriesMenu';
 import { useLinkHref, useShopHref } from './ShopSiteContext';
 import { useCart, useCartRestored } from '@/src/hooks/useCart';
 import { PAGE_SEGMENT } from '@/src/lib/storefront/links';
+import { categoryPath, type ShopCategory } from '@/src/lib/storefront/shopCategories';
 import type { HeaderVariant } from '@/src/lib/storefront/themes';
 import type { ResolvedPage } from '@/src/lib/storefront/types';
 
@@ -34,19 +41,24 @@ export interface ShopHeaderProps {
   whatsappHref: string | null;
   variant: HeaderVariant;
   menu: ResolvedPage['site']['menu'];
+  /** Familles où la boutique a des produits (lib/storefront/shopCategories). */
+  categories?: ShopCategory[];
 }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu }: ShopHeaderProps) => {
+const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu, categories = [] }: ShopHeaderProps) => {
   const shopHref = useShopHref();
   const linkHref = useLinkHref();
-  const segment = useSelectedLayoutSegment();
+  const segments = useSelectedLayoutSegments();
+  const segment = segments[0] ?? null;
+  const currentCategory = segment === 'categories' && segments[1] ? decodeURIComponent(segments[1]) : null;
+  const pathname = usePathname();
   const { itemCount } = useCart();
   // La page est rendue par le serveur, panier encore vide : le nombre
   // d'articles n'apparaît qu'une fois le panier relu (voir useCartRestored).
   const cartCount = useCartRestored() ? itemCount : 0;
-  const here = segment ?? '';
+  const here = pathname;
   // Ouvert sur une page donnée : changer de page (lien, retour arrière) le
   // ferme sans effet à synchroniser.
   const [openOn, setOpenOn] = useState<string | null>(null);
@@ -58,14 +70,23 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu }: ShopHead
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
+  const inShop = segment === 'boutique' || segment === 'categories';
   const items = menu
     .map((item) => {
       const target = linkHref(item.link);
       if (!target) return null;
+      const shop = item.link.kind === 'page' && item.link.value === '/boutique';
       const segmentOfPage = item.link.kind === 'page' ? PAGE_SEGMENT[item.link.value] : undefined;
-      return { ...target, label: item.label, active: segmentOfPage !== undefined && segmentOfPage === segment };
+      const active = shop ? inShop : segmentOfPage !== undefined && segmentOfPage === segment;
+      return { ...target, label: item.label, active, shop };
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
+  // Le premier lien « Boutique » porte les catégories.
+  const hasCategories = categories.length > 0;
+  if (hasCategories && !items.some((item) => item.shop)) {
+    items.push({ href: shopHref('/boutique'), external: false, label: 'Catégories', active: inShop, shop: true });
+  }
+  const categoriesAt = hasCategories ? items.findIndex((item) => item.shop) : -1;
   const bar = variant === 'bar';
   const stacked = variant === 'centered' || variant === 'spaced';
 
@@ -136,16 +157,22 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu }: ShopHead
   const desktopNav = (
     <nav aria-label="Pages de la boutique" className={stacked ? 'hidden border-t border-[var(--line)] md:block' : 'ml-auto hidden md:block'}>
       <ul className={`flex items-center gap-1 ${stacked ? 'site-container justify-center px-4' : ''}`}>
-        {items.map((item) => (
-          <li key={`${item.label}-${item.href}`}>
-            {navLink(
-              item,
-              `relative inline-flex min-h-11 items-center px-3 text-sm font-semibold transition-colors ${
-                variant === 'spaced' ? 'uppercase tracking-[0.14em] text-xs' : ''
-              } ${item.active ? 'underline decoration-2 underline-offset-8' : 'hover:underline hover:underline-offset-8'}`,
-            )}
-          </li>
-        ))}
+        {items.map((item, index) => {
+          const linkClass = `relative inline-flex min-h-11 items-center px-3 text-sm font-semibold transition-colors ${
+            variant === 'spaced' ? 'uppercase tracking-[0.14em] text-xs' : ''
+          } ${item.active ? 'underline decoration-2 underline-offset-8' : 'hover:underline hover:underline-offset-8'}`;
+          return index === categoriesAt ? (
+            <ShopCategoriesMenu
+              key={`${item.label}-${item.href}`}
+              label={item.label}
+              categories={categories}
+              currentSlug={currentCategory}
+              className={linkClass}
+            />
+          ) : (
+            <li key={`${item.label}-${item.href}`}>{navLink(item, linkClass)}</li>
+          );
+        })}
       </ul>
     </nav>
   );
@@ -275,7 +302,7 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu }: ShopHead
 
             <nav aria-label="Pages de la boutique" className="flex-1 px-4 pt-4">
               <ul>
-                {items.map((item) => (
+                {items.map((item, index) => (
                   <li key={`${item.label}-${item.href}`} className="border-b border-[var(--line)]">
                     {item.external ? (
                       <a
@@ -303,6 +330,25 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu }: ShopHead
                         </span>
                         <span aria-hidden className="text-base text-[var(--ink-muted)]">→</span>
                       </Link>
+                    )}
+                    {index === categoriesAt && (
+                      <ul aria-label={`Catégories de ${name}`} className="-mt-2 pb-3 pl-5">
+                        {categories.map((family) => (
+                          <li key={family.slug}>
+                            <Link
+                              href={shopHref(categoryPath(family.slug))}
+                              onClick={() => setOpenOn(null)}
+                              aria-current={currentCategory === family.slug ? 'page' : undefined}
+                              className={`flex min-h-11 items-center justify-between gap-3 text-base ${
+                                currentCategory === family.slug ? 'font-semibold' : 'text-[var(--ink-muted)]'
+                              }`}
+                            >
+                              {family.name}
+                              <span className="text-sm text-[var(--ink-muted)]">{family.count}</span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
                     )}
                   </li>
                 ))}

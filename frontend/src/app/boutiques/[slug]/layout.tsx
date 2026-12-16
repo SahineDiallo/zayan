@@ -18,7 +18,8 @@ import { ShopSiteProvider } from '@/src/components/boutique/ShopSiteContext';
 import AnnouncementBar from '@/src/components/storefront/AnnouncementBar';
 import ThemeRoot from '@/src/components/storefront/ThemeRoot';
 import { defaultResolvedSite } from '@/src/lib/storefront/defaults';
-import { loadStorefront } from '@/src/lib/storefront/load';
+import { loadShopCategories, loadStorefront } from '@/src/lib/storefront/load';
+import { menuFamilies } from '@/src/lib/storefront/shopCategories';
 import { THEME_META } from '@/src/lib/storefront/themes';
 import { displayPhone, internationalPhone, whatsappUrl } from '@/src/lib/phone';
 import { loadShop } from '@/src/lib/shopSite';
@@ -38,7 +39,12 @@ export async function generateMetadata({ params }: Omit<LayoutProps, 'children'>
 
 export default async function ShopSiteLayout({ children, params }: LayoutProps) {
   const { slug } = await params;
-  const [vendor, requestHeaders, storefront] = await Promise.all([loadShop(slug), headers(), loadStorefront(slug)]);
+  const [vendor, requestHeaders, storefront, categoryTree] = await Promise.all([
+    loadShop(slug),
+    headers(),
+    loadStorefront(slug),
+    loadShopCategories(slug),
+  ]);
   if (!vendor) notFound();
 
   const onSubdomain = requestHeaders.get(SHOP_HOST_HEADER) === vendor.slug;
@@ -64,6 +70,7 @@ export default async function ShopSiteLayout({ children, params }: LayoutProps) 
           whatsappHref={whatsappHref}
           variant={THEME_META[page.theme].header}
           menu={page.site.menu}
+          categories={menuFamilies(categoryTree ?? [])}
         />
         <main id="contenu" className="flex-1">
           {children}

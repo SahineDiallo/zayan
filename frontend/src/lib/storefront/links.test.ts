@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { linkTarget } from './links.js';
 
-test('une catégorie ouvre la page Boutique filtrée par ?categories=', () => {
+test('une catégorie ouvre sa propre page /categories/<slug>', () => {
   assert.deepEqual(linkTarget({ kind: 'category', value: 'x', slug: 'soins visage' }), {
     scope: 'shop',
-    path: '/boutique?categories=soins%20visage',
+    path: '/categories/soins%20visage',
   });
 });
 

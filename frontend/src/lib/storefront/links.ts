@@ -28,7 +28,7 @@ export function linkTarget(link: ResolvedLink): LinkTarget | null {
     case 'product':
       return link.slug ? { scope: 'shop', path: `/produits/${link.slug}` } : null;
     case 'category':
-      return link.slug ? { scope: 'shop', path: `/boutique?categories=${encodeURIComponent(link.slug)}` } : null;
+      return link.slug ? { scope: 'shop', path: `/categories/${encodeURIComponent(link.slug)}` } : null;
     case 'gamme':
       // Les pages de gamme restent sur la marketplace (voir le ledger, tâche 6).
       return link.slug ? { scope: 'site', path: `/gammes/${link.slug}` } : null;

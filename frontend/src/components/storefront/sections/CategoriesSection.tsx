@@ -6,6 +6,7 @@
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { ShopLink } from '@/src/components/boutique/ShopSiteContext';
+import { categoryPath } from '@/src/lib/storefront/shopCategories';
 import Carousel from '@/src/components/ui/Carousel';
 import { hasRealImage } from '@/src/lib/utils';
 import { MediaImage, SectionHeading, SectionShell, type SectionProps } from '../parts';
@@ -28,7 +29,7 @@ function Chips({ items }: { items: Item[] }) {
         return (
           <li key={item.category.id} className="shrink-0 snap-start">
             <ShopLink
-              href={`/boutique?categories=${encodeURIComponent(item.category.slug)}`}
+              href={categoryPath(item.category.slug)}
               className="flex min-h-11 items-center gap-2 rounded-full bg-[var(--surface-alt)] py-1 pl-1 pr-4 text-sm font-medium transition-colors hover:bg-[var(--line)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
             >
               <span aria-hidden className="relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--surface)] font-semibold text-[var(--link)]">
@@ -98,7 +99,7 @@ export default function CategoriesSection({ settings, theme, background, heading
                 className={lonely ? `col-span-2 justify-self-center ${tile.lonely} sm:col-span-1 sm:w-auto sm:justify-self-auto` : undefined}
               >
                 <ShopLink
-                  href={`/boutique?categories=${encodeURIComponent(item.category.slug)}`}
+                  href={categoryPath(item.category.slug)}
                   className="group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current"
                 >
                   <div className={`relative overflow-hidden bg-[var(--surface-alt)] ${tile.media}`}>
