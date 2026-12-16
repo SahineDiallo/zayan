@@ -18,6 +18,8 @@ interface VendorProductCatalogProps {
   // Arrivée par le lien de recherche de l'en-tête (?recherche=1) : le champ
   // prend le focus.
   focusSearch?: boolean;
+  // Texte cherché depuis le menu de la boutique (?q=…).
+  initialSearch?: string;
   // Page d'une catégorie (/categorie/<slug>) : son titre, ce qui s'affiche
   // dessous (fil d'Ariane, sous-catégories) et la catégorie de base, qui
   // inclut ses sous-catégories. Le filtre par catégorie est alors masqué.
@@ -47,17 +49,19 @@ const VendorProductCatalog = ({
   initialCategories = [],
   initialProducts,
   focusSearch = false,
+  initialSearch = '',
   title = 'Tous les produits',
   breadcrumb,
   lead,
   baseCategory,
 }: VendorProductCatalogProps) => {
-  const [initialFilters] = useState<Filters>(() =>
-    initialCategories.length ? { ...DEFAULT_FILTERS, categories: initialCategories } : DEFAULT_FILTERS,
-  );
+  const [initialFilters] = useState<Filters>(() => {
+    const start = initialCategories.length ? { ...DEFAULT_FILTERS, categories: initialCategories } : DEFAULT_FILTERS;
+    return initialSearch ? { ...start, search: initialSearch } : start;
+  });
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
   const { availableCategories, isLoading: isLoadingCategories } = useVendorCategoriesTree(baseCategory ? null : vendorSlug);
 
   // Tant que le visiteur n'a touché à aucun filtre, `filters` est encore

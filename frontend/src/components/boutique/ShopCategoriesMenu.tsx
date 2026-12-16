@@ -124,6 +124,7 @@ export default function ShopCategoriesMenu({ label, categories, currentSlug, cla
                   className={`text-[15px] font-semibold ${linkClass(currentSlug === family.slug)}`}
                 >
                   {family.name}
+                  <span className="ml-1.5 text-xs font-normal tabular-nums text-[var(--ink-muted)]">{family.count}</span>
                 </Link>
                 {family.children.length > 0 && (
                   <ul className="mt-2.5 space-y-2 text-sm text-[var(--ink-muted)]">
@@ -136,6 +137,7 @@ export default function ShopCategoriesMenu({ label, categories, currentSlug, cla
                           className={`hover:text-[var(--ink)] ${linkClass(currentSlug === child.slug)}`}
                         >
                           {child.name}
+                          <span className="ml-1.5 text-xs tabular-nums">{child.count}</span>
                         </Link>
                       </li>
                     ))}

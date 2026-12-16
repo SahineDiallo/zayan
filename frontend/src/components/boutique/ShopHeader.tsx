@@ -20,15 +20,15 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname, useSelectedLayoutSegments } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter, useSelectedLayoutSegments } from 'next/navigation';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Menu, MessageCircle, Phone, Search, ShoppingCart, X } from 'lucide-react';
+import { ChevronDown, Menu, MessageCircle, Phone, Search, ShoppingCart, X } from 'lucide-react';
 import ShopCategoriesMenu from './ShopCategoriesMenu';
 import { useLinkHref, useShopHref } from './ShopSiteContext';
 import { useCart, useCartRestored } from '@/src/hooks/useCart';
 import { PAGE_SEGMENT } from '@/src/lib/storefront/links';
-import { categoryPath, type ShopCategory } from '@/src/lib/storefront/shopCategories';
+import { categoryPath, shopSearchPath, type ShopCategory } from '@/src/lib/storefront/shopCategories';
 import type { HeaderVariant } from '@/src/lib/storefront/themes';
 import type { ResolvedPage } from '@/src/lib/storefront/types';
 
@@ -62,6 +62,13 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu, categories
   // Ouvert sur une page donnée : changer de page (lien, retour arrière) le
   // ferme sans effet à synchroniser.
   const [openOn, setOpenOn] = useState<string | null>(null);
+  // Famille dépliée dans le menu du téléphone : au départ, celle de la page affichée.
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const currentFamily = categories.find(
+    (family) => family.slug === currentCategory || family.children.some((child) => child.slug === currentCategory),
+  )?.slug ?? null;
+  const router = useRouter();
+  const searchId = useId();
   const open = openOn === here;
   // Le menu plein écran sort de l'en-tête (son flou d'arrière-plan
   // enfermerait un élément fixe), mais reste dans la racine du thème : sinon
@@ -213,6 +220,7 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu, categories
       type="button"
       onClick={(event) => {
         setHost(event.currentTarget.closest<HTMLElement>('[data-theme]') ?? document.body);
+        setExpanded(currentFamily);
         setOpenOn(here);
       }}
       aria-expanded={open}
@@ -226,9 +234,9 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu, categories
 
   const searchLink = (
     <Link
-      href={shopHref('/boutique?recherche=1')}
-      aria-label="Rechercher"
-      className="grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-[var(--surface-alt)] md:hidden"
+      href={shopHref(shopSearchPath(''))}
+      aria-label="Rechercher un produit"
+      className="grid h-11 w-11 shrink-0 place-items-center rounded-full transition-opacity hover:opacity-80"
     >
       <Search className="h-5 w-5" />
     </Link>
@@ -251,7 +259,7 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu, categories
           <Link href={shopHref('/')} className="flex min-w-0 max-w-[60vw] items-center justify-center gap-3">
             {brand}
           </Link>
-          <div className="flex justify-end">{cartLink}</div>
+          <div className="flex items-center justify-end">{searchLink}{cartLink}</div>
         </div>
       ) : variant === 'app' ? (
         <div className="site-container flex h-14 items-center gap-2 px-4 md:h-20 md:gap-4">
@@ -271,7 +279,7 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu, categories
           </Link>
           {desktopNav}
           {whatsappButton}
-          <div className="ml-auto md:ml-0">{cartLink}</div>
+          <div className="ml-auto flex items-center md:ml-0">{searchLink}{cartLink}</div>
           {menuButton}
         </div>
       )}
@@ -300,7 +308,32 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu, categories
               </button>
             </div>
 
-            <nav aria-label="Pages de la boutique" className="flex-1 px-4 pt-4">
+            <form
+              role="search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const text = String(new FormData(event.currentTarget).get('q') ?? '');
+                setOpenOn(null);
+                router.push(shopHref(shopSearchPath(text)));
+              }}
+              className="px-4 pt-4"
+            >
+              <label htmlFor={searchId} className="sr-only">Rechercher un produit</label>
+              <div className="relative">
+                <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+                <input
+                  id={searchId}
+                  name="q"
+                  type="search"
+                  enterKeyHint="search"
+                  autoComplete="off"
+                  placeholder="Rechercher un produit…"
+                  className="h-12 w-full rounded-[var(--radius-button)] border border-[var(--line)] bg-[var(--surface)] pl-10 pr-3 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
+                />
+              </div>
+            </form>
+
+            <nav aria-label="Pages de la boutique" className="flex-1 px-4 pt-2">
               <ul>
                 {items.map((item, index) => (
                   <li key={`${item.label}-${item.href}`} className="border-b border-[var(--line)]">
@@ -333,21 +366,63 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu, categories
                     )}
                     {index === categoriesAt && (
                       <ul aria-label={`Catégories de ${name}`} className="-mt-2 pb-3 pl-5">
-                        {categories.map((family) => (
-                          <li key={family.slug}>
-                            <Link
-                              href={shopHref(categoryPath(family.slug))}
-                              onClick={() => setOpenOn(null)}
-                              aria-current={currentCategory === family.slug ? 'page' : undefined}
-                              className={`flex min-h-11 items-center justify-between gap-3 text-base ${
-                                currentCategory === family.slug ? 'font-semibold' : 'text-[var(--ink-muted)]'
-                              }`}
-                            >
-                              {family.name}
-                              <span className="text-sm text-[var(--ink-muted)]">{family.count}</span>
-                            </Link>
-                          </li>
-                        ))}
+                        {categories.map((family) => {
+                          const isOpen = expanded === family.slug;
+                          const panelId = `${searchId}-${family.slug}`;
+                          return (
+                            <li key={family.slug}>
+                              <div className="flex items-center gap-1">
+                                <Link
+                                  href={shopHref(categoryPath(family.slug))}
+                                  onClick={() => setOpenOn(null)}
+                                  aria-current={currentCategory === family.slug ? 'page' : undefined}
+                                  className={`flex min-h-11 flex-1 items-center justify-between gap-3 text-base ${
+                                    currentCategory === family.slug ? 'font-semibold' : 'text-[var(--ink-muted)]'
+                                  }`}
+                                >
+                                  {family.name}
+                                  <span className="text-sm tabular-nums text-[var(--ink-muted)]">{family.count}</span>
+                                </Link>
+                                {family.children.length > 0 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setExpanded(isOpen ? null : family.slug)}
+                                    aria-expanded={isOpen}
+                                    aria-controls={panelId}
+                                    aria-label={`${isOpen ? 'Masquer' : 'Afficher'} les catégories de ${family.name}`}
+                                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full"
+                                  >
+                                    <ChevronDown
+                                      aria-hidden
+                                      className={`h-4 w-4 transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`}
+                                    />
+                                  </button>
+                                ) : (
+                                  <span aria-hidden className="w-11 shrink-0" />
+                                )}
+                              </div>
+                              {family.children.length > 0 && (
+                                <ul id={panelId} hidden={!isOpen} className="mb-2 ml-1 border-l border-[var(--line)] pl-4 pr-12">
+                                  {family.children.map((child) => (
+                                    <li key={child.slug}>
+                                      <Link
+                                        href={shopHref(categoryPath(child.slug))}
+                                        onClick={() => setOpenOn(null)}
+                                        aria-current={currentCategory === child.slug ? 'page' : undefined}
+                                        className={`flex min-h-11 items-center justify-between gap-3 text-[15px] ${
+                                          currentCategory === child.slug ? 'font-semibold' : 'text-[var(--ink-muted)]'
+                                        }`}
+                                      >
+                                        {child.name}
+                                        <span className="text-sm tabular-nums">{child.count}</span>
+                                      </Link>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </li>
