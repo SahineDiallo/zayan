@@ -6,6 +6,7 @@ import { Menu, Store, X } from 'lucide-react';
 import { SignupLink } from '@/src/components/presentation/CtaLinks';
 import MobileMenu from '@/src/components/presentation/MobileMenu';
 import { LOGIN_URL, MARKETPLACE_URL, SECTION_IDS } from '@/src/lib/presentation';
+import { MARKETPLACE_PUBLIC } from '@/src/lib/shopUrl';
 
 const LINKS = [
   { label: 'Fonctionnalités', id: SECTION_IDS.features },
@@ -36,15 +37,15 @@ export default function PresentationNav({ home = '' }: { home?: string }) {
         </ul>
 
         <div className="flex items-center gap-2 md:gap-5">
-          {/* La marketplace en bouton, visible à toutes les tailles : c'est là que les clients achètent. */}
-          <a
+          {/* La marketplace en bouton, visible à toutes les tailles : c'est là que les clients achètent. Cachée tant qu'elle n'est pas publique. */}
+          {MARKETPLACE_PUBLIC && <a
             href={MARKETPLACE_URL}
             data-marketplace
             className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-zayan/30 bg-zayan/5 px-4 text-sm font-semibold text-zayan transition-colors hover:border-zayan hover:bg-zayan/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zayan"
           >
             <Store className="hidden h-4 w-4 sm:block" aria-hidden />
             Marketplace
-          </a>
+          </a>}
           <a href={LOGIN_URL} className={`${LINK} hidden md:inline`}>Se connecter</a>
           <span className="hidden md:block">
             <SignupLink className="min-h-10 px-5 text-sm" />

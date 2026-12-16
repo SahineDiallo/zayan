@@ -13,7 +13,7 @@ import SubscriptionLockModal from '@/src/components/vendeur/SubscriptionLockModa
 import PlanUpgradePrompt from '@/src/components/vendeur/PlanUpgradePrompt';
 import { ApiError } from '@/src/lib/apiClient';
 import { isStaffSuspendedBody } from '@/src/lib/planLimits';
-import { mainSiteUrl, shopLink, vendorHref, vendorRoute } from '@/src/lib/shopUrl';
+import { shopLink, vendorHref, vendorRoute, ZAYAN_HOME_URL } from '@/src/lib/shopUrl';
 import PwaSetup from '@/src/components/pwa/PwaSetup';
 import InstallAppButton from '@/src/components/pwa/InstallAppButton';
 import NotificationBell from '@/src/components/notifications/NotificationBell';
@@ -101,7 +101,7 @@ const VendeurSpace = ({ children }: { children: React.ReactNode }) => {
     await forgetPushDevice(); // avant la déconnexion : l'API demande d'être connecté
     await logout();
     // Accueil du site principal (hors de app.zayan-sn.com, le cas échéant).
-    router.push(mainSiteUrl('/'));
+    router.push(ZAYAN_HOME_URL);
   };
 
   if (sessionLoading || (isAuthenticated && vendorLoading)) {

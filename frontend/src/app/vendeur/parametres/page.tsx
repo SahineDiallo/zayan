@@ -13,7 +13,7 @@ import ProductFamiliesSettings from '@/src/components/vendeur/ProductFamiliesSet
 import { ALL_DELIVERY_PLACES } from '@/src/data/dakarQuartiers';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import QuartierMultiSelect from '@/src/components/vendeur/QuartierMultiSelect';
-import { mainSiteUrl } from '@/src/lib/shopUrl';
+import { ZAYAN_HOME_URL } from '@/src/lib/shopUrl';
 import RevealPasswordInput from '@/src/components/ui/RevealPasswordInput';
 import WhatsAppLinkCard from '@/src/components/vendeur/WhatsAppLinkCard';
 
@@ -161,7 +161,7 @@ const VendeurParametresPage = () => {
       await apiClient.post(`/vendors/${vendor.slug}/close/`);
       await logout();
       // Accueil du site principal (hors de app.zayan-sn.com, le cas échéant).
-      router.push(mainSiteUrl('/'));
+      router.push(ZAYAN_HOME_URL);
     } catch (err) {
       setCloseError(extractErrorMessage(err, 'Impossible de fermer la boutique pour le moment.'));
       setClosing(false);

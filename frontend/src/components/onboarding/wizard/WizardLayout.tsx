@@ -8,7 +8,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
 import WaveDivider, { PRUNE_PANEL } from '@/src/components/onboarding/WaveDivider';
-import { mainSiteUrl } from '@/src/lib/shopUrl';
+import { ZAYAN_HOME_URL } from '@/src/lib/shopUrl';
 
 export const WIZARD_STEPS = 4;
 
@@ -28,7 +28,7 @@ export default function WizardLayout({ step, title, titleRef, hint, error, previ
     <div className="min-h-screen bg-cockpit-surface font-cockpit-body text-cockpit-on-surface lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex min-h-screen flex-col">
         <div className="px-5 pt-5 sm:px-8 lg:px-12 lg:pt-8">
-          <Link href={mainSiteUrl('/')} className="inline-flex">
+          <Link href={ZAYAN_HOME_URL} className="inline-flex">
             <Image src="/ZAYAAN.png" alt="Zayan" width={153} height={40} className="h-6 w-auto object-contain" priority />
           </Link>
         </div>

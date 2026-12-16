@@ -5,7 +5,7 @@
 // Une page inconnue d'une boutique existante : [slug]/not-found.tsx.
 
 import Link from 'next/link';
-import { mainSiteUrl } from '@/src/lib/shopUrl';
+import { mainSiteUrl, MARKETPLACE_PUBLIC, ZAYAN_HOME_URL } from '@/src/lib/shopUrl';
 
 export default function VendorStorefrontNotFound() {
   return (
@@ -19,10 +19,10 @@ export default function VendorStorefrontNotFound() {
           Cette boutique n&apos;existe pas ou n&apos;est pas disponible pour le moment.
         </p>
         <Link
-          href={mainSiteUrl('/boutique')}
+          href={MARKETPLACE_PUBLIC ? mainSiteUrl('/boutique') : ZAYAN_HOME_URL}
           className="inline-block bg-primary hover:bg-primary-dark transition-colors text-white text-sm font-semibold px-7 py-2.5 rounded-[5px]"
         >
-          Retour à la boutique
+          {MARKETPLACE_PUBLIC ? 'Retour à la boutique' : 'Découvrir Zayan'}
         </Link>
       </div>
     </div>

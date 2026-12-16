@@ -8,10 +8,10 @@
 // partage (WhatsApp, Facebook) sont ceux du produit.
 
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import ProductDetailsView from '@/src/components/produit/ProductDetailsView';
 import { excerpt, loadProduct, loadShop, plainText, productDescription, productImages } from '@/src/lib/shopSite';
-import { absoluteShopUrl } from '@/src/lib/shopUrl';
+import { absoluteShopUrl, MARKETPLACE_PUBLIC, shopUrl } from '@/src/lib/shopUrl';
 
 type PageProps = { params: Promise<{ slug: string }> };
 
@@ -51,5 +51,13 @@ export default async function ProductDetailsPage({ params }: PageProps) {
   // injoignable : la page s'affiche et charge la fiche elle-même.
   const product = await loadProduct(slug).catch(() => undefined);
   if (product === null) notFound();
+  // Marketplace cachée : la fiche s'ouvre dans le site de sa boutique (liens
+  // déjà partagés, campagnes WhatsApp). Boutique non publique : 404.
+  if (!MARKETPLACE_PUBLIC && product) {
+    const vendor = product.vendor ? await loadShop(product.vendor.slug).catch(() => null) : null;
+    if (!vendor) notFound();
+    const path = `/produits/${encodeURIComponent(product.slug)}`;
+    redirect(absoluteShopUrl(vendor.slug, path) ?? shopUrl(vendor.slug, path));
+  }
   return <ProductDetailsView slug={slug} initialProduct={product} />;
 }

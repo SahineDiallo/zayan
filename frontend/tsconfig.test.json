@@ -22,6 +22,7 @@
     "src/lib/video/*.test.ts",
     "src/lib/produit/*.test.ts",
     "src/lib/fetes/*.test.ts",
-    "src/lib/accueil/*.test.ts"
+    "src/lib/accueil/*.test.ts",
+    "src/lib/marketplace/*.test.ts"
   ]
 }

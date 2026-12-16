@@ -10,18 +10,21 @@ import editor from '@/public/presentation/mon-site.png';
 import PhoneShot, { THEME_SHOT } from '@/src/components/presentation/PhoneShot';
 import Carousel from '@/src/components/ui/Carousel';
 import { MARKETPLACE_URL, SECTION_IDS } from '@/src/lib/presentation';
+import { MARKETPLACE_PUBLIC } from '@/src/lib/shopUrl';
 import { THEME_META, THEMES } from '@/src/lib/storefront/themes';
 
 const FACTS: ReactNode[] = [
   <>Votre adresse à vous : <strong className="font-semibold text-zayan-night">votreboutique.zayan-sn.com</strong></>,
   <>Une page d’accueil que vous composez section par section, aux couleurs de votre marque</>,
   <>Paiement avec Wave ou à la livraison (Wave seul avec Jànq-bi)</>,
-  <>
-    Votre boutique apparaît aussi sur la{' '}
-    <a href={MARKETPLACE_URL} className="font-semibold text-zayan underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-zayan">
-      marketplace Zayan
-    </a>
-  </>,
+  ...(MARKETPLACE_PUBLIC ? [
+    <>
+      Votre boutique apparaît aussi sur la{' '}
+      <a href={MARKETPLACE_URL} className="font-semibold text-zayan underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-zayan">
+        marketplace Zayan
+      </a>
+    </>,
+  ] : []),
 ];
 
 export default function ShopSiteSection() {

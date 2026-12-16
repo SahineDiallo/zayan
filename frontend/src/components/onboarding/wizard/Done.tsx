@@ -10,7 +10,7 @@ import { CockpitButton } from '@/src/components/cockpit/Button';
 import SiteMiniature from '@/src/components/onboarding/SiteMiniature';
 import Spiral from '@/src/components/onboarding/Spiral';
 import { sellsText, type SellsKey } from '@/src/lib/onboarding/sells';
-import { appUrl, mainSiteUrl, shopHostLabel, shopLink } from '@/src/lib/shopUrl';
+import { appUrl, shopHostLabel, shopLink, ZAYAN_HOME_URL } from '@/src/lib/shopUrl';
 import type { ThemeId } from '@/src/lib/storefront/tokens';
 
 type Props = { name: string; slug: string; theme: ThemeId; sells: SellsKey[] };
@@ -21,7 +21,7 @@ export default function Done({ name, slug, theme, sells }: Props) {
   return (
     <div className="min-h-screen overflow-hidden bg-cockpit-surface font-cockpit-body text-cockpit-on-surface">
       <div className="px-5 pt-5 sm:px-8 lg:px-12 lg:pt-8">
-        <Link href={mainSiteUrl('/')} className="inline-flex">
+        <Link href={ZAYAN_HOME_URL} className="inline-flex">
           <Image src="/ZAYAAN.png" alt="Zayan" width={153} height={40} className="h-6 w-auto object-contain" priority />
         </Link>
       </div>
