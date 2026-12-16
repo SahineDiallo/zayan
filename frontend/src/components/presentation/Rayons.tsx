@@ -49,10 +49,10 @@ export default function Rayons() {
       <div className="mx-auto max-w-6xl">
         <div className="max-w-3xl">
           <h2 className="font-display text-balance text-[2.375rem] font-normal leading-[1.05] tracking-[-0.01em] text-zayan-night md:text-[3.5rem]">
-            Chaque rayon a ses variantes. Zayan les connaît.
+            Quel que soit votre rayon, Zayan parle votre métier.
           </h2>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-soft">
-            Contenances, tailles, couleurs, finitions : chaque variante a son prix, son stock et son code-barres, en boutique comme sur votre site.
+            Contenances, tailles, couleurs, poids : chaque variante a son prix, son stock et son code-barres, en boutique comme sur votre site.
           </p>
         </div>
 

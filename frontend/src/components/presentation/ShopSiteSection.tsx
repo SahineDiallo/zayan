@@ -32,7 +32,7 @@ export default function ShopSiteSection() {
     <section id={SECTION_IDS.site} className="scroll-mt-16 bg-white px-5 py-20 md:py-28">
       <div className="mx-auto max-w-6xl">
         <h2 className="font-display max-w-2xl text-balance text-[2.375rem] font-normal tracking-[-0.01em] text-zayan-night md:text-[3.5rem] leading-[1.05]">
-          Un vrai site pour votre boutique.
+          Un site qui vend pour vous, jour et nuit.
         </h2>
         <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-soft">
           Cinq thèmes : Karité, Bissap, Saloum, Teranga et Thiouraye, pour la beauté, la mode, les bijoux, le parfum et toutes les autres boutiques. Pendant l’essai, vous avez les cinq. Ci-dessous, la même boutique dans chacun d’eux.
