@@ -7,7 +7,7 @@ import io
 import openpyxl
 from rest_framework.test import APITestCase
 
-from catalog.models import Fournisseur, Product, ProductType, Unit
+from catalog.models import Category, Fournisseur, Product, ProductType, Unit
 from catalog.services.import_products import guess_mapping, import_rows
 from catalog.tests.factories import make_category, make_vendor, make_vendor_owner
 
@@ -413,6 +413,15 @@ class ImportRowsServiceTests(APITestCase):
         self.assertEqual(len(skus), len(set(skus)))  # all unique
         barcodes = list(product.variants.values_list("barcode", flat=True))
         self.assertEqual(len(barcodes), len(set(barcodes)))  # all unique
+
+    def test_category_apostrophe_matches_typed_or_typographic(self):
+        """« Boucles d’oreilles » (apostrophe typographique, comme dans
+        l'arbre) doit être trouvée quand le fichier tape l'apostrophe droite."""
+        category = Category.objects.get(name="Boucles d’oreilles")
+        rows = [["Créoles", "Laiton doré", "Boucles d'oreilles", "", "", "4500", "", "6"]]
+        summary = import_rows(self.vendor, DEFAULT_HEADERS, rows, DEFAULT_MAPPING)
+        self.assertEqual(summary["created_products"], 1)
+        self.assertEqual(Product.objects.get(vendor=self.vendor, name="Créoles").category, category)
 
     def test_empty_rows_list_creates_nothing(self):
         summary = import_rows(self.vendor, DEFAULT_HEADERS, [], DEFAULT_MAPPING)

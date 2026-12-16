@@ -128,7 +128,11 @@ def _image_filename(url, content_type):
 
 
 def _normalize(text):
-    return unicodedata.normalize("NFKD", str(text or "")).encode("ascii", "ignore").decode().lower().strip()
+    # Apostrophe typographique (’) ramenée à l'apostrophe droite : sinon
+    # l'encodage ASCII la supprime et « Boucles d’oreilles » ne correspond
+    # plus à « Boucles d'oreilles » tapé dans un fichier.
+    text = str(text or "").replace("\u2019", "'").replace("\u2018", "'")
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower().strip()
 
 
 def guess_mapping(headers):

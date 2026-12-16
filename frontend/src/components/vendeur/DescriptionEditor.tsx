@@ -7,6 +7,7 @@ import { Bold, Italic, List, ListOrdered, Loader2, Redo, Sparkles, Undo, X } fro
 import { cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
+import { descriptionHint } from '@/src/lib/produit/descriptionHints';
 
 interface DescriptionEditorProps {
   value: string;
@@ -62,6 +63,7 @@ const DescriptionEditor = ({ value, onChange, aiContext }: DescriptionEditorProp
   }, [value, editor]);
 
   const aiName = aiContext?.name?.trim() || '';
+  const hint = descriptionHint(aiContext?.category);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiNotes, setAiNotes] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
@@ -129,15 +131,14 @@ const DescriptionEditor = ({ value, onChange, aiContext }: DescriptionEditorProp
                   </button>
                 </div>
                 <p className="mb-2 text-[11px] leading-snug text-cockpit-on-surface-variant">
-                  À partir de « {aiName} ». Ajoutez quelques détails (facultatif) : texture,
-                  usage, public, parfum…
+                  À partir de « {aiName} ». Ajoutez quelques détails (facultatif) : {hint.details}
                 </p>
                 <textarea
                   value={aiNotes}
                   onChange={(e) => setAiNotes(e.target.value)}
                   rows={3}
                   maxLength={600}
-                  placeholder="Ex. crème hydratante au karité, peaux sèches, sans parfum"
+                  placeholder={hint.example}
                   className="w-full resize-none rounded-md border border-cockpit-outline-variant/40 px-2.5 py-2 text-xs outline-none focus:border-cockpit-primary-container"
                 />
                 {aiError && <p className="mt-1.5 text-[11px] text-cockpit-error">{aiError}</p>}
