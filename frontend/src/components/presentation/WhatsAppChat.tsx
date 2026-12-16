@@ -3,13 +3,9 @@
 // globals.css), sauf si le système demande moins d'animations.
 
 import { Check, Mic, Play } from 'lucide-react';
+import type { ChatMessage } from '@/src/lib/accueil/assistant';
 
-export type ChatMessage = {
-  from: 'merchant' | 'assistant';
-  text?: string;
-  /** Message vocal : sa durée en secondes. */
-  voice?: { seconds: number };
-};
+export type { ChatMessage };
 
 /** Hauteurs (en %) des barres de l'onde d'un message vocal. */
 const WAVE = [30, 55, 80, 45, 95, 60, 35, 75, 50, 90, 40, 65, 85, 30, 55, 70, 45, 25];
@@ -51,12 +47,12 @@ export default function WhatsAppChat({ messages, animated = true, className = ''
             <li
               key={i}
               data-chat-bubble
-              className={`${animated ? 'zayan-bubble' : ''} relative max-w-[85%] rounded-xl px-3 py-2 text-[14px] leading-snug text-neutral-900 shadow-[0_1px_0.5px_rgba(0,0,0,0.13)] ${
+              className={`${animated ? 'zayan-bubble' : ''} relative max-w-[85%] whitespace-pre-line rounded-xl px-3 py-2 text-[14px] leading-snug text-neutral-900 shadow-[0_1px_0.5px_rgba(0,0,0,0.13)] ${
                 mine ? 'self-end rounded-tr-sm bg-[#d9fdd3]' : 'self-start rounded-tl-sm bg-white'
               }`}
               style={animated ? { animationDelay: `${0.3 + i * 0.7}s` } : undefined}
             >
-              <span className="sr-only">{mine ? 'La gérante : ' : 'L’assistant : '}</span>
+              <span className="sr-only">{mine ? 'Vous : ' : 'L’assistant : '}</span>
               {message.voice ? <VoiceNote seconds={message.voice.seconds} /> : message.text}
               {mine && (
                 <span className="ml-2 inline-flex translate-y-0.5 text-[#53bdeb]" aria-hidden>

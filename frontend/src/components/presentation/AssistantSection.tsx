@@ -1,21 +1,16 @@
-// L'assistant WhatsApp : ce qu'il sait faire, et la garantie qu'il ne
-// change rien sans l'accord de la gérante (il demande toujours confirmation
-// avant d'écrire, voir catalog/services/assistant.py).
+// L'assistant WhatsApp : ce qu'il sait faire, une démo à essayer
+// (AssistantDemo) et la garantie qu'il ne change rien sans l'accord du
+// commerçant (il demande toujours confirmation avant d'écrire, voir
+// catalog/services/assistant.py).
 
 import { BellRing, MessageSquareText, PackagePlus, Receipt, ShieldCheck } from 'lucide-react';
-import WhatsAppChat, { type ChatMessage } from '@/src/components/presentation/WhatsAppChat';
+import AssistantDemo from '@/src/components/presentation/AssistantDemo';
+import { ASSISTANT_SCENARIOS, type ChatMessage } from '@/src/lib/accueil/assistant';
 import { NIGHT_DOTS, VITRINE } from '@/src/components/presentation/vitrine';
 import { SECTION_IDS } from '@/src/lib/presentation';
 
 /** La conversation d'exemple, reprise sur la page du module (app/presentation/fonctionnalites). */
-export const ASSISTANT_CHAT: ChatMessage[] = [
-  { from: 'merchant', voice: { seconds: 9 } },
-  { from: 'assistant', text: 'Il vous reste 4 Beurre de karité 250 g et 2 Huile de baobab 100 ml.' },
-  { from: 'merchant', text: 'Ajoute le savon noir à 2 500, 20 pièces' },
-  { from: 'assistant', text: 'Je crée « Savon noir », 2 500 FCFA, 20 en stock ? Répondez oui ou non.' },
-  { from: 'merchant', text: 'oui' },
-  { from: 'assistant', text: 'C’est fait : Savon noir est en vente.' },
-];
+export const ASSISTANT_CHAT: ChatMessage[] = ASSISTANT_SCENARIOS[0].messages;
 
 const CAPABILITIES = [
   { icon: MessageSquareText, text: 'Demandez votre stock, vos ventes du jour ou les commandes à livrer.' },
@@ -61,7 +56,7 @@ export default function AssistantSection() {
         </div>
 
         <div className="flex justify-center lg:justify-end">
-          <WhatsAppChat messages={ASSISTANT_CHAT} animated={false} className="max-w-[380px]" />
+          <AssistantDemo />
         </div>
       </div>
     </section>

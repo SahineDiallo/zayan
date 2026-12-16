@@ -7,7 +7,7 @@ import FestiveConfetti from '@/src/components/presentation/FestiveConfetti';
 import { PRUNE_DOTS, VITRINE } from '@/src/components/presentation/vitrine';
 import type { FestiveMoment } from '@/src/lib/fetes/noel';
 import {
-  CONTACT_EMAIL, LEGAL_URL, MARKETPLACE_URL, SECTION_IDS, SUPPORT_PHONE_LABEL, SUPPORT_TEL, WHATSAPP_URL, ZAYAN_WHATSAPP_LABEL,
+  CONTACT_EMAIL, DEMO_URL, LEGAL_URL, MARKETPLACE_URL, SECTION_IDS, SUPPORT_PHONE_LABEL, SUPPORT_TEL, WHATSAPP_URL, ZAYAN_WHATSAPP_LABEL,
 } from '@/src/lib/presentation';
 
 const LINK_BASE = 'rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-zayan';
@@ -35,7 +35,7 @@ export default function PresentationFooter({ home = '', fete = null }: { home?: 
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <SignupLink tone="dark" />
-          <WhatsAppLink tone="dark" />
+          <WhatsAppLink tone="dark" label="Demander une démo" href={DEMO_URL} />
         </div>
       </section>
 

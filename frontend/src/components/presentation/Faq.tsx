@@ -11,6 +11,7 @@ import { breakEvenFcfa } from '@/src/lib/offers';
 import { VITRINE } from '@/src/components/presentation/vitrine';
 import { SECTION_IDS } from '@/src/lib/presentation';
 import { formatFcfa } from '@/src/lib/shopSite';
+import { faqJsonLd } from '@/src/lib/accueil/seo';
 
 function freePlanAnswer(plans: Plan[] | null): string {
   const free = plans?.find((p) => p.billing === 'FREE');
@@ -70,12 +71,13 @@ function questions(plans: Plan[] | null) {
 }
 
 export default function Faq({ plans }: { plans: Plan[] | null }) {
+  const items = questions(plans);
   return (
     <section id={SECTION_IDS.faq} className={`scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28 ${VITRINE}`}>
       <div className="mx-auto max-w-3xl">
         <h2 className="font-display text-balance text-center text-[2.375rem] font-normal tracking-[-0.01em] text-zayan-night md:text-[3.5rem] leading-[1.05]">Questions fréquentes</h2>
         <div className="mt-12 divide-y divide-neutral-200 border-y border-neutral-200">
-          {questions(plans).map(({ q, a }) => (
+          {items.map(({ q, a }) => (
             <details key={q} className="group py-1">
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-md py-3 text-left text-[17px] font-semibold text-zayan-night focus-visible:outline-2 focus-visible:outline-zayan [&::-webkit-details-marker]:hidden">
                 {q}
@@ -86,6 +88,8 @@ export default function Faq({ plans }: { plans: Plan[] | null }) {
           ))}
         </div>
       </div>
+      {/* FAQ structurée pour les moteurs de recherche (schema.org FAQPage). */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqJsonLd(items) }} />
     </section>
   );
 }
