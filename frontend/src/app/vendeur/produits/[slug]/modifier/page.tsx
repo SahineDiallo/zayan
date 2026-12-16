@@ -497,12 +497,12 @@ const ModifierProduitPage = () => {
               disabled={statusSaving}
               className="w-4 h-4 accent-cockpit-primary-container"
             />
-            Ce produit existe en plusieurs couleurs, tailles…
+            Ce produit existe en plusieurs versions (contenance, taille, couleur, modèle…)
           </label>
         </div>
 
         {product.product_type === 'VARIABLE' ? (
-          <VariantAttributeBuilder productSlug={product.slug} variants={product.variants} onChange={fetchProduct} />
+          <VariantAttributeBuilder productSlug={product.slug} variants={product.variants} onChange={fetchProduct} categoryPkId={category?.pkId ?? null} />
         ) : defaultVariant ? (
           <p className="text-sm text-cockpit-on-surface-variant">
             Une seule version pour l’instant : son prix et son stock sont dans « Prix et stock ».

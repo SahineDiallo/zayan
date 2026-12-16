@@ -1313,6 +1313,10 @@ class ProductViewSet(viewsets.ModelViewSet):
             values = list(ProductAttributeValue.objects.filter(id__in=group))
             if not values:
                 return Response({"error": "Valeurs d'attribut invalides."}, status=status.HTTP_400_BAD_REQUEST)
+            # Dans l'ordre choisi par le vendeur : la première valeur reçoit la
+            # version unique du produit (voir plus bas).
+            order = [str(value_id) for value_id in group]
+            values.sort(key=lambda v: order.index(str(v.id)) if str(v.id) in order else len(order))
             value_groups.append(values)
 
         combinations = list(cartesian_product(*value_groups))
@@ -1322,21 +1326,41 @@ class ProductViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        variants = list(
+            ProductVariant.objects.filter(product=product).prefetch_related("attribute_values").order_by("created_at")
+        )
         existing_combos = set()
-        for variant in product.variants.prefetch_related("attribute_values"):
+        # Versions sans option, actives : la version unique d'un produit simple.
+        bare = []
+        for variant in variants:
             combo = frozenset(v.id for v in variant.attribute_values.all())
             if combo:
                 existing_combos.add(combo)
+            elif variant.is_active:
+                bare.append(variant)
+
+        # Prix de départ des nouvelles variantes : celui du produit (sa version
+        # unique, sinon sa première variante). Jamais 0 F, que le site de la
+        # boutique afficherait aussitôt comme prix du produit.
+        reference = bare[0] if bare else (variants[0] if variants else None)
+        start_price = reference.price if reference else 0
+        start_promo = reference.promo_price if reference else None
 
         created = []
-        for combo in combinations:
-            combo_ids = frozenset(v.id for v in combo)
-            if combo_ids in existing_combos:
-                continue
-            variant = ProductVariant.objects.create(product=product, price=0, stock=0)
-            variant.attribute_values.set(combo)
-            created.append(variant)
-            existing_combos.add(combo_ids)
+        with transaction.atomic():
+            for combo in combinations:
+                combo_ids = frozenset(v.id for v in combo)
+                if combo_ids in existing_combos:
+                    continue
+                # La version unique devient la première variante, avec son
+                # stock, son code-barres et son historique : laissée à part,
+                # les clients la verraient sous le nom « Options ».
+                variant = bare.pop(0) if bare else ProductVariant.objects.create(
+                    product=product, price=start_price, promo_price=start_promo, stock=0,
+                )
+                variant.attribute_values.set(combo)
+                created.append(variant)
+                existing_combos.add(combo_ids)
 
         if product.product_type != "VARIABLE":
             product.product_type = "VARIABLE"
