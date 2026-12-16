@@ -45,7 +45,8 @@ def _build_prompt(*, name, category, notes):
     lines.append(
         "Rédige 2 courts paragraphes (2 à 3 phrases chacun) présentant le produit "
         "et son usage, puis une liste <ul> de 3 à 5 bénéfices clés. Reste factuel : "
-        "n'invente ni ingrédient, ni certification, ni résultat qui ne soit pas fourni."
+        "n'invente ni ingrédient, ni matière, ni dimension, ni certification, ni résultat "
+        "qui ne soit pas fourni."
     )
     return "\n".join(lines)
 

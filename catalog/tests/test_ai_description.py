@@ -49,3 +49,13 @@ class AiDescriptionTests(APITestCase):
         self.client.force_authenticate(make_user())
         r = self.client.post(URL, {"name": "Savon"}, format="json")
         self.assertEqual(r.status_code, 403)
+
+
+class AiDescriptionPromptTests(APITestCase):
+    def test_prompt_forbids_inventing_material_or_dimensions(self):
+        """Mode et bijoux : l'IA ne doit pas inventer la matière ni la taille."""
+        from catalog.ai_views import _build_prompt
+
+        prompt = _build_prompt(name="Créoles martelées", category="Boucles d’oreilles", notes="")
+        self.assertIn("Catégorie : Boucles d’oreilles", prompt)
+        self.assertIn("ni matière, ni dimension", prompt)
