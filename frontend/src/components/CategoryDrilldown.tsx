@@ -20,6 +20,8 @@ interface CategoryDrilldownProps {
   renderItem: (category: Category, ctx: RenderItemContext) => React.ReactNode;
   emptyMessage?: string;
   className?: string;
+  /** Catégories déjà ouvertes au départ (ex. la famille de la catégorie choisie). */
+  initialPath?: Category[];
 }
 
 // Amazon-style category drilldown: tapping the bold chevron on a row that has
@@ -33,8 +35,8 @@ const variants = {
   exit: (direction: number) => ({ x: direction > 0 ? '-30%' : '30%', opacity: 0 }),
 };
 
-const CategoryDrilldown = ({ categories, renderItem, emptyMessage, className }: CategoryDrilldownProps) => {
-  const [path, setPath] = useState<Category[]>([]);
+const CategoryDrilldown = ({ categories, renderItem, emptyMessage, className, initialPath }: CategoryDrilldownProps) => {
+  const [path, setPath] = useState<Category[]>(initialPath ?? []);
   const [direction, setDirection] = useState(1);
   const [height, setHeight] = useState<number>();
   const measureRef = useRef<HTMLDivElement>(null);

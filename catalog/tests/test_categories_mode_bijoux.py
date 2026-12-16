@@ -26,9 +26,10 @@ class ModeBijouxCategoriesTests(TestCase):
             self.assertTrue(root.is_active)
 
     def test_chaque_categorie_est_rangee_sous_sa_famille(self):
+        moved = {"Grands boubous", "Kaftans", "Tissus wax", "Bazin"}  # voir 0042
         for family, leaves in migration.FAMILIES.items():
             root = Category.objects.get(name=family)
-            for leaf_name in leaves:
+            for leaf_name in (name for name in leaves if name not in moved):
                 leaf = Category.objects.get(name=leaf_name)
                 self.assertEqual(leaf.parent_id, root.pk, leaf_name)
                 self.assertEqual(leaf.level, 1)
@@ -38,9 +39,10 @@ class ModeBijouxCategoriesTests(TestCase):
     def test_la_liste_validee_est_complete(self):
         mode = Category.objects.get(name="Mode et vêtements")
         bijoux = Category.objects.get(name="Bijoux et accessoires")
-        self.assertEqual(mode.children.count(), 20)
+        # 0042 déplace quatre catégories de Mode vers « Tenues africaines ».
+        self.assertEqual(mode.children.count(), 16)
         self.assertEqual(bijoux.children.count(), 15)
-        for name in ("Robes", "Grands boubous", "Tissus wax", "Chaussures homme", "Vêtements garçon"):
+        for name in ("Robes", "Chemises", "Chaussures homme", "Vêtements garçon"):
             self.assertEqual(Category.objects.get(name=name).parent_id, mode.pk)
         for name in ("Colliers", "Boucles d’oreilles", "Montres femme", "Sacs à main", "Lunettes de soleil"):
             self.assertEqual(Category.objects.get(name=name).parent_id, bijoux.pk)

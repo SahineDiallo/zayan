@@ -126,6 +126,8 @@ export interface Vendor {
   banners: VendorBannerMini[];
   testimonials: VendorTestimonialMini[];
   my_permissions: VendorMyPermissions | null;
+  /** Familles proposées à l'ajout d'un produit (ids de catégories racines) ; vide : toutes. */
+  product_families?: string[];
   created_at: string;
   updated_at: string;
 }

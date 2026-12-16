@@ -14,6 +14,30 @@ SELLS_WORDS = {
     "bijoux": "bijoux",
 }
 
+# Familles de produits précochées à l'inscription (Paramètres > Catégories de
+# vos produits), par nom de catégorie racine. « autre » n'en a pas : la
+# boutique voit alors toutes les familles.
+SELLS_FAMILIES = {
+    "soins": ("Soins du visage", "Soins du corps", "Hygiène & Bain"),
+    "cheveux": ("Cheveux",),
+    "naturel": ("Huiles & Produits naturels",),
+    "maquillage": ("Maquillage", "Accessoires beauté & Coffrets"),
+    "mode": ("Mode et vêtements", "Tenues africaines"),
+    "parfums": ("Parfums & Fragrances",),
+    "bijoux": ("Bijoux et accessoires",),
+}
+
+
+def families_for_sells(sells):
+    """Familles (catégories racines) à précocher ; aucune si « autre » est choisi."""
+    from catalog.models import Category
+
+    sells = sells or []
+    if not sells or "autre" in sells:
+        return Category.objects.none()
+    names = {name for key in sells for name in SELLS_FAMILIES.get(key, ())}
+    return Category.objects.filter(name__in=names, parent__isnull=True, is_active=True)
+
 
 # --- Premiers pas (spec D2 §4) ----------------------------------------------
 

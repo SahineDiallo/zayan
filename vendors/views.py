@@ -108,7 +108,7 @@ class VendorViewSet(viewsets.ModelViewSet):
     _SETTINGS_FIELDS = {
         "name", "description", "phone", "email", "wave_number", "whatsapp_number",
         "ninea", "rccm", "legal_address", "default_tva_rate",
-        "is_active", "default_delivery_fee", "logo", "banner",
+        "is_active", "default_delivery_fee", "logo", "banner", "product_families",
     }
     _STOREFRONT_FIELDS = {
         "storefront_template", "storefront_headline", "storefront_subheadline", "featured_product_ids",

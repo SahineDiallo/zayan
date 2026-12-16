@@ -41,6 +41,11 @@ class Vendor(TimeStampedModel):
     slug = models.SlugField(unique=True, blank=True)
     # Ce que vend la boutique, choisi à l'inscription (clés de vendors/onboarding.SELLS_KEYS).
     sells = models.JSONField(default=list, blank=True)
+    # Familles (catégories racines) proposées quand la boutique ajoute un
+    # produit ; aucune : toutes. Précochées à l'inscription d'après `sells`.
+    product_families = models.ManyToManyField(
+        "catalog.Category", blank=True, related_name="+", verbose_name="Familles de produits",
+    )
     logo = models.ImageField(upload_to="vendors/logos/", blank=True, null=True)
     banner = models.ImageField(upload_to="vendors/banners/", blank=True, null=True)
     description = models.TextField(blank=True)
