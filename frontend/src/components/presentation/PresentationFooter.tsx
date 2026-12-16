@@ -9,6 +9,7 @@ import type { FestiveMoment } from '@/src/lib/fetes/noel';
 import {
   CONTACT_EMAIL, DEMO_URL, LEGAL_URL, MARKETPLACE_URL, SECTION_IDS, SUPPORT_PHONE_LABEL, SUPPORT_TEL, WHATSAPP_URL, ZAYAN_WHATSAPP_LABEL,
 } from '@/src/lib/presentation';
+import { MARKETPLACE_PUBLIC } from '@/src/lib/shopUrl';
 
 const LINK_BASE = 'rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-zayan';
 const FOOTER_LINK = `${LINK_BASE} text-ink-soft hover:text-zayan-night`;
@@ -56,7 +57,7 @@ export default function PresentationFooter({ home = '', fete = null }: { home?: 
           <div>
             <h2 className="text-balance text-sm font-semibold text-zayan-night">Zayan</h2>
             <ul className="mt-3 space-y-2">
-              <li><a href={MARKETPLACE_URL} className={FOOTER_LINK}>Marketplace</a></li>
+              {MARKETPLACE_PUBLIC && <li><a href={MARKETPLACE_URL} className={FOOTER_LINK}>Marketplace</a></li>}
               <li><a href={LEGAL_URL} className={FOOTER_LINK}>Mentions légales</a></li>
             </ul>
           </div>

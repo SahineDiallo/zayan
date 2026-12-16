@@ -9,7 +9,7 @@ import SiteLink from '@/src/components/storefront/SiteLink';
 import { ShopLink } from './ShopSiteContext';
 import type { Vendor } from '@/src/hooks/useVendor';
 import { displayPhone, internationalPhone, whatsappUrl } from '@/src/lib/phone';
-import { mainSiteUrl } from '@/src/lib/shopUrl';
+import { mainSiteUrl, ZAYAN_HOME_URL } from '@/src/lib/shopUrl';
 import type { ResolvedPage } from '@/src/lib/storefront/types';
 
 const SOCIALS = [
@@ -110,7 +110,7 @@ const ShopFooter = ({ vendor, site }: { vendor: Vendor; site: ResolvedPage['site
           </p>
           <p>
             Boutique propulsée par{' '}
-            <a href={mainSiteUrl('/')} className="inline-flex min-h-6 items-center font-semibold text-foreground hover:text-primary">
+            <a href={ZAYAN_HOME_URL} className="inline-flex min-h-6 items-center font-semibold text-foreground hover:text-primary">
               Zayan
             </a>
             {' · '}

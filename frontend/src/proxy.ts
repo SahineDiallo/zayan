@@ -57,6 +57,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import {
   APP_SUBDOMAIN_ENABLED,
   HOME_URL,
+  MARKETPLACE_PUBLIC,
   MARKETPLACE_SUBDOMAIN_ENABLED,
   SHOP_HOST_HEADER,
   SHOP_REDIRECT_HEADER,
@@ -69,7 +70,9 @@ import {
   isVendorPath,
   mainSiteUrl,
   shopUrl,
+  ZAYAN_HOME_URL,
 } from './lib/shopUrl';
+import { isMarketplaceOnlyPage } from './lib/marketplace/visibility';
 
 /** Site d'une boutique sur le site principal : /boutiques/{slug}, /boutiques/{slug}/contact… */
 const SHOP_PATH = /^\/boutiques\/([^/]+)(\/.*)?$/;
@@ -172,10 +175,18 @@ export function proxy(request: NextRequest) {
     if (shop && isValidShopSubdomain(shop[1])) {
       return NextResponse.redirect(`${shopUrl(shop[1])}${shop[2] || '/'}${search}`, 308);
     }
+    // Marketplace cachée : sa page mènerait de nouveau ici, par un détour.
+    if (!MARKETPLACE_PUBLIC && isMarketplaceOnlyPage(pathname)) return redirectToHost(request, ZAYAN_HOME_URL);
     return redirectToHost(request, `${mainSiteUrl(pathname)}${search}`, 308);
   }
 
   if (target.kind === 'main') {
+    // Marketplace cachée : ses pages mènent à la présentation. Redirection
+    // temporaire (307), qu'un navigateur ne garde pas : la marketplace pourra
+    // rouvrir à la même adresse.
+    if (!MARKETPLACE_PUBLIC && isMarketplaceOnlyPage(pathname) && isReadRequest(request)) {
+      return redirectToHost(request, new URL(ZAYAN_HOME_URL, request.url).toString());
+    }
     if (MARKETPLACE_SUBDOMAIN_ENABLED && pathname === PRESENTATION_ROUTE && isReadRequest(request)) {
       return redirectToHost(request, `${HOME_URL}/${search}`, 308);
     }

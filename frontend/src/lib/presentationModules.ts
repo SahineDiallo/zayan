@@ -15,6 +15,7 @@ import {
 import dashboard from '@/public/presentation/tableau-de-bord.png';
 import pos from '@/public/presentation/caisse.png';
 import shopSite from '@/public/presentation/mon-site.png';
+import { MARKETPLACE_PUBLIC } from '@/src/lib/shopUrl';
 
 export type PresentationModule = {
   slug: string;
@@ -38,7 +39,7 @@ export type PresentationModule = {
   chat?: boolean;
 };
 
-export const MODULES: PresentationModule[] = [
+const ALL_MODULES: PresentationModule[] = [
   {
     slug: 'site',
     icon: Globe,
@@ -95,11 +96,11 @@ export const MODULES: PresentationModule[] = [
     slug: 'commandes',
     icon: Truck,
     name: 'Commandes et livraison',
-    summary: 'Les commandes du site et de la marketplace, avec vos frais de livraison.',
+    summary: 'Les commandes de votre site, avec vos frais de livraison.',
     title: 'Toutes vos commandes au même endroit',
-    intro: 'Les commandes de votre site et de la marketplace arrivent dans votre espace. Vous les suivez jusqu’à la livraison.',
+    intro: 'Les commandes de votre site arrivent dans votre espace. Vous les suivez jusqu’à la livraison.',
     metaTitle: 'Commandes et livraison pour boutique en ligne',
-    description: 'Recevez les commandes de votre site et de la marketplace Zayan au même endroit, avec vos frais de livraison par zone et le paiement avec Wave.',
+    description: 'Recevez les commandes de votre site au même endroit, avec vos frais de livraison par zone et le paiement avec Wave.',
     points: [
       { title: 'Frais par zone', text: 'Fixez vos frais de livraison pour chaque quartier ou chaque ville.' },
       { title: 'Wave ou à la livraison', text: 'Vos clients paient avec Wave en ligne, ou à la livraison selon votre offre.' },
@@ -209,6 +210,9 @@ export const MODULES: PresentationModule[] = [
     rows: [],
   },
 ];
+
+/** Les modules présentés. Celui de la marketplace attend qu'elle soit publique (MARKETPLACE_PUBLIC). */
+export const MODULES = MARKETPLACE_PUBLIC ? ALL_MODULES : ALL_MODULES.filter((item) => item.slug !== 'marketplace');
 
 export function findModule(slug: string): PresentationModule | undefined {
   return MODULES.find((item) => item.slug === slug);

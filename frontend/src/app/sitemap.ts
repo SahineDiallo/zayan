@@ -21,8 +21,9 @@ import { headers } from 'next/headers';
 import { getPublicProductSitemap, getPublicVendorSlugs, type SitemapProduct } from '@/src/lib/api';
 import { MODULES } from '@/src/lib/presentationModules';
 import {
-  absoluteShopUrl, APP_SUBDOMAIN_ENABLED, classifyHost, HOME_URL, isAppEntryPath, mainSiteUrl, MAIN_SITE_URL, SHOP_PAGES,
+  absoluteShopUrl, APP_SUBDOMAIN_ENABLED, MARKETPLACE_PUBLIC, classifyHost, HOME_URL, isAppEntryPath, mainSiteUrl, MAIN_SITE_URL, SHOP_PAGES,
 } from '@/src/lib/shopUrl';
+import { isMarketplaceOnlyPage } from '@/src/lib/marketplace/visibility';
 
 // Sans les pages « bientôt disponible » (/meilleures-ventes, /creer-ensemble,
 // /rafraichir-routine, /blog), non indexées tant qu'elles sont vides.
@@ -77,9 +78,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     getPublicProductSitemap().catch(() => []),
   ]);
   return [
-    { url: mainSiteUrl('/'), changeFrequency: 'daily', priority: 1 },
+    // Marketplace cachée : ses pages redirigent, elles ne sont pas à indexer.
+    ...(MARKETPLACE_PUBLIC ? [{ url: mainSiteUrl('/'), changeFrequency: 'daily' as const, priority: 1 }] : []),
     // /devenir-vendeur redirige vers app. (non indexé) quand l'espace y est servi.
     ...PUBLIC_PAGES.filter((path) => !(APP_SUBDOMAIN_ENABLED && isAppEntryPath(path)))
+      .filter((path) => MARKETPLACE_PUBLIC || !isMarketplaceOnlyPage(path))
       .map((path) => ({ url: mainSiteUrl(path), changeFrequency: 'weekly' as const, priority: 0.5 })),
     ...slugs.flatMap((slug) => shopPages(slug, 0.8)),
     ...productPages(products, 0.6),

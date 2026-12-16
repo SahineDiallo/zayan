@@ -20,7 +20,7 @@ import { useAuthMethods } from '@/src/hooks/useAuthMethods';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
 import { CockpitButton } from '@/src/components/cockpit/Button';
 import { extractErrorMessage } from '@/src/lib/errors';
-import { APP_SUBDOMAIN_ENABLED, appUrl, mainSiteUrl, pageUrl } from '@/src/lib/shopUrl';
+import { APP_SUBDOMAIN_ENABLED, appUrl, pageUrl, ZAYAN_HOME_URL } from '@/src/lib/shopUrl';
 import { safeNextPath } from '@/src/lib/safeNextPath';
 
 const formatDate = (iso: string) =>
@@ -243,7 +243,7 @@ const ConnexionContent = () => {
 
         <div className="flex justify-center px-5 py-10 sm:px-8 lg:items-center lg:py-16">
           <div className="w-full max-w-[24rem]">
-            <Link href={mainSiteUrl('/')} className="mb-10 inline-flex">
+            <Link href={ZAYAN_HOME_URL} className="mb-10 inline-flex">
               <Image src="/ZAYAAN.png" alt="Zayan" width={153} height={40} className="h-7 w-auto object-contain" priority />
             </Link>
 

@@ -54,6 +54,25 @@ export const MAIN_SITE_URL = MARKETPLACE_SUBDOMAIN_ENABLED ? `${PROTOCOL}://${MA
 export const SELL_URL = MARKETPLACE_SUBDOMAIN_ENABLED ? `${HOME_URL}/` : 'https://marchands.zayan-sn.com';
 
 /**
+ * La marketplace (produits de toutes les boutiques) est-elle ouverte au
+ * public ? Cachée le temps de redéfinir son modèle : ses pages renvoient vers
+ * la page de présentation (proxy.ts, isMarketplaceOnlyPage), une fiche
+ * produit vers le site de sa boutique, et aucun lien ne mène plus à elle.
+ * Remettre à true pour la rouvrir.
+ */
+export const MARKETPLACE_PUBLIC: boolean = false;
+
+/**
+ * Accueil de Zayan pour un visiteur (logo, « Zayan » en pied de page, après
+ * déconnexion) : la marketplace quand elle est publique, sinon la page de
+ * présentation (zayan-sn.com/, ou /presentation tant que la marketplace est
+ * à la racine).
+ */
+export const ZAYAN_HOME_URL = MARKETPLACE_PUBLIC
+  ? mainSiteUrl('/')
+  : MARKETPLACE_SUBDOMAIN_ENABLED ? `${HOME_URL}/` : `${HOME_URL ?? ''}/presentation`;
+
+/**
  * En-tête interne posé par proxy.ts quand le site d'une boutique est servi
  * sur son sous-domaine (valeur : son slug). Toujours retiré de la requête du
  * visiteur avant d'être posé.
