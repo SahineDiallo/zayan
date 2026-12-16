@@ -1,7 +1,7 @@
 """Inscription et premiers pas des boutiques (spec D2 §3 et §4)."""
 
 # Ce que vend la boutique (étape 2 de l'assistant), dans l'ordre d'affichage.
-SELLS_KEYS = ("soins", "cheveux", "naturel", "maquillage", "mode", "parfums", "bijoux", "autre")
+SELLS_KEYS = ("soins", "cheveux", "naturel", "maquillage", "mode", "parfums", "bijoux", "epicerie", "autre")
 
 # Mot de chaque réponse dans le texte d'accueil ; « autre » n'en a pas.
 SELLS_WORDS = {
@@ -12,6 +12,7 @@ SELLS_WORDS = {
     "mode": "mode",
     "parfums": "parfums",
     "bijoux": "bijoux",
+    "epicerie": "épicerie bio",
 }
 
 # Familles de produits précochées à l'inscription (Paramètres > Catégories de
@@ -25,6 +26,7 @@ SELLS_FAMILIES = {
     "mode": ("Mode et vêtements", "Tenues africaines"),
     "parfums": ("Parfums & Fragrances",),
     "bijoux": ("Bijoux et accessoires",),
+    "epicerie": ("Épicerie bio et naturelle",),
 }
 
 

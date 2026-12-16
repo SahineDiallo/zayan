@@ -1,6 +1,6 @@
 // Conseils de l'aide à la description, selon la catégorie choisie.
 // Le formulaire ne connaît que le nom de la catégorie : les noms ci-dessous
-// recopient les familles ajoutées par les migrations catalog 0041 et 0042 (même
+// recopient les familles ajoutées par les migrations catalog 0041 à 0043 (même
 // orthographe). Une catégorie inconnue garde le conseil beauté de départ.
 // Module pur (aucune importation `@/`) pour être testé par Node seul.
 
@@ -26,6 +26,11 @@ const JEWELRY: DescriptionHint = {
   example: 'Ex. créoles en laiton doré, 3 cm, légères',
 };
 
+const FOOD: DescriptionHint = {
+  details: 'origine, ingrédients, poids ou contenance, conservation…',
+  example: 'Ex. miel de mangrove du Saloum, pot de 500 g, non chauffé',
+};
+
 const FASHION_NAMES = new Set([
   'Mode et vêtements',
   'Robes', 'Ensembles femme', 'Hauts et tuniques', 'Jupes', 'Pantalons femme', 'Abayas',
@@ -48,10 +53,20 @@ const JEWELRY_NAMES = new Set([
   'Foulards et voiles', 'Ceintures', 'Lunettes de soleil', 'Accessoires pour cheveux',
 ]);
 
+// Famille ajoutée par la migration catalog 0043.
+const FOOD_NAMES = new Set([
+  'Épicerie bio et naturelle',
+  'Miels', 'Thés & infusions', 'Cafés', 'Jus & sirops naturels',
+  'Céréales & farines', 'Épices & condiments', 'Fruits secs & noix',
+  'Superaliments', 'Huiles alimentaires', 'Confitures & pâtes à tartiner',
+  'Biscuits & snacks sains', 'Coffrets gourmands',
+]);
+
 /** Le conseil à afficher pour la catégorie `categoryName` (beauté par défaut). */
 export function descriptionHint(categoryName: string | null | undefined): DescriptionHint {
   const name = categoryName?.trim() ?? '';
   if (FASHION_NAMES.has(name)) return FASHION;
   if (JEWELRY_NAMES.has(name)) return JEWELRY;
+  if (FOOD_NAMES.has(name)) return FOOD;
   return BEAUTY;
 }
