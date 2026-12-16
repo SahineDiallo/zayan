@@ -13,7 +13,7 @@ export const SECTION_INFO: Record<SectionType, { name: string; description: stri
   image_text: { name: 'Image et texte', description: 'Racontez votre histoire ou votre savoir-faire.' },
   promo: { name: 'Bandeau promo', description: 'Une offre sur la couleur de votre marque, avec un bouton.' },
   features: { name: 'Atouts', description: 'Livraison, paiement, conseil : deux à quatre engagements.' },
-  testimonials: { name: 'Témoignages', description: 'Ce que vos clientes disent de vous, avec leur note.' },
+  testimonials: { name: 'Témoignages', description: 'Ce que vos clients disent de vous, avec leur note.' },
   faq: { name: 'Questions fréquentes', description: 'Les réponses aux questions qu’on vous pose souvent.' },
 };
 
@@ -73,7 +73,7 @@ export function starterSettings<T extends SectionType>(type: T, context: Starter
           : []),
       ],
     },
-    testimonials: { title: 'Ce qu’en disent nos clientes', items: [{ author: '', quote: '', rating: 5 }] },
+    testimonials: { title: 'Ce qu’en disent nos clients', items: [{ author: '', quote: '', rating: 5 }] },
     faq: {
       title: 'Questions fréquentes',
       items: [{ question: 'Comment payer ma commande ?', answer: 'Par Wave, au moment de la commande.' }],

@@ -83,7 +83,7 @@
   --color-ink-soft: #5C4753;
   --color-ink-muted: #7A6872;
   /* Titres de la présentation : Bricolage Grotesque, chargée par app/presentation/page.tsx seulement. */
-  --font-display: var(--font-bricolage);
+  --font-display: var(--font-instrument-serif);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

@@ -31,7 +31,7 @@ export default function AssistantSection() {
     >
       <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.1fr_1fr]">
         <div>
-          <h2 className="font-display text-balance text-3xl font-bold tracking-tight md:text-5xl">Gérez votre boutique depuis WhatsApp.</h2>
+          <h2 className="font-display text-balance text-[2.375rem] font-normal tracking-[-0.01em] md:text-[3.5rem] leading-[1.05]">Gérez votre boutique depuis WhatsApp.</h2>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">
             Écrivez ou envoyez un vocal, en français ou en wolof, depuis votre téléphone. L’assistant vous répond en français.
           </p>

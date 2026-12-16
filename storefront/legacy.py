@@ -77,7 +77,7 @@ def legacy_document(vendor, *, Banner, Testimonial, Image):
     items = [{"author": _shorten(t.author_name, 80), "quote": _shorten(t.quote, 280),
               "rating": min(max(t.rating, 1), 5)} for t in testimonials if t.author_name and t.quote]
     if items:
-        sections.append(_section("testimonials", {"title": "Ce qu’en disent nos clientes", "items": items}))
+        sections.append(_section("testimonials", {"title": "Ce qu’en disent nos clients", "items": items}))
 
     return {
         "schema": SCHEMA,

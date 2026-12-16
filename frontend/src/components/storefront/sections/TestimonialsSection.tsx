@@ -1,5 +1,5 @@
 'use client';
-// Avis de clientes, saisis par le marchand : citation, prénom, note.
+// Avis de clients, saisis par le marchand : citation, prénom, note.
 
 import type { ReactNode } from 'react';
 import { Star } from 'lucide-react';
@@ -46,7 +46,7 @@ export default function TestimonialsSection({ settings, theme, background, headi
             {settings.title}
           </SectionHeading>
         )}
-        <List single={single} label={settings.title || 'Avis des clientes'}>
+        <List single={single} label={settings.title || 'Avis des clients'}>
           {settings.items.map((item, index) => (
             <li key={index} className={`${CARD[theme]} ${single ? 'text-center' : ''}`}>
               <figure className={`flex h-full flex-col gap-5 ${single ? 'items-center' : ''}`}>

@@ -72,7 +72,7 @@ def advice(vendor, document, request):
     visible = [s for s in document["sections"] if not s.get("hidden")]
     if not any(s["type"] == "hero" for s in visible):
         tips.append({"section_id": None,
-                     "message": "Ajoutez une grande bannière : c’est la première chose que voient vos clientes."})
+                     "message": "Ajoutez une grande bannière : c’est la première chose que voient vos clients."})
     for s in visible:
         if s["type"] == "hero" and any(not slide.get("image") for slide in s["settings"]["slides"]):
             tips.append({"section_id": s["id"], "message": "Une diapositive n’a pas d’image."})

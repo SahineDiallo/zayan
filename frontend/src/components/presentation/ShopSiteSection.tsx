@@ -3,27 +3,14 @@
 // puis l'éditeur « Mon site » d'une boutique de démonstration, à côté de
 // l'adresse, du paiement et de la marketplace.
 
-import Image, { type StaticImageData } from 'next/image';
+import Image from 'next/image';
 import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import editor from '@/public/presentation/mon-site.png';
-import bissap from '@/public/presentation/themes/bissap.png';
-import karite from '@/public/presentation/themes/karite.png';
-import saloum from '@/public/presentation/themes/saloum.png';
-import teranga from '@/public/presentation/themes/teranga.png';
-import thiouraye from '@/public/presentation/themes/thiouraye.png';
+import PhoneShot, { THEME_SHOT } from '@/src/components/presentation/PhoneShot';
 import Carousel from '@/src/components/ui/Carousel';
 import { MARKETPLACE_URL, SECTION_IDS } from '@/src/lib/presentation';
-import { THEME_META } from '@/src/lib/storefront/themes';
-import type { ThemeId } from '@/src/lib/storefront/types';
-
-const THEME_SHOTS: { theme: ThemeId; image: StaticImageData }[] = [
-  { theme: 'KARITE', image: karite },
-  { theme: 'BISSAP', image: bissap },
-  { theme: 'SALOUM', image: saloum },
-  { theme: 'TERANGA', image: teranga },
-  { theme: 'THIOURAYE', image: thiouraye },
-];
+import { THEME_META, THEMES } from '@/src/lib/storefront/themes';
 
 const FACTS: ReactNode[] = [
   <>Votre adresse à vous : <strong className="font-semibold text-zayan-night">votreboutique.zayan-sn.com</strong></>,
@@ -41,7 +28,7 @@ export default function ShopSiteSection() {
   return (
     <section id={SECTION_IDS.site} className="scroll-mt-16 bg-white px-5 py-20 md:py-28">
       <div className="mx-auto max-w-6xl">
-        <h2 className="font-display max-w-2xl text-balance text-3xl font-bold tracking-tight text-zayan-night md:text-5xl">
+        <h2 className="font-display max-w-2xl text-balance text-[2.375rem] font-normal tracking-[-0.01em] text-zayan-night md:text-[3.5rem] leading-[1.05]">
           Un vrai site pour votre boutique.
         </h2>
         <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-soft">
@@ -51,18 +38,14 @@ export default function ShopSiteSection() {
         {/* Cinq téléphones sur une rangée ; 3 + 2 centrés sur tablette (grille de 6, chaque téléphone sur 2) ;
             deux à la fois dans le carrousel du téléphone. */}
         <Carousel label="Les cinq thèmes" from="sm" bleed="px-5" size="half" className="mt-12" listClassName="sm:grid-cols-6 sm:gap-6 sm:[&>li]:col-span-2 sm:[&>li:nth-child(4)]:col-start-2 lg:grid-cols-5 lg:[&>li]:col-span-1 lg:[&>li:nth-child(4)]:col-start-auto">
-          {THEME_SHOTS.map(({ theme, image }) => (
+          {THEMES.map((theme) => (
             <li key={theme}>
               <figure>
-                <div className="rounded-[1.6rem] bg-neutral-950 p-1.5 shadow-[0_30px_60px_-30px_rgba(36,6,26,0.55)]">
-                  <Image
-                    src={image}
-                    alt={`Page d’accueil d’une boutique de démonstration sur téléphone, thème ${THEME_META[theme].name}`}
-                    placeholder="blur"
-                    sizes="(min-width: 1024px) 13rem, (min-width: 640px) 30vw, 44vw"
-                    className="h-auto w-full rounded-[1.25rem]"
-                  />
-                </div>
+                <PhoneShot
+                  src={THEME_SHOT[theme]}
+                  alt={`Page d’accueil d’une boutique de démonstration sur téléphone, thème ${THEME_META[theme].name}`}
+                  sizes="(min-width: 1024px) 13rem, (min-width: 640px) 30vw, 44vw"
+                />
                 <figcaption className="mt-3">
                   <span className="block text-[15px] font-semibold text-zayan-night">{THEME_META[theme].name}</span>
                   <span className="block text-sm text-ink-soft">{THEME_META[theme].tagline}</span>
@@ -83,7 +66,7 @@ export default function ShopSiteSection() {
             />
           </div>
           <div>
-            <h3 className="font-display text-2xl font-bold tracking-tight text-zayan-night">Vous gardez la main sur votre site.</h3>
+            <h3 className="font-display text-[1.75rem] font-normal tracking-[-0.01em] text-zayan-night leading-[1.05]">Vous gardez la main sur votre site.</h3>
             <ul className="mt-6 space-y-3.5">
               {FACTS.map((fact, i) => (
                 <li key={i} className="flex items-start gap-3 text-[16px] text-ink-soft">

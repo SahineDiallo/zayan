@@ -14,7 +14,7 @@ export default function Pillars() {
     <section id={SECTION_IDS.features} className={`scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28 ${VITRINE}`}>
       <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
         <div>
-          <h2 className="font-display text-balance text-3xl font-bold tracking-tight text-zayan-night md:text-5xl">
+          <h2 className="font-display text-balance text-[2.375rem] font-normal tracking-[-0.01em] text-zayan-night md:text-[3.5rem] leading-[1.05]">
             Tout votre commerce, au même endroit.
           </h2>
           <p className="mt-4 text-lg text-ink-soft">Une seule application pour vendre et gérer, en boutique comme en ligne.</p>

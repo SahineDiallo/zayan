@@ -19,7 +19,7 @@ export default function PresentationFooter({ home = '', festive = false }: { hom
   return (
     <>
       <section data-section="appel" className={`relative isolate mt-3 overflow-hidden px-5 pb-20 pt-16 text-center sm:mt-4 md:pb-28 md:pt-20 ${VITRINE} ${PRUNE_DOTS}`}>
-        <h2 className="font-display text-balance mx-auto max-w-2xl text-3xl font-bold tracking-tight md:text-5xl">{festive ? 'Prête pour les fêtes ?' : 'Prête à lancer votre boutique ?'}</h2>
+        <h2 className="font-display text-balance mx-auto max-w-2xl text-[2.375rem] font-normal tracking-[-0.01em] md:text-[3.5rem] leading-[1.05]">{festive ? 'Et si vous lanciez votre boutique avant les fêtes ?' : 'Et si vous lanciez votre boutique ?'}</h2>
         <p className="mx-auto mt-4 max-w-xl text-base text-white/80 md:text-lg">
           Répondez à quatre questions et votre site est en ligne. Une question avant ? Écrivez-nous sur WhatsApp.
         </p>
@@ -36,7 +36,7 @@ export default function PresentationFooter({ home = '', festive = false }: { hom
             <p className="mt-4 max-w-xs text-ink-soft">Le logiciel des boutiques de beauté, de mode et de bijoux au Sénégal.</p>
           </div>
           <div>
-            <h2 className="font-display text-balance text-sm font-semibold text-zayan-night">Produit</h2>
+            <h2 className="text-balance text-sm font-semibold text-zayan-night">Produit</h2>
             <ul className="mt-3 space-y-2">
               <li><a href={`${home}#${SECTION_IDS.features}`} className={FOOTER_LINK}>Fonctionnalités</a></li>
               <li><a href={`${home}#${SECTION_IDS.assistant}`} className={FOOTER_LINK}>Assistant WhatsApp</a></li>
@@ -44,14 +44,14 @@ export default function PresentationFooter({ home = '', festive = false }: { hom
             </ul>
           </div>
           <div>
-            <h2 className="font-display text-balance text-sm font-semibold text-zayan-night">Zayan</h2>
+            <h2 className="text-balance text-sm font-semibold text-zayan-night">Zayan</h2>
             <ul className="mt-3 space-y-2">
               <li><a href={MARKETPLACE_URL} className={FOOTER_LINK}>Marketplace</a></li>
               <li><a href={LEGAL_URL} className={FOOTER_LINK}>Mentions légales</a></li>
             </ul>
           </div>
           <div>
-            <h2 className="font-display text-balance text-sm font-semibold text-zayan-night">Contact</h2>
+            <h2 className="text-balance text-sm font-semibold text-zayan-night">Contact</h2>
             <ul className="mt-3 space-y-2">
               <li>
                 WhatsApp :{' '}

@@ -10,7 +10,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, Check } from 'lucide-react';
 import { ASSISTANT_CHAT } from '@/src/components/presentation/AssistantSection';
 import { SignupLink, WhatsAppLink } from '@/src/components/presentation/CtaLinks';
-import { display } from '@/src/components/presentation/fonts';
+import { display, text } from '@/src/components/presentation/fonts';
 import ModuleGrid from '@/src/components/presentation/ModuleGrid';
 import { ComparisonTable } from '@/src/components/presentation/PlanComparison';
 import PresentationFooter from '@/src/components/presentation/PresentationFooter';
@@ -82,10 +82,10 @@ export default async function FeaturePage({ params }: Props) {
   const plans = feature.rows.length ? await loadPlans() : null;
   const { icon: Icon } = feature;
   const visual = Boolean(feature.chat || feature.shot);
-  const H2 = 'font-display text-balance text-3xl font-bold tracking-tight text-zayan-night md:text-4xl';
+  const H2 = 'font-display text-balance text-[2.375rem] font-normal leading-[1.05] tracking-[-0.01em] text-zayan-night md:text-5xl';
 
   return (
-    <div id="haut" className={`${display.variable} bg-white text-zayan-night`}>
+    <div id="haut" className={`${display.variable} ${text.className} bg-white text-zayan-night`}>
       <a href="#contenu" className="sr-only z-50 rounded-full bg-zayan px-4 py-2 font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-3">
         Aller au contenu
       </a>
@@ -105,7 +105,7 @@ export default async function FeaturePage({ params }: Props) {
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-zayan/10 text-zayan">
                   <Icon className="h-6 w-6" aria-hidden />
                 </span>
-                <h1 className="font-display mt-6 text-balance text-[2.25rem] font-bold leading-[1.06] tracking-[-0.02em] text-zayan-night sm:text-[2.875rem]">
+                <h1 className="font-display mt-6 text-balance text-[2.75rem] font-normal leading-[1.02] tracking-[-0.01em] text-zayan-night sm:text-[3.5rem]">
                   {feature.title}
                 </h1>
                 <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-soft">{feature.intro}</p>
@@ -130,7 +130,7 @@ export default async function FeaturePage({ params }: Props) {
                     <Check className="h-4 w-4" aria-hidden />
                   </span>
                   <div>
-                    <h3 className="font-display text-lg font-bold tracking-tight text-zayan-night">{point.title}</h3>
+                    <h3 className="text-lg font-bold tracking-tight text-zayan-night">{point.title}</h3>
                     <p className="mt-1 text-[15px] leading-relaxed text-ink-soft">{point.text}</p>
                   </div>
                 </li>

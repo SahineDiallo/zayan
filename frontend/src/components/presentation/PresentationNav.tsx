@@ -36,7 +36,7 @@ export default function PresentationNav({ home = '' }: { home?: string }) {
         </ul>
 
         <div className="flex items-center gap-2 md:gap-5">
-          {/* La marketplace en bouton, visible à toutes les tailles : c'est là que les clientes achètent. */}
+          {/* La marketplace en bouton, visible à toutes les tailles : c'est là que les clients achètent. */}
           <a
             href={MARKETPLACE_URL}
             data-marketplace

@@ -15,7 +15,7 @@ export const LOGIN_URL = appUrl('/connexion');
 export const MARKETPLACE_URL = mainSiteUrl('/');
 export const LEGAL_URL = mainSiteUrl('/mentions-legales');
 
-/** Numéro WhatsApp de Zayan (il envoie aussi les messages aux boutiques et aux clientes). */
+/** Numéro WhatsApp de Zayan (il envoie aussi les messages aux boutiques et aux clients). */
 const ZAYAN_WHATSAPP = '781695704';
 export const ZAYAN_WHATSAPP_LABEL = '78 169 57 04';
 export const WHATSAPP_URL =

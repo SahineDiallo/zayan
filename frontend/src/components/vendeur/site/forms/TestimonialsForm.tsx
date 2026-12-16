@@ -11,7 +11,7 @@ export default function TestimonialsForm({ settings, onChange, error }: FormProp
   const { ask } = useDocumentRoom('testimonials');
   return (
     <div className="space-y-4">
-      <p className="text-sm text-cockpit-on-surface-variant">Recopiez les mots de vraies clientes, avec leur accord.</p>
+      <p className="text-sm text-cockpit-on-surface-variant">Recopiez les mots de vrais clients, avec leur accord.</p>
       <TextField label="Titre" optional value={settings.title} max={60} error={error('title')} onChange={(title) => onChange({ ...settings, title })} />
       <ItemList
         items={settings.items}

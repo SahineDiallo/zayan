@@ -8,6 +8,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { MessageCircle } from 'lucide-react';
 import { SignupLink } from '@/src/components/presentation/CtaLinks';
+import { text } from '@/src/components/presentation/fonts';
 import { WHATSAPP_URL } from '@/src/lib/presentation';
 
 const noop = () => () => {};
@@ -40,7 +41,7 @@ export default function MobileSignupBar({ href }: { href: string }) {
     <div
       data-barre-inscription
       inert={!visible}
-      className={`fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur transition-transform duration-300 motion-reduce:transition-none md:hidden ${
+      className={`${text.className} fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur transition-transform duration-300 motion-reduce:transition-none md:hidden ${
         visible ? 'translate-y-0' : 'translate-y-full'
       }`}
     >

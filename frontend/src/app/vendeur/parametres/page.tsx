@@ -330,7 +330,7 @@ const VendeurParametresPage = () => {
 
       <div className="border border-cockpit-outline-variant/40 rounded-xl p-5">
         <h2 className="font-cockpit-display text-lg font-bold text-cockpit-on-surface mb-1">Zones de livraison</h2>
-        <p className="text-sm text-cockpit-on-surface-variant mb-4">Choisissez les zones où vous livrez, à Dakar ou ailleurs au Sénégal, avec le prix pour chacune. Dès qu&apos;une zone est ajoutée, vos clientes ne peuvent commander que vers vos zones. Sans aucune zone, toutes les zones sont proposées et le tarif par défaut s&apos;applique.</p>
+        <p className="text-sm text-cockpit-on-surface-variant mb-4">Choisissez les zones où vous livrez, à Dakar ou ailleurs au Sénégal, avec le prix pour chacune. Dès qu&apos;une zone est ajoutée, vos clients ne peuvent commander que vers vos zones. Sans aucune zone, toutes les zones sont proposées et le tarif par défaut s&apos;applique.</p>
 
         {zoneError && (
           <p className="mb-4 text-sm text-cockpit-error bg-cockpit-error-container border border-cockpit-error/30 rounded-lg px-3 py-2">{zoneError}</p>
