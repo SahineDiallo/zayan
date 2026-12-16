@@ -30,7 +30,7 @@ def products_total(order, vendor_id):
 
 
 def cash_collected(delivery):
-    """Argent que le livreur a reçu de la cliente pour cette livraison."""
+    """Argent que le livreur a reçu du client pour cette livraison."""
     if delivery.status != DeliveryStatus.DELIVERED:
         return ZERO
     cash = Decimal(delivery.cod_amount) if delivery.cod_collected else ZERO

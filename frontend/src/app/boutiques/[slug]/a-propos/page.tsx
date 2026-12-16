@@ -2,7 +2,7 @@
 //
 // Page À propos du site d'une boutique : sa présentation (accroche et
 // description saisies par le marchand), sa bannière, ses zones de livraison
-// et les avis de ses clientes.
+// et les avis de ses clients.
 
 import type { Metadata } from 'next';
 import Image from 'next/image';
@@ -108,7 +108,7 @@ export default async function ShopAboutPage({ params }: PageProps) {
       {vendor.testimonials.length > 0 && (
         <section aria-labelledby="avis" className="mt-14 border-t border-[var(--line,#eee)] pt-10 md:mt-20 md:pt-14">
           <h2 id="avis" className="text-2xl font-bold text-foreground md:text-3xl">
-            Avis de nos clientes
+            Avis de nos clients
           </h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {vendor.testimonials.map((testimonial) => (

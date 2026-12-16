@@ -42,7 +42,7 @@ export default function FestiveBanner() {
         <Gift className="h-4 w-4 shrink-0 text-[#FFD166]" aria-hidden />
         <p className="flex-1 leading-snug">
           <span className="font-semibold">Bonnes fêtes de fin d’année !</span>{' '}
-          <span className="hidden sm:inline">Ouvrez votre boutique en ligne avant Noël : vos clientes cherchent déjà leurs cadeaux.</span>
+          <span className="hidden sm:inline">Ouvrez votre boutique en ligne avant Noël : vos clients cherchent déjà leurs cadeaux.</span>
           <span className="sm:hidden">Ouvrez votre boutique avant Noël.</span>{' '}
           <a
             href={SIGNUP_URL}

@@ -234,7 +234,7 @@ def plan_comparison(cfg: dict) -> list[dict]:
         ("Produits", _count(limits["products"], "", "", "Illimités")),
         ("Site de boutique", _count(themes, "thème", "thèmes", "")),
         ("Marketplace Zayan", "Oui"),
-        ("Paiement des clientes", "Wave" if features["wave_only"] else "Wave ou à la livraison"),
+        ("Paiement des clients", "Wave" if features["wave_only"] else "Wave ou à la livraison"),
         ("Caisse", _yes(features["pos"])),
         ("Clients, factures et devis", _yes(features["clients_page"] and features["invoicing"])),
         ("Dépenses et bénéfice", _yes(features["expenses"])),

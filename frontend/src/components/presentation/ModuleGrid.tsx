@@ -23,7 +23,7 @@ export default function ModuleGrid({ exclude }: { exclude?: string }) {
               <Icon className="h-5 w-5" aria-hidden />
             </span>
             <div className="flex flex-1 flex-col">
-              <h3 className="font-display text-base font-bold tracking-tight text-zayan-night group-hover:text-zayan">{name}</h3>
+              <h3 className="text-base font-bold tracking-tight text-zayan-night group-hover:text-zayan">{name}</h3>
               <p className="mt-1 text-sm leading-relaxed text-ink-soft">{summary}</p>
               <span data-module-cue aria-hidden className="mt-auto inline-flex items-center gap-1.5 pt-3 text-sm font-semibold text-zayan">
                 Voir le module

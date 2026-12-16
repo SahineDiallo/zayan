@@ -12,7 +12,7 @@ export interface DriverDelivery {
   status_display: string;
   quartier: string;
   customer_name: string;
-  /** null après le jour de la livraison (données de la cliente). */
+  /** null après le jour de la livraison (données du client). */
   customer_phone: string | null;
   address: string | null;
   items: { name: string; quantity: number }[];

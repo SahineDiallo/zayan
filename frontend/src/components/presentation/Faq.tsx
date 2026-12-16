@@ -38,7 +38,7 @@ function questions(plans: Plan[] | null) {
       a: 'Cinq thèmes : Karité, Bissap, Saloum, Teranga et Thiouraye. Pendant l’essai, vous avez les cinq. Ensuite, Karité et Teranga sont inclus dans toutes les offres, Bissap et Thiouraye à partir de Lingeer et Saloum à partir de Dalincor.',
     },
     {
-      q: 'Comment mes clientes paient-elles ?',
+      q: 'Comment mes clients paient-ils ?',
       a: 'Avec Wave ou à la livraison. Sur Jànq-bi, seulement avec Wave.',
     },
     {
@@ -73,7 +73,7 @@ export default function Faq({ plans }: { plans: Plan[] | null }) {
   return (
     <section id={SECTION_IDS.faq} className={`scroll-mt-16 bg-zayan-soft px-5 py-20 md:py-28 ${VITRINE}`}>
       <div className="mx-auto max-w-3xl">
-        <h2 className="font-display text-balance text-center text-3xl font-bold tracking-tight text-zayan-night md:text-5xl">Questions fréquentes</h2>
+        <h2 className="font-display text-balance text-center text-[2.375rem] font-normal tracking-[-0.01em] text-zayan-night md:text-[3.5rem] leading-[1.05]">Questions fréquentes</h2>
         <div className="mt-12 divide-y divide-neutral-200 border-y border-neutral-200">
           {questions(plans).map(({ q, a }) => (
             <details key={q} className="group py-1">

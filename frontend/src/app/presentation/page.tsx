@@ -7,7 +7,7 @@ import type { Metadata } from 'next';
 import AssistantSection from '@/src/components/presentation/AssistantSection';
 import Faq from '@/src/components/presentation/Faq';
 import FestiveBanner from '@/src/components/presentation/FestiveBanner';
-import { display } from '@/src/components/presentation/fonts';
+import { display, text } from '@/src/components/presentation/fonts';
 import Hero from '@/src/components/presentation/Hero';
 import Pillars from '@/src/components/presentation/Pillars';
 import Pricing from '@/src/components/presentation/Pricing';
@@ -61,7 +61,7 @@ export default async function PresentationPage() {
   // toutes les 10 minutes, elle apparaît et disparaît seule.
   const festive = isFestiveSeason(new Date());
   return (
-    <div id="haut" className={`${display.variable} bg-white text-zayan-night`}>
+    <div id="haut" className={`${display.variable} ${text.className} bg-white text-zayan-night`}>
       <a href="#contenu" className="sr-only z-50 rounded-full bg-zayan px-4 py-2 font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-3">
         Aller au contenu
       </a>
