@@ -1,7 +1,8 @@
 // Guirlande lumineuse de Noël, en haut du panneau prune de l'accueil (période
 // des fêtes : lib/fetes/noel). Décorative : cachée aux lecteurs d'écran. Les
-// ampoules scintillent (globals.css, .zayan-twinkle), fixes si l'appareil
-// demande moins d'animations.
+// ampoules s'allument l'une après l'autre au chargement puis scintillent
+// (globals.css, .zayan-bulb), allumées et fixes si l'appareil demande moins
+// d'animations.
 
 import { garlandBulbs, garlandPath } from '@/src/lib/fetes/noel';
 
@@ -29,8 +30,8 @@ export default function FestiveGarland() {
           >
             <span className="h-1 w-1.5 rounded-[1px] bg-white/50" />
             <span
-              className="zayan-twinkle h-3 w-2 rounded-full lg:h-3.5 lg:w-2.5"
-              style={{ backgroundColor: color, boxShadow: `0 0 10px 2px ${color}99`, animationDelay: `${(i % 4) * 0.7}s` }}
+              className="zayan-bulb h-3 w-2 rounded-full lg:h-3.5 lg:w-2.5"
+              style={{ backgroundColor: color, boxShadow: `0 0 10px 2px ${color}99`, animationDelay: `${i * 0.09}s, ${1.5 + (i % 4) * 0.7}s` }}
             />
           </span>
         );

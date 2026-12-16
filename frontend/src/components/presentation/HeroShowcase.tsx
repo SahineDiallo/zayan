@@ -8,6 +8,7 @@ import { ShoppingBag } from 'lucide-react';
 import site from '@/public/presentation/accueil-site.jpg';
 import commandes from '@/public/presentation/commandes-mobile.png';
 import FestiveGarland from '@/src/components/presentation/FestiveGarland';
+import FestiveSparkles from '@/src/components/presentation/FestiveSparkles';
 import PhoneShot from '@/src/components/presentation/PhoneShot';
 import { PRUNE_DOTS } from '@/src/components/presentation/vitrine';
 
@@ -18,6 +19,7 @@ export default function HeroShowcase({ festive = false }: { festive?: boolean })
         data-vitrine
         className={`relative mx-auto max-w-[80rem] overflow-hidden rounded-[2rem] px-5 pb-12 sm:px-12 sm:pb-16 lg:rounded-[2.5rem] lg:px-24 lg:pb-20 ${PRUNE_DOTS} ${festive ? 'pt-16 sm:pt-20' : 'pt-10 sm:pt-14 lg:pt-16'}`}
       >
+        {festive && <FestiveSparkles />}
         {festive && <FestiveGarland />}
 
         <div className="relative mx-auto max-w-[56rem]">
