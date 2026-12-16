@@ -18,7 +18,7 @@ interface VendorProductCatalogProps {
   // Arrivée par le lien de recherche de l'en-tête (?recherche=1) : le champ
   // prend le focus.
   focusSearch?: boolean;
-  // Page d'une catégorie (/categories/<slug>) : son titre, ce qui s'affiche
+  // Page d'une catégorie (/categorie/<slug>) : son titre, ce qui s'affiche
   // dessous (fil d'Ariane, sous-catégories) et la catégorie de base, qui
   // inclut ses sous-catégories. Le filtre par catégorie est alors masqué.
   title?: string;

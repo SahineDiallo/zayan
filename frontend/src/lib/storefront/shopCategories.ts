@@ -1,5 +1,5 @@
 // Catégories du site d'une boutique : le menu « Boutique » et les pages
-// /categories/<slug>. La source est l'arbre de /api/vendors/<slug>/categories-tree/,
+// /categorie/<slug>. La source est l'arbre de /api/vendors/<slug>/categories-tree/,
 // déjà limité aux branches où la boutique a un produit en vente ; chaque
 // produit y est compté sur la catégorie où il est rangé, pas sur ses parents.
 // Module pur (aucune importation `@/`) pour être testé par Node seul.
@@ -24,9 +24,13 @@ export interface ShopCategory extends ShopCategoryLink {
   children: ShopCategoryLink[];
 }
 
-/** Adresse de la page d'une catégorie dans le site de la boutique. */
+/**
+ * Adresse de la page d'une catégorie dans le site de la boutique. Pas
+ * /categories/ : en production, nginx envoie ce chemin à Django
+ * (/categories/tree/) sur tous les domaines, qui répond 400 pour une boutique.
+ */
 export function categoryPath(slug: string): string {
-  return `/categories/${encodeURIComponent(slug)}`;
+  return `/categorie/${encodeURIComponent(slug)}`;
 }
 
 function total(node: CategoryNode): number {

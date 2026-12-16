@@ -52,7 +52,7 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu, categories
   const linkHref = useLinkHref();
   const segments = useSelectedLayoutSegments();
   const segment = segments[0] ?? null;
-  const currentCategory = segment === 'categories' && segments[1] ? decodeURIComponent(segments[1]) : null;
+  const currentCategory = segment === 'categorie' && segments[1] ? decodeURIComponent(segments[1]) : null;
   const pathname = usePathname();
   const { itemCount } = useCart();
   // La page est rendue par le serveur, panier encore vide : le nombre
@@ -70,7 +70,7 @@ const ShopHeader = ({ name, logo, phone, whatsappHref, variant, menu, categories
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
-  const inShop = segment === 'boutique' || segment === 'categories';
+  const inShop = segment === 'boutique' || segment === 'categorie';
   const items = menu
     .map((item) => {
       const target = linkHref(item.link);
