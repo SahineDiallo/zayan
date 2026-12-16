@@ -1,6 +1,6 @@
-// app/boutiques/[slug]/categories/[categorie]/page.tsx
+// app/boutiques/[slug]/categorie/[categorie]/page.tsx
 //
-// Page d'une catégorie du site d'une boutique (awa.zayan-sn.com/categories/colliers) :
+// Page d'une catégorie du site d'une boutique (awa.zayan-sn.com/categorie/colliers) :
 // son titre, son fil d'Ariane, ses sous-catégories et ses produits, ceux des
 // sous-catégories compris. Seules les catégories où la boutique a un produit
 // en vente ont une page (le menu « Boutique » mène ici). La première page de

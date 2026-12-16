@@ -44,9 +44,14 @@ test('aucun produit : aucune famille', () => {
   assert.deepEqual(menuFamilies([node('Cheveux', 'cheveux', 0)]), []);
 });
 
-test("l'adresse d'une catégorie est /categories/<slug>", () => {
-  assert.equal(categoryPath('sacs-a-main'), '/categories/sacs-a-main');
-  assert.equal(categoryPath('a b'), '/categories/a%20b');
+test("l'adresse d'une catégorie est /categorie/<slug>", () => {
+  assert.equal(categoryPath('sacs-a-main'), '/categorie/sacs-a-main');
+  assert.equal(categoryPath('a b'), '/categorie/a%20b');
+});
+
+test("l'adresse évite /categories/, que nginx envoie à Django sur tous les domaines", () => {
+  // https://zayden.zayan-sn.com/categories/x répondait « Bad Request (400) » de Django.
+  assert.ok(!categoryPath('huiles-capillaires').startsWith('/categories/'));
 });
 
 test('une famille est retrouvée sans parent, avec ses sous-catégories', () => {
