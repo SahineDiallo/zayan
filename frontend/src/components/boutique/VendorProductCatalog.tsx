@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Search, SlidersHorizontal } from 'lucide-react';
 import ShopFilterPanel from '@/src/components/shop/ShopFilterPanel';
 import MobileFilterDrawer from '@/src/components/shop/MobileFilterDrawer';
@@ -18,6 +18,13 @@ interface VendorProductCatalogProps {
   // Arrivée par le lien de recherche de l'en-tête (?recherche=1) : le champ
   // prend le focus.
   focusSearch?: boolean;
+  // Page d'une catégorie (/categories/<slug>) : son titre, ce qui s'affiche
+  // dessous (fil d'Ariane, sous-catégories) et la catégorie de base, qui
+  // inclut ses sous-catégories. Le filtre par catégorie est alors masqué.
+  title?: string;
+  breadcrumb?: ReactNode;
+  lead?: ReactNode;
+  baseCategory?: string;
 }
 
 const DEFAULT_FILTERS: Filters = {
@@ -35,20 +42,29 @@ const DEFAULT_FILTERS: Filters = {
 // MobileFilterDrawer, ProductGrid), limités aux produits de la boutique. Les
 // filtres partent de l'adresse (catégories) puis restent propres à la page,
 // sans modifier l'adresse.
-const VendorProductCatalog = ({ vendorSlug, initialCategories = [], initialProducts, focusSearch = false }: VendorProductCatalogProps) => {
+const VendorProductCatalog = ({
+  vendorSlug,
+  initialCategories = [],
+  initialProducts,
+  focusSearch = false,
+  title = 'Tous les produits',
+  breadcrumb,
+  lead,
+  baseCategory,
+}: VendorProductCatalogProps) => {
   const [initialFilters] = useState<Filters>(() =>
     initialCategories.length ? { ...DEFAULT_FILTERS, categories: initialCategories } : DEFAULT_FILTERS,
   );
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const { availableCategories, isLoading: isLoadingCategories } = useVendorCategoriesTree(vendorSlug);
+  const { availableCategories, isLoading: isLoadingCategories } = useVendorCategoriesTree(baseCategory ? null : vendorSlug);
 
   // Tant que le visiteur n'a touché à aucun filtre, `filters` est encore
   // l'objet de départ lui-même : les produits chargés par le serveur valent
   // pour ces filtres-là seulement.
   const serverProducts = filters === initialFilters ? initialProducts ?? undefined : undefined;
-  const { products, isLoading, totalPages } = useProducts('', { ...filters, vendor: vendorSlug }, serverProducts);
+  const { products, isLoading, totalPages } = useProducts(baseCategory ?? '', { ...filters, vendor: vendorSlug }, serverProducts);
   // SWR garde isLoading vrai tant que sa propre requête n'a pas abouti, même
   // avec des données de départ : sans cela, la grille afficherait son
   // squelette au lieu des produits déjà reçus du serveur.
@@ -71,8 +87,9 @@ const VendorProductCatalog = ({ vendorSlug, initialCategories = [], initialProdu
 
   return (
     <section id="produits" className="site-container px-4 py-10 md:py-14">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl md:text-3xl font-bold text-foreground">Tous les produits</h1>
+      {breadcrumb}
+      <div className={`flex items-center justify-between ${lead ? 'mb-4' : 'mb-6'}`}>
+        <h1 className="text-2xl md:text-3xl font-bold text-foreground">{title}</h1>
         <button
           type="button"
           onClick={() => setMobileFiltersOpen(true)}
@@ -82,6 +99,8 @@ const VendorProductCatalog = ({ vendorSlug, initialCategories = [], initialProdu
           Filtres
         </button>
       </div>
+
+      {lead}
 
       <div className="relative mb-6 md:ml-[calc(220px+2rem)] md:max-w-md">
         <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted,#6b7280)]" />
@@ -106,6 +125,7 @@ const VendorProductCatalog = ({ vendorSlug, initialCategories = [], initialProdu
             onFilterChange={updateFilters}
             categories={availableCategories}
             isLoadingCategories={isLoadingCategories}
+            showCategories={!baseCategory}
           />
         </div>
 
@@ -128,6 +148,7 @@ const VendorProductCatalog = ({ vendorSlug, initialCategories = [], initialProdu
         onFilterChange={updateFilters}
         categories={availableCategories}
         isLoadingCategories={isLoadingCategories}
+        showCategories={!baseCategory}
       />
     </section>
   );

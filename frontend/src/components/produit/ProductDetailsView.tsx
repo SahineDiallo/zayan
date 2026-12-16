@@ -32,7 +32,8 @@ import type { ProductDetail, ProductVariant } from '@/src/lib/api';
 import Image from 'next/image';
 import Link from 'next/link';
 import { hasRealImage } from '@/src/lib/utils';
-import { useSiteHref } from '@/src/components/boutique/ShopSiteContext';
+import { useShopHref, useShopSite, useSiteHref } from '@/src/components/boutique/ShopSiteContext';
+import { categoryPath } from '@/src/lib/storefront/shopCategories';
 
 // ─── Attribute helpers ─────────────────────────────────────────────────────────
 // Real variants carry attribute_values (e.g. Couleur: Rouge Passion), not the
@@ -155,6 +156,12 @@ const StockWarningToast = ({
 const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialProduct?: ProductDetail }) => {
   const router = useRouter();
   const siteHref = useSiteHref();
+  // Dans le site d'une boutique, la catégorie a sa propre page ; sur la
+  // marketplace, le catalogue filtré.
+  const shopSite = useShopSite();
+  const shopHref = useShopHref();
+  const categoryHref = (slug: string) =>
+    shopSite ? shopHref(categoryPath(slug)) : siteHref(`/boutique?categories=${slug}`);
   const isMobile = useIsMobile();
 
   const {
@@ -393,7 +400,7 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
               <Link href={siteHref('/boutique')} className="hover:text-primary transition-colors">Boutique</Link>
               <ChevronRight className="w-3.5 h-3.5" />
               <Link
-                href={siteHref(`/boutique?categories=${product.category.slug}`)}
+                href={categoryHref(product.category.slug)}
                 className="hover:text-primary transition-colors"
               >
                 {product.category.name}
@@ -572,7 +579,7 @@ const ProductDetailsView = ({ slug, initialProduct }: { slug: string; initialPro
                   {product.name}
                 </h1>
                 <Link
-                  href={siteHref(`/boutique?categories=${product.category.slug}`)}
+                  href={categoryHref(product.category.slug)}
                   className="inline-flex items-center text-xs text-body hover:text-primary transition-colors border border-[var(--line,#e0e0e0)] rounded-full px-3 py-1"
                 >
                   {product.category.name}

@@ -12,9 +12,11 @@ interface ShopFilterPanelProps {
   onFilterChange: (filters: Partial<Filters>) => void;
   categories: Category[];
   isLoadingCategories: boolean;
+  /** Faux sur la page d'une catégorie : on change de catégorie par ses liens, pas par un filtre. */
+  showCategories?: boolean;
 }
 
-const ShopFilterPanel = ({ filters, onFilterChange, categories, isLoadingCategories }: ShopFilterPanelProps) => {
+const ShopFilterPanel = ({ filters, onFilterChange, categories, isLoadingCategories, showCategories = true }: ShopFilterPanelProps) => {
   const [minPriceInput, setMinPriceInput] = useState(filters.minPrice > 0 ? String(filters.minPrice) : '');
   const [maxPriceInput, setMaxPriceInput] = useState(filters.maxPrice > 0 ? String(filters.maxPrice) : '');
 
@@ -33,6 +35,7 @@ const ShopFilterPanel = ({ filters, onFilterChange, categories, isLoadingCategor
 
   return (
     <div className="space-y-6">
+      {showCategories && (
       <div>
         <h3 className="text-sm font-bold uppercase tracking-wide text-foreground mb-3">Catégories</h3>
         {isLoadingCategories ? (
@@ -68,6 +71,7 @@ const ShopFilterPanel = ({ filters, onFilterChange, categories, isLoadingCategor
           />
         )}
       </div>
+      )}
 
       <div>
         <h3 className="text-sm font-bold uppercase tracking-wide text-foreground mb-3">Prix (FCFA)</h3>

@@ -15,11 +15,13 @@ import { ShopNameProvider } from '@/src/components/storefront/ShopName';
 import StorefrontPageView from '@/src/components/storefront/StorefrontPageView';
 import ThemeRoot from '@/src/components/storefront/ThemeRoot';
 import { useVendor } from '@/src/hooks/useVendor';
+import { useVendorCategoriesTree } from '@/src/hooks/useVendorCategoriesTree';
 import { apiClient } from '@/src/lib/apiClient';
 import { displayPhone, internationalPhone, whatsappUrl } from '@/src/lib/phone';
 import {
   PREVIEW_MESSAGE, READY_MESSAGE, SELECT_MESSAGE, messageOfType, type PreviewMessage,
 } from '@/src/lib/storefront/messages';
+import { menuFamilies } from '@/src/lib/storefront/shopCategories';
 import { THEME_META } from '@/src/lib/storefront/themes';
 import type { ResolvedPage, StorefrontDocument } from '@/src/lib/storefront/types';
 import { hasRealImage } from '@/src/lib/utils';
@@ -40,6 +42,8 @@ function blockNavigation(event: MouseEvent) {
 
 export default function StorefrontPreviewPage() {
   const { vendor } = useVendor();
+  // Mêmes catégories que le site public : le menu « Boutique » s'ouvre au survol.
+  const { availableCategories } = useVendorCategoriesTree(vendor?.slug ?? null);
   const [page, setPage] = useState<ResolvedPage | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -107,6 +111,7 @@ export default function StorefrontPreviewPage() {
               whatsappHref={whatsappHref}
               variant={THEME_META[page.theme].header}
               menu={page.site.menu}
+              categories={menuFamilies(availableCategories)}
             />
           </div>
           <main className="flex-1">
