@@ -1,4 +1,5 @@
-// Les deux actions de la page de présentation : s'inscrire, écrire sur WhatsApp.
+// Les deux actions de la page de présentation : s'inscrire, écrire sur WhatsApp
+// (question ou demande de démo).
 // `tone` : « light » sur fond clair, « dark » sur les sections sombres,
 // « outline » pour un bouton secondaire (cartes des tarifs).
 
@@ -34,15 +35,26 @@ export function SignupLink({
   );
 }
 
-export function WhatsAppLink({ tone = 'light', className = '' }: { tone?: Tone; className?: string }) {
+/** `label` et `href` : « Demander une démo » ouvre WhatsApp avec un autre message (DEMO_URL). */
+export function WhatsAppLink({
+  tone = 'light',
+  className = '',
+  label = 'Discuter sur WhatsApp',
+  href = WHATSAPP_URL,
+}: {
+  tone?: Tone;
+  className?: string;
+  label?: string;
+  href?: string;
+}) {
   const colors =
     tone === 'light'
       ? 'border border-neutral-300 text-zayan-night hover:border-neutral-900 focus-visible:outline-neutral-900'
       : 'border border-white/40 text-white hover:border-white focus-visible:outline-white';
   return (
-    <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className={`${BASE} ${colors} ${className}`}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={`${BASE} ${colors} ${className}`}>
       <MessageCircle className="h-4 w-4" aria-hidden />
-      Discuter sur WhatsApp
+      {label}
     </a>
   );
 }

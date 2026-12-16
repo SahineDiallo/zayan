@@ -8,11 +8,13 @@ import AssistantSection from '@/src/components/presentation/AssistantSection';
 import Faq from '@/src/components/presentation/Faq';
 import FestiveBanner from '@/src/components/presentation/FestiveBanner';
 import { display, text } from '@/src/components/presentation/fonts';
+import Confiance from '@/src/components/presentation/Confiance';
 import Hero from '@/src/components/presentation/Hero';
 import Pillars from '@/src/components/presentation/Pillars';
 import Pricing from '@/src/components/presentation/Pricing';
 import PresentationFooter from '@/src/components/presentation/PresentationFooter';
 import PresentationNav from '@/src/components/presentation/PresentationNav';
+import Rayons from '@/src/components/presentation/Rayons';
 import ShopSiteSection from '@/src/components/presentation/ShopSiteSection';
 import Steps from '@/src/components/presentation/Steps';
 import type { Plan } from '@/src/hooks/usePlans';
@@ -69,9 +71,11 @@ export default async function PresentationPage() {
       <PresentationNav />
       <main id="contenu" className="space-y-3 sm:space-y-4">
         <Hero festive={fete !== null} />
+        <Rayons />
         <Pillars />
         <AssistantSection />
         <ShopSiteSection />
+        <Confiance />
         <Steps />
         <Pricing plans={plans} />
         <Faq plans={plans} />

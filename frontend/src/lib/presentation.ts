@@ -6,6 +6,7 @@
 
 import type { Plan } from '@/src/hooks/usePlans';
 import { API_URL } from '@/src/lib/api';
+import { DEMO_REQUEST_MESSAGE } from '@/src/lib/accueil/config';
 import { whatsappUrl } from '@/src/lib/phone';
 import { MARKETPLACE_SUBDOMAIN_ENABLED, appUrl, mainSiteUrl } from '@/src/lib/shopUrl';
 
@@ -21,6 +22,9 @@ export const ZAYAN_WHATSAPP_LABEL = '78 169 57 04';
 export const WHATSAPP_URL =
   whatsappUrl(ZAYAN_WHATSAPP, 'Bonjour, je voudrais en savoir plus sur Zayan pour ma boutique.') ??
   `https://wa.me/221${ZAYAN_WHATSAPP}`;
+
+/** Demande de démonstration : WhatsApp avec le message de lib/accueil/config. */
+export const DEMO_URL = whatsappUrl(ZAYAN_WHATSAPP, DEMO_REQUEST_MESSAGE) ?? WHATSAPP_URL;
 
 /** Questions techniques et pannes : le numéro du mentor, déjà affiché sur le site. */
 export const SUPPORT_PHONE_LABEL = '78 821 02 21';
@@ -41,6 +45,8 @@ export function featurePath(slug: string): string {
 /** Ancres des sections, partagées par la navigation et les sections. */
 export const SECTION_IDS = {
   features: 'fonctionnalites',
+  rayons: 'rayons',
+  confiance: 'confiance',
   assistant: 'assistant',
   site: 'site',
   steps: 'etapes',
