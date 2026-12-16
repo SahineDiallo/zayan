@@ -14,6 +14,12 @@ test('un bijou ou un accessoire propose matière, finition et dimensions', () =>
   }
 });
 
+test('les tenues africaines ont le conseil de la mode', () => {
+  for (const name of ['Tenues africaines', 'Costumes africains', 'Tailles basses', 'Ndokettes', 'Babouches']) {
+    assert.match(descriptionHint(name).details, /matière, coupe, tailles disponibles/, name);
+  }
+});
+
 test('la famille elle-même donne le même conseil que ses catégories', () => {
   assert.deepEqual(descriptionHint('Mode et vêtements'), descriptionHint('Tissus wax'));
   assert.deepEqual(descriptionHint('Bijoux et accessoires'), descriptionHint('Colliers'));

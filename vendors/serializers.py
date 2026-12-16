@@ -11,11 +11,11 @@ from accounts.validators import senegal_phone_validator
 # from here would be circular. It also means featured products need their
 # own lightweight serializer below rather than reusing ProductSerializer,
 # which nests a full VendorPublicSerializer and would recurse forever.
-from catalog.models import Product
+from catalog.models import Category, Product
 
 from .models import Vendor, VendorDeliveryZone, VendorOnboarding, VendorBanner, VendorStaff, VendorStaffRole, VendorTestimonial
 from .entitlements import check_limit, usage
-from .onboarding import SELLS_KEYS
+from .onboarding import SELLS_KEYS, families_for_sells
 from .plans import ALL_THEMES, TRIAL_DAYS, TRIAL_PLAN, SubscriptionStatus, VendorPlan, plan_config
 from .subdomains import SLUG_MAX_LENGTH, is_valid_shop_subdomain, unique_shop_slug
 
@@ -154,6 +154,12 @@ class VendorSelfSerializer(serializers.ModelSerializer):
     )
     banners = VendorBannerSerializer(many=True, read_only=True)
     testimonials = VendorTestimonialSerializer(many=True, read_only=True)
+    # Familles proposées à l'ajout d'un produit : racines seulement ; [] = toutes.
+    product_families = serializers.PrimaryKeyRelatedField(
+        many=True, required=False, pk_field=serializers.UUIDField(format="hex_verbose"),
+        queryset=Category.objects.filter(parent__isnull=True, is_active=True),
+        error_messages={"does_not_exist": "Choisissez des familles de produits, pas des sous-catégories."},
+    )
     my_permissions = serializers.SerializerMethodField()
     plan_info = serializers.SerializerMethodField()
     plan_features = serializers.SerializerMethodField()
@@ -175,7 +181,7 @@ class VendorSelfSerializer(serializers.ModelSerializer):
             "plan_info", "plan_features", "plan_limits", "plan_usage", "commission_owed",
             "storefront_template", "storefront_headline", "storefront_subheadline",
             "featured_products", "featured_product_ids", "banners", "testimonials",
-            "my_permissions", "created_at", "updated_at",
+            "product_families", "my_permissions", "created_at", "updated_at",
         ]
         read_only_fields = ["status", "closed_at"]
         read_only_fields = [
@@ -324,5 +330,6 @@ class VendorApplicationSerializer(serializers.ModelSerializer):
             except IntegrityError:  # adresse prise entre la vérification et l'enregistrement
                 raise self._slug_taken(slug or unique_shop_slug(validated_data["name"]))
             storefront_document.create_starter_site(vendor, theme, validated_data.get("sells"))
+            vendor.product_families.set(families_for_sells(validated_data.get("sells")))
             VendorOnboarding.objects.create(vendor=vendor)
         return vendor

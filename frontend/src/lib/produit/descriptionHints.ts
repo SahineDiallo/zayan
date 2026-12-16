@@ -1,6 +1,6 @@
 // Conseils de l'aide à la description, selon la catégorie choisie.
 // Le formulaire ne connaît que le nom de la catégorie : les noms ci-dessous
-// recopient les familles ajoutées par la migration catalog 0041 (même
+// recopient les familles ajoutées par les migrations catalog 0041 et 0042 (même
 // orthographe). Une catégorie inconnue garde le conseil beauté de départ.
 // Module pur (aucune importation `@/`) pour être testé par Node seul.
 
@@ -30,9 +30,14 @@ const FASHION_NAMES = new Set([
   'Mode et vêtements',
   'Robes', 'Ensembles femme', 'Hauts et tuniques', 'Jupes', 'Pantalons femme', 'Abayas',
   'Chemises', 'Ensembles homme', 'Pantalons homme', 'T-shirts et polos',
-  'Grands boubous', 'Kaftans', 'Tissus wax', 'Bazin',
   'Sandales et mules', 'Escarpins', 'Baskets', 'Chaussures homme',
   'Vêtements fille', 'Vêtements garçon',
+  // Famille ajoutée par la migration catalog 0042.
+  'Tenues africaines',
+  'Tailles basses', 'Ndokettes', 'Robes africaines',
+  'Costumes africains', 'Kaftans', 'Sabadors', 'Djellabas',
+  'Grands boubous', 'Tenues africaines enfant',
+  'Tissus wax', 'Bazin', 'Pagnes tissés', 'Babouches',
 ]);
 
 const JEWELRY_NAMES = new Set([

@@ -9,6 +9,7 @@ import { useSession } from '@/src/hooks/useSession';
 import { apiClient } from '@/src/lib/apiClient';
 import { extractErrorMessage } from '@/src/lib/errors';
 import { cockpitInputClass, cockpitLabelClass } from '@/src/components/cockpit/Input';
+import ProductFamiliesSettings from '@/src/components/vendeur/ProductFamiliesSettings';
 import { ALL_DELIVERY_PLACES } from '@/src/data/dakarQuartiers';
 import NoSectionAccess from '@/src/components/vendeur/NoSectionAccess';
 import QuartierMultiSelect from '@/src/components/vendeur/QuartierMultiSelect';
@@ -323,6 +324,8 @@ const VendeurParametresPage = () => {
           {saving ? 'Enregistrement...' : 'Enregistrer'}
         </button>
       </form>
+
+      <ProductFamiliesSettings />
 
       {vendor.my_permissions?.is_owner && (
         <WhatsAppLinkCard vendorId={vendor.id} shopNumber={vendor.whatsapp_number || vendor.phone} />
