@@ -7,7 +7,7 @@
 
 import type { ThemeId } from '../storefront/tokens.js';
 
-export type SellsKey = 'soins' | 'cheveux' | 'naturel' | 'maquillage' | 'mode' | 'parfums' | 'bijoux' | 'autre';
+export type SellsKey = 'soins' | 'cheveux' | 'naturel' | 'maquillage' | 'mode' | 'parfums' | 'bijoux' | 'epicerie' | 'autre';
 
 export const SELLS: readonly { key: SellsKey; label: string; word: string | null; theme: ThemeId | null }[] = [
   { key: 'soins', label: 'Soins du visage et du corps', word: 'soins', theme: 'KARITE' },
@@ -17,6 +17,7 @@ export const SELLS: readonly { key: SellsKey; label: string; word: string | null
   { key: 'mode', label: 'Mode', word: 'mode', theme: 'BISSAP' },
   { key: 'parfums', label: 'Parfums', word: 'parfums', theme: 'SALOUM' },
   { key: 'bijoux', label: 'Bijoux et accessoires', word: 'bijoux', theme: 'SALOUM' },
+  { key: 'epicerie', label: 'Épicerie bio', word: 'épicerie bio', theme: 'KARITE' },
   { key: 'autre', label: 'Autre chose', word: null, theme: 'TERANGA' },
 ];
 

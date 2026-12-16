@@ -32,3 +32,9 @@ test('la beauté, une catégorie inconnue ou absente gardent le conseil de dépa
   assert.deepEqual(descriptionHint('Catégorie ajoutée plus tard'), beauty);
   assert.deepEqual(descriptionHint(undefined), beauty);
 });
+
+test('l’épicerie propose origine, poids et conservation', () => {
+  for (const name of ['Épicerie bio et naturelle', 'Miels', 'Superaliments']) {
+    assert.match(descriptionHint(name).details, /origine/, name);
+  }
+});

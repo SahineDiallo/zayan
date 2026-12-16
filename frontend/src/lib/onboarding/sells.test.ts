@@ -22,6 +22,7 @@ test('« Autre chose » seul mène à Teranga, aucune réponse à Karité', () =
 test('texte d’accueil : mêmes phrases que le serveur (storefront/document.py)', () => {
   assert.equal(sellsText(['parfums', 'soins', 'bijoux']), 'Soins, parfums et bijoux, à commander en ligne.');
   assert.equal(sellsText(['mode']), 'Mode, à commander en ligne.');
+  assert.equal(sellsText(['epicerie']), 'Épicerie bio, à commander en ligne.');
   assert.equal(sellsText(['autre']), 'Découvrez notre sélection, à commander en ligne.');
   assert.equal(sellsText(['cheveux', 'cheveux', 'naturel']), 'Produits capillaires et produits naturels, à commander en ligne.');
 });

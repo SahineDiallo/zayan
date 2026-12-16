@@ -89,6 +89,10 @@ class ProductFamiliesAtSignupTests(TestCase):
             ["Hygiène & Bain", "Parfums & Fragrances", "Soins du corps", "Soins du visage"],
         )
 
+    def test_epicerie_bio(self):
+        vendor = self.create(["epicerie"])
+        self.assertEqual(self.names(vendor), ["Épicerie bio et naturelle"])
+
     def test_autre_chose_laisse_toutes_les_familles(self):
         vendor = self.create(["bijoux", "autre"])
         self.assertEqual(self.names(vendor), [])
